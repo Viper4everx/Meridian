@@ -37,10 +37,10 @@ laptops, ThinkPads included, need small programs from the hardware makers
 and the ISO includes them. For a sovereign system this deserves a deliberate
 yes from you.
 
-**E3. The installed system's boot folder is named "Debian".** Debian's
+**E3. The installed system's boot folder is named "debian".** Debian's
 Secure Boot-signed boot loader only reads its settings from a folder with that
-name, so the installer keeps it. People do not see it, except in the
-computer's firmware boot list, which shows the entry as "Debian". Showing the
+name, so the installer keeps it. The boot menu shows the distro name; only the
+computer's own firmware boot list (F12 on a ThinkPad) shows "debian". Showing the
 distro name there would mean signing our own boot loader, a larger step for
 the hardening milestone.
 

@@ -28,12 +28,16 @@ every milestone.
 | The installer has no distro logo; it shows a plain accent-colored square | No logo has been designed. I did not invent one | when you supply one |
 | Installer is styled with our colors but is Calamares' own layout | Third-party app; we theme it, we do not redraw it | stays |
 | TPM unlock of the encrypted disk is not offered yet | Planned for the hardening milestone | 15 |
-| Firmware boot list shows the installed system as "Debian" | Needed for Secure Boot with Debian's signed boot loader (question E3) | 15, if wanted |
+| Firmware boot list shows the installed system as "debian" (the boot menu itself shows the distro name) | Needed for Secure Boot with Debian's signed boot loader (question E3) | 15, if wanted |
 | Sound, brightness keys, touchpad gestures, fingerprint, and external monitors have no controls | Their panels and settings come later; the hardware drivers and firmware are on the ISO | 9, 14, 15 |
 | Brave and the other apps are not on the ISO | Apps arrive with the drawer | 5 |
 | Default settings and policy files are on the ISO but nothing reads them | `meridian-daemon` is Milestone 3 | 3 |
 | Proprietary NVIDIA drivers are not included | The blueprint forbids unsigned kernel modules | stays |
 | The installed system still contains the installer's Qt libraries | Removing the installer package leaves its libraries behind; harmless, costs disk space | 5 |
+| The installer's final "are you sure?" box does not repeat the disk's name and size | Calamares' box has fixed wording. The disk and size are on the summary page directly behind it. A box of our own needs a small change to Calamares or our own installer step | before release |
+| On an installed computer the encryption passphrase is asked on a plain text screen with a technical disk ID | The boot loader (GRUB) unlocks the disk itself, before our splash can start. Moving to an unencrypted boot area and LUKS2 lets our splash ask instead, and is also needed for TPM unlock | 15 |
+| The first account created by the installer can act as administrator | Normal for a personal computer. The blueprint's "no admin rights for regular users" is part of hardening and organization mode | 15 |
+| "Try with saved changes" starts more slowly and needs 4 GB of memory | It loads the system into memory first, which is what lets the stick's storage area be used | stays |
 
 ## Open design questions the blueprint asks me to list
 
