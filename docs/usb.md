@@ -145,7 +145,7 @@ shown for a moment at power-on.
 | :-- | :-- |
 | **Try without installing** | Starts from the stick. The computer's own disk is not touched. Starts by itself after a few seconds. |
 | **Install** | Starts from the stick and opens the installer. |
-| **Try with saved changes** | Like the first choice, but keeps your files and settings on the stick (after the one-time setup below). |
+| **Try with saved changes** | Like the first choice, but keeps your files and settings on the stick (after the one-time setup below). Needs 4 GB of memory and starts more slowly. |
 | **Safe graphics** | For computers whose screen stays black with the first choice. |
 
 Removing the stick and restarting leaves the computer exactly as it was,
@@ -167,6 +167,17 @@ to the stick so files and settings survive. This is a one-time setup.
 From then on, always choose **Try with saved changes** to see your saved
 files. Choosing **Try without installing** gives a clean session and leaves
 the saved area alone.
+
+Two things to know about **Try with saved changes**:
+
+- It first copies the system from the stick into the computer's memory, so
+  start-up takes one to two minutes longer. After that it runs faster than
+  normal live mode.
+- The computer needs at least **4 GB of memory** for this.
+
+Why: the stick is one single disk image, and Linux cannot open the storage
+area on a stick while it is also running the system from that same stick.
+Copying the system into memory first frees the stick.
 
 To remove the storage area, write the ISO to the stick again (this erases the
 whole stick).

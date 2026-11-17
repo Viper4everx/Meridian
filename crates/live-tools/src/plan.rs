@@ -96,6 +96,16 @@ impl Plan {
         self.start.saturating_mul(SECTOR_BYTES)
     }
 
+    /// The line that tells `sfdisk` to add the new partition.
+    ///
+    /// The type is written as the name `linux`, which sfdisk understands for
+    /// both kinds of partition table. The number `83` only works for the
+    /// classic kind and is refused on sticks written from our ISO, which use
+    /// the newer kind (GPT). Found while testing in the virtual machine.
+    pub fn sfdisk_line(&self) -> String {
+        format!("start={}, size={}, type=linux\n", self.start, self.size)
+    }
+
     /// Size of the new area in bytes.
     pub fn size_bytes(&self) -> u64 {
         self.size.saturating_mul(SECTOR_BYTES)
@@ -405,6 +415,10 @@ mod tests {
         assert_eq!(plan.kind, TableKind::Gpt);
         assert_eq!(plan.partition, "/dev/sda4");
         assert_eq!(plan.start, 1_640_448);
+        assert_eq!(
+            plan.sfdisk_line(),
+            format!("start=1640448, size={}, type=linux\n", plan.size)
+        );
         // The byte position used to format it, as measured by hand in the VM.
         assert_eq!(plan.offset_bytes(), 839_909_376);
         assert_eq!(plan.size_bytes() % (1024 * 1024), 0);

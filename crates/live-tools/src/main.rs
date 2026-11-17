@@ -151,7 +151,7 @@ fn apply(plan: &Plan) -> Result<()> {
     // sfdisk reads the new partition's description from its input.
     // --no-reread: the stick is in use, so the kernel cannot re-read the whole
     // table; we tell it about just the new partition with partx below.
-    let description = format!("start={}, size={}, type=83\n", plan.start, plan.size);
+    let description = plan.sfdisk_line();
     let mut child = Command::new("sfdisk")
         .args([
             "--append",
@@ -162,6 +162,9 @@ fn apply(plan: &Plan) -> Result<()> {
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
+        // sfdisk always prints a scary-looking note about the stick's ISO
+        // contents. Keep its messages and show them only if it fails.
+        .stderr(Stdio::piped())
         .spawn()
         .context("starting sfdisk")?;
     child
@@ -169,8 +172,14 @@ fn apply(plan: &Plan) -> Result<()> {
         .take()
         .context("sfdisk has no input")?
         .write_all(description.as_bytes())?;
-    if !child.wait()?.success() {
-        bail!("sfdisk could not add the partition; the stick was not changed");
+    // Rust concept: `wait_with_output` takes ownership of `child` (it is
+    // "moved" in), waits for it to finish, and hands back what it printed.
+    let output = child.wait_with_output()?;
+    if !output.status.success() {
+        bail!(
+            "sfdisk could not add the partition; the stick was not changed. sfdisk said: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
     }
 
     // Tell the running system about the new partition. If sfdisk already
