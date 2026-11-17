@@ -1,0 +1,20 @@
+# Default security settings. Installed to /etc/meridian/defaults/security.toml.
+# In organization mode IT usually locks these with a file in
+# /etc/meridian/policy/ (see docs/it-policy.md).
+
+firewall = true
+
+# Minutes without activity before the screen locks.
+lock_screen_timeout_minutes = 5
+
+# "allow", "read-only" or "block" for USB storage devices.
+usb_storage = "allow"
+
+# Kinds of Bluetooth device that may connect.
+bluetooth_device_classes = ["audio", "mouse", "keyboard", "hearing-aid"]
+
+# Ask for an administrator password before opening these apps.
+# Only has an effect in organization mode.
+[protected_apps]
+terminal = false
+appearance_studio = false

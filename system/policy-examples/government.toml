@@ -1,0 +1,22 @@
+# EXAMPLE IT policy for a government deployment.
+# To use it, IT copies this file to /etc/meridian/policy/ on enrolled computers.
+#
+# Rule: every setting written in a policy file is LOCKED. People see it marked
+# "Managed" and cannot change it. Settings not written here stay free.
+# The file is laid out like the files in /etc/meridian/defaults/: one section
+# per defaults file.
+
+[appearance]
+accent = "#8F86FF"
+wallpaper = "/usr/share/os-branding/wallpaper.png"
+
+[security]
+firewall = true
+# People may choose a shorter time, never a longer one.
+lock_screen_timeout_minutes = 5
+usb_storage = "read-only"
+bluetooth_device_classes = ["audio", "mouse", "keyboard", "hearing-aid"]
+
+[security.protected_apps]
+terminal = true
+appearance_studio = true

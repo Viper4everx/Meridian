@@ -1,0 +1,51 @@
+# Boot splash: the distro name on Meridian's dark base color.
+# Also draws the prompt for the disk-encryption password.
+# This is Plymouth's own small script language, a data file for the splash
+# program (the Rust-only rule covers the code we write, not theme files).
+
+Window.SetBackgroundTopColor(@C_BAR_FLOAT@);
+Window.SetBackgroundBottomColor(@C_BAR_FLOAT@);
+
+center_x = Window.GetX() + Window.GetWidth() / 2;
+center_y = Window.GetY() + Window.GetHeight() / 2;
+
+name.image = Image.Text("@DISTRO_NAME@", @C_TEXT_FLOAT@, 1, "Sans 28");
+name.sprite = Sprite(name.image);
+name.sprite.SetPosition(center_x - name.image.GetWidth() / 2,
+                        center_y - name.image.GetHeight() / 2, 1);
+
+prompt.sprite = Sprite();
+dots.sprite = Sprite();
+note.sprite = Sprite();
+
+fun show_password_prompt(text, typed) {
+    prompt.image = Image.Text(text, @C_TEXT_FLOAT@, 1, "Sans 14");
+    prompt.sprite.SetImage(prompt.image);
+    prompt.sprite.SetPosition(center_x - prompt.image.GetWidth() / 2, center_y + 60, 2);
+    prompt.sprite.SetOpacity(1);
+
+    line = "";
+    for (i = 0; i < typed; i++) {
+        line += "* ";
+    }
+    dots.image = Image.Text(line, @C_TEXT_FLOAT@, 1, "Sans 16");
+    dots.sprite.SetImage(dots.image);
+    dots.sprite.SetPosition(center_x - dots.image.GetWidth() / 2, center_y + 95, 2);
+    dots.sprite.SetOpacity(1);
+}
+
+fun hide_password_prompt() {
+    prompt.sprite.SetOpacity(0);
+    dots.sprite.SetOpacity(0);
+}
+
+fun show_message(text) {
+    note.image = Image.Text(text, @C_TEXT_3_FLOAT@, 1, "Sans 12");
+    note.sprite.SetImage(note.image);
+    note.sprite.SetPosition(center_x - note.image.GetWidth() / 2,
+                            Window.GetY() + Window.GetHeight() - 60, 2);
+}
+
+Plymouth.SetDisplayPasswordFunction(show_password_prompt);
+Plymouth.SetDisplayNormalFunction(hide_password_prompt);
+Plymouth.SetMessageFunction(show_message);

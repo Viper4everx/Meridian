@@ -1,0 +1,44 @@
+# How the installer looks and what it calls the system.
+# The name comes from image/branding.toml; colors from theme/tokens.toml.
+---
+componentName:   os
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 900px,620px
+windowPlacement: center
+
+strings:
+    productName:         "@DISTRO_NAME@"
+    shortProductName:    "@DISTRO_NAME@"
+    version:             ""
+    shortVersion:        ""
+    versionedName:       "@DISTRO_NAME@"
+    shortVersionedName:  "@DISTRO_NAME@"
+    # Must stay "Debian". This becomes the folder name of the boot loader on
+    # the disk, and Debian's Secure Boot-signed boot loader only looks in a
+    # folder with this name. It is not shown to people.
+    bootloaderEntryName: Debian
+    productUrl:          ""
+    supportUrl:          ""
+    knownIssuesUrl:      ""
+    releaseNotesUrl:     ""
+    donateUrl:           ""
+
+sidebar: widget
+navigation: widget
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "welcome.png"
+
+slideshow:               "show.qml"
+slideshowAPI: 2
+
+style:
+   SidebarBackground:        "@C_BAR@"
+   SidebarText:              "@C_TEXT_2@"
+   SidebarTextCurrent:       "@C_TEXT@"
+   SidebarBackgroundCurrent: "@C_SURFACE@"

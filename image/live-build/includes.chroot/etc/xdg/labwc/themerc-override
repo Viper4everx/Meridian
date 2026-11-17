@@ -1,0 +1,20 @@
+# TEMPORARY: Meridian's colors for the Milestone 1 stand-in window manager.
+border.width: @WINDOW_BORDER@
+window.active.border.color: @C_ACCENT@
+window.inactive.border.color: @C_SURFACE_3@
+window.active.title.bg.color: @C_SURFACE@
+window.inactive.title.bg.color: @C_SURFACE@
+window.active.label.text.color: @C_TEXT@
+window.inactive.label.text.color: @C_TEXT_3@
+window.active.button.unpressed.image.color: @C_TEXT@
+window.inactive.button.unpressed.image.color: @C_TEXT_3@
+menu.border.width: 1
+menu.border.color: @C_SURFACE_3@
+menu.items.bg.color: @C_SURFACE@
+menu.items.text.color: @C_TEXT@
+menu.items.active.bg.color: @C_SURFACE_3@
+menu.items.active.text.color: @C_TEXT@
+menu.separator.color: @C_SURFACE_3@
+osd.bg.color: @C_SURFACE@
+osd.border.color: @C_ACCENT@
+osd.label.text.color: @C_TEXT@

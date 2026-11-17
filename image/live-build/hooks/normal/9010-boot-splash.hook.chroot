@@ -1,0 +1,5 @@
+#!/bin/sh
+# Rebuilds the early-boot image so it contains our boot splash
+# (selected in /etc/plymouth/plymouthd.conf).
+set -e
+update-initramfs -u -k all

@@ -24,7 +24,23 @@ const LIVE_MEDIUM: &str = "/run/live/medium";
 const LABEL: &str = "persistence";
 const MOUNT_POINT: &str = "/run/live-persistence-setup";
 
-fn main() -> Result<()> {
+fn main() {
+    let result = run_setup();
+    if let Err(error) = &result {
+        // `{:#}` prints the error together with its causes on one line.
+        eprintln!("\nCould not set up saved changes: {error:#}");
+    }
+    // This usually runs in a window that closes when the program ends, so
+    // wait until the person has read the result.
+    print!("\nPress Enter to close. ");
+    let _ = io::stdout().flush();
+    let _ = io::stdin().read_line(&mut String::new());
+    if result.is_err() {
+        std::process::exit(1);
+    }
+}
+
+fn run_setup() -> Result<()> {
     if run_for_output("id", &["-u"])?.trim() != "0" {
         bail!("this needs administrator rights. Run: sudo live-persistence-setup");
     }

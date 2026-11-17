@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- TEMPORARY: right-click menu of the Milestone 1 stand-in session. -->
+<openbox_menu>
+  <menu id="root-menu" label="">
+    <item label="Terminal"><action name="Execute" command="foot"/></item>
+    <separator/>
+    <item label="Restart"><action name="Execute" command="systemctl reboot"/></item>
+    <item label="Shut down"><action name="Execute" command="systemctl poweroff"/></item>
+  </menu>
+</openbox_menu>

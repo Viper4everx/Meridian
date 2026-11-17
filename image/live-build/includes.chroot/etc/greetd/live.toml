@@ -1,0 +1,14 @@
+# Sign-in in live mode: the demo user is signed in automatically.
+# Used only by live-session.service, which runs only when started from the
+# USB stick.
+
+[terminal]
+vt = 7
+
+[default_session]
+command = "/usr/sbin/agreety --cmd labwc"
+user = "_greetd"
+
+[initial_session]
+command = "labwc"
+user = "@LIVE_USER@"

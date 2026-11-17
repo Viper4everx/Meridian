@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=@DISTRO_NAME@
+Description=Boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/os-splash
+ScriptFile=/usr/share/plymouth/themes/os-splash/os-splash.script

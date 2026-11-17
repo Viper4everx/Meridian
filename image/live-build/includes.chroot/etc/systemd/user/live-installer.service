@@ -1,0 +1,9 @@
+# Starts the installer straight away when "Install" was chosen in the boot
+# menu (that menu entry adds the word "start-installer" to the boot line).
+[Unit]
+Description=Start the installer
+ConditionKernelCommandLine=start-installer
+
+[Service]
+Environment=QT_QPA_PLATFORM=wayland
+ExecStart=/usr/bin/sudo -E /usr/bin/calamares

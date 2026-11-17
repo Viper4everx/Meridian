@@ -1,0 +1,17 @@
+# Default look. Installed to /etc/meridian/defaults/appearance.toml.
+# People change these in Settings; their choices are saved in
+# ~/.config/meridian/ and win over this file, unless IT has locked the setting.
+
+# "dark", "light" or "auto".
+theme = "dark"
+
+# Accent color: selections, switches, the focused window's outline.
+accent = "#8F86FF"
+
+# Outline of the focused window. "auto" means: use the accent color.
+window_highlight = "auto"
+
+# Title bar color. "auto" means: same as the window surface.
+title_bar = "auto"
+
+wallpaper = "/usr/share/os-branding/wallpaper.png"

@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- TEMPORARY: right-click menu of the Milestone 1 stand-in session, live mode. -->
+<openbox_menu>
+  <menu id="root-menu" label="">
+    <item label="Install @DISTRO_NAME@"><action name="Execute" command="sudo -E calamares"/></item>
+    <item label="Set up saved changes"><action name="Execute" command="foot --title 'Saved changes' sudo live-persistence-setup"/></item>
+    <separator/>
+    <item label="Terminal"><action name="Execute" command="foot"/></item>
+    <separator/>
+    <item label="Restart"><action name="Execute" command="systemctl reboot"/></item>
+    <item label="Shut down"><action name="Execute" command="systemctl poweroff"/></item>
+  </menu>
+</openbox_menu>

@@ -1,0 +1,7 @@
+# Default desktop behavior. Installed to /etc/meridian/defaults/desktops.toml.
+
+# Number of desktops, 1 to 9.
+count = 3
+
+# Dragging a window to a screen edge snaps it to that half.
+snapping = true

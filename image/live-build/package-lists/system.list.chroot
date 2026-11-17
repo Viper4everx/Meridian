@@ -1,0 +1,89 @@
+# Packages installed into the system (both live and installed).
+# One package per line. Lines starting with # are notes.
+# "Recommended" extras are switched off, so everything we rely on is named here.
+
+# --- Base system
+systemd-sysv
+dbus
+dbus-user-session
+libpam-systemd
+polkitd
+pkexec
+sudo
+user-setup
+locales
+console-setup
+keyboard-configuration
+tzdata
+ca-certificates
+util-linux
+fdisk
+parted
+dosfstools
+e2fsprogs
+rsync
+less
+nano
+
+# --- Networking
+network-manager
+wpasupplicant
+iw
+rfkill
+
+# --- Hardware support (Wi-Fi, graphics and sound firmware; processor updates)
+firmware-linux-free
+firmware-misc-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-mediatek
+firmware-intel-graphics
+firmware-intel-misc
+firmware-amd-graphics
+firmware-sof-signed
+intel-microcode
+amd64-microcode
+libgl1-mesa-dri
+libegl1
+libgles2
+
+# --- Boot splash
+plymouth
+plymouth-label
+plymouth-themes
+fonts-dejavu-core
+
+# --- Sign-in service (Meridian's own greeter replaces the text prompt in Milestone 2)
+greetd
+
+# --- TEMPORARY session for Milestone 1 only.
+# Meridian's compositor does not exist yet, so a minimal window manager (not a
+# desktop environment) shows the wallpaper and the installer. All four are
+# removed in Milestone 2.
+labwc
+swaybg
+foot
+qt6-wayland
+
+# --- Installer
+calamares
+calamares-settings-debian
+qml6-module-qtquick
+qml6-module-qtquick-window
+squashfs-tools
+
+# --- Needed by the installer on the target disk (encryption, boot loader).
+# The signed packages are what make Secure Boot work on the installed system.
+cryptsetup
+cryptsetup-initramfs
+keyutils
+efibootmgr
+os-prober
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+mokutil

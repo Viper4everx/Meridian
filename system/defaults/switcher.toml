@@ -1,0 +1,11 @@
+# Floating window switcher. Installed to /etc/meridian/defaults/switcher.toml.
+# The switcher is always on; there is deliberately no setting to turn it off.
+
+# "icons" or "list".
+style = "icons"
+
+# "accent" follows the accent color; otherwise a color like "#8F86FF".
+button_color = "accent"
+
+# "auto" picks dark or white from the button's brightness.
+border_and_icon_color = "auto"

@@ -1,0 +1,15 @@
+# Live mode only: put the live-only files in place (for example the menu
+# entry that starts the installer). Because this happens while running and is
+# never part of the system image, an installed system does not get them.
+[Unit]
+Description=Apply live-session-only files
+ConditionKernelCommandLine=boot=live
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/cp -a /usr/share/os-branding/live-overlay/. /
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Makes the system identify itself by the distro name from image/branding.toml.
+#
+# Debian's base-files package owns /usr/lib/os-release. "dpkg-divert" tells the
+# package system to keep Debian's copy under another name, so future Debian
+# updates do not overwrite ours.
+set -e
+dpkg-divert --local --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
+cp /usr/share/os-branding/os-release /usr/lib/os-release
+chmod 644 /usr/lib/os-release

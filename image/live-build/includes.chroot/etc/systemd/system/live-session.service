@@ -1,0 +1,25 @@
+# Live mode only: sign the demo user in automatically.
+# "ConditionKernelCommandLine=boot=live" means this does nothing on an
+# installed system.
+[Unit]
+Description=Live session with automatic sign-in
+ConditionKernelCommandLine=boot=live
+After=systemd-user-sessions.service plymouth-quit-wait.service
+After=live-config.service live-overlay.service getty@tty7.service
+Wants=live-overlay.service
+Conflicts=getty@tty7.service
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/greetd --config /etc/greetd/live.toml
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+TimeoutStopSec=30s
+KeyringMode=shared
+Restart=always
+RestartSec=1
+StartLimitBurst=5
+StartLimitInterval=30
+
+[Install]
+WantedBy=graphical.target

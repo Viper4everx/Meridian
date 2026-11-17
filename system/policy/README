@@ -1,0 +1,4 @@
+IT policy files go in this folder (/etc/meridian/policy/).
+
+A computer that is not connected to an organization has no files here, and
+nothing is locked. See docs/it-policy.md.
