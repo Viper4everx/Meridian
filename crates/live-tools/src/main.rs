@@ -94,8 +94,18 @@ fn run_setup() -> Result<()> {
 
 /// Finds the disk the live system started from, for example `/dev/sdb`.
 fn find_usb_stick() -> Result<String> {
-    let source = run_for_output("findmnt", &["-no", "SOURCE", LIVE_MEDIUM])
-        .context("this is not a live session (no live medium is mounted)")?;
+    let Ok(source) = run_for_output("findmnt", &["-no", "SOURCE", LIVE_MEDIUM]) else {
+        // No live medium is mounted. That is the case after starting with
+        // "Try with saved changes", which loads the system into memory.
+        let labels = run_for_output("lsblk", &["-lno", "PATH,LABEL"]).unwrap_or_default();
+        if let Some(existing) = find_label(&labels) {
+            return Err(PlanError::AlreadySetUp(existing).into());
+        }
+        bail!(
+            "the USB stick is not in use as the live medium. Restart, choose \
+             \"Try without installing\", and run this again"
+        );
+    };
     let source = source.trim();
     // `-d` asks about this device only, not the partitions under it.
     let kind = run_for_output("lsblk", &["-dno", "TYPE", source])?;
@@ -106,13 +116,18 @@ fn find_usb_stick() -> Result<String> {
 /// Returns the partition already labelled `persistence`, if there is one.
 fn find_existing(disk: &str) -> Result<Option<String>> {
     let listing = run_for_output("lsblk", &["-lno", "PATH,LABEL", disk])?;
-    Ok(listing.lines().find_map(|line| {
+    Ok(find_label(&listing))
+}
+
+/// Looks through `lsblk -lno PATH,LABEL` output for our label.
+fn find_label(listing: &str) -> Option<String> {
+    listing.lines().find_map(|line| {
         let mut words = line.split_whitespace();
         match (words.next(), words.next()) {
             (Some(path), Some(label)) if label == LABEL => Some(path.to_owned()),
             _ => None,
         }
-    }))
+    })
 }
 
 /// Carries out the plan: add the partition, format it, write the settings file.
@@ -165,22 +180,43 @@ fn apply(plan: &Plan) -> Result<()> {
         "partx",
         &["--add", "--nr", &plan.number.to_string(), &plan.disk],
     );
-    run("udevadm", &["settle"])?;
-    if !std::path::Path::new(&plan.partition).exists() {
-        bail!(
-            "the storage area was added but {} did not appear; restart and run this again",
-            plan.partition
-        );
-    }
+    let _ = run_quiet("udevadm", &["settle"]);
 
     println!("Preparing it (this can take a minute on slow sticks)...");
-    run("mkfs.ext4", &["-q", "-F", "-L", LABEL, &plan.partition])?;
+    // The stick is in use as the live medium, so Linux will not let anything
+    // format or mount its partitions directly. A "loop device" is a window
+    // onto just the new area of the stick, which may be used freely.
+    let offset = plan.offset_bytes().to_string();
+    let limit = plan.size_bytes().to_string();
+    let window = run_for_output(
+        "losetup",
+        &[
+            "--find",
+            "--show",
+            "--offset",
+            &offset,
+            "--sizelimit",
+            &limit,
+            &plan.disk,
+        ],
+    )?;
+    let window = window.trim();
 
+    let prepared = prepare(window);
+    // Always close the window, even if preparing failed, then report the
+    // first problem.
+    let closed = run("losetup", &["--detach", window]);
+    prepared?;
+    closed
+}
+
+/// Formats the storage area and writes the settings file into it.
+fn prepare(device: &str) -> Result<()> {
+    run("mkfs.ext4", &["-q", "-L", LABEL, device])?;
     fs::create_dir_all(MOUNT_POINT)?;
-    run("mount", &[&plan.partition, MOUNT_POINT])?;
+    run("mount", &[device, MOUNT_POINT])?;
     // "/ union" tells the live system to keep every change, everywhere.
     let written = fs::write(format!("{MOUNT_POINT}/persistence.conf"), "/ union\n");
-    // Always unmount, even if writing failed, then report the first problem.
     let unmounted = run("umount", &[MOUNT_POINT]);
     let _ = fs::remove_dir(MOUNT_POINT);
     written.context("writing persistence.conf")?;
@@ -218,7 +254,7 @@ fn run_quiet(program: &str, args: &[&str]) -> Result<()> {
 fn run_for_output(program: &str, args: &[&str]) -> Result<String> {
     let output = Command::new(program)
         .args(args)
-        .stderr(Stdio::inherit())
+        .stderr(Stdio::null())
         .output()
         .with_context(|| format!("starting {program}"))?;
     if !output.status.success() {

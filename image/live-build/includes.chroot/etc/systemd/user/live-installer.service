@@ -5,5 +5,5 @@ Description=Start the installer
 ConditionKernelCommandLine=start-installer
 
 [Service]
-Environment=QT_QPA_PLATFORM=wayland
+Environment=QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=qt6ct
 ExecStart=/usr/bin/sudo -E /usr/bin/calamares

@@ -16,10 +16,7 @@ strings:
     shortVersion:        ""
     versionedName:       "@DISTRO_NAME@"
     shortVersionedName:  "@DISTRO_NAME@"
-    # Must stay "Debian". This becomes the folder name of the boot loader on
-    # the disk, and Debian's Secure Boot-signed boot loader only looks in a
-    # folder with this name. It is not shown to people.
-    bootloaderEntryName: Debian
+    bootloaderEntryName: "@DISTRO_NAME@"
     productUrl:          ""
     supportUrl:          ""
     knownIssuesUrl:      ""

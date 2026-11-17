@@ -90,9 +90,20 @@ impl Plan {
     pub fn size_mb(&self) -> u64 {
         self.size / SECTORS_PER_MB
     }
+
+    /// Where the new area starts, counted in bytes from the start of the stick.
+    pub fn offset_bytes(&self) -> u64 {
+        self.start.saturating_mul(SECTOR_BYTES)
+    }
+
+    /// Size of the new area in bytes.
+    pub fn size_bytes(&self) -> u64 {
+        self.size.saturating_mul(SECTOR_BYTES)
+    }
 }
 
 const SECTORS_PER_MB: u64 = 2048;
+const SECTOR_BYTES: u64 = 512;
 /// Below this the storage area is too small to be useful.
 const MIN_SIZE_MB: u64 = 1024;
 /// A GPT keeps a backup copy in the last 33 sectors of the disk.
@@ -394,6 +405,9 @@ mod tests {
         assert_eq!(plan.kind, TableKind::Gpt);
         assert_eq!(plan.partition, "/dev/sda4");
         assert_eq!(plan.start, 1_640_448);
+        // The byte position used to format it, as measured by hand in the VM.
+        assert_eq!(plan.offset_bytes(), 839_909_376);
+        assert_eq!(plan.size_bytes() % (1024 * 1024), 0);
         assert!(plan.size_mb() > 5_000);
         Ok(())
     }

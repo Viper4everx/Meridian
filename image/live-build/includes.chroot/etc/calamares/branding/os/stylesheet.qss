@@ -1,21 +1,12 @@
-/* Installer colors, from theme/tokens.toml. */
-QWidget {
-    background-color: @C_SURFACE@;
-    color: @C_TEXT@;
-    selection-background-color: @C_ACCENT@;
-    selection-color: @C_BAR@;
-}
-QLabel, QCheckBox, QRadioButton { background: transparent; }
-QLineEdit, QComboBox, QSpinBox, QTextEdit, QPlainTextEdit, QListView, QTreeView, QTableView {
+/* Installer details that the color scheme alone does not cover.
+   The colors themselves come from /usr/share/qt6ct/colors/os.conf. */
+QLineEdit, QComboBox, QSpinBox {
     background-color: @C_SURFACE_2@;
     border: 1px solid @C_SURFACE_3@;
     border-radius: 6px;
     padding: 4px 6px;
 }
-QLineEdit:focus, QComboBox:focus, QListView:focus, QTreeView:focus {
-    border: 1px solid @C_ACCENT@;
-}
-QComboBox QAbstractItemView { background-color: @C_SURFACE_2@; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border: 1px solid @C_ACCENT@; }
 QPushButton {
     background-color: @C_SURFACE_3@;
     border: 1px solid @C_SURFACE_3@;
@@ -24,7 +15,6 @@ QPushButton {
     min-height: 20px;
 }
 QPushButton:hover, QPushButton:focus { border: 1px solid @C_ACCENT@; }
-QPushButton:default { background-color: @C_ACCENT@; color: @C_BAR@; }
 QPushButton:disabled { color: @C_TEXT_3@; }
 QProgressBar {
     background-color: @C_SURFACE_2@;
@@ -34,6 +24,3 @@ QProgressBar {
 }
 QProgressBar::chunk { background-color: @C_ACCENT@; border-radius: 5px; }
 QToolTip { background-color: @C_BAR@; color: @C_TEXT@; border: 1px solid @C_SURFACE_3@; }
-QScrollBar:vertical { background: @C_SURFACE_2@; width: 10px; }
-QScrollBar::handle:vertical { background: @C_SURFACE_3@; border-radius: 5px; min-height: 24px; }
-QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }

@@ -71,6 +71,10 @@ calamares
 calamares-settings-debian
 qml6-module-qtquick
 qml6-module-qtquick-window
+# Word list the installer's password check needs
+cracklib-runtime
+# Lets Qt programs (the installer now, VLC later) use Meridian's colors
+qt6ct
 squashfs-tools
 
 # --- Needed by the installer on the target disk (encryption, boot loader).

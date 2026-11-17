@@ -45,10 +45,21 @@ impl Vars {
             ("WINDOW_RADIUS", tokens.window.radius_px.to_string()),
             ("WINDOW_BORDER", tokens.window.border_px.to_string()),
         ];
+        // Some file formats want colors without the leading "#". For every
+        // `@C_NAME@` marker there is a matching `@H_NAME@` with bare digits.
+        let bare: Vec<(String, String)> = pairs
+            .iter()
+            .filter_map(|(key, value)| {
+                let name = key.strip_prefix("C_")?;
+                let digits = value.strip_prefix('#')?;
+                Some((format!("@H_{name}@"), digits.to_lowercase()))
+            })
+            .collect();
         Self(
             pairs
                 .into_iter()
                 .map(|(key, value)| (format!("@{key}@"), value))
+                .chain(bare)
                 .collect(),
         )
     }
@@ -262,6 +273,7 @@ mod tests {
         assert_eq!(vars.fill("@DISTRO_SLUG@.iso"), "test-os.iso");
         assert_eq!(vars.fill("color=@C_ACCENT@"), "color=#8F86FF");
         assert_eq!(vars.fill("(@C_TEXT_FLOAT@)"), "(0.980, 0.980, 0.984)");
+        assert_eq!(vars.fill("#ff@H_ACCENT@"), "#ff8f86ff");
         Ok(())
     }
 
