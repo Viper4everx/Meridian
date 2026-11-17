@@ -3,6 +3,9 @@
 Description=Meridian administrator password prompt
 PartOf=graphical-session.target
 After=graphical-session.target
+# Give up after 5 failed starts in a minute instead of retrying forever.
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 ExecStart=/usr/bin/meridian-greeter polkit

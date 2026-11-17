@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn session_id_is_imported() {
-        // The password prompt needs it to register with polkit.
+        // Services use it to find the sign-in (seat, screen) in logind.
         assert!(IMPORTED.contains(&"XDG_SESSION_ID"));
     }
 }

@@ -395,9 +395,6 @@ fn rustix_uid() -> u32 {
 pub fn agent() -> anyhow::Result<()> {
     let runtime = tokio::runtime::Runtime::new()?;
     runtime.block_on(async {
-        let session = std::env::var("XDG_SESSION_ID").map_err(|_| {
-            anyhow::anyhow!("XDG_SESSION_ID is not set; is this a signed-in session?")
-        })?;
         let connection = zbus::connection::Builder::system()?
             .serve_at(
                 AGENT_PATH,
@@ -407,9 +404,18 @@ pub fn agent() -> anyhow::Result<()> {
             )?
             .build()
             .await?;
+        // Register for "the session this program runs in", described by our
+        // own process number. polkit works out the session the same way it
+        // does for an app asking for a password, so the two always match.
+        // (Naming the sign-in's session number does not work: systemd runs
+        // user services, this one and the apps, in a separate background
+        // session, and polkit refuses an agent for a session it is not in.)
+        let pid = std::process::id();
         let mut subject_details: HashMap<&str, Value<'_>> = HashMap::new();
-        subject_details.insert("session-id", Value::from(session.as_str()));
-        let subject = ("unix-session", subject_details);
+        subject_details.insert("pid", Value::from(pid));
+        // 0 asks polkit to look the start time up itself.
+        subject_details.insert("start-time", Value::from(0u64));
+        let subject = ("unix-process", subject_details);
         let locale = std::env::var("LANG").unwrap_or_else(|_| "en_US.UTF-8".into());
         connection
             .call_method(
@@ -420,7 +426,7 @@ pub fn agent() -> anyhow::Result<()> {
                 &(subject, locale, AGENT_PATH),
             )
             .await?;
-        info!(%session, "password prompt ready");
+        info!(pid, "password prompt ready");
         // Serve requests until the session ends.
         std::future::pending::<()>().await;
         #[allow(unreachable_code)]
