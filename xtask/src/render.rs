@@ -1,0 +1,299 @@
+//! Turns the templates in `image/live-build/` into a real live-build
+//! configuration, filling in the distro name and the design-token colors.
+//!
+//! Templates use markers like `@DISTRO_NAME@`. Only markers we know are
+//! replaced; anything else between `@` signs is left alone, because Debian's
+//! live-build has markers of its own (for example `@KERNEL_LIVE@`).
+
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::Path;
+
+use anyhow::{bail, Context, Result};
+use meridian_config::{Branding, Tokens};
+
+use crate::art::Image;
+use crate::settings::ImageSettings;
+
+/// The list of markers and what each becomes.
+pub struct Vars(Vec<(String, String)>);
+
+impl Vars {
+    pub fn new(branding: &Branding, tokens: &Tokens, image: &ImageSettings) -> Self {
+        let dark = &tokens.dark;
+        let pairs = [
+            ("DISTRO_NAME", branding.name.clone()),
+            ("DISTRO_SLUG", branding.slug.clone()),
+            ("DEBIAN_RELEASE", image.debian_release.clone()),
+            ("LIVE_USER", image.live.user.clone()),
+            ("LIVE_FULL_NAME", image.live.full_name.clone()),
+            ("BOOT_TIMEOUT", image.boot.timeout_seconds.to_string()),
+            ("C_BAR", dark.bar.hex()),
+            ("C_SURFACE", dark.surface.hex()),
+            ("C_SURFACE_2", dark.surface_2.hex()),
+            ("C_SURFACE_3", dark.surface_3.hex()),
+            ("C_TEXT", dark.text.hex()),
+            ("C_TEXT_2", dark.text_2.hex()),
+            ("C_TEXT_3", dark.text_3.hex()),
+            ("C_ACCENT", dark.accent.hex()),
+            ("C_RED", dark.red.hex()),
+            ("C_WALL_EDGE", tokens.wallpaper.edge.hex()),
+            // The boot splash wants colors as three numbers from 0 to 1.
+            ("C_BAR_FLOAT", floats(dark.bar)),
+            ("C_TEXT_FLOAT", floats(dark.text)),
+            ("C_TEXT_3_FLOAT", floats(dark.text_3)),
+            ("WINDOW_RADIUS", tokens.window.radius_px.to_string()),
+            ("WINDOW_BORDER", tokens.window.border_px.to_string()),
+        ];
+        Self(
+            pairs
+                .into_iter()
+                .map(|(key, value)| (format!("@{key}@"), value))
+                .collect(),
+        )
+    }
+
+    /// Replaces every known marker in `text`.
+    pub fn fill(&self, text: &str) -> String {
+        self.0
+            .iter()
+            .fold(text.to_owned(), |text, (marker, value)| {
+                text.replace(marker, value)
+            })
+    }
+}
+
+fn floats(color: meridian_config::Color) -> String {
+    let part = |value: u8| format!("{:.3}", f64::from(value) / 255.0);
+    format!("{}, {}, {}", part(color.r), part(color.g), part(color.b))
+}
+
+/// Copies a folder, filling markers in every text file. Programs and pictures
+/// are copied untouched, and files keep their permissions (hooks must stay
+/// runnable).
+pub fn copy_tree(from: &Path, to: &Path, vars: Option<&Vars>) -> Result<()> {
+    fs::create_dir_all(to).with_context(|| format!("creating {}", to.display()))?;
+    let entries = fs::read_dir(from).with_context(|| format!("reading {}", from.display()))?;
+    for entry in entries {
+        let entry = entry?;
+        let (source, target) = (entry.path(), to.join(entry.file_name()));
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            copy_tree(&source, &target, vars)?;
+        } else if kind.is_symlink() {
+            // A link (used to switch systemd services on) is copied as a link.
+            let destination = fs::read_link(&source)?;
+            if target.symlink_metadata().is_ok() {
+                fs::remove_file(&target)?;
+            }
+            symlink(&destination, &target)
+                .with_context(|| format!("linking {}", target.display()))?;
+        } else {
+            let bytes =
+                fs::read(&source).with_context(|| format!("reading {}", source.display()))?;
+            // Rust concept: `match` on a `Result` handles both outcomes. Text
+            // files get their markers filled; anything else is copied as is.
+            let output = match (vars, String::from_utf8(bytes)) {
+                (Some(vars), Ok(text)) => vars.fill(&text).into_bytes(),
+                (None, Ok(text)) => text.into_bytes(),
+                (_, Err(not_text)) => not_text.into_bytes(),
+            };
+            fs::write(&target, output).with_context(|| format!("writing {}", target.display()))?;
+            fs::set_permissions(&target, fs::metadata(&source)?.permissions())?;
+        }
+    }
+    Ok(())
+}
+
+/// Where things live inside the repository.
+pub struct Repo<'a> {
+    pub root: &'a Path,
+}
+
+/// Builds the complete live-build `config/` folder at `config_dir`.
+pub fn render(
+    repo: &Repo<'_>,
+    config_dir: &Path,
+    branding: &Branding,
+    tokens: &Tokens,
+    image: &ImageSettings,
+    persistence_tool: Option<&Path>,
+) -> Result<()> {
+    if config_dir.exists() {
+        fs::remove_dir_all(config_dir)
+            .with_context(|| format!("clearing {}", config_dir.display()))?;
+    }
+    let vars = Vars::new(branding, tokens, image);
+
+    // 1. The templates.
+    copy_tree(&repo.root.join("image/live-build"), config_dir, Some(&vars))?;
+
+    // 2. Meridian's default settings and the (empty) IT policy folder.
+    let chroot = config_dir.join("includes.chroot");
+    copy_tree(
+        &repo.root.join("system/defaults"),
+        &chroot.join("etc/meridian/defaults"),
+        None,
+    )?;
+    copy_tree(
+        &repo.root.join("system/policy"),
+        &chroot.join("etc/meridian/policy"),
+        None,
+    )?;
+    let share = chroot.join("usr/share/meridian");
+    fs::create_dir_all(&share)?;
+    fs::copy(
+        repo.root.join("theme/tokens.toml"),
+        share.join("tokens.toml"),
+    )?;
+
+    // 3. Generated pictures.
+    let wall = tokens.wallpaper;
+    let dark = &tokens.dark;
+    let branding_dir = chroot.join("usr/share/os-branding");
+    Image::radial(2560, 1440, wall.center, wall.edge).save(&branding_dir.join("wallpaper.png"))?;
+
+    let grub = config_dir.join("bootloaders/grub-pc");
+    Image::radial(1024, 768, wall.center, wall.edge).save(&grub.join("splash.png"))?;
+    // The highlighted boot-menu row: a stronger background with the 2 px
+    // accent bar on its left edge, like Meridian's menus.
+    let theme = grub.join("live-theme");
+    Image::solid(tokens.menu.highlight_bar_px, 4, dark.accent, 255)
+        .save(&theme.join("select_w.png"))?;
+    Image::solid(4, 4, dark.bar, 150).save(&theme.join("select_c.png"))?;
+    Image::solid(4, 4, dark.bar, 150).save(&theme.join("select_e.png"))?;
+
+    let installer = chroot.join("etc/calamares/branding/os");
+    // There is no distro logo yet, so the installer gets a plain accent tile.
+    Image::rounded_square(256, 56.0, dark.accent).save(&installer.join("logo.png"))?;
+    Image::radial(800, 300, wall.center, wall.edge).save(&installer.join("welcome.png"))?;
+
+    // 4. The persistence helper program.
+    if let Some(tool) = persistence_tool {
+        let target = chroot.join("usr/sbin/live-persistence-setup");
+        fs::create_dir_all(chroot.join("usr/sbin"))?;
+        fs::copy(tool, &target).with_context(|| format!("copying {}", tool.display()))?;
+    }
+
+    check_no_stray_name(config_dir, branding)?;
+    Ok(())
+}
+
+/// Guards the "one place" rule: no template may spell out the distro name or
+/// leave one of our markers unfilled.
+pub fn check_templates(repo: &Repo<'_>, branding: &Branding) -> Result<()> {
+    let mut problems = Vec::new();
+    scan(&repo.root.join("image/live-build"), &mut |path, text| {
+        if text.contains(&branding.name) || text.contains(&branding.slug) {
+            problems.push(format!(
+                "{} spells out the distro name; use @DISTRO_NAME@ or @DISTRO_SLUG@",
+                path.display()
+            ));
+        }
+    })?;
+    if !problems.is_empty() {
+        bail!("{}", problems.join("\n"));
+    }
+    Ok(())
+}
+
+fn check_no_stray_name(config_dir: &Path, _branding: &Branding) -> Result<()> {
+    let mut problems = Vec::new();
+    scan(config_dir, &mut |path, text| {
+        for marker in [
+            "@DISTRO_",
+            "@C_",
+            "@LIVE_USER@",
+            "@LIVE_FULL_NAME@",
+            "@BOOT_TIMEOUT@",
+        ] {
+            if text.contains(marker) {
+                problems.push(format!("{} still contains {marker}", path.display()));
+            }
+        }
+    })?;
+    if !problems.is_empty() {
+        bail!("unfilled markers:\n{}", problems.join("\n"));
+    }
+    Ok(())
+}
+
+/// Calls `visit` for every text file under `dir`.
+fn scan(dir: &Path, visit: &mut dyn FnMut(&Path, &str)) -> Result<()> {
+    for entry in fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
+        let entry = entry?;
+        let path = entry.path();
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            scan(&path, visit)?;
+        } else if kind.is_file() {
+            if let Ok(text) = fs::read_to_string(&path) {
+                visit(&path, &text);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::{BootSettings, LiveSettings};
+
+    fn vars() -> Result<Vars> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let tokens = Tokens::load(&root.join("theme/tokens.toml"))?;
+        let branding = Branding::parse("name = \"Test OS\"\nslug = \"test-os\"\n")?;
+        let image = ImageSettings {
+            debian_release: "trixie".into(),
+            live: LiveSettings {
+                user: "amina".into(),
+                full_name: "Amina".into(),
+            },
+            boot: BootSettings { timeout_seconds: 8 },
+        };
+        Ok(Vars::new(&branding, &tokens, &image))
+    }
+
+    #[test]
+    fn fills_known_markers() -> Result<()> {
+        let vars = vars()?;
+        assert_eq!(vars.fill("Try @DISTRO_NAME@"), "Try Test OS");
+        assert_eq!(vars.fill("@DISTRO_SLUG@.iso"), "test-os.iso");
+        assert_eq!(vars.fill("color=@C_ACCENT@"), "color=#8F86FF");
+        assert_eq!(vars.fill("(@C_TEXT_FLOAT@)"), "(0.980, 0.980, 0.984)");
+        Ok(())
+    }
+
+    #[test]
+    fn leaves_live_build_markers_alone() -> Result<()> {
+        let vars = vars()?;
+        let line = "linux @KERNEL_LIVE@ @APPEND_LIVE@";
+        assert_eq!(vars.fill(line), line);
+        Ok(())
+    }
+
+    #[test]
+    fn similar_markers_do_not_clash() -> Result<()> {
+        // @C_SURFACE@ must not eat the start of @C_SURFACE_2@.
+        let vars = vars()?;
+        assert_eq!(vars.fill("@C_SURFACE_2@ @C_SURFACE@"), "#25272B #2C2E33");
+        assert_eq!(vars.fill("@C_TEXT_3@ @C_TEXT@"), "#9C9FA6 #FAFAFB");
+        Ok(())
+    }
+
+    #[test]
+    fn copy_tree_fills_text_and_keeps_binary() -> Result<()> {
+        let vars = vars()?;
+        let base = std::env::temp_dir().join(format!("xtask-test-{}", std::process::id()));
+        let (from, to) = (base.join("from"), base.join("to"));
+        fs::create_dir_all(from.join("sub"))?;
+        fs::write(from.join("sub/a.txt"), "Hello @DISTRO_NAME@")?;
+        fs::write(from.join("b.bin"), [0xFF, 0x00, 0xFE])?;
+        copy_tree(&from, &to, Some(&vars))?;
+        assert_eq!(fs::read_to_string(to.join("sub/a.txt"))?, "Hello Test OS");
+        assert_eq!(fs::read(to.join("b.bin"))?, [0xFF, 0x00, 0xFE]);
+        fs::remove_dir_all(&base)?;
+        Ok(())
+    }
+}

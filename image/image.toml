@@ -1,0 +1,13 @@
+# Settings for the live image that are not branding.
+
+# Debian release the image is built from.
+debian_release = "trixie"
+
+[live]
+# The demo user who is signed in automatically in live mode.
+user = "amina"
+full_name = "Amina"
+
+[boot]
+# Seconds the boot menu waits before starting "Try without installing".
+timeout_seconds = 8

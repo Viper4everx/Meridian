@@ -1,0 +1,3 @@
+# Lets us type `cargo xtask <command>` instead of `cargo run -p xtask -- <command>`.
+[alias]
+xtask = "run --quiet --package xtask --"

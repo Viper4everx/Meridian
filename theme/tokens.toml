@@ -1,0 +1,82 @@
+# Meridian design tokens.
+#
+# One file drives every color and size: the shell, our apps, and the themes
+# generated for third-party apps. Nothing else in the project may hard-code a
+# color. Values come from section 3 of the blueprint.
+#
+# Not here yet (waiting for the prototype): the light theme, the four other
+# Appearance Studio themes, fonts, and spacing. See docs/known-gaps.md.
+
+# ---------------------------------------------------------------- dark theme
+[dark]
+bar = "#1C1D20"         # base dark
+surface = "#2C2E33"     # windows, menus, panels
+surface_2 = "#25272B"   # sidebars, cards, inputs
+surface_3 = "#36383E"   # chips, tags
+text = "#FAFAFB"        # main text
+text_2 = "#C9CBD0"      # secondary text
+text_3 = "#9C9FA6"      # hints and labels; must keep 4.5:1 contrast
+accent = "#8F86FF"      # selections, focused window outline, switches
+green = "#4CC38A"       # healthy status only
+red = "#F07067"         # errors, destructive actions
+
+# Borders are white at these opacities (0.0 to 1.0).
+line_opacity = 0.09
+line_strong_opacity = 0.18
+
+# ----------------------------------------------------------------- wallpaper
+[wallpaper]
+center = "#62666D"      # lighter middle
+edge = "#4E5258"        # darker corners
+
+# ------------------------------------------------------------------- top bar
+[top_bar]
+height_px = 32
+background = "#0A0B10"
+background_opacity = 0.58
+
+# ------------------------------------------------------------------- windows
+[window]
+radius_px = 6
+border_px = 1
+focus_ring_px = 1
+
+# ---------------------------------------------------------- menus and panels
+[menu]
+radius_px = 8
+highlight_bar_px = 2
+
+# ----------------------------------------------------------------- app tiles
+# Every app has its own color. No two may match (a test enforces this).
+# PDF Reader, Image Viewer, and Task Manager get theirs in Milestone 5.
+[tiles]
+hub = "#6C63FF"
+messages = "#22A06B"
+contacts = "#12968A"
+calendar = "#E5544B"
+notes = "#D9AE2C"       # the one tile with a dark symbol
+mail = "#0E8FB8"
+brave = "#FB542B"
+vlc = "#F59E0B"
+calculator = "#A0703A"
+shortcuts = "#5A7CA0"
+settings = "#7D8796"
+terminal = "#334155"
+audit_log = "#1E3A5F"
+
+# ------------------------------------------------------------- folder icons
+[folder]
+top = "#9A94FF"
+bottom = "#6C63FF"
+
+# --------------------------------------------------------------- file icons
+[file]
+page = "#F7F8FA"
+fold = "#D5D9E0"
+
+[file.badges]
+xlsx = "#1E8A5A"
+docx = "#2F6FD6"
+pptx = "#E0782B"
+pdf = "#D9443B"
+image = "#8E44AD"

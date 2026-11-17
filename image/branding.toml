@@ -1,0 +1,14 @@
+# THE ONE PLACE the operating system's name is set.
+#
+# Everything that shows the name reads it from here: the boot menu, the boot
+# splash, the installer, /etc/os-release, and the ISO file name.
+# To rename the operating system, change these two lines and rebuild.
+#
+# Note: "Meridian" is the name of the desktop environment only. It must never
+# be written here.
+
+# The name people see.
+name = "Distro Name"
+
+# The same name for file names: lowercase letters, digits, and hyphens only.
+slug = "distro-name"

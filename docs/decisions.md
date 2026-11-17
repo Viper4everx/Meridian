@@ -1,0 +1,124 @@
+# Decisions log
+
+Every technical choice and the reason for it. Newest at the bottom.
+
+---
+
+## D1. UI toolkit: iced versus Slint
+
+- **Status:** waiting for your choice
+- **Date:** 2026-11-17
+- **Applies to:** meridian-shell, meridian-settings, meridian-apps,
+  meridian-greeter
+
+### Recommendation
+
+**iced**, confirmed by a short trial of both before we commit.
+
+The deciding point is the shell. Most of Meridian is not ordinary windows: the
+top bar, drawer, panels, floating switcher, and menus are "layer-shell"
+surfaces, special Wayland surfaces that sit above or below normal windows. iced
+has a maintained way to draw those and is already used for this exact job in
+other Rust desktops. Slint does not support them itself.
+
+iced's real weakness is screen-reader support, which the blueprint requires.
+That is why I ask for the trial first.
+
+### The two in one paragraph each
+
+**iced** is a Rust library where the whole interface is written in Rust. You
+describe the screen as a function of your data, and user actions arrive as
+messages that update the data. Licence: MIT (permissive). Current version 0.14,
+released December 2025. It has not reached 1.0, so each release changes some
+things.
+
+**Slint** describes interfaces in its own small language (`.slint` files) and
+connects them to Rust logic. It has a live-preview design tool. Version 1.x has
+kept a stable API since 2023, with releases every couple of months (1.18 in
+September 2026). Licence: your choice of GPLv3, a free "royalty-free" licence
+that requires showing that you use Slint, or a paid one.
+
+### Comparison
+
+| What the blueprint asks | iced | Slint |
+| :-- | :-- | :-- |
+| **Layer-shell** (top bar, panels, drawer, switcher) | Works through the `iced_layershell` crate (0.17, follows iced 0.14) and other maintained backends. Proven in shipping shells. | Not built in. Slint uses the `winit` windowing library, which has no layer-shell. A small third-party project, `layer-shika`, adds it and says its API may still change. Otherwise we write our own backend. |
+| **Screen readers** | **Not in the main release.** A separate branch and the COSMIC project's fork add it through AccessKit; COSMIC labels theirs experimental. | **Built in** since 1.1 through AccessKit, for normal windows. I believe this lives in the `winit` backend, so shell surfaces drawn another way would not get it automatically. To verify in the trial. |
+| **Right-to-left** | Arabic and Hebrew text is shaped and ordered correctly. Layouts do not mirror by themselves; we build mirroring into our own layout helpers. | Same for text. Mirrored layouts are an open request since 2023 (issue 2294); reversing rows and columns is also still open. |
+| **Theming with our tokens** | Styles are Rust functions reading our token struct. Custom-drawn widgets are straightforward, which matters for matching the prototype exactly. | Tokens become a global in `.slint`. Very good for pixel-precise design, and the live preview is pleasant for a beginner. |
+| **Older laptops** | GPU renderer plus a software fallback. 0.14 only redraws what changed. | Light; designed for small devices. Has a software renderer. Slight edge. |
+| **Maturity** | Pre-1.0, updates need care. Large community; used for an entire desktop. | Stable API, company-backed, good documentation. Edge on stability. |
+| **"All our code is Rust"** | Yes, everything. | The UI would be `.slint` files, which are not Rust. Needs your explicit exception. |
+| **Licence** | MIT, no conditions that matter here. | GPLv3 (fine if Meridian is GPL-compatible open source) or royalty-free with attribution. A choice you would need to make deliberately. |
+
+### Why not Slint, given its strengths
+
+Slint is better on stability, documentation, and screen readers for normal
+windows. If Meridian were only apps like Settings and Calculator, I would lean
+Slint. But:
+
+1. The shell is the heart of the product, and there Slint needs a third-party
+   or home-made backend, where its accessibility advantage likely disappears.
+2. The interface would not be Rust, against the blueprint's language rule.
+3. The licence adds a condition to a product meant for governments. Not a
+   blocker, but a decision.
+
+### Costs of choosing iced
+
+1. **Screen readers.** We must either depend on the accessibility branch or
+   fork, or contribute to it. If the trial shows this cannot meet the
+   blueprint's "every element has an accessible name" rule, I will tell you and
+   we revisit.
+2. **Right-to-left mirroring is our job.** We write layout helpers that use
+   "start" and "end" instead of "left" and "right" from the first day.
+3. **Upgrades take work** until iced reaches 1.0. We pin the version.
+4. **COSMIC's fork.** The most complete accessibility and shell work lives in
+   the COSMIC desktop's fork of iced. Using their fork or `libcosmic` would
+   lean on another desktop's code, which the blueprint is wary of. My plan is
+   plain upstream iced; anything from that fork needs your approval first.
+
+### Proposed trial (needs your approval, as it is code)
+
+About two days, thrown away afterwards. Build the same tiny thing in both:
+a 32 px top bar as a layer-shell surface with three desktop pills, one drop-down
+panel, and one normal window with a list. Then check:
+
+- Does the Orca screen reader read the pills and list rows?
+- Does it look right in Arabic, mirrored?
+- Does it match the prototype's colors, blur, and radii exactly?
+- How much memory and CPU does it use when idle on a weak machine?
+- How readable is the code to you?
+
+I would run it inside a nested test compositor, with nothing installed on your
+computer.
+
+### Not candidates
+
+GTK/libadwaita (excluded by the blueprint), Qt (not Rust), egui (redraws
+constantly and weak right-to-left text), Dioxus/Tauri (web views, heavy for a
+shell).
+
+### Sources (checked 2026-11-17)
+
+- [iced 0.14 release](https://github.com/iced-rs/iced/releases/tag/0.14.0)
+- [iced_layershell 0.17](https://docs.rs/crate/iced_layershell/0.17.0/source/Cargo.toml)
+- [iced accessibility tracking issue 552](https://github.com/iced-rs/iced/issues/552)
+- [libcosmic (COSMIC's iced-based toolkit)](https://www.github.com/pop-os/libcosmic)
+- [Slint layer-shell discussion 1765](https://github.com/slint-ui/slint/discussions/1765)
+- [layer-shika](https://docs.rs/crate/layer-shika/latest)
+- [Slint right-to-left issue 2294](https://github.com/slint-ui/slint/issues/2294)
+- [Slint 1.16 release](https://slint.dev/blog/slint-1.16-released) and [releases](https://github.com/slint-ui/slint/releases)
+- [Slint licence](https://cdn.jsdelivr.net/gh/slint-ui/slint@1.16.0/LICENSE.md)
+- [AccessKit](https://github.com/AccessKit/accesskit)
+
+---
+
+## Decisions still to come
+
+| Decision | When |
+| :-- | :-- |
+| Temporary session for the Milestone 1 ISO | Before Milestone 1 |
+| Where ISOs are built | Before Milestone 1 |
+| PDF Reader, Task Manager, Terminal, Mail choices (none GNOME-specific) | Milestone 5 |
+| Notes, Contacts, Image Viewer: existing or built in Rust | Milestones 5 and 11 |
+| Remote help: RustDesk or our own | Milestone 13 |
