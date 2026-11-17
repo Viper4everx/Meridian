@@ -391,6 +391,41 @@ fn rustix_uid() -> u32 {
         .unwrap_or(u32::MAX)
 }
 
+/// Asks logind (the sign-in manager) which session this program is in. If it
+/// is in none, uses the person's main graphical session, like polkit does.
+async fn own_session(connection: &zbus::Connection) -> anyhow::Result<String> {
+    const LOGIND: &str = "org.freedesktop.login1";
+    let manager = zbus::Proxy::new(
+        connection,
+        LOGIND,
+        "/org/freedesktop/login1",
+        "org.freedesktop.login1.Manager",
+    )
+    .await?;
+    let path: zbus::zvariant::OwnedObjectPath =
+        match manager.call("GetSessionByPID", &(std::process::id())).await {
+            Ok(path) => path,
+            Err(_) => {
+                let user: zbus::zvariant::OwnedObjectPath =
+                    manager.call("GetUserByPID", &(std::process::id())).await?;
+                let user = zbus::Proxy::new(
+                    connection,
+                    LOGIND,
+                    user,
+                    "org.freedesktop.login1.User",
+                )
+                .await?;
+                let (_, display): (String, zbus::zvariant::OwnedObjectPath) =
+                    user.get_property("Display").await?;
+                display
+            }
+        };
+    let session =
+        zbus::Proxy::new(connection, LOGIND, path, "org.freedesktop.login1.Session").await?;
+    let id: String = session.get_property("Id").await?;
+    Ok(id)
+}
+
 /// `meridian-greeter polkit`: registers with polkit and waits.
 pub fn agent() -> anyhow::Result<()> {
     let runtime = tokio::runtime::Runtime::new()?;
@@ -404,18 +439,15 @@ pub fn agent() -> anyhow::Result<()> {
             )?
             .build()
             .await?;
-        // Register for "the session this program runs in", described by our
-        // own process number. polkit works out the session the same way it
-        // does for an app asking for a password, so the two always match.
-        // (Naming the sign-in's session number does not work: systemd runs
-        // user services, this one and the apps, in a separate background
-        // session, and polkit refuses an agent for a session it is not in.)
-        let pid = std::process::id();
+        // Register for the login session this program runs in. polkit only
+        // accepts an agent for the caller's own session, and it hands every
+        // password request from that session to it. (systemd runs user
+        // services, this one and the apps, in a background session of their
+        // own, so the sign-in's XDG_SESSION_ID would be refused.)
+        let session = own_session(&connection).await?;
         let mut subject_details: HashMap<&str, Value<'_>> = HashMap::new();
-        subject_details.insert("pid", Value::from(pid));
-        // 0 asks polkit to look the start time up itself.
-        subject_details.insert("start-time", Value::from(0u64));
-        let subject = ("unix-process", subject_details);
+        subject_details.insert("session-id", Value::from(session.as_str()));
+        let subject = ("unix-session", subject_details);
         let locale = std::env::var("LANG").unwrap_or_else(|_| "en_US.UTF-8".into());
         connection
             .call_method(
@@ -426,7 +458,7 @@ pub fn agent() -> anyhow::Result<()> {
                 &(subject, locale, AGENT_PATH),
             )
             .await?;
-        info!(pid, "password prompt ready");
+        info!(%session, "password prompt ready");
         // Serve requests until the session ends.
         std::future::pending::<()>().await;
         #[allow(unreachable_code)]
