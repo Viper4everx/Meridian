@@ -15,7 +15,12 @@ checklist at the bottom of each milestone and I will fix what fails.
 ## Milestone 1: Foundation
 
 ISO: `distro-name-20261117-milestone-1-amd64.iso` (0.84 GB).
-Its checksum is in the `.sha256` file beside it.
+SHA-256 of the final build:
+`97da39e3416944125429c2c078a8a179d14cbcf7797b6e8bf6ed42cb4f8ca0e4`
+(also in the `.sha256` file beside it).
+
+The tests below ran on the builds made during the day. The final build adds
+only fix 10 (installer background), which changes one installer file.
 
 ### 1. Virtual machine tests (done by me, 2026-11-17)
 
@@ -37,9 +42,9 @@ Secure Boot runs.
 | "Install" in the boot menu opens the installer by itself | | | ✅ | |
 | Started from a USB stick (simulated) | | ✅ | | |
 | Set up saved changes, then a file survives a restart | | ✅ | | `05`, `06`, `07` |
-| Full install with disk encryption | see below | | ✅ | `08` to `12` |
-| Installed system starts and unlocks | see below | | ✅ | `13`, `14` |
-| Installed system has no demo user, installer or live-only menu | see below | | ✅ | `16` |
+| Full install with disk encryption | ✅ | | ✅ | `08` to `12`, `17` |
+| Installed system starts and unlocks | ✅ | | ✅ | `13`, `14`, `18`, `19` |
+| Installed system has no demo user, installer or live-only menu | | | ✅ | `16` |
 
 Screenshots are in `docs/screenshots/milestone-1/`.
 
@@ -55,7 +60,11 @@ Screenshots are in `docs/screenshots/milestone-1/`.
   (`shimx64.efi`) with Secure Boot on, asked for the disk passphrase once, and
   showed the boot splash, then the sign-in prompt.
 
-**Legacy BIOS install:** see the update at the end of this section.
+**Legacy BIOS install (empty 20 GB disk):** same steps. The installer
+offered encryption ticked by default and put the boot loader in the disk's
+Master Boot Record. The installed system asked for the disk passphrase on
+GRUB's text screen, unlocked, and reached the sign-in prompt showing
+"Distro Name".
 
 ### Problems found and fixed during these tests
 
