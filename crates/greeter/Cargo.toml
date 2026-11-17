@@ -18,6 +18,7 @@ iced_layershell = "0.19"
 iced_sessionlock = "0.19"
 meridian-config = { path = "../config" }
 pam-client = "0.5"
+png.workspace = true
 thiserror.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "sync", "time"] }
 tracing.workspace = true

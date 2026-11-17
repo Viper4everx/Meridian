@@ -147,7 +147,7 @@ pub fn dialog(args: &[String]) -> anyhow::Result<()> {
                     error: None,
                     busy: false,
                 },
-                Task::none(),
+                crate::style::focus_password(),
             )
         },
         || "meridian-password".to_owned(),
@@ -155,11 +155,22 @@ pub fn dialog(args: &[String]) -> anyhow::Result<()> {
         view,
     )
     .style(|_: &Dialog, theme: &Theme| iced::theme::Style {
-        // A gentle dimming of everything behind the dialog.
-        background_color: Color::from_rgba(0.0, 0.0, 0.0, 0.35),
+        background_color: Color::BLACK,
         text_color: theme.palette().text,
     })
     .theme(|_: &Dialog| Theme::Dark)
+    .subscription(|_: &Dialog| {
+        // Escape cancels, as in every Meridian dialog and menu. `listen_with`
+        // also sees keys the password field has already handled (a text field
+        // otherwise keeps Escape to itself).
+        iced::event::listen_with(|event, _status, _window| match event {
+            iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+                key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
+                ..
+            }) => Some(Message::Cancel),
+            _ => None,
+        })
+    })
     .settings(Settings {
         layer_settings: LayerShellSettings {
             anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,
@@ -217,7 +228,7 @@ fn update(
         Message::Checked(Ok(Outcome::Failure)) => {
             state.busy = false;
             state.error = Some("That password is not right. Please try again.".into());
-            Task::none()
+            crate::style::focus_password()
         }
         Message::Checked(Err(why)) => {
             state.busy = false;
@@ -232,6 +243,7 @@ fn update(
 fn view(state: &Dialog) -> Element<'_, Message> {
     let p = state.palette;
     let mut password = text_input("Password", &state.password)
+        .id(crate::style::PASSWORD_FIELD)
         .secure(true)
         .padding(12)
         .size(16)
@@ -279,10 +291,11 @@ fn view(state: &Dialog) -> Element<'_, Message> {
     if let Some(error) = &state.error {
         card = card.push(text(error).size(14).color(p.red));
     }
-    container(container(card).padding(28).width(420).style(p.card()))
+    let content = container(container(card).padding(28).width(420).style(p.card()))
         .center_x(Length::Fill)
-        .center_y(Length::Fill)
-        .into()
+        .center_y(Length::Fill);
+    // A dimmed wallpaper hides the open windows while the password is typed.
+    crate::style::backdrop(p, 0.45, content.into())
 }
 
 // ------------------------------------------------------------ the agent

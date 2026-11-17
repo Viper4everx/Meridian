@@ -5,7 +5,7 @@
 //! layout: one card in the middle of the screen. See docs/known-gaps.md.
 
 use iced::widget::{button, container, text_input};
-use iced::{Background, Border, Color, Shadow, Theme, Vector};
+use iced::{Background, Border, Color, Theme};
 use meridian_config::Tokens;
 
 /// The colors the screens use, converted once from the tokens.
@@ -57,11 +57,8 @@ impl Palette {
                 width: 1.0,
                 radius: self.radius.into(),
             },
-            shadow: Shadow {
-                color: Color::from_rgba(0.0, 0.0, 0.0, 0.35),
-                offset: Vector::new(0.0, 6.0),
-                blur_radius: 24.0,
-            },
+            // No drop shadow: iced's software renderer drew it on top of
+            // the card on full redraws (found in VM testing).
             text_color: Some(self.text),
             ..container::Style::default()
         }
@@ -135,4 +132,79 @@ impl Palette {
             ..button::Style::default()
         }
     }
+}
+
+/// The password field's name, so it can be given keyboard focus.
+pub const PASSWORD_FIELD: &str = "password";
+
+/// Puts the typing cursor in the password field, so people can type at once
+/// (iced text fields otherwise wait for a click).
+pub fn focus_password<T>() -> iced::Task<T> {
+    iced::widget::operation::focus(PASSWORD_FIELD)
+}
+
+/// Where the wallpaper picture is installed (generated from the tokens when
+/// the image is built).
+const WALLPAPER: &str = "/usr/share/os-branding/wallpaper.png";
+
+/// Reads the wallpaper and darkens it by `dim` (0.0 keeps it as is). Done
+/// once, in memory, instead of drawing a dark layer on top: iced's software
+/// renderer drew such a layer over the dialog on the first frame.
+fn load_wallpaper(dim: f32) -> Option<iced::widget::image::Handle> {
+    let file = std::fs::File::open(WALLPAPER).ok()?;
+    let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
+    decoder.set_transformations(png::Transformations::EXPAND);
+    let mut reader = decoder.read_info().ok()?;
+    let mut pixels = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut pixels).ok()?;
+    pixels.truncate(info.buffer_size());
+    if info.color_type != png::ColorType::Rgba {
+        return None;
+    }
+    let keep = (1.0 - dim).clamp(0.0, 1.0);
+    for pixel in pixels.chunks_exact_mut(4) {
+        for channel in &mut pixel[..3] {
+            *channel = (f32::from(*channel) * keep).round() as u8;
+        }
+    }
+    Some(iced::widget::image::Handle::from_rgba(
+        info.width,
+        info.height,
+        pixels,
+    ))
+}
+
+/// The wallpaper filling the whole screen, optionally darkened, behind
+/// `content`.
+///
+/// These screens draw it themselves rather than letting the compositor's
+/// wallpaper show through: software drawing produces opaque pictures, and an
+/// opaque backdrop also hides open windows while a password is typed.
+pub fn backdrop<'a, M: 'a>(
+    palette: Palette,
+    dim: f32,
+    content: iced::Element<'a, M>,
+) -> iced::Element<'a, M> {
+    use iced::widget::{container, image, stack};
+    use iced::{ContentFit, Length};
+    // Loaded once per program and kept (Rust concept: `OnceLock` runs the
+    // loading code the first time and hands out the same result after).
+    static PICTURE: std::sync::OnceLock<Option<iced::widget::image::Handle>> =
+        std::sync::OnceLock::new();
+    let picture: iced::Element<'a, M> = match PICTURE.get_or_init(|| load_wallpaper(dim)) {
+        Some(handle) => image(handle.clone())
+            .content_fit(ContentFit::Cover)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into(),
+        None => container(iced::widget::Space::new())
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .style(move |_| container::Style {
+                background: Some(Background::Color(palette.surface_2)),
+                ..container::Style::default()
+            })
+            .into(),
+    };
+    stack![picture, content].into()
 }

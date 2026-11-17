@@ -50,7 +50,7 @@ enum Message {
 pub fn run() -> anyhow::Result<()> {
     iced_sessionlock::application(boot, update, view)
         .style(|_: &Lock, theme: &Theme| iced::theme::Style {
-            background_color: Color::TRANSPARENT,
+            background_color: Color::BLACK,
             text_color: theme.palette().text,
         })
         .theme(|_: &Lock| Theme::Dark)
@@ -73,7 +73,7 @@ fn boot() -> (Lock, Task<Message>) {
             now,
             today,
         },
-        Task::none(),
+        crate::style::focus_password(),
     )
 }
 
@@ -118,7 +118,7 @@ fn update(state: &mut Lock, message: Message) -> Task<Message> {
         Message::Checked(Err(why)) => {
             state.busy = false;
             state.error = Some(why);
-            Task::none()
+            crate::style::focus_password()
         }
         Message::Tick => {
             let (now, today) = clock();
@@ -133,6 +133,7 @@ fn update(state: &mut Lock, message: Message) -> Task<Message> {
 fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
     let p = state.palette;
     let mut password = text_input("Password", &state.password)
+        .id(crate::style::PASSWORD_FIELD)
         .secure(true)
         .padding(12)
         .size(16)
@@ -172,7 +173,7 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
     .align_x(Alignment::Center)
     .spacing(4);
 
-    container(
+    let content = container(
         column![
             clock,
             Space::new().height(40),
@@ -181,6 +182,6 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
         .align_x(Alignment::Center),
     )
     .center_x(Length::Fill)
-    .center_y(Length::Fill)
-    .into()
+    .center_y(Length::Fill);
+    crate::style::backdrop(p, 0.0, content.into())
 }

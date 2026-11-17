@@ -127,8 +127,7 @@ enum Message {
 pub fn run() -> anyhow::Result<()> {
     iced_layershell::application(boot, namespace, update, view)
         .style(|_: &Login, theme: &Theme| iced::theme::Style {
-            // Transparent: the compositor's wallpaper shows behind the card.
-            background_color: Color::TRANSPARENT,
+            background_color: Color::BLACK,
             text_color: theme.palette().text,
         })
         .theme(|_: &Login| Theme::Dark)
@@ -165,7 +164,7 @@ fn boot() -> (Login, Task<Message>) {
             error: None,
             busy: false,
         },
-        Task::none(),
+        crate::style::focus_password(),
     )
 }
 
@@ -223,7 +222,7 @@ fn update(state: &mut Login, message: Message) -> Task<Message> {
                 Ok(()) => iced::exit(),
                 Err(err) => {
                     state.error = Some(err.to_string());
-                    Task::none()
+                    crate::style::focus_password()
                 }
             }
         }
@@ -264,6 +263,7 @@ fn view(state: &Login) -> Element<'_, Message> {
     }
 
     let mut password = text_input("Password", &state.password)
+        .id(crate::style::PASSWORD_FIELD)
         .secure(true)
         .padding(12)
         .size(16)
@@ -312,13 +312,13 @@ fn view(state: &Login) -> Element<'_, Message> {
     let centre = container(container(card).padding(28).width(380).style(p.card()))
         .center_x(Length::Fill)
         .center_y(Length::Fill);
-    column![
+    let content = column![
         centre,
         container(power).padding(24).align_right(Length::Fill)
     ]
     .width(Length::Fill)
-    .height(Length::Fill)
-    .into()
+    .height(Length::Fill);
+    crate::style::backdrop(p, 0.0, content.into())
 }
 
 #[cfg(test)]

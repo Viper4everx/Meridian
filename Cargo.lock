@@ -2492,6 +2492,7 @@ dependencies = [
  "iced_sessionlock",
  "meridian-config",
  "pam-client",
+ "png 0.17.16",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
