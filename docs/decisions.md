@@ -6,7 +6,7 @@ Every technical choice and the reason for it. Newest at the bottom.
 
 ## D1. UI toolkit: iced versus Slint
 
-- **Status:** waiting for your choice
+- **Status:** **decided: iced** (your choice, 2026-11-17, without the trial)
 - **Date:** 2026-11-17
 - **Applies to:** meridian-shell, meridian-settings, meridian-apps,
   meridian-greeter

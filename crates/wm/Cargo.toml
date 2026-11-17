@@ -1,0 +1,13 @@
+[package]
+name = "meridian-wm"
+version = "0.1.0"
+description = "Meridian's window-management rules: desktops, focus, snapping, minimum sizes, Super key. No graphics, fully testable."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[lints]
+workspace = true
