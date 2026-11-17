@@ -9,8 +9,8 @@
 //! ending in "…" (blueprint section 3, rule 3).
 
 use cosmic_text::{
-    Attrs, Buffer, Color as TextColor, Ellipsize, EllipsizeHeightLimit, Family, FontSystem,
-    Metrics, Shaping, SwashCache, Weight, Wrap,
+    Attrs, Buffer, Color as TextColor, Family, FontSystem, Metrics, Shaping, SwashCache, Weight,
+    Wrap,
 };
 use tiny_skia::{LineCap, LineJoin, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
 
@@ -118,10 +118,6 @@ impl TitleRenderer {
         let text_w = bar_w - TITLE_PAD * 2.0 - (button_count() * BUTTON_W) as f32;
         if text_w > 8.0 && !key.title.is_empty() {
             let metrics = Metrics::new(TITLE_FONT * s, TITLE_FONT * 1.4 * s);
-            let mut buffer = Buffer::new(&mut self.fonts, metrics);
-            buffer.set_wrap(Wrap::None);
-            buffer.set_ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)));
-            buffer.set_size(Some(text_w * s), Some(TITLE_H as f32 * s));
             let attrs = Attrs::new()
                 .family(Family::SansSerif)
                 .weight(if key.focused {
@@ -129,7 +125,11 @@ impl TitleRenderer {
                 } else {
                     Weight::NORMAL
                 });
-            buffer.set_text(&key.title, &attrs, Shaping::Advanced, None);
+            let shown = fit_text(&mut self.fonts, metrics, &attrs, &key.title, text_w * s);
+            let mut buffer = Buffer::new(&mut self.fonts, metrics);
+            buffer.set_wrap(&mut self.fonts, Wrap::None);
+            buffer.set_size(&mut self.fonts, None, Some(TITLE_H as f32 * s));
+            buffer.set_text(&mut self.fonts, &shown, &attrs, Shaping::Advanced, None);
             buffer.shape_until_scroll(&mut self.fonts, false);
 
             // Measure the line to align it (start of the bar in either
@@ -182,6 +182,47 @@ impl Default for TitleRenderer {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// The width of `text` on one line, in pixels.
+fn measure(fonts: &mut FontSystem, metrics: Metrics, attrs: &Attrs, text: &str) -> f32 {
+    let mut buffer = Buffer::new(fonts, metrics);
+    buffer.set_wrap(fonts, Wrap::None);
+    buffer.set_size(fonts, None, None);
+    buffer.set_text(fonts, text, attrs, Shaping::Advanced, None);
+    buffer.shape_until_scroll(fonts, false);
+    buffer
+        .layout_runs()
+        .map(|run| run.line_w)
+        .fold(0.0, f32::max)
+}
+
+/// The title as it fits in `width`: whole, or cut at a character boundary
+/// and ended with "…" (blueprint section 3, rule 3: truncate, never wrap
+/// letter by letter). Finds the longest fitting start by halving the range.
+fn fit_text(
+    fonts: &mut FontSystem,
+    metrics: Metrics,
+    attrs: &Attrs,
+    text: &str,
+    width: f32,
+) -> String {
+    if measure(fonts, metrics, attrs, text) <= width {
+        return text.to_owned();
+    }
+    let cuts: Vec<usize> = text.char_indices().map(|(i, _)| i).collect();
+    let (mut lo, mut hi) = (0usize, cuts.len());
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        let candidate = format!("{}…", text[..cuts[mid.min(cuts.len() - 1)]].trim_end());
+        if measure(fonts, metrics, attrs, &candidate) <= width {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    let end = cuts.get(lo).copied().unwrap_or(0);
+    format!("{}…", text[..end].trim_end())
 }
 
 /// Paints one text pixel over what is already there (premultiplied "over").

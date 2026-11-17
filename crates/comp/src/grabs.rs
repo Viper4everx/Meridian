@@ -199,7 +199,16 @@ impl PointerGrab<Meridian> for MoveGrab {
                 .map(|r| r.min_size)
                 .unwrap_or_default();
             if self.loose {
-                match usable_drop_zone(pointer, area, min) {
+                let zone = usable_drop_zone(pointer, area, min);
+                if zone != DropZone::None {
+                    // Snapping or maximizing remembers the window's size and
+                    // place from before the drag, so "restore" brings it
+                    // back there rather than to where it was dropped.
+                    let _ = data
+                        .layout
+                        .move_to(self.id, self.start_frame.origin(), area);
+                }
+                match zone {
                     DropZone::Snap(side) => {
                         let _ = data.layout.snap(self.id, side, area);
                     }

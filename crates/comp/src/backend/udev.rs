@@ -16,9 +16,10 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
+use smithay::backend::allocator::format::FormatSet;
 use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::drm::compositor::FrameFlags;
+use smithay::backend::allocator::{Fourcc, Modifier};
+use smithay::backend::drm::compositor::{FrameFlags, PrimaryPlaneElement};
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
 use smithay::backend::drm::output::{DrmOutput, DrmOutputManager, DrmOutputRenderElements};
 use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEvent, DrmNode, NodeType};
@@ -80,6 +81,9 @@ struct Screen {
 
 struct Gpu {
     node: DrmNode,
+    /// No hardware acceleration: draw everything into one picture (no
+    /// separate hardware layers for the pointer or apps).
+    software: bool,
     manager: Manager,
     scanner: DrmScanner,
     screens: HashMap<crtc::Handle, Screen>,
@@ -306,7 +310,19 @@ fn add_gpu(
         GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
     );
     let exporter = GbmFramebufferExporter::new(gbm.clone(), Some(render_node));
-    let render_formats = renderer.egl_context().dmabuf_render_formats().clone();
+    // Software rendering can only draw into buffers laid out plainly in
+    // memory: "linear", or "implicit" (unspecified), which on displays
+    // without a GPU means linear. Offering it other layouts crashed the
+    // second frame in VM testing; Smithay's own example has the same rule.
+    let render_formats: FormatSet = renderer
+        .egl_context()
+        .dmabuf_render_formats()
+        .iter()
+        .filter(|format| {
+            !software || matches!(format.modifier, Modifier::Linear | Modifier::Invalid)
+        })
+        .copied()
+        .collect();
     let manager = Manager::new(
         drm,
         allocator,
@@ -330,6 +346,7 @@ fn add_gpu(
     data.renderer = Some(renderer);
     data.gpu = Some(Gpu {
         node,
+        software,
         manager,
         scanner: DrmScanner::new(),
         screens: HashMap::new(),
@@ -528,12 +545,25 @@ fn draw(state: &mut Meridian, crtc: crtc::Handle) {
         }
         let output = screen.output.clone();
         let elements = render::output_elements(renderer, &mut scene, &output);
-        let result = screen.surface.render_frame(
-            renderer,
-            &elements,
-            [0.0, 0.0, 0.0, 1.0],
-            FrameFlags::DEFAULT,
-        );
+        let flags = if gpu.software {
+            FrameFlags::empty()
+        } else {
+            FrameFlags::DEFAULT
+        };
+        let result = screen
+            .surface
+            .render_frame(renderer, &elements, [0.0, 0.0, 0.0, 1.0], flags);
+        // Drawing may still be going on in the background. Wait for it before
+        // the frame is shown; otherwise the screen could show a half-drawn
+        // picture, and software rendering could still be writing into a
+        // buffer the screen already uses (this crashed in VM testing).
+        if let Ok(frame) = &result {
+            if let PrimaryPlaneElement::Swapchain(element) = &frame.primary_element {
+                if element.sync.wait().is_err() {
+                    warn!("waiting for drawing to finish was interrupted");
+                }
+            }
+        }
         match result {
             Ok(frame) if !frame.is_empty => match screen.surface.queue_frame(()) {
                 Ok(()) => screen.cycle = Cycle::Waiting { again: false },

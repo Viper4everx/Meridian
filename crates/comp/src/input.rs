@@ -535,6 +535,11 @@ impl Meridian {
                 // button, so a press can be cancelled by moving away.
                 if self.frame_hit(pos) == Some((pressed.id, Hit::Button(pressed.button))) {
                     self.title_button(pressed.id, pressed.button);
+                    // The window may have changed size under the pointer;
+                    // update what is highlighted.
+                    self.hover = self
+                        .frame_hit(pos)
+                        .filter(|(_, h)| !matches!(h, Hit::Client));
                 }
                 self.queue_redraw();
             }

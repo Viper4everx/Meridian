@@ -28,7 +28,9 @@ thiserror = "2"
 toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-cosmic-text = "0.19"
+# 0.15 is the version iced uses (one copy, and 0.19 crashed while laying out
+# titles in VM testing; see docs/decisions.md).
+cosmic-text = "0.15"
 tiny-skia = "0.11"
 zbus = { version = "5", default-features = false, features = ["async-io"] }
 

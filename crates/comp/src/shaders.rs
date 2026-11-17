@@ -7,6 +7,10 @@
 //!
 //! The shader text is GLSL ES 1.00 (the language OpenGL ES uses), not Rust;
 //! it is data handed to the graphics driver.
+//!
+//! Lesson learned in testing: "medium precision" numbers on GPUs top out at
+//! 65504, so squaring a distance of more than 255 pixels overflows. Both
+//! programs ask for high precision and keep their arithmetic small.
 
 use smithay::backend::renderer::gles::{
     GlesPixelProgram, GlesRenderer, Uniform, UniformName, UniformType,
@@ -17,7 +21,11 @@ use smithay::backend::renderer::gles::{
 /// Colors are "premultiplied" (red, green and blue already multiplied by the
 /// opacity), which is what the renderer expects.
 const FRAME: &str = r#"
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 varying vec2 v_coords;
 uniform vec2 size;
 uniform float alpha;
@@ -76,7 +84,11 @@ void main() {
 /// section 3, "Wallpaper"), with a little noise ("dithering") so the gentle
 /// gradient shows no stripes.
 const WALLPAPER: &str = r#"
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 varying vec2 v_coords;
 uniform vec2 size;
 uniform float alpha;
@@ -93,8 +105,10 @@ float noise(vec2 p) {
 
 void main() {
     vec2 pos = v_coords * size;
-    vec2 half_size = size * 0.5;
-    float t = length(pos - half_size) / length(half_size);
+    // Work in small units (the longer side is 1.0) so no value can overflow,
+    // even on GPUs that only offer medium precision (largest value 65504).
+    vec2 aspect = size / max(size.x, size.y);
+    float t = length((v_coords - 0.5) * aspect) / length(0.5 * aspect);
     float eased = t * t * (3.0 - 2.0 * t);
     vec3 rgb = mix(u_center, u_edge, eased);
     rgb += (noise(pos) - 0.5) / 255.0;
