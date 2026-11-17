@@ -13,6 +13,15 @@ use crate::state::{LockState, Meridian, SessionMode};
 /// in /etc/meridian/policy/. In Milestone 3 `meridian-daemon` takes over
 /// reading settings; this keeps the lock working until then.
 pub fn idle_limit() -> Option<Duration> {
+    idle_limit_from(
+        Path::new("/etc/meridian/defaults/security.toml"),
+        Path::new("/etc/meridian/policy"),
+    )
+}
+
+/// The same, reading from the given default file and policy folder (so tests
+/// can use a temporary folder).
+fn idle_limit_from(defaults: &Path, policy_dir: &Path) -> Option<Duration> {
     let read = |path: &Path| -> Option<u64> {
         let text = std::fs::read_to_string(path).ok()?;
         let value: toml::Value = text.parse().ok()?;
@@ -22,8 +31,8 @@ pub fn idle_limit() -> Option<Duration> {
             .as_integer()
             .and_then(|m| u64::try_from(m).ok())
     };
-    let mut minutes = read(Path::new("/etc/meridian/defaults/security.toml"));
-    if let Ok(entries) = std::fs::read_dir("/etc/meridian/policy") {
+    let mut minutes = read(defaults);
+    if let Ok(entries) = std::fs::read_dir(policy_dir) {
         let mut paths: Vec<_> = entries.flatten().map(|e| e.path()).collect();
         paths.sort();
         for path in paths
@@ -70,5 +79,70 @@ pub fn check_idle(state: &mut Meridian) {
             }
         }
         LockState::Locking(_) => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fresh, empty folder for one test.
+    fn folder(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("meridian-lock-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("policy")).ok();
+        dir
+    }
+
+    #[test]
+    fn default_file_sets_the_limit() {
+        let dir = folder("default");
+        std::fs::write(
+            dir.join("security.toml"),
+            "lock_screen_timeout_minutes = 5\n",
+        )
+        .ok();
+        let limit = idle_limit_from(&dir.join("security.toml"), &dir.join("policy"));
+        assert_eq!(limit, Some(Duration::from_secs(300)));
+    }
+
+    #[test]
+    fn policy_can_lower_but_not_raise_the_limit() {
+        let dir = folder("policy");
+        std::fs::write(
+            dir.join("security.toml"),
+            "lock_screen_timeout_minutes = 5\n",
+        )
+        .ok();
+        std::fs::write(
+            dir.join("policy/a.toml"),
+            "[security]\nlock_screen_timeout_minutes = 2\n",
+        )
+        .ok();
+        std::fs::write(
+            dir.join("policy/b.toml"),
+            "lock_screen_timeout_minutes = 30\n",
+        )
+        .ok();
+        let limit = idle_limit_from(&dir.join("security.toml"), &dir.join("policy"));
+        assert_eq!(limit, Some(Duration::from_secs(120)));
+    }
+
+    #[test]
+    fn zero_or_missing_means_never() {
+        let dir = folder("zero");
+        std::fs::write(
+            dir.join("security.toml"),
+            "lock_screen_timeout_minutes = 0\n",
+        )
+        .ok();
+        assert_eq!(
+            idle_limit_from(&dir.join("security.toml"), &dir.join("policy")),
+            None
+        );
+        assert_eq!(
+            idle_limit_from(&dir.join("missing.toml"), &dir.join("nothing")),
+            None
+        );
     }
 }
