@@ -126,3 +126,103 @@ Installer (ONLY on a computer whose disk may be erased)
 
 Anything else that looked wrong:
 ```
+
+---
+
+## Milestone 2: Compositor and session
+
+ISO: `distro-name-20261117-milestone-2-amd64.iso` (0.84 GB).
+SHA-256 of the final build:
+`85e83b0d3ffe8c5279aa8f261606adc3ebbf5377aeffab9384d96074ef9d651b`
+(also in the `.sha256` file beside it).
+
+The install and sign-in tests ran on the build made just before the final
+one, with the corrected password prompt copied in (fix 2). The final build
+contains that fix and was then started in all three firmware modes.
+
+### 1. Virtual machine tests (done by me, 2026-11-17)
+
+Same QEMU set-up as Milestone 1, with two changes (see `docs/vm.md`): the
+virtual processor is "Nehalem" and the graphics card is "virtio". With QEMU's
+default processor the software graphics (llvmpipe) crashed, in our compositor
+and in the old stand-in alike; that is a quirk of QEMU's emulation, not of real
+computers.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Live mode signs in by itself and reaches Meridian (our wallpaper and pointer) | ✅ | `01` |
+| Tapping Super opens the Terminal (temporary, until the drawer in Milestone 5) | ✅ | `02` |
+| Windows get our title bar, close and maximize buttons, focus outline and shadow | ✅ | `02` |
+| Dragging a window to the left edge shows a preview, letting go fills the left half | ✅ | `14`, `15` |
+| Double-clicking the title bar maximizes; again restores | ✅ | `16` |
+| Ctrl+Alt+Right shows the next desktop (empty), Ctrl+Alt+Left comes back | ✅ | `17` |
+| Making a window smaller than 240 × 140 stops at that size | ✅ | |
+| "Install" in the boot menu opens the installer by itself, inside Meridian | ✅ | `03` |
+| Installer's "are you sure?" box appears on top of the installer | ✅ | `04` |
+| Full install (UEFI + Secure Boot, encrypted, 20 GB disk) | ✅ | `05`, `06` |
+| Installed system shows our sign-in screen with the person's name | ✅ | `07` |
+| Wrong password: "That password is not right. Please try again." | ✅ | `08` |
+| Right password: Meridian starts | ✅ | `09` |
+| An app asking for administrator rights gets our password prompt (`pkexec`) | ✅ after fix 2 | `10`, `11` |
+| Wrong administrator password: message, prompt stays; Cancel and Escape close it | ✅ | `18` |
+| Super+L locks; the lock screen shows the local time; the password unlocks | ✅ | `12`, `13` |
+| Signing out returns to the sign-in screen; signing in again works | ✅ | |
+| "Shut down" on the sign-in screen turns the computer off | ✅ | |
+| Live mode does not lock (the demo password is unknown to visitors) | ✅ | |
+| Locks by itself after inactivity; an IT policy file of 1 minute overrode the 5-minute default | ✅ | |
+| Final ISO: live session with Meridian and the password prompt running, legacy BIOS | ✅ | |
+| Final ISO: the same, UEFI with Secure Boot on (`mokutil --sb-state`) | ✅ | |
+
+Screenshots are in `docs/screenshots/milestone-2/`. Screenshots `14` to `18`
+come from testing the compositor on its own earlier in the day; the rest from
+the ISO.
+
+### Problems found and fixed during these tests
+
+| # | Problem | Cause | Fixed by |
+| :-- | :-- | :-- | :-- |
+| 1 | The administrator password prompt restarted every 2 seconds, forever | systemd runs the person's background programs in a separate "manager" session; polkit refused a prompt registered for the sign-in session | Prompt now asks the sign-in manager (logind) which session it is really in; restarts are capped at 5 a minute |
+| 2 | After fix 1, `pkexec` still asked for the password in the Terminal | Registering by process number made polkit treat the prompt as private to itself | Registers by session number instead. Checked on the installed system |
+| 3 | The wallpaper showed a dark disc in the middle | The graphics card's low-precision maths overflowed | Higher precision, smaller numbers |
+| 4 | Title text crashed the compositor | A bug in the newest version of the text library | Older, stable version; our own "…" shortening |
+| 5 | Password screens: no typing cursor until clicked; shadow drawn over the card; Escape did nothing | Toolkit defaults | Field gets focus at once; shadow removed; Escape handled |
+
+M1's open item "white frame around the installer's progress message" is now
+checked: it is gone (screenshot `05`).
+
+### Not tested yet
+
+- Real hardware, including real graphics cards (the VM uses software drawing).
+- Three-finger swipes (QEMU has no touchpad).
+- Two monitors.
+- Legacy BIOS and plain UEFI full installs of this ISO (the Milestone 1
+  installs in those modes used the same installer; this milestone changes only
+  what happens after sign-in). The live session was checked in both modes.
+
+### 2 to 4. Your hardware checklist
+
+```
+Computer model:
+USB stick and how it was written:
+
+Live mode (spare computer and ThinkPad)
+  Reaches the grey desktop with a pointer:
+  Tap Super: a Terminal window opens:
+  Drag the window by its title bar; it follows smoothly (yes / jerky):
+  Drag it to the left screen edge: preview, then fills the left half:
+  Double-click the title bar: fills the screen; again: back:
+  Ctrl+Alt+Right / Ctrl+Alt+Left switch desktops:
+  Three-finger swipe left / right on the touchpad switches desktops:
+  External monitor: windows can be dragged onto it:
+
+Installed (ONLY on a computer whose disk may be erased)
+  Sign-in screen appears after the disk passphrase:
+  Wrong password gives a message; right one signs in:
+  In the Terminal: pkexec true  -> our password prompt appears:
+  Super+L locks; password unlocks:
+  Leave it alone for 5 minutes: it locks by itself:
+  Close the lid and open it again: the desktop comes back and works
+  (it does NOT lock by itself on lid close yet; see known-gaps.md):
+
+Anything else that looked wrong:
+```

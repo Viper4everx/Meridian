@@ -32,7 +32,9 @@ every milestone.
 | Title bar and sign-in text use the system's default sans-serif font | The prototype's font is not known yet | when the prototype arrives |
 | Screen scaling (125%, 150%) is fixed at 100% | Scaling comes with Settings | 14 |
 | Older X11 apps do not run | XWayland is not enabled (question B8) | to decide |
+| Dialogs (for example the installer's "are you sure?" box) also get a maximize button | Apps tell the compositor which windows are dialogs; Meridian does not treat them differently yet | 6 |
 | The nested development mode crashed in the VM | Only matters for development; real sessions are unaffected | — |
+| The screen does not lock by itself when the lid closes or the computer goes to sleep | Not listed in the blueprint's Milestone 2. Locking after 5 minutes without activity and Super+L both work. **Suggestion, waiting for your answer:** lock just before sleep, like other desktops | when you decide |
 | Text consoles still greet with "Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY" | That message is Debian's /etc/motd | 15 |
 
 ## Milestone 1

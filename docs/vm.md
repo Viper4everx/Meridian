@@ -56,6 +56,10 @@ The default "Virtio" video in virt-manager works. Meridian then draws in
 software inside the VM (no 3D acceleration), which is slower than on real
 hardware but fully usable.
 
+In my emulated (non-KVM) runs, QEMU 8.2 itself crashed twice while a VM was
+starting (a fault inside QEMU, not inside the system being tested); starting
+the same VM again worked. If your VM window simply vanishes, start it again.
+
 ## macOS
 
 - **Intel Mac:** UTM or VirtualBox run the ISO at good speed.

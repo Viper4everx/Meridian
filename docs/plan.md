@@ -1,6 +1,6 @@
 # Build plan
 
-Status: **in progress.** Milestone 1 built and tested in virtual machines; real-hardware testing is next (see `testing.md`).
+Status: **in progress.** Milestones 1 and 2 built and tested in virtual machines; real-hardware testing of both is next (see `testing.md`). Milestone 3 is next.
 Written 2026-11-17 from the blueprint only.
 
 > **Important limitation.** The prototype (`test-desktop.html`) did not arrive
