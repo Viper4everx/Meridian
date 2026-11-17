@@ -116,6 +116,22 @@ pub fn copy_tree(from: &Path, to: &Path, vars: Option<&Vars>) -> Result<()> {
     Ok(())
 }
 
+/// Programs built from this repository, and where each goes in the image.
+pub const PROGRAMS: &[(&str, &str)] = &[
+    ("meridian-comp", "usr/bin/meridian-comp"),
+    ("meridian-greeter", "usr/bin/meridian-greeter"),
+    ("meridian-session", "usr/bin/meridian-session"),
+    ("live-persistence-setup", "usr/sbin/live-persistence-setup"),
+];
+
+/// The Cargo packages that produce [`PROGRAMS`].
+pub const PACKAGES: &[&str] = &[
+    "meridian-comp",
+    "meridian-greeter",
+    "meridian-session",
+    "live-tools",
+];
+
 /// Where things live inside the repository.
 pub struct Repo<'a> {
     pub root: &'a Path,
@@ -128,7 +144,7 @@ pub fn render(
     branding: &Branding,
     tokens: &Tokens,
     image: &ImageSettings,
-    persistence_tool: Option<&Path>,
+    programs: Option<&Path>,
 ) -> Result<()> {
     if config_dir.exists() {
         fs::remove_dir_all(config_dir)
@@ -179,11 +195,34 @@ pub fn render(
     Image::rounded_square(256, 56.0, dark.accent).save(&installer.join("logo.png"))?;
     Image::radial(800, 300, wall.center, wall.edge).save(&installer.join("welcome.png"))?;
 
-    // 4. The persistence helper program.
-    if let Some(tool) = persistence_tool {
-        let target = chroot.join("usr/sbin/live-persistence-setup");
-        fs::create_dir_all(chroot.join("usr/sbin"))?;
-        fs::copy(tool, &target).with_context(|| format!("copying {}", tool.display()))?;
+    // 4. Meridian's session files: systemd services, the lock screen's
+    //    password-check settings, and session-wide settings.
+    copy_tree(
+        &repo.root.join("system/systemd/user"),
+        &chroot.join("usr/lib/systemd/user"),
+        None,
+    )?;
+    copy_tree(
+        &repo.root.join("system/pam.d"),
+        &chroot.join("etc/pam.d"),
+        None,
+    )?;
+    copy_tree(
+        &repo.root.join("system/environment.d"),
+        &chroot.join("usr/lib/environment.d"),
+        None,
+    )?;
+
+    // 5. The programs, compiled for Debian.
+    if let Some(dir) = programs {
+        for (name, target) in PROGRAMS {
+            let from = dir.join(name);
+            let to = chroot.join(target);
+            if let Some(parent) = to.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::copy(&from, &to).with_context(|| format!("copying {}", from.display()))?;
+        }
     }
 
     check_no_stray_name(config_dir, branding)?;

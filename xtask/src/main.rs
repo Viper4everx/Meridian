@@ -58,9 +58,10 @@ enum Task {
         /// Debian security server to download from while building.
         #[arg(long, default_value = "http://security.debian.org/debian-security")]
         security_mirror: String,
-        /// Use an already-built persistence helper instead of compiling it.
+        /// Use already-built programs from this folder instead of compiling
+        /// them (they must have been built on Debian 13).
         #[arg(long)]
-        prebuilt_tools: Option<PathBuf>,
+        prebuilt: Option<PathBuf>,
     },
 }
 
@@ -131,7 +132,7 @@ fn main() -> Result<()> {
             out_dir,
             mirror,
             security_mirror,
-            prebuilt_tools,
+            prebuilt,
         } => {
             let date = match date {
                 Some(date) => date::validate(&date)?,
@@ -140,9 +141,9 @@ fn main() -> Result<()> {
             iso::check_build_machine(&project.image)?;
             render::check_templates(&project.repo(), &project.branding)?;
 
-            let tool = match prebuilt_tools {
+            let programs = match prebuilt {
                 Some(path) => path,
-                None => build_live_tools(&project.root)?,
+                None => build_programs(&project.root)?,
             };
             let build_dir = project.root.join(build_dir);
             render::render(
@@ -151,7 +152,7 @@ fn main() -> Result<()> {
                 &project.branding,
                 &project.tokens,
                 &project.image,
-                Some(&tool),
+                Some(&programs),
             )?;
 
             let mirrors = iso::Mirrors {
@@ -170,15 +171,19 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// Compiles the persistence helper in release mode and returns its path.
-fn build_live_tools(root: &Path) -> Result<PathBuf> {
-    let status = Command::new("cargo")
-        .args(["build", "--release", "--package", "live-tools"])
+/// Compiles Meridian's programs in release mode and returns their folder.
+fn build_programs(root: &Path) -> Result<PathBuf> {
+    let mut command = Command::new("cargo");
+    command.args(["build", "--release"]);
+    for package in render::PACKAGES {
+        command.args(["--package", package]);
+    }
+    let status = command
         .current_dir(root)
         .status()
         .context("starting cargo")?;
     if !status.success() {
-        bail!("could not compile the live-tools crate");
+        bail!("could not compile Meridian's programs");
     }
-    Ok(root.join("target/release/live-persistence-setup"))
+    Ok(root.join("target/release"))
 }

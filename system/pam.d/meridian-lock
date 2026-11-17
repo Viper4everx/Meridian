@@ -1,0 +1,3 @@
+# Password check for Meridian's lock screen (meridian-greeter lock).
+@include common-auth
+@include common-account

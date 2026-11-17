@@ -1,0 +1,17 @@
+# Meridian's compositor, started by meridian-session after sign-in.
+[Unit]
+Description=Meridian compositor
+Documentation=file:///usr/share/doc/meridian
+# The session's helpers (graphical-session.target) start once this is ready,
+# and stop with it.
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+
+[Service]
+Type=notify
+# The compositor reports "ready" through a small helper program.
+NotifyAccess=all
+ExecStart=/usr/bin/meridian-comp
+Slice=session.slice

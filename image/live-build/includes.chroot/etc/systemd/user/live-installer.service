@@ -1,9 +1,14 @@
-# Starts the installer straight away when "Install" was chosen in the boot
-# menu (that menu entry adds the word "start-installer" to the boot line).
+# Live mode: start the installer straight away when "Install" was chosen in
+# the boot menu (that entry adds the word "start-installer" to the boot line).
 [Unit]
 Description=Start the installer
 ConditionKernelCommandLine=start-installer
+PartOf=graphical-session.target
+After=graphical-session.target
 
 [Service]
-Environment=QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=qt6ct
+Type=oneshot
 ExecStart=/usr/bin/sudo -E /usr/bin/calamares
+
+[Install]
+WantedBy=graphical-session.target

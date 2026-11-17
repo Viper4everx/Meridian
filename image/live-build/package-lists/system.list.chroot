@@ -54,17 +54,22 @@ plymouth-label
 plymouth-themes
 fonts-dejavu-core
 
-# --- Sign-in service (Meridian's own greeter replaces the text prompt in Milestone 2)
+# --- Sign-in service (shows Meridian's sign-in screen)
 greetd
 
-# --- TEMPORARY session for Milestone 1 only.
-# Meridian's compositor does not exist yet, so a minimal window manager (not a
-# desktop environment) shows the wallpaper and the installer. All four are
-# removed in Milestone 2.
-labwc
-swaybg
-foot
+# --- Libraries Meridian's programs use (compositor, sign-in, lock screen)
+libinput10
+libseat1
+libgbm1
+libxkbcommon0
+libwayland-client0
+libpam0g
+dbus-bin
+# Qt programs (the installer) on Wayland
 qt6-wayland
+# Terminal (foot; themed in Milestone 10). Until the All apps drawer
+# (Milestone 5), tapping Super opens it.
+foot
 
 # --- Installer
 calamares

@@ -1,0 +1,14 @@
+# The administrator password prompt (meridian-greeter polkit).
+[Unit]
+Description=Meridian administrator password prompt
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/meridian-greeter polkit
+Restart=on-failure
+RestartSec=2
+Slice=session.slice
+
+[Install]
+WantedBy=graphical-session.target

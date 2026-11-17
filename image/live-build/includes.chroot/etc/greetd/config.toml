@@ -1,10 +1,10 @@
-# Sign-in on an installed system.
-# For now this is a plain text prompt that starts the temporary session.
-# Meridian's own greeter replaces it in Milestone 2.
+# Sign-in on an installed system: Meridian's sign-in screen, shown by
+# Meridian's compositor in greeter mode. After a successful sign-in greetd
+# starts meridian-session as that person.
 
 [terminal]
 vt = 7
 
 [default_session]
-command = "/usr/sbin/agreety --cmd labwc"
+command = "meridian-comp --greeter"
 user = "_greetd"

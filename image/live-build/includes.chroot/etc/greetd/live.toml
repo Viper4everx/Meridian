@@ -1,4 +1,5 @@
-# Sign-in in live mode: the demo user is signed in automatically.
+# Live mode: the demo user is signed in automatically. If that session ends
+# (for example after signing out), the normal sign-in screen appears.
 # Used only by live-session.service, which runs only when started from the
 # USB stick.
 
@@ -6,9 +7,9 @@
 vt = 7
 
 [default_session]
-command = "/usr/sbin/agreety --cmd labwc"
+command = "meridian-comp --greeter"
 user = "_greetd"
 
 [initial_session]
-command = "labwc"
+command = "meridian-session"
 user = "@LIVE_USER@"
