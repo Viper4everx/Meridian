@@ -39,7 +39,7 @@ pub fn check_build_machine(image: &ImageSettings) -> Result<()> {
         bail!("building the ISO needs administrator rights; run this with sudo");
     }
     if Command::new("lb").arg("--version").output().is_err() {
-        bail!("live-build is not installed; run: apt install live-build");
+        bail!("live-build is not installed; run: apt install live-build apt-utils");
     }
     Ok(())
 }

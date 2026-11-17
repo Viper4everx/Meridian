@@ -1,0 +1,5 @@
+# Copied onto the ISO (not installed in the live system).
+# The installer puts these on the target disk when the computer starts in
+# UEFI mode. Kept apart from the BIOS list because the two conflict.
+grub-efi
+grub-efi-amd64

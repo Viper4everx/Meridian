@@ -16,7 +16,7 @@ use std::process::{Command, Stdio};
 
 use anyhow::{bail, Context, Result};
 
-use crate::plan::{is_yes, make_plan, parse_sfdisk, Plan, PlanError};
+use crate::plan::{is_yes, make_plan, parse_sfdisk, stick_device, Plan, PlanError, TableKind};
 
 /// Where Debian's live system mounts the stick it started from.
 const LIVE_MEDIUM: &str = "/run/live/medium";
@@ -97,13 +97,10 @@ fn find_usb_stick() -> Result<String> {
     let source = run_for_output("findmnt", &["-no", "SOURCE", LIVE_MEDIUM])
         .context("this is not a live session (no live medium is mounted)")?;
     let source = source.trim();
-    // `lsblk -no PKNAME` prints the parent disk of a partition.
-    let parent = run_for_output("lsblk", &["-no", "PKNAME", source])?;
-    let parent = parent.lines().next().unwrap_or("").trim();
-    if parent.is_empty() || source.starts_with("/dev/sr") || source.starts_with("/dev/loop") {
-        return Err(PlanError::NotAUsbStick(source.to_owned()).into());
-    }
-    Ok(format!("/dev/{parent}"))
+    // `-d` asks about this device only, not the partitions under it.
+    let kind = run_for_output("lsblk", &["-dno", "TYPE", source])?;
+    let parent = run_for_output("lsblk", &["-dno", "PKNAME", source])?;
+    Ok(stick_device(source, &kind, &parent)?)
 }
 
 /// Returns the partition already labelled `persistence`, if there is one.
@@ -121,6 +118,21 @@ fn find_existing(disk: &str) -> Result<Option<String>> {
 /// Carries out the plan: add the partition, format it, write the settings file.
 fn apply(plan: &Plan) -> Result<()> {
     println!("Adding the storage area...");
+    if plan.kind == TableKind::Gpt {
+        // A stick written from an ISO has its partition table's backup copy
+        // where the ISO ended, not at the end of the stick. Moving it to the
+        // end is what makes the empty space usable.
+        run_quiet(
+            "sfdisk",
+            &[
+                "--relocate",
+                "gpt-bak-std",
+                "--no-reread",
+                "--force",
+                &plan.disk,
+            ],
+        )?;
+    }
     // sfdisk reads the new partition's description from its input.
     // --no-reread: the stick is in use, so the kernel cannot re-read the whole
     // table; we tell it about just the new partition with partx below.
@@ -146,11 +158,20 @@ fn apply(plan: &Plan) -> Result<()> {
         bail!("sfdisk could not add the partition; the stick was not changed");
     }
 
-    run(
+    // Tell the running system about the new partition. If sfdisk already
+    // managed to, partx reports "already exists", which is fine; what matters
+    // is that the partition is there afterwards.
+    let _ = run_quiet(
         "partx",
         &["--add", "--nr", &plan.number.to_string(), &plan.disk],
-    )?;
+    );
     run("udevadm", &["settle"])?;
+    if !std::path::Path::new(&plan.partition).exists() {
+        bail!(
+            "the storage area was added but {} did not appear; restart and run this again",
+            plan.partition
+        );
+    }
 
     println!("Preparing it (this can take a minute on slow sticks)...");
     run("mkfs.ext4", &["-q", "-F", "-L", LABEL, &plan.partition])?;
@@ -170,6 +191,21 @@ fn apply(plan: &Plan) -> Result<()> {
 fn run(program: &str, args: &[&str]) -> Result<()> {
     let status = Command::new(program)
         .args(args)
+        .status()
+        .with_context(|| format!("starting {program}"))?;
+    if !status.success() {
+        bail!("{program} {} failed", args.join(" "));
+    }
+    Ok(())
+}
+
+/// Like [`run`], but hides the program's own messages. sfdisk prints alarming
+/// but harmless notes when a stick is in use; we report only real failure.
+fn run_quiet(program: &str, args: &[&str]) -> Result<()> {
+    let status = Command::new(program)
+        .args(args)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .status()
         .with_context(|| format!("starting {program}"))?;
     if !status.success() {

@@ -8,3 +8,6 @@ set -e
 dpkg-divert --local --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
 cp /usr/share/os-branding/os-release /usr/lib/os-release
 chmod 644 /usr/lib/os-release
+# live-build replaces the usual link with its own copy of Debian's file;
+# put the link back so /etc/os-release shows ours.
+ln -sf ../usr/lib/os-release /etc/os-release

@@ -1,6 +1,0 @@
-# Packages copied onto the ISO (not installed in the live system).
-# The installer installs one of these onto the target disk, depending on
-# whether the computer starts in UEFI or legacy BIOS mode.
-grub-efi
-grub-efi-amd64
-grub-pc

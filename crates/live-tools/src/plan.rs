@@ -77,6 +77,7 @@ pub struct Partition {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plan {
     pub disk: String,
+    pub kind: TableKind,
     /// The new partition, for example `/dev/sdb3`.
     pub partition: String,
     pub number: u32,
@@ -190,11 +191,27 @@ pub fn make_plan(disk: &Disk) -> Result<Plan, PlanError> {
 
     Ok(Plan {
         disk: disk.device.clone(),
+        kind: disk.kind,
         partition: partition_device(&disk.device, number),
         number,
         start,
         size,
     })
+}
+
+/// Works out which disk the live system started from.
+///
+/// `source` is what is mounted as the live medium, `kind` is what `lsblk`
+/// calls it ("disk", "part", "rom", "loop"), and `parent` is the disk a
+/// partition belongs to. A stick written from an ISO is usually mounted as a
+/// whole ("disk"); some tools produce sticks mounted by partition ("part").
+pub fn stick_device(source: &str, kind: &str, parent: &str) -> Result<String, PlanError> {
+    match (kind.trim(), parent.trim()) {
+        ("disk", _) => Ok(source.trim().to_owned()),
+        ("part", parent) if !parent.is_empty() => Ok(format!("/dev/{parent}")),
+        // "rom" is a DVD or a virtual CD drive; nothing can be added to those.
+        _ => Err(PlanError::NotAUsbStick(source.trim().to_owned())),
+    }
 }
 
 /// True only for a clear "yes". Anything else, including just pressing Enter,
@@ -338,6 +355,47 @@ mod tests {
         assert_eq!(partition_number("/dev/nvme0n1", "/dev/nvme0n1p2"), Some(2));
         assert_eq!(partition_number("/dev/sdb", "/dev/sdc1"), None);
         assert_eq!(partition_number("/dev/nvme0n1", "/dev/nvme0n12"), None);
+    }
+
+    #[test]
+    fn finds_the_stick_however_it_is_mounted() {
+        assert_eq!(
+            stick_device("/dev/sda\n", "disk\n", ""),
+            Ok("/dev/sda".to_owned())
+        );
+        assert_eq!(
+            stick_device("/dev/sdb1", "part", "sdb"),
+            Ok("/dev/sdb".to_owned())
+        );
+        assert!(matches!(
+            stick_device("/dev/sr0", "rom", ""),
+            Err(PlanError::NotAUsbStick(_))
+        ));
+        assert!(matches!(
+            stick_device("/dev/loop0", "loop", ""),
+            Err(PlanError::NotAUsbStick(_))
+        ));
+        assert!(matches!(
+            stick_device("/dev/sdb1", "part", ""),
+            Err(PlanError::NotAUsbStick(_))
+        ));
+    }
+
+    /// The layout measured on a stick written from our Milestone 1 ISO.
+    #[test]
+    fn plans_for_our_own_iso_layout() -> Result<(), PlanError> {
+        let json = r#"{"partitiontable": {"label": "gpt", "partitions": [
+            {"node": "/dev/sda1", "start": 64, "size": 796},
+            {"node": "/dev/sda2", "start": 860, "size": 6656},
+            {"node": "/dev/sda3", "start": 7516, "size": 1631816}
+        ]}}"#;
+        let disk = parse_sfdisk("/dev/sda", 12_582_912, json)?;
+        let plan = make_plan(&disk)?;
+        assert_eq!(plan.kind, TableKind::Gpt);
+        assert_eq!(plan.partition, "/dev/sda4");
+        assert_eq!(plan.start, 1_640_448);
+        assert!(plan.size_mb() > 5_000);
+        Ok(())
     }
 
     #[test]

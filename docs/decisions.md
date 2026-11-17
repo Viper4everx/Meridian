@@ -113,12 +113,79 @@ shell).
 
 ---
 
+## D2. Build helper in Rust (`cargo xtask`)
+
+- **Date:** 2026-11-17
+- **Choice:** the ISO is built by a small Rust program in `xtask/`, started
+  with `cargo xtask iso`, instead of live-build's usual `auto/` shell scripts.
+- **Why:** the blueprint allows shell only for live-build hooks. A Rust helper
+  also lets the build read `image/branding.toml` and `theme/tokens.toml`
+  directly and refuse to build when they break a rule.
+
+## D3. One boot loader, GRUB, for both BIOS and UEFI
+
+- **Date:** 2026-11-17
+- **Choice:** live-build option `--bootloaders grub-pc,grub-efi` instead of the
+  usual syslinux for BIOS.
+- **Why:** one boot menu to brand, identical on old and new computers. For
+  UEFI the image uses Debian's signed shim and signed GRUB
+  (`--uefi-secure-boot enable`, which fails the build if they are missing).
+
+## D4. Distro name through templates and `/usr/lib/os-release`
+
+- **Date:** 2026-11-17
+- **Choice:** files in `image/live-build/` contain markers such as
+  `@DISTRO_NAME@`; the build fills them in. Paths never contain the name
+  (they use the neutral `os-branding`), so renaming never moves files. The
+  running system's name is set by replacing `/usr/lib/os-release` with
+  `dpkg-divert`, which stops Debian updates from overwriting it.
+- **Why:** renaming must be a one-line change. `cargo xtask check` fails if a
+  template spells the name out.
+
+## D5. Temporary session for Milestone 1: labwc
+
+- **Date:** 2026-11-17
+- **Choice:** `labwc` (a window manager, not a desktop environment), with
+  `swaybg` for the wallpaper and `foot` as a terminal for hardware testing.
+  Started through `greetd`, which stays for Milestone 2.
+- **Why:** the Milestone 1 ISO must show a graphical installer before
+  Meridian's compositor exists. All three are removed in Milestone 2.
+
+## D6. Installer: Calamares with Debian's own step sequence
+
+- **Date:** 2026-11-17
+- **Choice:** keep the package `calamares-settings-debian` for its tested
+  helper steps (boot loader, encryption, package sources), and override only
+  the branding, the disk-step settings, and the confirmation question.
+- **Why:** those helpers are what Debian's official live images use; rewriting
+  them would add risk for no visible gain. Encryption uses Calamares'
+  default LUKS1 format because GRUB must unlock the disk at boot and Debian's
+  GRUB handles LUKS1 most reliably. Moving to LUKS2 with TPM unlock is part of
+  Milestone 15.
+
+## D7. Persistence set up from inside the live session
+
+- **Date:** 2026-11-17
+- **Choice:** a Rust helper on the ISO (`live-persistence-setup`) instead of a
+  script run on your own computer.
+- **Why:** it works the same whether the stick was written on Fedora or macOS
+  (macOS cannot create Linux partitions without extra software), and it can
+  find the right stick by itself: the one the system started from.
+
+## D8. IT policy format: "written means locked"
+
+- **Date:** 2026-11-17
+- **Choice:** any setting present in `/etc/meridian/policy/*.toml` is locked.
+  See `docs/it-policy.md`.
+- **Why:** no separate "locked" flag to forget. Provisional until the daemon
+  is designed in Milestone 3.
+
+---
+
 ## Decisions still to come
 
 | Decision | When |
 | :-- | :-- |
-| Temporary session for the Milestone 1 ISO | Before Milestone 1 |
-| Where ISOs are built | Before Milestone 1 |
 | PDF Reader, Task Manager, Terminal, Mail choices (none GNOME-specific) | Milestone 5 |
 | Notes, Contacts, Image Viewer: existing or built in Rust | Milestones 5 and 11 |
 | Remote help: RustDesk or our own | Milestone 13 |

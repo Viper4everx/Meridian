@@ -6,6 +6,44 @@ Written 2026-11-17. Where I have a suggestion, it is marked **Suggest**.
 **Blueprint versus prototype:** not checked yet, because the prototype file did
 not arrive. That section will be filled in once I have it.
 
+## Choices I made to start building (2026-11-17)
+
+You said "build it" without answering the questions below, so I used my own
+suggestions where I had one. Each is easy to reverse; tell me if any is wrong.
+
+| Question | What I did |
+| :-- | :-- |
+| A3 | Milestone 1 uses `labwc`, a small window manager that is not a desktop environment, to show the wallpaper and installer. It is removed in Milestone 2. |
+| A5 | Calamares is used, with its Qt and KDE libraries. |
+| A6 | Brave is **not** in the Milestone 1 ISO. It arrives with the other apps in Milestone 5. |
+| A7 | "Saladin" is used nowhere. |
+| A8 | Demo data is live-only; an installed system starts empty. |
+| A9 | Not solved: Milestone 1 has no live-session notice (see `known-gaps.md`). |
+| B11 | I follow the four phases in order, without separate helper agents. |
+| D1 toolkit | Not needed until Milestone 2. Still waiting for your choice. |
+
+## E. Found while building
+
+**E1. One color pair in the blueprint fails its own contrast rule.** Hint text
+(Text 3, `#9C9FA6`) on chips and tags (Surface 3, `#36383E`) measures
+**4.42:1**. The blueprint requires at least 4.5:1. On the other three
+backgrounds it passes. I changed no colors. Options: lighten Text 3 slightly
+(`#9FA2A9` reaches 4.58:1 on chips), or rule that hint text is never placed on
+chips. A test in `crates/config` records this so it cannot be forgotten.
+
+**E2. Firmware that is not open source.** Wi-Fi, graphics and sound on most
+laptops, ThinkPads included, need small programs from the hardware makers
+("non-free firmware"). Debian ships them in its own installer for this reason
+and the ISO includes them. For a sovereign system this deserves a deliberate
+yes from you.
+
+**E3. The installed system's boot folder is named "Debian".** Debian's
+Secure Boot-signed boot loader only reads its settings from a folder with that
+name, so the installer keeps it. People do not see it, except in the
+computer's firmware boot list, which shows the entry as "Debian". Showing the
+distro name there would mean signing our own boot loader, a larger step for
+the hardening milestone.
+
 ## A. Needed before Milestone 1
 
 **A1. The prototype is missing.** Only the blueprint was attached. Please send

@@ -1,0 +1,4 @@
+# Copied onto the ISO (not installed in the live system).
+# The installer puts this on the target disk when the computer starts in
+# legacy BIOS mode.
+grub-pc
