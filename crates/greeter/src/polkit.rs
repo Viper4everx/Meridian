@@ -1,0 +1,438 @@
+//! The administrator password prompt.
+//!
+//! When something needs administrator rights (installing software, the
+//! protected apps of Milestone 10), the system's permission service, polkit,
+//! asks the session's "authentication agent" to get a password. Meridian's
+//! agent has two parts:
+//!
+//! * `agent()`: a small background service registered with polkit over
+//!   D-Bus. When asked, it opens the dialog and waits for its answer.
+//! * `dialog()`: the window itself. It runs polkit's own helper program,
+//!   which checks the password, so the password only passes from this window
+//!   to polkit's helper.
+
+use std::collections::HashMap;
+use std::process::Stdio;
+use std::sync::Arc;
+
+use iced::widget::{button, column, container, row, text, text_input, Space};
+use iced::{Alignment, Color, Element, Length, Task, Theme};
+use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer};
+use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
+use iced_layershell::to_layer_message;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::Mutex;
+use tracing::info;
+use zbus::zvariant::{OwnedValue, Value};
+
+use crate::style::Palette;
+use crate::users;
+
+/// polkit's helper on Debian.
+const HELPER: &str = "/usr/lib/polkit-1/polkit-agent-helper-1";
+const AGENT_PATH: &str = "/org/meridian/PolkitAgent";
+
+// ------------------------------------------------------------ the helper
+
+/// What polkit's helper said in the end.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    Success,
+    Failure,
+}
+
+/// One line from the helper, and what to answer.
+pub fn answer(line: &str, password: &str) -> Option<String> {
+    if line.starts_with("PAM_PROMPT_ECHO_OFF") || line.starts_with("PAM_PROMPT_ECHO_ON") {
+        Some(format!("{password}\n"))
+    } else {
+        // PAM_TEXT_INFO and PAM_ERROR_MSG need no answer.
+        None
+    }
+}
+
+/// Runs polkit's helper for `login`, giving it the request's cookie and
+/// answering its password questions.
+async fn run_helper(login: &str, cookie: &str, password: &str) -> std::io::Result<Outcome> {
+    let mut child = tokio::process::Command::new(HELPER)
+        .arg(login)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| std::io::Error::other("helper has no input"))?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| std::io::Error::other("helper has no output"))?;
+    // The cookie goes first, on its own line (never on the command line,
+    // where other programs could read it).
+    stdin.write_all(format!("{cookie}\n").as_bytes()).await?;
+    let mut lines = BufReader::new(stdout).lines();
+    let mut outcome = Outcome::Failure;
+    while let Some(line) = lines.next_line().await? {
+        if line == "SUCCESS" {
+            outcome = Outcome::Success;
+            break;
+        }
+        if line == "FAILURE" {
+            break;
+        }
+        if let Some(reply) = answer(&line, password) {
+            stdin.write_all(reply.as_bytes()).await?;
+        }
+    }
+    let _ = child.wait().await;
+    Ok(outcome)
+}
+
+// ------------------------------------------------------------ the dialog
+
+struct Dialog {
+    palette: Palette,
+    login: String,
+    name: String,
+    message: String,
+    cookie: Arc<String>,
+    password: String,
+    error: Option<String>,
+    busy: bool,
+}
+
+#[to_layer_message]
+#[derive(Debug, Clone)]
+enum Message {
+    Password(String),
+    Submit,
+    Checked(Result<Outcome, String>),
+    Cancel,
+}
+
+/// `meridian-greeter polkit-dialog --user LOGIN --message TEXT`, with the
+/// cookie on standard input. Exits 0 when authorized, 1 otherwise.
+pub fn dialog(args: &[String]) -> anyhow::Result<()> {
+    let value = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+            .unwrap_or_default()
+    };
+    let login = value("--user");
+    let message = value("--message");
+    let mut cookie = String::new();
+    std::io::stdin().read_line(&mut cookie)?;
+    let cookie = Arc::new(cookie.trim().to_owned());
+    let name = users::all()
+        .into_iter()
+        .find(|u| u.login == login)
+        .map(|u| u.name)
+        .unwrap_or_else(|| login.clone());
+
+    let authorized = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = authorized.clone();
+    iced_layershell::application(
+        move || {
+            (
+                Dialog {
+                    palette: Palette::load(),
+                    login: login.clone(),
+                    name: name.clone(),
+                    message: message.clone(),
+                    cookie: cookie.clone(),
+                    password: String::new(),
+                    error: None,
+                    busy: false,
+                },
+                Task::none(),
+            )
+        },
+        || "meridian-password".to_owned(),
+        move |state: &mut Dialog, message: Message| update(state, message, &flag),
+        view,
+    )
+    .style(|_: &Dialog, theme: &Theme| iced::theme::Style {
+        // A gentle dimming of everything behind the dialog.
+        background_color: Color::from_rgba(0.0, 0.0, 0.0, 0.35),
+        text_color: theme.palette().text,
+    })
+    .theme(|_: &Dialog| Theme::Dark)
+    .settings(Settings {
+        layer_settings: LayerShellSettings {
+            anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,
+            layer: Layer::Overlay,
+            exclusive_zone: -1,
+            size: None,
+            keyboard_interactivity: KeyboardInteractivity::Exclusive,
+            start_mode: StartMode::Active,
+            ..LayerShellSettings::default()
+        },
+        ..Settings::default()
+    })
+    .run()
+    .map_err(|e| anyhow::anyhow!("password prompt: {e}"))?;
+
+    if authorized.load(std::sync::atomic::Ordering::SeqCst) {
+        Ok(())
+    } else {
+        std::process::exit(1);
+    }
+}
+
+fn update(
+    state: &mut Dialog,
+    message: Message,
+    authorized: &std::sync::atomic::AtomicBool,
+) -> Task<Message> {
+    match message {
+        Message::Password(p) => {
+            state.password = p;
+            Task::none()
+        }
+        Message::Submit => {
+            if state.busy || state.password.is_empty() {
+                return Task::none();
+            }
+            state.busy = true;
+            state.error = None;
+            let login = state.login.clone();
+            let cookie = state.cookie.clone();
+            let password = std::mem::take(&mut state.password);
+            Task::perform(
+                async move {
+                    run_helper(&login, &cookie, &password)
+                        .await
+                        .map_err(|e| e.to_string())
+                },
+                Message::Checked,
+            )
+        }
+        Message::Checked(Ok(Outcome::Success)) => {
+            authorized.store(true, std::sync::atomic::Ordering::SeqCst);
+            iced::exit()
+        }
+        Message::Checked(Ok(Outcome::Failure)) => {
+            state.busy = false;
+            state.error = Some("That password is not right. Please try again.".into());
+            Task::none()
+        }
+        Message::Checked(Err(why)) => {
+            state.busy = false;
+            state.error = Some(format!("The password could not be checked: {why}"));
+            Task::none()
+        }
+        Message::Cancel => iced::exit(),
+        _ => Task::none(),
+    }
+}
+
+fn view(state: &Dialog) -> Element<'_, Message> {
+    let p = state.palette;
+    let mut password = text_input("Password", &state.password)
+        .secure(true)
+        .padding(12)
+        .size(16)
+        .style(p.input());
+    if !state.busy {
+        password = password
+            .on_input(Message::Password)
+            .on_submit(Message::Submit);
+    }
+    let buttons = row![
+        button(
+            text("Cancel")
+                .size(15)
+                .width(Length::Fill)
+                .align_x(Alignment::Center)
+        )
+        .padding(11)
+        .width(Length::Fill)
+        .style(p.secondary())
+        .on_press(Message::Cancel),
+        button(
+            text(if state.busy { "Checking…" } else { "Allow" })
+                .size(15)
+                .width(Length::Fill)
+                .align_x(Alignment::Center)
+        )
+        .padding(11)
+        .width(Length::Fill)
+        .style(p.primary())
+        .on_press_maybe((!state.busy && !state.password.is_empty()).then_some(Message::Submit)),
+    ]
+    .spacing(10);
+
+    let mut card = column![
+        text("Administrator password needed").size(20).color(p.text),
+        text(&state.message).size(14).color(p.text_2),
+        Space::new().height(6),
+        text(format!("Password for {}", state.name))
+            .size(14)
+            .color(p.text_3),
+        password,
+        buttons,
+    ]
+    .spacing(10);
+    if let Some(error) = &state.error {
+        card = card.push(text(error).size(14).color(p.red));
+    }
+    container(container(card).padding(28).width(420).style(p.card()))
+        .center_x(Length::Fill)
+        .center_y(Length::Fill)
+        .into()
+}
+
+// ------------------------------------------------------------ the agent
+
+/// Dialogs currently open, by cookie, so polkit can cancel them.
+type Open = Arc<Mutex<HashMap<String, u32>>>;
+
+struct Agent {
+    open: Open,
+}
+
+/// Picks whose password to ask for: the person signed in if they are
+/// allowed, otherwise the first administrator polkit lists.
+pub fn choose_identity(candidates: &[u32], me: u32) -> Option<u32> {
+    if candidates.contains(&me) {
+        Some(me)
+    } else {
+        candidates.first().copied()
+    }
+}
+
+fn login_for_uid(uid: u32) -> Option<String> {
+    let text = std::fs::read_to_string("/etc/passwd").ok()?;
+    text.lines().find_map(|line| {
+        let fields: Vec<&str> = line.split(':').collect();
+        (fields.get(2)?.parse::<u32>().ok()? == uid).then(|| fields[0].to_owned())
+    })
+}
+
+#[zbus::interface(name = "org.freedesktop.PolicyKit1.AuthenticationAgent")]
+impl Agent {
+    /// polkit asks for a password. Returns when the person has answered.
+    async fn begin_authentication(
+        &self,
+        action_id: String,
+        message: String,
+        _icon_name: String,
+        _details: HashMap<String, String>,
+        cookie: String,
+        identities: Vec<(String, HashMap<String, OwnedValue>)>,
+    ) -> zbus::fdo::Result<()> {
+        info!(%action_id, "administrator password requested");
+        let uids: Vec<u32> = identities
+            .iter()
+            .filter(|(kind, _)| kind == "unix-user")
+            .filter_map(|(_, details)| details.get("uid").and_then(|v| u32::try_from(v).ok()))
+            .collect();
+        let me = rustix_uid();
+        let login = choose_identity(&uids, me)
+            .and_then(login_for_uid)
+            .ok_or_else(|| zbus::fdo::Error::Failed("no administrator account".into()))?;
+
+        let exe = std::env::current_exe().map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
+        let mut child = tokio::process::Command::new(exe)
+            .args(["polkit-dialog", "--user", &login, "--message", &message])
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
+        if let Some(pid) = child.id() {
+            self.open.lock().await.insert(cookie.clone(), pid);
+        }
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(format!("{cookie}\n").as_bytes()).await;
+        }
+        let status = child.wait().await;
+        self.open.lock().await.remove(&cookie);
+        match status {
+            Ok(s) if s.success() => Ok(()),
+            _ => Err(zbus::fdo::Error::Failed("cancelled".into())),
+        }
+    }
+
+    /// polkit no longer needs the answer (for example the program that asked
+    /// was closed): close the dialog.
+    async fn cancel_authentication(&self, cookie: String) {
+        if let Some(pid) = self.open.lock().await.remove(&cookie) {
+            let _ = std::process::Command::new("kill")
+                .arg(pid.to_string())
+                .status();
+        }
+    }
+}
+
+fn rustix_uid() -> u32 {
+    // Reading our own user id without `unsafe`: /proc/self/status lists it.
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find_map(|l| l.strip_prefix("Uid:"))
+                .and_then(|v| v.split_whitespace().next()?.parse().ok())
+        })
+        .unwrap_or(u32::MAX)
+}
+
+/// `meridian-greeter polkit`: registers with polkit and waits.
+pub fn agent() -> anyhow::Result<()> {
+    let runtime = tokio::runtime::Runtime::new()?;
+    runtime.block_on(async {
+        let session = std::env::var("XDG_SESSION_ID").map_err(|_| {
+            anyhow::anyhow!("XDG_SESSION_ID is not set; is this a signed-in session?")
+        })?;
+        let connection = zbus::connection::Builder::system()?
+            .serve_at(
+                AGENT_PATH,
+                Agent {
+                    open: Arc::new(Mutex::new(HashMap::new())),
+                },
+            )?
+            .build()
+            .await?;
+        let mut subject_details: HashMap<&str, Value<'_>> = HashMap::new();
+        subject_details.insert("session-id", Value::from(session.as_str()));
+        let subject = ("unix-session", subject_details);
+        let locale = std::env::var("LANG").unwrap_or_else(|_| "en_US.UTF-8".into());
+        connection
+            .call_method(
+                Some("org.freedesktop.PolicyKit1"),
+                "/org/freedesktop/PolicyKit1/Authority",
+                Some("org.freedesktop.PolicyKit1.Authority"),
+                "RegisterAuthenticationAgent",
+                &(subject, locale, AGENT_PATH),
+            )
+            .await?;
+        info!(%session, "password prompt ready");
+        // Serve requests until the session ends.
+        std::future::pending::<()>().await;
+        #[allow(unreachable_code)]
+        Ok::<(), anyhow::Error>(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn password_questions_get_the_password() {
+        assert_eq!(
+            answer("PAM_PROMPT_ECHO_OFF Password: ", "s3cret"),
+            Some("s3cret\n".into())
+        );
+        assert_eq!(answer("PAM_TEXT_INFO hello", "x"), None);
+        assert_eq!(answer("PAM_ERROR_MSG nope", "x"), None);
+    }
+
+    #[test]
+    fn the_signed_in_person_is_asked_first() {
+        assert_eq!(choose_identity(&[0, 1000, 1001], 1000), Some(1000));
+        assert_eq!(choose_identity(&[1001, 1002], 1000), Some(1001));
+        assert_eq!(choose_identity(&[], 1000), None);
+    }
+}

@@ -1,0 +1,186 @@
+//! The lock screen (Super+L, or after inactivity).
+//!
+//! Uses the standard screen-lock protocol: once this program asks to lock,
+//! the compositor shows nothing but this screen on every monitor until the
+//! right password is typed, even if this program crashes.
+
+use iced::widget::{button, column, container, text, text_input, Space};
+use iced::{Alignment, Color, Element, Length, Task, Theme};
+use iced_sessionlock::to_session_message;
+
+use crate::style::Palette;
+use crate::users::{self, User};
+
+/// The PAM service used to check the password (/etc/pam.d/meridian-lock).
+const PAM_SERVICE: &str = "meridian-lock";
+
+/// Checks a password with PAM, the system's password checking service.
+pub fn check_password(login: &str, password: &str) -> Result<(), String> {
+    use pam_client::conv_mock::Conversation;
+    use pam_client::{Context, Flag};
+    let conversation = Conversation::with_credentials(login, password);
+    let mut context =
+        Context::new(PAM_SERVICE, Some(login), conversation).map_err(|e| e.to_string())?;
+    context
+        .authenticate(Flag::NONE)
+        .map_err(|_| "That password is not right. Please try again.".to_owned())?;
+    context.acct_mgmt(Flag::NONE).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+struct Lock {
+    palette: Palette,
+    user: User,
+    password: String,
+    error: Option<String>,
+    busy: bool,
+    now: String,
+    today: String,
+}
+
+#[to_session_message]
+#[derive(Debug, Clone)]
+enum Message {
+    Password(String),
+    Submit,
+    Checked(Result<(), String>),
+    Tick,
+}
+
+pub fn run() -> anyhow::Result<()> {
+    iced_sessionlock::application(boot, update, view)
+        .style(|_: &Lock, theme: &Theme| iced::theme::Style {
+            background_color: Color::TRANSPARENT,
+            text_color: theme.palette().text,
+        })
+        .theme(|_: &Lock| Theme::Dark)
+        .subscription(|_: &Lock| {
+            iced::time::every(std::time::Duration::from_secs(1)).map(|_| Message::Tick)
+        })
+        .run()
+        .map_err(|e| anyhow::anyhow!("lock screen: {e}"))
+}
+
+fn boot() -> (Lock, Task<Message>) {
+    let (now, today) = clock();
+    (
+        Lock {
+            palette: Palette::load(),
+            user: users::current(),
+            password: String::new(),
+            error: None,
+            busy: false,
+            now,
+            today,
+        },
+        Task::none(),
+    )
+}
+
+/// The time and date as people read them, from the `date` program so they
+/// follow the system's language and time zone.
+fn clock() -> (String, String) {
+    let run = |format: &str| {
+        std::process::Command::new("date")
+            .arg(format)
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+            .unwrap_or_default()
+    };
+    (run("+%H:%M"), run("+%A %e %B"))
+}
+
+fn update(state: &mut Lock, message: Message) -> Task<Message> {
+    match message {
+        Message::Password(p) => {
+            state.password = p;
+            Task::none()
+        }
+        Message::Submit => {
+            if state.busy || state.password.is_empty() {
+                return Task::none();
+            }
+            state.busy = true;
+            state.error = None;
+            let login = state.user.login.clone();
+            let password = std::mem::take(&mut state.password);
+            Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || check_password(&login, &password))
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()))
+                },
+                Message::Checked,
+            )
+        }
+        Message::Checked(Ok(())) => Task::done(Message::UnLock),
+        Message::Checked(Err(why)) => {
+            state.busy = false;
+            state.error = Some(why);
+            Task::none()
+        }
+        Message::Tick => {
+            let (now, today) = clock();
+            state.now = now;
+            state.today = today;
+            Task::none()
+        }
+        _ => Task::none(),
+    }
+}
+
+fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
+    let p = state.palette;
+    let mut password = text_input("Password", &state.password)
+        .secure(true)
+        .padding(12)
+        .size(16)
+        .style(p.input());
+    if !state.busy {
+        password = password
+            .on_input(Message::Password)
+            .on_submit(Message::Submit);
+    }
+    let unlock = button(
+        text(if state.busy { "Checking…" } else { "Unlock" })
+            .size(16)
+            .width(Length::Fill)
+            .align_x(Alignment::Center),
+    )
+    .padding(12)
+    .width(Length::Fill)
+    .style(p.primary())
+    .on_press_maybe((!state.busy && !state.password.is_empty()).then_some(Message::Submit));
+
+    let mut card = column![
+        text(&state.user.name).size(20).color(p.text),
+        text("This computer is locked.").size(14).color(p.text_2),
+        Space::new().height(8),
+        password,
+        unlock,
+    ]
+    .spacing(10);
+    if let Some(error) = &state.error {
+        card = card.push(text(error).size(14).color(p.red));
+    }
+
+    let clock = column![
+        text(&state.now).size(64).color(p.text),
+        text(&state.today).size(18).color(p.text_2),
+    ]
+    .align_x(Alignment::Center)
+    .spacing(4);
+
+    container(
+        column![
+            clock,
+            Space::new().height(40),
+            container(card).padding(28).width(380).style(p.card())
+        ]
+        .align_x(Alignment::Center),
+    )
+    .center_x(Length::Fill)
+    .center_y(Length::Fill)
+    .into()
+}
