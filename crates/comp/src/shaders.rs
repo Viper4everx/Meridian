@@ -1,0 +1,184 @@
+//! Small GPU programs ("shaders") that draw window frames and the wallpaper.
+//!
+//! A pixel shader is a tiny program the graphics chip runs once for every
+//! pixel of a rectangle, deciding its color. Drawing frames this way gives
+//! exact 6 px rounded corners, a 1 px border, a 1 px accent ring and a soft
+//! shadow at any screen scale, with no picture files.
+//!
+//! The shader text is GLSL ES 1.00 (the language OpenGL ES uses), not Rust;
+//! it is data handed to the graphics driver.
+
+use smithay::backend::renderer::gles::{
+    GlesPixelProgram, GlesRenderer, Uniform, UniformName, UniformType,
+};
+
+/// Draws one window frame: shadow, body, border and focus ring.
+///
+/// Colors are "premultiplied" (red, green and blue already multiplied by the
+/// opacity), which is what the renderer expects.
+const FRAME: &str = r#"
+precision mediump float;
+varying vec2 v_coords;
+uniform vec2 size;
+uniform float alpha;
+#if defined(DEBUG_FLAGS)
+uniform float tint;
+#endif
+
+uniform vec4 u_rect;     // the frame inside this element: x, y, width, height
+uniform float u_radius;  // corner radius
+uniform vec4 u_fill;     // body color
+uniform vec4 u_border;   // 1 px border just inside the edge
+uniform vec4 u_ring;     // 1 px ring just outside the edge (focus outline)
+uniform float u_shadow;  // shadow opacity, 0 for none
+
+// Signed distance from p to a rounded box centred on 0 with half-size b:
+// negative inside, positive outside, in pixels.
+float rounded_box(vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + vec2(r);
+    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+
+// Paints `top` over `bottom`.
+vec4 over(vec4 top, vec4 bottom) {
+    return top + bottom * (1.0 - top.a);
+}
+
+void main() {
+    vec2 pos = v_coords * size;
+    vec2 half_size = u_rect.zw * 0.5;
+    vec2 centre = u_rect.xy + half_size;
+    float d = rounded_box(pos - centre, half_size, u_radius);
+
+    // A soft shadow, slightly lower than the window.
+    float ds = rounded_box(pos - centre - vec2(0.0, 4.0), half_size, u_radius);
+    vec4 color = vec4(0.0, 0.0, 0.0, u_shadow * (1.0 - smoothstep(-6.0, 18.0, ds)));
+    // No shadow under the window itself (it would darken see-through apps).
+    color *= clamp(d, 0.0, 1.0);
+
+    float inside = clamp(0.5 - d, 0.0, 1.0);
+    float border_band = inside * clamp(d + 1.5, 0.0, 1.0);
+    float ring_band = clamp(d + 0.5, 0.0, 1.0) * clamp(1.5 - d, 0.0, 1.0);
+
+    color = over(u_fill * inside, color);
+    color = over(u_border * border_band, color);
+    color = over(u_ring * ring_band, color);
+
+#if defined(DEBUG_FLAGS)
+    if (tint == 1.0)
+        color = vec4(0.0, 0.3, 0.0, 0.2) + color * 0.8;
+#endif
+    gl_FragColor = color * alpha;
+}
+"#;
+
+/// Draws the wallpaper: plain soft grey, lighter in the middle (blueprint
+/// section 3, "Wallpaper"), with a little noise ("dithering") so the gentle
+/// gradient shows no stripes.
+const WALLPAPER: &str = r#"
+precision mediump float;
+varying vec2 v_coords;
+uniform vec2 size;
+uniform float alpha;
+#if defined(DEBUG_FLAGS)
+uniform float tint;
+#endif
+
+uniform vec3 u_center;
+uniform vec3 u_edge;
+
+float noise(vec2 p) {
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void main() {
+    vec2 pos = v_coords * size;
+    vec2 half_size = size * 0.5;
+    float t = length(pos - half_size) / length(half_size);
+    float eased = t * t * (3.0 - 2.0 * t);
+    vec3 rgb = mix(u_center, u_edge, eased);
+    rgb += (noise(pos) - 0.5) / 255.0;
+    vec4 color = vec4(rgb, 1.0);
+#if defined(DEBUG_FLAGS)
+    if (tint == 1.0)
+        color = vec4(0.0, 0.3, 0.0, 0.2) + color * 0.8;
+#endif
+    gl_FragColor = color * alpha;
+}
+"#;
+
+/// The compiled programs. Compiled once per graphics device at start-up.
+#[derive(Debug, Clone)]
+pub struct Shaders {
+    pub frame: GlesPixelProgram,
+    pub wallpaper: GlesPixelProgram,
+}
+
+impl Shaders {
+    pub fn compile(renderer: &mut GlesRenderer) -> anyhow::Result<Self> {
+        let frame = renderer.compile_custom_pixel_shader(
+            FRAME,
+            &[
+                UniformName::new("u_rect", UniformType::_4f),
+                UniformName::new("u_radius", UniformType::_1f),
+                UniformName::new("u_fill", UniformType::_4f),
+                UniformName::new("u_border", UniformType::_4f),
+                UniformName::new("u_ring", UniformType::_4f),
+                UniformName::new("u_shadow", UniformType::_1f),
+            ],
+        )?;
+        let wallpaper = renderer.compile_custom_pixel_shader(
+            WALLPAPER,
+            &[
+                UniformName::new("u_center", UniformType::_3f),
+                UniformName::new("u_edge", UniformType::_3f),
+            ],
+        )?;
+        Ok(Self { frame, wallpaper })
+    }
+}
+
+/// A color ready for a shader: premultiplied red, green, blue, opacity.
+pub fn premultiplied(color: meridian_config::Color, opacity: f32) -> [f32; 4] {
+    let c = |v: u8| f32::from(v) / 255.0 * opacity;
+    [c(color.r), c(color.g), c(color.b), opacity]
+}
+
+/// The values the frame shader needs for one window.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FrameLook {
+    /// Frame position inside the shader element, and size.
+    pub rect: [f32; 4],
+    pub radius: f32,
+    pub fill: [f32; 4],
+    pub border: [f32; 4],
+    pub ring: [f32; 4],
+    pub shadow: f32,
+}
+
+impl FrameLook {
+    pub fn uniforms(&self) -> Vec<Uniform<'static>> {
+        vec![
+            Uniform::new("u_rect", self.rect),
+            Uniform::new("u_radius", self.radius),
+            Uniform::new("u_fill", self.fill),
+            Uniform::new("u_border", self.border),
+            Uniform::new("u_ring", self.ring),
+            Uniform::new("u_shadow", self.shadow),
+        ]
+    }
+}
+
+pub fn wallpaper_uniforms(tokens: &meridian_config::Tokens) -> Vec<Uniform<'static>> {
+    let rgb = |c: meridian_config::Color| {
+        [
+            f32::from(c.r) / 255.0,
+            f32::from(c.g) / 255.0,
+            f32::from(c.b) / 255.0,
+        ]
+    };
+    vec![
+        Uniform::new("u_center", rgb(tokens.wallpaper.center)),
+        Uniform::new("u_edge", rgb(tokens.wallpaper.edge)),
+    ]
+}

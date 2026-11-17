@@ -1,0 +1,282 @@
+//! Drawing a title bar's contents: the title text and the three buttons.
+//!
+//! The frame shader paints the title bar's background; this file paints what
+//! sits on it into a transparent picture the size of the title bar. The
+//! picture is redrawn only when something visible changes (title, width,
+//! focus, hover), and reused otherwise.
+//!
+//! Text uses cosmic-text, which handles right-to-left scripts and long titles
+//! ending in "…" (blueprint section 3, rule 3).
+
+use cosmic_text::{
+    Attrs, Buffer, Color as TextColor, Ellipsize, EllipsizeHeightLimit, Family, FontSystem,
+    Metrics, Shaping, SwashCache, Weight, Wrap,
+};
+use tiny_skia::{LineCap, LineJoin, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
+
+use crate::deco::{button_count, Button, BORDER, BUTTON_W, MINIMIZE_BUTTON, TITLE_H};
+use meridian_config::{Color, Tokens};
+
+/// Everything that decides what a title bar looks like. If none of this
+/// changed, the old picture is reused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TitleKey {
+    pub title: String,
+    pub width: i32,
+    pub focused: bool,
+    pub maximized: bool,
+    pub hover: Option<Button>,
+    pub pressed: Option<Button>,
+    pub rtl: bool,
+    pub scale: i32,
+}
+
+/// Keeps the loaded fonts, which are slow to load, for the whole session.
+pub struct TitleRenderer {
+    fonts: FontSystem,
+    glyphs: SwashCache,
+}
+
+impl std::fmt::Debug for TitleRenderer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TitleRenderer")
+    }
+}
+
+/// Font size of window titles, in points.
+const TITLE_FONT: f32 = 13.0;
+/// Stroke width of interface symbols (blueprint: 1.7 px on a 24 grid; our
+/// symbols are drawn at 12 px, so the stroke stays visually the same weight).
+const ICON_STROKE: f32 = 1.4;
+const ICON_SIZE: f32 = 10.0;
+/// Space between the window edge and the title text.
+const TITLE_PAD: f32 = 14.0;
+
+impl TitleRenderer {
+    pub fn new() -> Self {
+        Self {
+            fonts: FontSystem::new(),
+            glyphs: SwashCache::new(),
+        }
+    }
+
+    /// Draws a title bar's contents. Returns premultiplied RGBA pixels of
+    /// size `key.width * scale` by `TITLE_H * scale`.
+    pub fn draw(&mut self, key: &TitleKey, tokens: &Tokens) -> Option<(Vec<u8>, i32, i32)> {
+        let scale = key.scale.max(1);
+        let w = key.width.max(1) * scale;
+        let h = TITLE_H * scale;
+        let mut pixmap = Pixmap::new(u32::try_from(w).ok()?, u32::try_from(h).ok()?)?;
+        let s = scale as f32;
+        let palette = &tokens.dark;
+        let border = if key.maximized { 0 } else { BORDER };
+
+        // Unfocused windows have a dimmed title (blueprint section 3).
+        let text_color = if key.focused {
+            palette.text_2
+        } else {
+            palette.text_3
+        };
+        let icon_color = if key.focused {
+            palette.text
+        } else {
+            palette.text_3
+        };
+
+        // --- buttons, at the end of the bar
+        let order = [Button::Close, Button::Maximize, Button::Minimize];
+        let bar_w = key.width as f32;
+        let shown = if MINIMIZE_BUTTON { 3 } else { 2 };
+        for (i, button) in order.iter().take(shown).enumerate() {
+            let offset = border as f32 + (i as f32) * BUTTON_W as f32;
+            let x = if key.rtl {
+                offset
+            } else {
+                bar_w - offset - BUTTON_W as f32
+            };
+            let area = Rect::from_xywh(x * s, 0.0, BUTTON_W as f32 * s, TITLE_H as f32 * s)?;
+
+            // Hover and press feedback: a soft highlight; red for close.
+            let active = key.hover == Some(*button) || key.pressed == Some(*button);
+            if active {
+                let (color, opacity) = match (button, key.pressed == Some(*button)) {
+                    (Button::Close, _) => (palette.red, 1.0),
+                    (_, true) => (palette.text, 0.16),
+                    (_, false) => (palette.text, 0.09),
+                };
+                pixmap.fill_rect(area, &paint(color, opacity), Transform::identity(), None);
+            }
+            let color = if active && *button == Button::Close {
+                palette.text
+            } else {
+                icon_color
+            };
+            draw_icon(&mut pixmap, *button, key.maximized, area, s, color);
+        }
+
+        // --- title text, from the start of the bar up to the buttons
+        let text_w = bar_w - TITLE_PAD * 2.0 - (button_count() * BUTTON_W) as f32;
+        if text_w > 8.0 && !key.title.is_empty() {
+            let metrics = Metrics::new(TITLE_FONT * s, TITLE_FONT * 1.4 * s);
+            let mut buffer = Buffer::new(&mut self.fonts, metrics);
+            buffer.set_wrap(Wrap::None);
+            buffer.set_ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)));
+            buffer.set_size(Some(text_w * s), Some(TITLE_H as f32 * s));
+            let attrs = Attrs::new()
+                .family(Family::SansSerif)
+                .weight(if key.focused {
+                    Weight::MEDIUM
+                } else {
+                    Weight::NORMAL
+                });
+            buffer.set_text(&key.title, &attrs, Shaping::Advanced, None);
+            buffer.shape_until_scroll(&mut self.fonts, false);
+
+            // Measure the line to align it (start of the bar in either
+            // direction) and centre it vertically.
+            let (line_w, line_h) = buffer
+                .layout_runs()
+                .next()
+                .map(|run| (run.line_w, run.line_height))
+                .unwrap_or((0.0, TITLE_FONT * 1.4 * s));
+            let x0 = if key.rtl {
+                bar_w * s - TITLE_PAD * s - line_w
+            } else {
+                TITLE_PAD * s
+            };
+            let y0 = ((TITLE_H as f32 * s) - line_h) / 2.0;
+            let base = text_color;
+            let width = pixmap.width() as i32;
+            let height = pixmap.height() as i32;
+            let data = pixmap.data_mut();
+            buffer.draw(
+                &mut self.fonts,
+                &mut self.glyphs,
+                TextColor::rgb(base.r, base.g, base.b),
+                |gx, gy, gw, gh, color| {
+                    // Each call paints a small rectangle of one coverage
+                    // value (most often a single pixel).
+                    let a = u32::from(color.a());
+                    if a == 0 {
+                        return;
+                    }
+                    for yy in 0..gh as i32 {
+                        for xx in 0..gw as i32 {
+                            let px = x0 as i32 + gx + xx;
+                            let py = y0 as i32 + gy + yy;
+                            if px < 0 || py < 0 || px >= width || py >= height {
+                                continue;
+                            }
+                            blend(data, (py * width + px) as usize, color, a);
+                        }
+                    }
+                },
+            );
+        }
+
+        Some((pixmap.take(), w, h))
+    }
+}
+
+impl Default for TitleRenderer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Paints one text pixel over what is already there (premultiplied "over").
+fn blend(data: &mut [u8], index: usize, color: TextColor, a: u32) {
+    let i = index * 4;
+    if i + 3 >= data.len() {
+        return;
+    }
+    let src = [
+        u32::from(color.r()) * a / 255,
+        u32::from(color.g()) * a / 255,
+        u32::from(color.b()) * a / 255,
+        a,
+    ];
+    for c in 0..4 {
+        let dst = u32::from(data[i + c]);
+        data[i + c] = (src[c] + dst * (255 - a) / 255).min(255) as u8;
+    }
+}
+
+fn paint(color: Color, opacity: f32) -> Paint<'static> {
+    let mut paint = Paint::default();
+    paint.set_color_rgba8(color.r, color.g, color.b, (opacity * 255.0).round() as u8);
+    paint.anti_alias = true;
+    paint
+}
+
+/// The three title bar symbols, drawn as outlines with rounded ends and
+/// corners like all Meridian interface symbols (blueprint section 3).
+fn draw_icon(
+    pixmap: &mut Pixmap,
+    button: Button,
+    maximized: bool,
+    area: Rect,
+    s: f32,
+    color: Color,
+) {
+    let size = ICON_SIZE * s;
+    let cx = area.x() + area.width() / 2.0;
+    let cy = area.y() + area.height() / 2.0;
+    let (l, t, r, b) = (
+        cx - size / 2.0,
+        cy - size / 2.0,
+        cx + size / 2.0,
+        cy + size / 2.0,
+    );
+    let mut pb = PathBuilder::new();
+    match button {
+        Button::Close => {
+            pb.move_to(l, t);
+            pb.line_to(r, b);
+            pb.move_to(r, t);
+            pb.line_to(l, b);
+        }
+        Button::Minimize => {
+            pb.move_to(l, cy);
+            pb.line_to(r, cy);
+        }
+        Button::Maximize if maximized => {
+            // "Restore size": two overlapping squares.
+            let off = 2.5 * s;
+            rounded_rect(&mut pb, l, t + off, r - off, b, 1.5 * s);
+            pb.move_to(l + off, t + off);
+            pb.line_to(l + off, t);
+            pb.line_to(r, t);
+            pb.line_to(r, b - off);
+            pb.line_to(r - off, b - off);
+        }
+        Button::Maximize => rounded_rect(&mut pb, l, t, r, b, 1.5 * s),
+    }
+    let Some(path) = pb.finish() else { return };
+    let stroke = Stroke {
+        width: ICON_STROKE * s,
+        line_cap: LineCap::Round,
+        line_join: LineJoin::Round,
+        ..Stroke::default()
+    };
+    pixmap.stroke_path(
+        &path,
+        &paint(color, 1.0),
+        &stroke,
+        Transform::identity(),
+        None,
+    );
+}
+
+fn rounded_rect(pb: &mut PathBuilder, l: f32, t: f32, r: f32, b: f32, radius: f32) {
+    pb.move_to(l + radius, t);
+    pb.line_to(r - radius, t);
+    pb.quad_to(r, t, r, t + radius);
+    pb.line_to(r, b - radius);
+    pb.quad_to(r, b, r - radius, b);
+    pb.line_to(l + radius, b);
+    pb.quad_to(l, b, l, b - radius);
+    pb.line_to(l, t + radius);
+    pb.quad_to(l, t, l + radius, t);
+    pb.close();
+}

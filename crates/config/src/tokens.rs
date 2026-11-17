@@ -7,6 +7,9 @@ use serde::Deserialize;
 
 use crate::{Color, ConfigError};
 
+/// The token file compiled into every program (see [`Tokens::built_in`]).
+const BUILT_IN: &str = include_str!("../../../theme/tokens.toml");
+
 /// Text needs at least this contrast against its background (WCAG AA).
 const MIN_TEXT_CONTRAST: f64 = 4.5;
 
@@ -100,12 +103,90 @@ impl Tokens {
             path: path.to_owned(),
             source,
         })?;
-        let tokens: Self = toml::from_str(&text).map_err(|source| ConfigError::Parse {
-            path: path.to_owned(),
+        Self::parse(&text).map_err(|error| match error {
+            ConfigError::Parse { source, .. } => ConfigError::Parse {
+                path: path.to_owned(),
+                source,
+            },
+            other => other,
+        })
+    }
+
+    /// Parses tokens from TOML text and checks them.
+    pub fn parse(text: &str) -> Result<Self, ConfigError> {
+        let tokens: Self = toml::from_str(text).map_err(|source| ConfigError::Parse {
+            path: "tokens.toml".into(),
             source: Box::new(source),
         })?;
         tokens.validate()?;
         Ok(tokens)
+    }
+
+    /// The design tokens as they were when this program was built. Programs
+    /// use these if the installed file is missing or broken, so a damaged
+    /// file can never leave the screen unusable.
+    pub fn built_in() -> Self {
+        // The file is checked by this crate's tests, so parsing cannot fail
+        // in a released build; the fallback only guards against that check
+        // being skipped.
+        Self::parse(BUILT_IN).unwrap_or_else(|_| Self::emergency())
+    }
+
+    /// Where installed systems keep the tokens.
+    pub const INSTALLED_PATH: &'static str = "/usr/share/meridian/tokens.toml";
+
+    /// The installed tokens, or the built-in ones if those cannot be read.
+    pub fn installed_or_built_in() -> Self {
+        Self::load(Path::new(Self::INSTALLED_PATH)).unwrap_or_else(|_| Self::built_in())
+    }
+
+    /// A last-resort palette with the blueprint's values typed in directly.
+    fn emergency() -> Self {
+        let c = |r, g, b| Color::new(r, g, b);
+        Self {
+            dark: Palette {
+                bar: c(0x1C, 0x1D, 0x20),
+                surface: c(0x2C, 0x2E, 0x33),
+                surface_2: c(0x25, 0x27, 0x2B),
+                surface_3: c(0x36, 0x38, 0x3E),
+                text: c(0xFA, 0xFA, 0xFB),
+                text_2: c(0xC9, 0xCB, 0xD0),
+                text_3: c(0x9C, 0x9F, 0xA6),
+                accent: c(0x8F, 0x86, 0xFF),
+                green: c(0x4C, 0xC3, 0x8A),
+                red: c(0xF0, 0x70, 0x67),
+                line_opacity: 0.09,
+                line_strong_opacity: 0.18,
+            },
+            wallpaper: Wallpaper {
+                center: c(0x62, 0x66, 0x6D),
+                edge: c(0x4E, 0x52, 0x58),
+            },
+            top_bar: TopBar {
+                height_px: 32,
+                background: c(0x0A, 0x0B, 0x10),
+                background_opacity: 0.58,
+            },
+            window: WindowStyle {
+                radius_px: 6,
+                border_px: 1,
+                focus_ring_px: 1,
+            },
+            menu: MenuStyle {
+                radius_px: 8,
+                highlight_bar_px: 2,
+            },
+            tiles: BTreeMap::new(),
+            folder: FolderIcon {
+                top: c(0x9A, 0x94, 0xFF),
+                bottom: c(0x6C, 0x63, 0xFF),
+            },
+            file: FileIcon {
+                page: c(0xF7, 0xF8, 0xFA),
+                fold: c(0xD5, 0xD9, 0xE0),
+                badges: BTreeMap::new(),
+            },
+        }
     }
 
     /// Checks the design rules that a file can break without being bad TOML.
@@ -219,6 +300,22 @@ mod tests {
         ] {
             assert!(tokens.tiles.contains_key(app), "missing tile for {app}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn the_built_in_copy_is_the_real_file() -> Result<(), ConfigError> {
+        assert_eq!(Tokens::built_in(), shipped()?);
+        Ok(())
+    }
+
+    #[test]
+    fn the_emergency_palette_matches_the_blueprint() -> Result<(), ConfigError> {
+        let shipped = shipped()?;
+        let emergency = Tokens::emergency();
+        assert_eq!(emergency.dark, shipped.dark);
+        assert_eq!(emergency.wallpaper, shipped.wallpaper);
+        assert_eq!(emergency.window, shipped.window);
         Ok(())
     }
 

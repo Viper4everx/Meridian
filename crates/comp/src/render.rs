@@ -1,0 +1,627 @@
+//! What to draw on each screen, front to back.
+//!
+//! Order, from the front: the pointer; the lock screen (if locked, nothing
+//! else is drawn); top panels; windows, each with its title bar and frame;
+//! bottom panels; the wallpaper.
+//!
+//! The renderer compares this list with the previous frame's and only redraws
+//! what changed ("damage tracking"), which matters on older laptops.
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use smithay::backend::allocator::Fourcc;
+use smithay::backend::renderer::element::memory::{
+    MemoryRenderBuffer, MemoryRenderBufferRenderElement,
+};
+use smithay::backend::renderer::element::surface::{
+    render_elements_from_surface_tree, WaylandSurfaceRenderElement,
+};
+use smithay::backend::renderer::element::{AsRenderElements, Kind};
+use smithay::backend::renderer::gles::element::PixelShaderElement;
+use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::desktop::{layer_map_for_output, Space, Window};
+use smithay::input::pointer::{CursorImageAttributes, CursorImageStatus};
+use smithay::output::Output;
+use smithay::reexports::wayland_server::Resource;
+use smithay::utils::{IsAlive, Logical, Physical, Point as SPoint, Rectangle, Scale, Transform};
+use smithay::wayland::compositor::with_states;
+use smithay::wayland::shell::wlr_layer::Layer;
+use tracing::warn;
+
+use meridian_config::Tokens;
+use meridian_wm::{Layout, Placement, Rect};
+
+use crate::cursor::{Cursors, Shape};
+use crate::deco::{FrameStyle, Hit, SHADOW};
+use crate::shaders::{premultiplied, wallpaper_uniforms, FrameLook, Shaders};
+use crate::state::{LockState, Managed, Meridian, PressedButton, SessionMode};
+use crate::title::{TitleKey, TitleRenderer};
+
+smithay::backend::renderer::element::render_elements! {
+    pub MeridianElement<=GlesRenderer>;
+    Surface=WaylandSurfaceRenderElement<GlesRenderer>,
+    Shader=PixelShaderElement,
+    Memory=MemoryRenderBufferRenderElement<GlesRenderer>,
+}
+
+/// The parts of the state needed to draw, borrowed separately from the
+/// backend (which owns the renderer).
+///
+/// Rust concept: a struct of references lets one function use many fields
+/// of `Meridian` while another field (the backend) is borrowed elsewhere.
+pub struct Scene<'a> {
+    pub space: &'a Space<Window>,
+    pub layout: &'a Layout,
+    pub windows: &'a mut Vec<Managed>,
+    pub tokens: &'a Tokens,
+    pub titles: &'a mut TitleRenderer,
+    pub shaders: &'a Option<Shaders>,
+    pub wallpapers: &'a mut HashMap<String, PixelShaderElement>,
+    pub snap_target: Option<Rect>,
+    pub snap_preview: &'a mut Option<(Rect, PixelShaderElement)>,
+    pub lock: &'a LockState,
+    pub cursor_status: &'a mut CursorImageStatus,
+    pub cursor_override: Option<Shape>,
+    pub cursors: &'a mut Cursors,
+    pub cursor_buffers: &'a mut HashMap<(Shape, i32), MemoryRenderBuffer>,
+    pub pointer: SPoint<f64, Logical>,
+    pub mode: SessionMode,
+    pub rtl: bool,
+    pub hover: Option<(meridian_wm::WindowId, Hit)>,
+    pub pressed: Option<PressedButton>,
+}
+
+impl Meridian {
+    /// Splits the state into the backend and everything needed to draw.
+    pub fn split(&mut self) -> (&mut crate::backend::Backend, Scene<'_>) {
+        let Meridian {
+            backend,
+            space,
+            layout,
+            windows,
+            tokens,
+            titles,
+            shaders,
+            wallpapers,
+            snap_target,
+            snap_preview,
+            lock,
+            cursor_status,
+            cursor_override,
+            cursors,
+            cursor_buffers,
+            pointer_location,
+            mode,
+            rtl,
+            hover,
+            pressed_button,
+            ..
+        } = self;
+        (
+            backend,
+            Scene {
+                space,
+                layout,
+                windows,
+                tokens,
+                titles,
+                shaders,
+                wallpapers,
+                snap_target: *snap_target,
+                snap_preview,
+                lock,
+                cursor_status,
+                cursor_override: *cursor_override,
+                cursors,
+                cursor_buffers,
+                pointer: *pointer_location,
+                mode: *mode,
+                rtl: *rtl,
+                hover: *hover,
+                pressed: *pressed_button,
+            },
+        )
+    }
+}
+
+fn to_physical(p: SPoint<i32, Logical>, scale: Scale<f64>) -> SPoint<i32, Physical> {
+    p.to_f64().to_physical(scale).to_i32_round()
+}
+
+/// Everything to draw on `output`, front first.
+pub fn output_elements(
+    renderer: &mut GlesRenderer,
+    scene: &mut Scene<'_>,
+    output: &Output,
+) -> Vec<MeridianElement> {
+    let mut elements: Vec<MeridianElement> = Vec::new();
+    let Some(output_geo) = scene.space.output_geometry(output) else {
+        return elements;
+    };
+    let scale = Scale::from(output.current_scale().fractional_scale());
+    let int_scale = output.current_scale().integer_scale();
+    let origin = output_geo.loc;
+
+    // --- the pointer
+    if output_geo.to_f64().contains(scene.pointer) {
+        cursor_elements(renderer, scene, origin, scale, int_scale, &mut elements);
+    }
+
+    // --- the lock screen covers everything else
+    if scene.lock.is_locked() {
+        if let LockState::Locked { surfaces, .. } = scene.lock {
+            if let Some(surface) = surfaces.get(&output.name()) {
+                elements.extend(
+                    render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<GlesRenderer>>(
+                        renderer,
+                        surface.wl_surface(),
+                        SPoint::<i32, Physical>::from((0, 0)),
+                        scale,
+                        1.0,
+                        Kind::Unspecified,
+                    )
+                    .into_iter()
+                    .map(MeridianElement::from),
+                );
+            }
+        }
+        if let Some(wallpaper) = wallpaper_element(scene, output, output_geo.size) {
+            elements.push(MeridianElement::Shader(wallpaper));
+        }
+        return elements;
+    }
+
+    // --- panels above windows
+    layer_elements(
+        renderer,
+        output,
+        scale,
+        &[Layer::Overlay, Layer::Top],
+        &mut elements,
+    );
+
+    // --- windows, top first
+    let records: Vec<_> = scene.layout.visible().cloned().collect();
+    let focused = scene.layout.focused();
+    for (index, record) in records.iter().rev().enumerate() {
+        let Some(m) = scene.windows.iter_mut().find(|m| m.id == record.id) else {
+            continue;
+        };
+        let style = FrameStyle {
+            title_bar: scene.mode == SessionMode::Desktop
+                && crate::state::wants_server_side(&m.window),
+            maximized: record.placement == Placement::Maximized,
+            rtl: scene.rtl,
+        };
+        let client = style.client_rect(record.frame);
+        let geo_loc = m.window.geometry().loc;
+        let render_loc = SPoint::<i32, Logical>::from((
+            client.x - origin.x - geo_loc.x,
+            client.y - origin.y - geo_loc.y,
+        ));
+        // The app's own picture, with its menus.
+        let surface_elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = m
+            .window
+            .render_elements(renderer, to_physical(render_loc, scale), scale, 1.0);
+        elements.extend(surface_elements.into_iter().map(MeridianElement::from));
+
+        let is_focused = Some(record.id) == focused;
+        if style.title_bar {
+            if let Some(title) = title_element(
+                renderer,
+                scene.titles,
+                scene.tokens,
+                m,
+                record.frame,
+                style,
+                is_focused,
+                scene.hover,
+                scene.pressed,
+                origin,
+                scale,
+                int_scale,
+            ) {
+                elements.push(MeridianElement::Memory(title));
+            }
+        }
+        if let Some(shaders) = scene.shaders {
+            if let Some(frame) = frame_element(
+                shaders,
+                scene.tokens,
+                m,
+                record.frame,
+                style,
+                is_focused,
+                origin,
+            ) {
+                elements.push(MeridianElement::Shader(frame));
+            }
+        }
+
+        // Where a dragged window would go, just under the window itself.
+        if index == 0 {
+            if let (Some(target), Some(shaders)) = (scene.snap_target, scene.shaders) {
+                if let Some(preview) =
+                    snap_preview(shaders, scene.tokens, scene.snap_preview, target, origin)
+                {
+                    elements.push(MeridianElement::Shader(preview));
+                }
+            }
+        }
+    }
+
+    // --- panels below windows, then the wallpaper
+    layer_elements(
+        renderer,
+        output,
+        scale,
+        &[Layer::Bottom, Layer::Background],
+        &mut elements,
+    );
+    if let Some(wallpaper) = wallpaper_element(scene, output, output_geo.size) {
+        elements.push(MeridianElement::Shader(wallpaper));
+    }
+    elements
+}
+
+fn layer_elements(
+    renderer: &mut GlesRenderer,
+    output: &Output,
+    scale: Scale<f64>,
+    kinds: &[Layer],
+    elements: &mut Vec<MeridianElement>,
+) {
+    let map = layer_map_for_output(output);
+    for kind in kinds {
+        for layer in map.layers_on(*kind).rev() {
+            let Some(geo) = map.layer_geometry(layer) else {
+                continue;
+            };
+            let items: Vec<WaylandSurfaceRenderElement<GlesRenderer>> =
+                layer.render_elements(renderer, to_physical(geo.loc, scale), scale, 1.0);
+            elements.extend(items.into_iter().map(MeridianElement::from));
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn title_element(
+    renderer: &mut GlesRenderer,
+    titles: &mut TitleRenderer,
+    tokens: &Tokens,
+    m: &mut Managed,
+    frame: Rect,
+    style: FrameStyle,
+    focused: bool,
+    hover: Option<(meridian_wm::WindowId, Hit)>,
+    pressed: Option<PressedButton>,
+    origin: SPoint<i32, Logical>,
+    scale: Scale<f64>,
+    int_scale: i32,
+) -> Option<MemoryRenderBufferRenderElement<GlesRenderer>> {
+    let title = m
+        .window
+        .toplevel()
+        .map(|t| {
+            with_states(t.wl_surface(), |states| {
+                states
+                    .data_map
+                    .get::<smithay::wayland::shell::xdg::XdgToplevelSurfaceData>()
+                    .and_then(|d| d.lock().ok().and_then(|d| d.title.clone()))
+                    .unwrap_or_default()
+            })
+        })
+        .unwrap_or_default();
+    let key = TitleKey {
+        title,
+        width: frame.w,
+        focused,
+        maximized: style.maximized,
+        hover: match hover {
+            Some((id, Hit::Button(b))) if id == m.id => Some(b),
+            _ => None,
+        },
+        pressed: pressed.filter(|p| p.id == m.id).map(|p| p.button),
+        rtl: style.rtl,
+        scale: int_scale,
+    };
+    let stale = m.title_buffer.as_ref().is_none_or(|(old, _)| old != &key);
+    if stale {
+        let (pixels, w, h) = titles.draw(&key, tokens)?;
+        let buffer = MemoryRenderBuffer::from_slice(
+            &pixels,
+            Fourcc::Abgr8888,
+            (w, h),
+            int_scale,
+            Transform::Normal,
+            None,
+        );
+        m.title_buffer = Some((key, buffer));
+    }
+    let (_, buffer) = m.title_buffer.as_ref()?;
+    let loc = SPoint::<i32, Logical>::from((frame.x - origin.x, frame.y - origin.y));
+    match MemoryRenderBufferRenderElement::from_buffer(
+        renderer,
+        loc.to_f64().to_physical(scale),
+        buffer,
+        None,
+        None,
+        None,
+        Kind::Unspecified,
+    ) {
+        Ok(element) => Some(element),
+        Err(err) => {
+            warn!(?err, "could not draw a title bar");
+            None
+        }
+    }
+}
+
+fn frame_element(
+    shaders: &Shaders,
+    tokens: &Tokens,
+    m: &mut Managed,
+    frame: Rect,
+    style: FrameStyle,
+    focused: bool,
+    origin: SPoint<i32, Logical>,
+) -> Option<PixelShaderElement> {
+    let palette = &tokens.dark;
+    let transparent = [0.0; 4];
+    let look = FrameLook {
+        rect: [SHADOW as f32, SHADOW as f32, frame.w as f32, frame.h as f32],
+        radius: if style.maximized {
+            0.0
+        } else {
+            tokens.window.radius_px as f32
+        },
+        // Apps drawing their own title bar get only the focus ring.
+        fill: if style.title_bar {
+            premultiplied(palette.surface, 1.0)
+        } else {
+            transparent
+        },
+        border: if style.maximized || !style.title_bar {
+            transparent
+        } else if focused {
+            premultiplied(palette.accent, 1.0)
+        } else {
+            premultiplied(
+                meridian_config::Color::new(255, 255, 255),
+                palette.line_strong_opacity as f32,
+            )
+        },
+        ring: if focused && !style.maximized {
+            premultiplied(palette.accent, 0.55)
+        } else {
+            transparent
+        },
+        shadow: if style.maximized || !style.title_bar {
+            0.0
+        } else if focused {
+            0.32
+        } else {
+            0.2
+        },
+    };
+    let area = Rectangle::<i32, Logical>::new(
+        (frame.x - origin.x - SHADOW, frame.y - origin.y - SHADOW).into(),
+        (frame.w + 2 * SHADOW, frame.h + 2 * SHADOW).into(),
+    );
+    match &mut m.frame_element {
+        Some((old, element)) => {
+            element.resize(area, None);
+            if *old != look {
+                element.update_uniforms(look.uniforms());
+                *old = look;
+            }
+        }
+        None => {
+            let element = PixelShaderElement::new(
+                shaders.frame.clone(),
+                area,
+                None,
+                1.0,
+                look.uniforms(),
+                Kind::Unspecified,
+            );
+            m.frame_element = Some((look, element));
+        }
+    }
+    m.frame_element.as_ref().map(|(_, e)| e.clone())
+}
+
+fn snap_preview(
+    shaders: &Shaders,
+    tokens: &Tokens,
+    cache: &mut Option<(Rect, PixelShaderElement)>,
+    target: Rect,
+    origin: SPoint<i32, Logical>,
+) -> Option<PixelShaderElement> {
+    let inset = 6;
+    let rect = Rect::new(
+        target.x - origin.x + inset,
+        target.y - origin.y + inset,
+        target.w - 2 * inset,
+        target.h - 2 * inset,
+    );
+    let area = Rectangle::<i32, Logical>::new((rect.x, rect.y).into(), (rect.w, rect.h).into());
+    let look = FrameLook {
+        rect: [0.0, 0.0, rect.w as f32, rect.h as f32],
+        radius: tokens.menu.radius_px as f32,
+        fill: premultiplied(tokens.dark.accent, 0.16),
+        border: premultiplied(tokens.dark.accent, 0.7),
+        ring: [0.0; 4],
+        shadow: 0.0,
+    };
+    match cache {
+        Some((old, element)) if *old == rect => Some(element.clone()),
+        _ => {
+            let element = PixelShaderElement::new(
+                shaders.frame.clone(),
+                area,
+                None,
+                1.0,
+                look.uniforms(),
+                Kind::Unspecified,
+            );
+            *cache = Some((rect, element.clone()));
+            Some(element)
+        }
+    }
+}
+
+fn wallpaper_element(
+    scene: &mut Scene<'_>,
+    output: &Output,
+    size: smithay::utils::Size<i32, Logical>,
+) -> Option<PixelShaderElement> {
+    let shaders = scene.shaders.as_ref()?;
+    let area = Rectangle::<i32, Logical>::from_size(size);
+    let element = scene.wallpapers.entry(output.name()).or_insert_with(|| {
+        PixelShaderElement::new(
+            shaders.wallpaper.clone(),
+            area,
+            Some(vec![area]),
+            1.0,
+            wallpaper_uniforms(scene.tokens),
+            Kind::Unspecified,
+        )
+    });
+    element.resize(area, Some(vec![area]));
+    Some(element.clone())
+}
+
+fn cursor_elements(
+    renderer: &mut GlesRenderer,
+    scene: &mut Scene<'_>,
+    origin: SPoint<i32, Logical>,
+    scale: Scale<f64>,
+    int_scale: i32,
+    elements: &mut Vec<MeridianElement>,
+) {
+    let local = scene.pointer - origin.to_f64();
+
+    // An app-provided pointer picture.
+    if scene.cursor_override.is_none() {
+        if let CursorImageStatus::Surface(surface) = &*scene.cursor_status {
+            if !surface.alive() {
+                *scene.cursor_status = CursorImageStatus::default_named();
+            } else {
+                let hotspot = with_states(surface, |states| {
+                    states
+                        .data_map
+                        .get::<std::sync::Mutex<CursorImageAttributes>>()
+                        .and_then(|a| a.lock().ok().map(|a| a.hotspot))
+                        .unwrap_or_default()
+                });
+                let at = (local - hotspot.to_f64()).to_physical(scale).to_i32_round();
+                elements.extend(
+                    render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<GlesRenderer>>(
+                        renderer,
+                        surface,
+                        at,
+                        scale,
+                        1.0,
+                        Kind::Cursor,
+                    )
+                    .into_iter()
+                    .map(MeridianElement::from),
+                );
+                return;
+            }
+        }
+    }
+
+    let shape = match (scene.cursor_override, &*scene.cursor_status) {
+        (Some(shape), _) => shape,
+        (None, CursorImageStatus::Hidden) => return,
+        (None, CursorImageStatus::Named(icon)) => Shape::for_icon(*icon),
+        (None, CursorImageStatus::Surface(_)) => Shape::Arrow,
+    };
+    let key = (shape, int_scale);
+    if !scene.cursor_buffers.contains_key(&key) {
+        let Some(image) = scene.cursors.get(shape, int_scale) else {
+            return;
+        };
+        let buffer = MemoryRenderBuffer::from_slice(
+            &image.pixels,
+            Fourcc::Abgr8888,
+            (image.size, image.size),
+            int_scale,
+            Transform::Normal,
+            None,
+        );
+        scene.cursor_buffers.insert(key, buffer);
+    }
+    let Some(buffer) = scene.cursor_buffers.get(&key) else {
+        return;
+    };
+    let (hx, hy) = shape.hotspot();
+    let at = SPoint::<f64, Logical>::from((local.x - f64::from(hx), local.y - f64::from(hy)));
+    if let Ok(element) = MemoryRenderBufferRenderElement::from_buffer(
+        renderer,
+        at.to_physical(scale),
+        buffer,
+        None,
+        None,
+        None,
+        Kind::Cursor,
+    ) {
+        elements.push(MeridianElement::Memory(element));
+    }
+}
+
+/// After a frame is shown: tell apps on this screen they may draw their next
+/// picture (otherwise they would wait forever), and finish locking.
+pub fn after_frame(state: &mut Meridian, output: &Output) {
+    let time = state.start_time.elapsed();
+    let throttle = Some(Duration::from_secs(1));
+    for window in state.space.elements() {
+        window.send_frame(output, time, throttle, |_, _| Some(output.clone()));
+    }
+    for layer in layer_map_for_output(output).layers() {
+        layer.send_frame(output, time, throttle, |_, _| Some(output.clone()));
+    }
+    if let LockState::Locked { surfaces, .. } = &state.lock {
+        if let Some(surface) = surfaces.get(&output.name()) {
+            smithay::desktop::utils::send_frames_surface_tree(
+                surface.wl_surface(),
+                output,
+                time,
+                throttle,
+                |_, _| Some(output.clone()),
+            );
+        }
+    }
+    if let CursorImageStatus::Surface(surface) = &state.cursor_status {
+        if surface.is_alive() {
+            smithay::desktop::utils::send_frames_surface_tree(
+                surface,
+                output,
+                time,
+                throttle,
+                |_, _| Some(output.clone()),
+            );
+        }
+    }
+    finish_locking(state);
+}
+
+/// The lock is confirmed to the lock program only after a frame with
+/// everything covered has been shown, as the protocol requires.
+fn finish_locking(state: &mut Meridian) {
+    if let LockState::Locking(locker) = &mut state.lock {
+        if let Some(locker) = locker.take() {
+            locker.lock();
+        }
+        let surfaces = std::mem::take(&mut state.pending_lock_surfaces);
+        state.lock = LockState::Locked {
+            surfaces,
+            since: std::time::Instant::now(),
+        };
+        state.update_keyboard_focus();
+        state.queue_redraw();
+    }
+}

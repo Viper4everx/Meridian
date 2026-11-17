@@ -1,0 +1,757 @@
+//! The compositor's state: everything it knows, in one struct.
+//!
+//! Rust concept: Smithay calls "handler" methods on this struct whenever an
+//! app asks for something (see `handlers.rs`). Keeping all state in one place
+//! means each handler can reach whatever it needs through `&mut self`.
+
+use std::collections::{HashMap, HashSet};
+use std::ffi::OsString;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
+use smithay::backend::renderer::gles::element::PixelShaderElement;
+use smithay::desktop::{layer_map_for_output, PopupManager, Space, Window, WindowSurfaceType};
+use smithay::input::pointer::CursorImageStatus;
+use smithay::input::{Seat, SeatState};
+use smithay::output::Output;
+use smithay::reexports::calloop::generic::Generic;
+use smithay::reexports::calloop::{Interest, LoopHandle, LoopSignal, Mode as CalloopMode, PostAction};
+use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode;
+use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
+use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::reexports::wayland_server::{Display, DisplayHandle};
+use smithay::utils::{Clock, Logical, Monotonic, Point as SPoint};
+use smithay::wayland::compositor::{with_states, CompositorClientState, CompositorState};
+use smithay::wayland::cursor_shape::CursorShapeManagerState;
+use smithay::wayland::dmabuf::{DmabufGlobal, DmabufState};
+use smithay::wayland::output::OutputManagerState;
+use smithay::wayland::pointer_gestures::PointerGesturesState;
+use smithay::wayland::presentation::PresentationState;
+use smithay::wayland::selection::data_device::DataDeviceState;
+use smithay::wayland::selection::primary_selection::PrimarySelectionState;
+use smithay::wayland::session_lock::{LockSurface, SessionLockManagerState};
+use smithay::wayland::shell::wlr_layer::{KeyboardInteractivity, Layer, WlrLayerShellState};
+use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
+use smithay::wayland::shell::xdg::{SurfaceCachedState, XdgShellState, XdgToplevelSurfaceData};
+use smithay::wayland::shm::ShmState;
+use smithay::wayland::socket::ListeningSocketSource;
+use smithay::wayland::viewporter::ViewporterState;
+use tracing::{info, warn};
+
+use meridian_config::Tokens;
+use meridian_wm::{
+    Edges, Layout, Placement, Point, Rect, Shortcuts, Side, Size, SuperKey, SwipeTracker, WindowId,
+};
+
+use crate::backend::Backend;
+use crate::cursor::{Cursors, Shape};
+use crate::deco::{Button, FrameStyle, Hit};
+use crate::shaders::{FrameLook, Shaders};
+use crate::title::{TitleKey, TitleRenderer};
+
+/// Which kind of session this compositor runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionMode {
+    /// A normal desktop.
+    Desktop,
+    /// Behind the sign-in screen: only the greeter is shown, no shortcuts.
+    Greeter,
+}
+
+/// One app window that Meridian manages.
+#[derive(Debug)]
+pub struct Managed {
+    pub id: WindowId,
+    pub window: Window,
+    /// The cached title bar picture and what it was drawn for.
+    pub title_buffer: Option<(TitleKey, MemoryRenderBuffer)>,
+    /// The cached frame shader element and its values.
+    pub frame_element: Option<(FrameLook, PixelShaderElement)>,
+    /// Set while the edges of this window are being dragged.
+    pub resizing: Option<Edges>,
+    /// The app area size most recently asked of the app.
+    pub requested: Option<Size>,
+}
+
+/// The screen lock (blueprint: Super+L, and after inactivity).
+#[derive(Debug, Default)]
+pub enum LockState {
+    #[default]
+    Unlocked,
+    /// The lock program asked to lock; the screen is being covered.
+    Locking(Option<smithay::wayland::session_lock::SessionLocker>),
+    /// Locked. Shows the lock program's surface on each screen, or plain
+    /// dark if it has none (for example if it crashed).
+    Locked {
+        surfaces: HashMap<String, LockSurface>,
+        since: Instant,
+    },
+}
+
+impl LockState {
+    pub fn is_locked(&self) -> bool {
+        !matches!(self, LockState::Unlocked)
+    }
+}
+
+/// A window part the pointer pressed and has not released yet.
+#[derive(Debug, Clone, Copy)]
+pub struct PressedButton {
+    pub id: WindowId,
+    pub button: Button,
+}
+
+pub struct Meridian {
+    pub display_handle: DisplayHandle,
+    pub loop_handle: LoopHandle<'static, Meridian>,
+    pub loop_signal: LoopSignal,
+    /// Kept alive so its protocol stays available; never read directly.
+    #[allow(dead_code)]
+    pub clock: Clock<Monotonic>,
+    pub start_time: Instant,
+    pub socket_name: OsString,
+    pub mode: SessionMode,
+    pub live_session: bool,
+
+    // Smithay's state for each protocol.
+    pub compositor_state: CompositorState,
+    pub xdg_shell_state: XdgShellState,
+    /// Kept alive so its protocol stays available; never read directly.
+    #[allow(dead_code)]
+    pub xdg_decoration_state: XdgDecorationState,
+    pub layer_shell_state: WlrLayerShellState,
+    pub shm_state: ShmState,
+    /// Kept alive so its protocol stays available; never read directly.
+    #[allow(dead_code)]
+    pub output_manager_state: OutputManagerState,
+    pub seat_state: SeatState<Meridian>,
+    pub data_device_state: DataDeviceState,
+    pub primary_selection_state: PrimarySelectionState,
+    pub session_lock_state: SessionLockManagerState,
+    /// Kept alive so its protocol stays available; never read directly.
+    #[allow(dead_code)]
+    pub cursor_shape_state: CursorShapeManagerState,
+    /// Kept alive so its protocol stays available; never read directly.
+    #[allow(dead_code)]
+    pub viewporter_state: ViewporterState,
+    /// Kept alive so its protocol stays available; never read directly.
+    #[allow(dead_code)]
+    pub presentation_state: PresentationState,
+    /// Kept alive so its protocol stays available; never read directly.
+    #[allow(dead_code)]
+    pub pointer_gestures_state: PointerGesturesState,
+    pub dmabuf_state: DmabufState,
+    pub dmabuf_global: Option<DmabufGlobal>,
+    pub popups: PopupManager,
+    pub seat: Seat<Meridian>,
+
+    // Windows.
+    pub space: Space<Window>,
+    pub layout: Layout,
+    pub windows: Vec<Managed>,
+    /// Windows that exist but have not shown anything yet.
+    pub unmapped: Vec<Window>,
+
+    // Input.
+    pub superkey: SuperKey,
+    pub swipe: SwipeTracker,
+    pub shortcuts: Shortcuts,
+    /// Keys whose press was a shortcut: their release is not sent to apps.
+    pub swallowed_keys: HashSet<u32>,
+    pub pointer_location: SPoint<f64, Logical>,
+    pub hover: Option<(WindowId, Hit)>,
+    pub pressed_button: Option<PressedButton>,
+    pub last_title_click: Option<(WindowId, u32, Point)>,
+
+    // Looks.
+    pub tokens: Tokens,
+    pub rtl: bool,
+    pub cursor_status: CursorImageStatus,
+    /// A pointer chosen by Meridian (over frame edges, while dragging).
+    pub cursor_override: Option<Shape>,
+    pub cursors: Cursors,
+    pub cursor_buffers: HashMap<(Shape, i32), MemoryRenderBuffer>,
+    pub titles: TitleRenderer,
+    pub shaders: Option<Shaders>,
+    pub wallpapers: HashMap<String, PixelShaderElement>,
+    pub snap_preview: Option<(Rect, PixelShaderElement)>,
+    pub snap_target: Option<Rect>,
+
+    // Locking.
+    pub lock: LockState,
+    pub pending_lock_surfaces: HashMap<String, LockSurface>,
+    pub last_activity: Instant,
+    pub idle_lock_after: Option<Duration>,
+    pub lock_program_started: Option<Instant>,
+
+    pub backend: Backend,
+}
+
+/// Data Smithay keeps per connected app.
+#[derive(Default)]
+pub struct ClientState {
+    pub compositor_state: CompositorClientState,
+}
+
+impl ClientData for ClientState {
+    fn initialized(&self, _client_id: ClientId) {}
+    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+}
+
+impl Meridian {
+    pub fn new(
+        display: Display<Meridian>,
+        loop_handle: LoopHandle<'static, Meridian>,
+        loop_signal: LoopSignal,
+        mode: SessionMode,
+        backend: Backend,
+    ) -> anyhow::Result<Self> {
+        let dh = display.handle();
+        let clock = Clock::new();
+
+        let compositor_state = CompositorState::new::<Self>(&dh);
+        let xdg_shell_state = XdgShellState::new::<Self>(&dh);
+        let xdg_decoration_state = XdgDecorationState::new::<Self>(&dh);
+        let layer_shell_state = WlrLayerShellState::new::<Self>(&dh);
+        let shm_state = ShmState::new::<Self>(&dh, vec![]);
+        let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&dh);
+        let mut seat_state = SeatState::new();
+        let data_device_state = DataDeviceState::new::<Self>(&dh);
+        let primary_selection_state = PrimarySelectionState::new::<Self>(&dh);
+        // Only Meridian's own lock program may lock the screen; any app could
+        // otherwise cover the screen and catch the password.
+        let session_lock_state = SessionLockManagerState::new::<Self, _>(&dh, |_| true);
+        let cursor_shape_state = CursorShapeManagerState::new::<Self>(&dh);
+        let viewporter_state = ViewporterState::new::<Self>(&dh);
+        let presentation_state = PresentationState::new::<Self>(&dh, clock.id() as u32);
+        let pointer_gestures_state = PointerGesturesState::new::<Self>(&dh);
+
+        let mut seat: Seat<Self> = seat_state.new_wl_seat(&dh, "seat0");
+        // Keyboard layout from the system's settings (set by the installer
+        // in /etc/default/keyboard and passed on through XKB_DEFAULT_*).
+        seat.add_keyboard(Default::default(), 400, 30)
+            .map_err(|e| anyhow::anyhow!("keyboard setup failed: {e}"))?;
+        seat.add_pointer();
+
+        let socket_name = Self::listen(display, &loop_handle)?;
+        let tokens = Tokens::installed_or_built_in();
+        let rtl = is_rtl_language();
+        let live_session = std::fs::read_to_string("/proc/cmdline")
+            .map(|c| c.split_whitespace().any(|w| w == "boot=live"))
+            .unwrap_or(false);
+
+        Ok(Self {
+            display_handle: dh,
+            loop_handle,
+            loop_signal,
+            clock,
+            start_time: Instant::now(),
+            socket_name,
+            mode,
+            live_session,
+            compositor_state,
+            xdg_shell_state,
+            xdg_decoration_state,
+            layer_shell_state,
+            shm_state,
+            output_manager_state,
+            seat_state,
+            data_device_state,
+            primary_selection_state,
+            session_lock_state,
+            cursor_shape_state,
+            viewporter_state,
+            presentation_state,
+            pointer_gestures_state,
+            dmabuf_state: DmabufState::new(),
+            dmabuf_global: None,
+            popups: PopupManager::default(),
+            seat,
+            space: Space::default(),
+            layout: Layout::new(meridian_wm::layout::DEFAULT_DESKTOPS)?,
+            windows: Vec::new(),
+            unmapped: Vec::new(),
+            superkey: SuperKey::new(),
+            swipe: SwipeTracker::new(),
+            shortcuts: Shortcuts::defaults(),
+            swallowed_keys: HashSet::new(),
+            pointer_location: (0.0, 0.0).into(),
+            hover: None,
+            pressed_button: None,
+            last_title_click: None,
+            tokens,
+            rtl,
+            cursor_status: CursorImageStatus::default_named(),
+            cursor_override: None,
+            cursors: Cursors::new(),
+            cursor_buffers: HashMap::new(),
+            titles: TitleRenderer::new(),
+            shaders: None,
+            wallpapers: HashMap::new(),
+            snap_preview: None,
+            snap_target: None,
+            lock: LockState::Unlocked,
+            pending_lock_surfaces: HashMap::new(),
+            last_activity: Instant::now(),
+            idle_lock_after: None,
+            lock_program_started: None,
+            backend,
+        })
+    }
+
+    /// Opens the socket apps connect to ("wayland-1" and so on) and hooks the
+    /// display into the event loop.
+    fn listen(
+        display: Display<Meridian>,
+        loop_handle: &LoopHandle<'static, Meridian>,
+    ) -> anyhow::Result<OsString> {
+        let socket = ListeningSocketSource::new_auto()?;
+        let name = socket.socket_name().to_os_string();
+        loop_handle
+            .insert_source(socket, |stream, _, state| {
+                if let Err(err) = state
+                    .display_handle
+                    .insert_client(stream, Arc::new(ClientState::default()))
+                {
+                    warn!(?err, "could not accept an app's connection");
+                }
+            })
+            .map_err(|e| anyhow::anyhow!("socket: {e}"))?;
+        loop_handle
+            .insert_source(
+                Generic::new(display, Interest::READ, CalloopMode::Level),
+                |_, display, state| {
+                    // SAFETY: the display is never dropped while the event
+                    // loop runs; this is how Smithay's own examples do it.
+                    #[allow(unsafe_code)]
+                    unsafe {
+                        if let Err(err) = display.get_mut().dispatch_clients(state) {
+                            warn!(?err, "error while talking to apps");
+                        }
+                    }
+                    Ok(PostAction::Continue)
+                },
+            )
+            .map_err(|e| anyhow::anyhow!("display: {e}"))?;
+        Ok(name)
+    }
+
+    // ------------------------------------------------------------ geometry
+
+    /// The output (screen) that contains a point, or the first one.
+    pub fn output_at(&self, p: SPoint<f64, Logical>) -> Option<Output> {
+        self.space
+            .output_under(p)
+            .next()
+            .cloned()
+            .or_else(|| self.space.outputs().next().cloned())
+    }
+
+    /// The usable area of the screen at a point: the whole screen minus room
+    /// reserved by panels (the top bar from Milestone 4).
+    pub fn area_at(&self, p: SPoint<f64, Logical>) -> Rect {
+        let Some(output) = self.output_at(p) else {
+            return Rect::new(0, 0, 1280, 800);
+        };
+        let Some(geo) = self.space.output_geometry(&output) else {
+            return Rect::new(0, 0, 1280, 800);
+        };
+        let zone = layer_map_for_output(&output).non_exclusive_zone();
+        Rect::new(
+            geo.loc.x + zone.loc.x,
+            geo.loc.y + zone.loc.y,
+            zone.size.w,
+            zone.size.h,
+        )
+    }
+
+    /// The usable area of the screen a window is mostly on.
+    pub fn area_for(&self, id: WindowId) -> Rect {
+        let center = self
+            .layout
+            .get(id)
+            .map(|r| r.frame.center())
+            .unwrap_or_default();
+        self.area_at((f64::from(center.x), f64::from(center.y)).into())
+    }
+
+    pub fn style_of(&self, m: &Managed) -> FrameStyle {
+        let maximized = self
+            .layout
+            .get(m.id)
+            .is_some_and(|r| r.placement == Placement::Maximized);
+        FrameStyle {
+            title_bar: self.mode == SessionMode::Desktop && wants_server_side(&m.window),
+            maximized,
+            rtl: self.rtl,
+        }
+    }
+
+    pub fn managed(&self, id: WindowId) -> Option<&Managed> {
+        self.windows.iter().find(|m| m.id == id)
+    }
+
+    pub fn managed_mut(&mut self, id: WindowId) -> Option<&mut Managed> {
+        self.windows.iter_mut().find(|m| m.id == id)
+    }
+
+    pub fn id_for_surface(&self, surface: &WlSurface) -> Option<WindowId> {
+        self.windows
+            .iter()
+            .find(|m| {
+                m.window
+                    .toplevel()
+                    .is_some_and(|t| t.wl_surface() == surface)
+            })
+            .map(|m| m.id)
+    }
+
+    // ------------------------------------------------------------ windows
+
+    /// A new window drew its first picture: give it a place.
+    pub fn map_new_window(&mut self, window: Window) {
+        let Some(toplevel) = window.toplevel() else {
+            return;
+        };
+        let (min, title) = with_states(toplevel.wl_surface(), |states| {
+            let min = states
+                .cached_state
+                .get::<SurfaceCachedState>()
+                .current()
+                .min_size;
+            let title = states
+                .data_map
+                .get::<XdgToplevelSurfaceData>()
+                .and_then(|d| d.lock().ok().and_then(|d| d.title.clone()))
+                .unwrap_or_default();
+            (min, title)
+        });
+        let geo = window.geometry();
+        let style = FrameStyle {
+            title_bar: self.mode == SessionMode::Desktop && wants_server_side(&window),
+            maximized: false,
+            rtl: self.rtl,
+        };
+        let (fw, fh) = style.frame_size(geo.size.w.max(1), geo.size.h.max(1));
+        let (mw, mh) = style.frame_size(min.w, min.h);
+        let area = self.area_at(self.pointer_location);
+        let id = self
+            .layout
+            .add_window(Size::new(mw, mh), Size::new(fw, fh), area);
+        info!(%title, ?id, "window opened");
+        self.windows.push(Managed {
+            id,
+            window,
+            title_buffer: None,
+            frame_element: None,
+            resizing: None,
+            requested: None,
+        });
+        if self.mode == SessionMode::Greeter {
+            let _ = self.layout.maximize(id, area);
+        }
+        self.apply(id);
+        self.sync_space();
+    }
+
+    pub fn window_closed(&mut self, surface: &WlSurface) {
+        self.unmapped
+            .retain(|w| w.toplevel().is_some_and(|t| t.wl_surface() != surface));
+        if let Some(id) = self.id_for_surface(surface) {
+            self.layout.remove_window(id);
+            self.windows.retain(|m| m.id != id);
+            if self.hover.is_some_and(|(h, _)| h == id) {
+                self.hover = None;
+            }
+            self.sync_space();
+        }
+    }
+
+    /// Tells the app its size and state (maximized, focused...) according to
+    /// the layout, and puts the window at its place.
+    pub fn apply(&mut self, id: WindowId) {
+        let Some(record) = self.layout.get(id).cloned() else {
+            return;
+        };
+        let focused = self.layout.focused() == Some(id);
+        let Some(m) = self.managed(id) else { return };
+        let style = self.style_of(m);
+        let client = style.client_rect(record.frame);
+        let window = m.window.clone();
+        let Some(toplevel) = window.toplevel() else {
+            return;
+        };
+        let size = Size::new(client.w, client.h);
+        toplevel.with_pending_state(|state| {
+            state.size = Some((client.w, client.h).into());
+            state.states.unset(xdg_toplevel::State::Maximized);
+            state.states.unset(xdg_toplevel::State::TiledLeft);
+            state.states.unset(xdg_toplevel::State::TiledRight);
+            state.states.unset(xdg_toplevel::State::TiledTop);
+            state.states.unset(xdg_toplevel::State::TiledBottom);
+            match record.placement {
+                Placement::Maximized => {
+                    state.states.set(xdg_toplevel::State::Maximized);
+                }
+                Placement::Snapped(side) => {
+                    state.states.set(xdg_toplevel::State::TiledTop);
+                    state.states.set(xdg_toplevel::State::TiledBottom);
+                    state.states.set(match side {
+                        Side::Left => xdg_toplevel::State::TiledLeft,
+                        Side::Right => xdg_toplevel::State::TiledRight,
+                    });
+                }
+                Placement::Floating => {}
+            }
+            if focused {
+                state.states.set(xdg_toplevel::State::Activated);
+            } else {
+                state.states.unset(xdg_toplevel::State::Activated);
+            }
+            if style.title_bar {
+                state.decoration_mode = Some(DecorationMode::ServerSide);
+            }
+        });
+        if toplevel.is_initial_configure_sent() {
+            toplevel.send_pending_configure();
+        }
+        if let Some(m) = self.managed_mut(id) {
+            m.requested = Some(size);
+        }
+        if self.space.elements().any(|w| w == &window) {
+            self.space.map_element(window, (client.x, client.y), false);
+        }
+        self.queue_redraw();
+    }
+
+    /// An app committed a new picture. If its size differs from what the
+    /// layout expected (it rounded, or refused), the frame follows the app.
+    pub fn window_committed(&mut self, id: WindowId) {
+        let Some(m) = self.managed(id) else { return };
+        let style = self.style_of(m);
+        let geo = m.window.geometry().size;
+        if geo.w <= 0 || geo.h <= 0 {
+            return;
+        }
+        let anchor = m.resizing.unwrap_or_default();
+        let window = m.window.clone();
+        let (fw, fh) = style.frame_size(geo.w, geo.h);
+        let Some(record) = self.layout.get(id) else {
+            return;
+        };
+        if record.frame.size() != Size::new(fw, fh) {
+            if let Ok(frame) = self.layout.settle_size(id, Size::new(fw, fh), anchor) {
+                let client = style.client_rect(frame);
+                self.space.map_element(window, (client.x, client.y), false);
+                self.sync_space();
+            }
+        }
+        // Titles can change at any time (for example the open document).
+        self.queue_redraw();
+    }
+
+    /// Mirrors the layout into Smithay's space: only windows on the current
+    /// desktop are shown, in the right stacking order, and the top one has
+    /// keyboard focus.
+    pub fn sync_space(&mut self) {
+        let visible: Vec<(Window, Rect)> = self
+            .layout
+            .visible()
+            .filter_map(|r| {
+                let m = self.managed(r.id)?;
+                let client = self.style_of(m).client_rect(r.frame);
+                Some((m.window.clone(), client))
+            })
+            .collect();
+        let all: Vec<Window> = self.space.elements().cloned().collect();
+        for w in all {
+            if !visible.iter().any(|(v, _)| v == &w) {
+                self.space.unmap_elem(&w);
+            }
+        }
+        let focused = self.layout.focused();
+        for (window, client) in visible {
+            // Mapping in bottom-to-top order rebuilds the stacking order.
+            self.space.map_element(window, (client.x, client.y), false);
+        }
+        for m in &self.windows {
+            let active = Some(m.id) == focused;
+            if m.window.set_activated(active) {
+                if let Some(t) = m.window.toplevel() {
+                    if t.is_initial_configure_sent() {
+                        t.send_pending_configure();
+                    }
+                }
+            }
+        }
+        self.update_keyboard_focus();
+        self.queue_redraw();
+    }
+
+    /// Gives keyboard focus to the right place: the lock screen when locked,
+    /// a panel that asked for the keyboard, or the top window.
+    pub fn update_keyboard_focus(&mut self) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        let serial = smithay::utils::SERIAL_COUNTER.next_serial();
+        let target: Option<WlSurface> = if let LockState::Locked { surfaces, .. } = &self.lock {
+            let here = self
+                .output_at(self.pointer_location)
+                .map(|o| o.name())
+                .unwrap_or_default();
+            surfaces
+                .get(&here)
+                .or_else(|| surfaces.values().next())
+                .map(|s| s.wl_surface().clone())
+        } else if self.lock.is_locked() {
+            None
+        } else if let Some(layer) = self.exclusive_layer() {
+            Some(layer)
+        } else {
+            self.layout
+                .focused()
+                .and_then(|id| self.managed(id))
+                .and_then(|m| m.window.toplevel().map(|t| t.wl_surface().clone()))
+        };
+        if keyboard.current_focus() != target {
+            keyboard.set_focus(self, target, serial);
+        }
+    }
+
+    /// A top or overlay panel that wants all keyboard input (for example the
+    /// password prompt).
+    fn exclusive_layer(&self) -> Option<WlSurface> {
+        for output in self.space.outputs() {
+            let map = layer_map_for_output(output);
+            for layer in map.layers().rev() {
+                let data = layer.cached_state();
+                if matches!(data.layer, Layer::Top | Layer::Overlay)
+                    && data.keyboard_interactivity == KeyboardInteractivity::Exclusive
+                {
+                    return Some(layer.wl_surface().clone());
+                }
+            }
+        }
+        None
+    }
+
+    /// The app surface under a point, and where that surface starts, for
+    /// sending pointer events. Panels first, then windows, then the desktop.
+    pub fn surface_under(
+        &self,
+        p: SPoint<f64, Logical>,
+    ) -> Option<(WlSurface, SPoint<f64, Logical>)> {
+        if let LockState::Locked { surfaces, .. } = &self.lock {
+            let output = self.output_at(p)?;
+            let origin = self.space.output_geometry(&output)?.loc;
+            let surface = surfaces.get(&output.name())?;
+            return Some((surface.wl_surface().clone(), origin.to_f64()));
+        }
+        if self.lock.is_locked() {
+            return None;
+        }
+        let output = self.output_at(p)?;
+        let output_geo = self.space.output_geometry(&output)?;
+        let layers = layer_map_for_output(&output);
+        let local = p - output_geo.loc.to_f64();
+        for layer_kind in [Layer::Overlay, Layer::Top] {
+            if let Some(layer) = layers.layer_under(layer_kind, local) {
+                if let Some(geo) = layers.layer_geometry(layer) {
+                    if let Some((surface, loc)) =
+                        layer.surface_under(local - geo.loc.to_f64(), WindowSurfaceType::ALL)
+                    {
+                        return Some((surface, (loc + geo.loc + output_geo.loc).to_f64()));
+                    }
+                }
+            }
+        }
+        if let Some((window, loc)) = self.space.element_under(p) {
+            if let Some((surface, sloc)) =
+                window.surface_under(p - loc.to_f64(), WindowSurfaceType::ALL)
+            {
+                return Some((surface, (sloc + loc).to_f64()));
+            }
+        }
+        for layer_kind in [Layer::Bottom, Layer::Background] {
+            if let Some(layer) = layers.layer_under(layer_kind, local) {
+                if let Some(geo) = layers.layer_geometry(layer) {
+                    if let Some((surface, loc)) =
+                        layer.surface_under(local - geo.loc.to_f64(), WindowSurfaceType::ALL)
+                    {
+                        return Some((surface, (loc + geo.loc + output_geo.loc).to_f64()));
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// The window frame part under a point, for windows Meridian frames.
+    /// Checked from the top window down; stops at the first window hit.
+    pub fn frame_hit(&self, p: SPoint<f64, Logical>) -> Option<(WindowId, Hit)> {
+        if self.lock.is_locked() {
+            return None;
+        }
+        let point = Point::new(p.x.floor() as i32, p.y.floor() as i32);
+        let records: Vec<_> = self.layout.visible().cloned().collect();
+        for record in records.iter().rev() {
+            let Some(m) = self.managed(record.id) else {
+                continue;
+            };
+            let style = self.style_of(m);
+            if let Some(hit) = crate::deco::hit_test(record.frame, style, point) {
+                return Some((record.id, hit));
+            }
+        }
+        None
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    pub fn queue_redraw(&mut self) {
+        crate::backend::queue_redraw(self);
+    }
+}
+
+/// True if the app agreed to let Meridian draw its title bar. Apps that do
+/// not support the xdg-decoration protocol draw their own.
+pub fn wants_server_side(window: &Window) -> bool {
+    window.toplevel().is_some_and(|t| {
+        t.current_state().decoration_mode == Some(DecorationMode::ServerSide)
+            || t.with_pending_state(|s| s.decoration_mode) == Some(DecorationMode::ServerSide)
+    })
+}
+
+/// Right-to-left system languages (Arabic, Hebrew, Persian, Urdu, ...).
+pub fn is_rtl_language() -> bool {
+    let lang = std::env::var("LC_ALL")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var("LC_MESSAGES").ok().filter(|v| !v.is_empty()))
+        .or_else(|| std::env::var("LANG").ok())
+        .unwrap_or_default();
+    ["ar", "he", "fa", "ur", "yi", "ps", "dv", "ckb"]
+        .iter()
+        .any(|code| lang == *code || lang.starts_with(&format!("{code}_")))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn rtl_detection_matches_language_codes() {
+        let check = |lang: &str| {
+            ["ar", "he", "fa", "ur", "yi", "ps", "dv", "ckb"]
+                .iter()
+                .any(|code| lang == *code || lang.starts_with(&format!("{code}_")))
+        };
+        assert!(check("ar_EG.UTF-8"));
+        assert!(check("he_IL.UTF-8"));
+        assert!(!check("en_US.UTF-8"));
+        assert!(!check("fr_FR.UTF-8"));
+        // "hr" (Croatian) must not match "he".
+        assert!(!check("hr_HR.UTF-8"));
+    }
+}

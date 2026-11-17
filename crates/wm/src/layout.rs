@@ -289,6 +289,35 @@ impl Layout {
         Ok(frame)
     }
 
+    /// The app settled on its own size (apps may round sizes, or refuse
+    /// some). The frame takes that size; the edges named in `anchor` (the
+    /// ones being dragged) move, the opposite ones stay put. With no anchor
+    /// the top-left corner stays put. Placement is unchanged.
+    pub fn settle_size(
+        &mut self,
+        id: WindowId,
+        size: Size,
+        anchor: Edges,
+    ) -> Result<Rect, WmError> {
+        let w = self.get_mut(id)?;
+        let old = w.frame;
+        let x = if anchor.left {
+            old.right() - size.w
+        } else {
+            old.x
+        };
+        let y = if anchor.top {
+            old.bottom() - size.h
+        } else {
+            old.y
+        };
+        w.frame = Rect::new(x, y, size.w, size.h);
+        if w.placement == Placement::Floating {
+            w.restore = w.frame;
+        }
+        Ok(w.frame)
+    }
+
     /// Maximizes a floating or snapped window; restores a maximized one.
     pub fn toggle_maximize(&mut self, id: WindowId, area: Rect) -> Result<(), WmError> {
         let placement = self.get_mut(id)?.placement;
@@ -613,6 +642,33 @@ mod tests {
         };
         let r = l.resize(a, start, edges, Point::new(-400, -400));
         assert_eq!(r.map(|r| r.size()), Ok(Size::new(500, 400)));
+    }
+
+    #[test]
+    fn settling_keeps_the_opposite_edges_still() {
+        let mut l = layout();
+        let a = open(&mut l, 400, 300);
+        let start = l.get(a).map(|r| r.frame).unwrap_or_default();
+        // Resizing from the left: the right edge must not move.
+        let left = Edges {
+            left: true,
+            ..Edges::default()
+        };
+        let f = l
+            .settle_size(a, Size::new(450, 300), left)
+            .unwrap_or_default();
+        assert_eq!(f.right(), start.right());
+        assert_eq!(f.y, start.y);
+        // No anchor: the top-left corner stays.
+        let f = l
+            .settle_size(a, Size::new(380, 280), Edges::default())
+            .unwrap_or_default();
+        assert_eq!((f.x, f.y), (start.right() - 450, start.y));
+        assert_eq!(f.size(), Size::new(380, 280));
+        assert_eq!(
+            l.settle_size(WindowId(999), Size::new(1, 1), left),
+            Err(WmError::NoSuchWindow)
+        );
     }
 
     #[test]

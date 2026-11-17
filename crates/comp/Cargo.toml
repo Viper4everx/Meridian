@@ -1,0 +1,41 @@
+[package]
+name = "meridian-comp"
+version = "0.1.0"
+description = "Meridian's Wayland compositor and window manager, built on Smithay."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+cosmic-text.workspace = true
+meridian-config = { path = "../config" }
+meridian-wm = { path = "../wm" }
+thiserror.workspace = true
+tiny-skia.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+toml.workspace = true
+
+[dependencies.smithay]
+version = "0.7.0"
+default-features = false
+features = [
+    "backend_drm",
+    "backend_gbm",
+    "backend_egl",
+    "backend_libinput",
+    "backend_session_libseat",
+    "backend_udev",
+    "backend_winit",
+    "renderer_gl",
+    "use_system_lib",
+    "desktop",
+    "wayland_frontend",
+]
+
+[dependencies.smithay-drm-extras]
+version = "0.1"
+
+[lints]
+workspace = true

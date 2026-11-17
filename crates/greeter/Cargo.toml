@@ -1,0 +1,22 @@
+[package]
+name = "meridian-greeter"
+version = "0.1.0"
+description = "Meridian's login screen, lock screen and password prompt."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+greetd_ipc = { version = "0.10", features = ["sync-codec"] }
+iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "image", "tokio"] }
+iced_layershell = "0.19"
+iced_sessionlock = "0.19"
+meridian-config = { path = "../config" }
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zbus.workspace = true
+
+[lints]
+workspace = true

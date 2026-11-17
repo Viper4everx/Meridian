@@ -1,0 +1,13 @@
+[package]
+name = "meridian-session"
+version = "0.1.0"
+description = "Starts a Meridian session: prepares the environment and starts Meridian's services."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+
+[lints]
+workspace = true
