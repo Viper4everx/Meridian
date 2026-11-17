@@ -43,6 +43,19 @@ UEFI (paths are Fedora's `edk2-ovmf` package):
 qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -machine q35 -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/ovmf/OVMF_CODE.fd -cdrom out/distro-name-YYYYMMDD-milestone-1-amd64.iso
 ```
 
+## A note on speed and processor settings
+
+Use hardware acceleration (KVM; virt-manager does this by default on
+Fedora). Without it the whole computer is emulated, which is very slow. While
+testing in such an emulated machine, Mesa's software graphics crashed when
+the emulated processor was set to "max" (all features); a plain model such as
+"Nehalem" worked. With KVM the real processor is used and this does not
+apply.
+
+The default "Virtio" video in virt-manager works. Meridian then draws in
+software inside the VM (no 3D acceleration), which is slower than on real
+hardware but fully usable.
+
 ## macOS
 
 - **Intel Mac:** UTM or VirtualBox run the ISO at good speed.

@@ -18,13 +18,30 @@ every milestone.
 - **Demo files and conversations** for the live user are not included, because
   they must match the prototype.
 
+## Milestone 2
+
+| Gap | Why | Fixed in |
+| :-- | :-- | :-- |
+| Tapping Super opens the Terminal, not the All apps drawer | The drawer is Milestone 5 (decision D11) | 5 |
+| No top bar, so no clock, desktop numbers or way to see which desktop is shown | The top bar is Milestone 4. Ctrl+Alt+Left/Right and three-finger swipes work | 4 |
+| No minimize button | Minimized windows come back through the window switcher (Milestone 7) | 7 |
+| Live mode: no way to start the installer or saved-changes helper from the desktop | The live notice with an Install shortcut needs the top bar. Meanwhile: "Install" in the boot menu, or tap Super and type `sudo -E calamares` or `sudo live-persistence-setup` | 4 |
+| No lock screen in live mode | The demo user's password is unknown to visitors (decision D12) | stays |
+| Window corners: the app's own picture is square at the bottom corners | Clipping apps to the 6 px radius is possible in Smithay but not done yet | 6 |
+| Only the main graphics card is used | Laptops with two GPUs may wire external monitor ports to the second one; those ports would stay dark | 9 |
+| Title bar and sign-in text use the system's default sans-serif font | The prototype's font is not known yet | when the prototype arrives |
+| Screen scaling (125%, 150%) is fixed at 100% | Scaling comes with Settings | 14 |
+| Older X11 apps do not run | XWayland is not enabled (question B8) | to decide |
+| The nested development mode crashed in the VM | Only matters for development; real sessions are unaffected | — |
+| Text consoles still greet with "Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY" | That message is Debian's /etc/motd | 15 |
+
 ## Milestone 1
 
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
-| The session is a stand-in window manager (labwc), not Meridian | Meridian's compositor is Milestone 2 | 2 |
-| No live-session notice with an Install shortcut | It needs a Meridian surface, and the blueprint does not say where it goes (question A9). For now: right-click the background and choose "Install …" | 4 |
-| Installed system signs in at a text prompt | Meridian's greeter is Milestone 2 | 2 |
+| ~~The session is a stand-in window manager (labwc)~~ | Done in Milestone 2 | 2 |
+| No live-session notice with an Install shortcut | It needs a Meridian surface, and the blueprint does not say where it goes (question A9) | 4 |
+| ~~Installed system signs in at a text prompt~~ | Done in Milestone 2 | 2 |
 | The installer has no distro logo; it shows a plain accent-colored square | No logo has been designed. I did not invent one | when you supply one |
 | Installer is styled with our colors but is Calamares' own layout | Third-party app; we theme it, we do not redraw it | stays |
 | TPM unlock of the encrypted disk is not offered yet | Planned for the hardening milestone | 15 |

@@ -157,7 +157,9 @@ Normally live mode forgets everything at shutdown. You can add a storage area
 to the stick so files and settings survive. This is a one-time setup.
 
 1. Start with **Try without installing**.
-2. Right-click the grey background and choose **Set up saved changes**.
+2. Press and release the **Super key** (the Windows-logo key) to open a
+   Terminal, type `sudo live-persistence-setup` and press Enter. (Until the
+   top bar arrives in Milestone 4 there is no button for this.)
 3. A window shows which stick will be used and how much space the storage area
    gets. **Read it.** It uses only the empty space at the end of the stick; the
    system on the stick and the computer's own disk are not touched.

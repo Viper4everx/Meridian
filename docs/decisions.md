@@ -202,6 +202,72 @@ shell).
 - **Why:** no separate "locked" flag to forget. Provisional until the daemon
   is designed in Milestone 3.
 
+
+## D9. Compositor: one GPU path, software rendering allowed
+
+- **Date:** 2026-11-17
+- **Choice:** a single OpenGL ES renderer on the main graphics card. When there
+  is no hardware acceleration (virtual machines, rare old PCs) Meridian draws
+  in software instead of refusing to start, as Smithay's example does.
+- **Learned in testing:** software rendering must draw into plain ("linear")
+  memory buffers, the compositor must wait until a frame is fully drawn
+  before showing it, and the shaders must use high precision (medium
+  precision overflowed above 255 pixels). All three are now built in.
+
+## D10. Meridian draws every title bar
+
+- **Date:** 2026-11-17
+- **Choice:** apps are asked to let Meridian draw their title bars
+  (xdg-decoration "server side"), so all windows match. Frames, the focus
+  outline and the shadow are drawn by a small GPU program; title text by
+  cosmic-text (which handles right-to-left text).
+- **Title bar height 36 points** and **minimum window frame 240 × 140**: my
+  choices until the prototype arrives.
+- **No minimize button until Milestone 7:** minimized windows come back
+  through the floating window switcher; before it exists they would be lost.
+- **cosmic-text 0.15, not 0.19:** 0.19 (released weeks ago) crashed while
+  laying out titles in VM testing; 0.15 is the version iced uses. 0.15 has no
+  built-in "…", so Meridian cuts long titles itself.
+
+## D11. Temporary: tapping Super opens the Terminal
+
+- **Date:** 2026-11-17
+- **Choice:** blueprint 4.4 says a Super tap opens the All apps drawer, which
+  arrives in Milestone 5. Until then a tap opens the Terminal (foot), the only
+  way to start programs while testing. Removed in Milestone 5.
+
+## D12. Password screens: one program, opaque wallpaper backdrop
+
+- **Date:** 2026-11-17
+- **Choice:** the sign-in screen, lock screen and administrator password
+  prompt are one program (`meridian-greeter`) with three modes, drawn in
+  software by iced (no GPU needed).
+- They draw the wallpaper themselves (the administrator prompt dims it),
+  instead of showing what is behind them. Software drawing cannot be
+  see-through, and hiding the open windows while a password is typed is safer
+  (Windows does the same for its administrator prompt).
+- **The sign-in screen has Restart and Shut down buttons.** Not in the
+  blueprint; without them a computer could not be switched off from the
+  sign-in screen. Easy to remove if you prefer.
+- **No lock in live mode:** the demo user's password is not known to the
+  people trying the system, so Super+L and the inactivity lock are off in
+  live sessions.
+- **The administrator prompt checks the password through polkit's own
+  helper program,** so the password goes only from the dialog to polkit.
+- **iced's "wayland" feature compiles in winit's title-bar helper
+  (sctk-adwaita).** It never runs (these screens are panels, not ordinary
+  windows) and is not GNOME software, but it is styled after GNOME's look,
+  so I am noting it. Avoiding it would mean patching iced.
+
+## D13. The session runs as systemd user services
+
+- **Date:** 2026-11-17
+- **Choice:** `meridian-session` (started by greetd) hands the sign-in's
+  details to systemd and starts `meridian.service` (the compositor). Helpers
+  such as the password prompt are services that start with the session
+  (`graphical-session.target`), so systemd restarts them if they crash and
+  stops everything at sign-out.
+
 ---
 
 ## Decisions still to come

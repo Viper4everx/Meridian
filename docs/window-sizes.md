@@ -3,6 +3,25 @@
 Every Meridian window gets a row here when it is built: its minimum width and
 height, and the breakpoints at which its layout adapts.
 
+## Rules that apply to every window (Milestone 2)
+
+- **No window frame is ever smaller than 240 × 140 points**, whatever the app
+  asks for. That leaves room for the title bar, its two buttons and a few
+  words of title.
+- An app's own declared minimum is respected and enforced while resizing:
+  dragging an edge stops there; the opposite edge does not move.
+- Snapping to half the screen is refused when half the screen is smaller than
+  the window's minimum (no preview is shown, nothing changes on release).
+- A window that cannot fit on the screen at all opens maximized.
+- Long titles end with "…" on one line; they never wrap.
+
+Tested in the virtual machine on 2026-11-17: dragging a Terminal's corner far
+past its minimum stopped at 240 × 140 with the title and both buttons intact.
+
+## Meridian's own windows
+
 | Window | Minimum size | Breakpoints | Added in |
 | :-- | :-- | :-- | :-- |
-| (none yet: Milestone 1 has no Meridian windows) | | | |
+| Sign-in screen | full screen (card 380 points wide) | none needed: the card fits 1366 × 768 and smaller | 2 |
+| Lock screen | full screen (card 380 points wide) | none needed | 2 |
+| Administrator password prompt | full screen (card 420 points wide) | none needed | 2 |
