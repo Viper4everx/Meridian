@@ -163,6 +163,16 @@ shell).
   GRUB handles LUKS1 most reliably. Moving to LUKS2 with TPM unlock is part of
   Milestone 15.
 
+### Update after VM testing (2026-11-17)
+
+- The installed system's boot menu entries now show the distro name
+  (`bootloaderEntryName`). Only the hidden boot-loader folder keeps the name
+  `debian` (`efiBootloaderId`), because Debian's signed boot loader looks for
+  that folder.
+- Qt programs (the installer now, VLC later) get Meridian's colors from a
+  color scheme file generated from the tokens (`qt6ct`), so the installer is
+  styled everywhere, not only where the stylesheet reaches.
+
 ## D7. Persistence set up from inside the live session
 
 - **Date:** 2026-11-17
@@ -171,6 +181,18 @@ shell).
 - **Why:** it works the same whether the stick was written on Fedora or macOS
   (macOS cannot create Linux partitions without extra software), and it can
   find the right stick by itself: the one the system started from.
+- **Learned in VM testing,** and now built in:
+  1. A stick written from the ISO keeps its partition table's backup copy
+     where the ISO ended. The helper moves it to the end of the stick first.
+  2. Linux will not format a partition on the stick that is running the live
+     system. The helper formats the new area through a "loop device", a
+     window onto just that part of the stick.
+  3. For the same reason, the live system cannot open the storage area at
+     start-up while running from the stick. **"Try with saved changes" loads
+     the system into memory first** (`toram`), which frees the stick. This
+     costs one to two extra minutes at start-up and needs 4 GB of memory.
+  4. The partition type must be written as `linux`, not `83`, on this kind of
+     partition table.
 
 ## D8. IT policy format: "written means locked"
 

@@ -1,6 +1,6 @@
 # Build plan
 
-Status: **draft, waiting for your approval.** No code has been written.
+Status: **in progress.** Milestone 1 built and tested in virtual machines; real-hardware testing is next (see `testing.md`).
 Written 2026-11-17 from the blueprint only.
 
 > **Important limitation.** The prototype (`test-desktop.html`) did not arrive
