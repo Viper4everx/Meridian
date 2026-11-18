@@ -34,8 +34,8 @@ Dialogs are not listed: they belong to their window and come with it.
 - Clicking an item brings that window to the front (restoring it if it
   was minimized) and closes the switcher. Clicking the button again,
   clicking anywhere else or pressing Escape closes it.
-- With no windows open, clicking shows **"Nothing open on this desktop"**
-  briefly.
+- With no windows open, clicking the button or pressing Ctrl+Alt+W does
+  **nothing** (your request of 2026-11-18, D27).
 
 ### Right-click a window item
 
@@ -131,6 +131,5 @@ otherwise.
 - Order: the order windows were opened (stable; it does not jump around when
   you switch).
 - The position is remembered per person, not as a setting (no audit noise).
-- "Nothing open on this desktop" also shows when clicking with no windows.
 - Shapes: the "layers" symbol, the arc for Icons, the label's look, all
   drawn by me (the prototype has not arrived).

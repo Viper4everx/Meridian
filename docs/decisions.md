@@ -430,6 +430,14 @@ shell).
   order, position remembered per person rather than as a setting, the
   shapes).
 
+## D27. The switcher does nothing while no windows are open
+
+- **Date:** 2026-11-18
+- **Your request:** clicking the window switcher's button (or pressing
+  Ctrl+Alt+W) does nothing until windows are open. "Nothing open on this
+  desktop" now only shows when the last window closes while the switcher
+  is open (blueprint 4.7). The button can still be dragged.
+
 ---
 
 ## Decisions still to come

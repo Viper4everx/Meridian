@@ -521,6 +521,15 @@ fn reshape(m: &mut Switcher, shape: Shape) -> Task<Message> {
 }
 
 fn open(m: &mut Switcher, by_keyboard: bool) -> Task<Message> {
+    // With no windows open the button does nothing (your request of
+    // 2026-11-18); a press may have grown the surface, so shrink it back.
+    if m.windows.is_empty() {
+        return if m.shape == Shape::Closed {
+            Task::none()
+        } else {
+            close(m)
+        };
+    }
     let (style, button, icon) = read_settings(m.accent);
     m.style = style;
     if (button, icon) != (m.button_rgb, m.icon_rgb) {
@@ -541,12 +550,7 @@ fn open(m: &mut Switcher, by_keyboard: bool) -> Task<Message> {
         m.nav.row = m.focused_row().unwrap_or(0);
     }
     m.timer += 1;
-    let mut tasks = vec![reshape(m, Shape::Full)];
-    if m.windows.is_empty() {
-        m.nothing = true;
-        tasks.push(fold_later(m));
-    }
-    Task::batch(tasks)
+    reshape(m, Shape::Full)
 }
 
 fn close(m: &mut Switcher) -> Task<Message> {
@@ -688,9 +692,9 @@ fn update(m: &mut Switcher, message: Message) -> Task<Message> {
                 was_open: m.open,
             };
             m.timer += 1;
-            if m.shape != Shape::Full {
-                return reshape(m, Shape::Full);
-            }
+            // The surface keeps its size for now: a plain click must not
+            // change it, or the release can be lost while it changes. It
+            // grows only once a drag really starts (below).
         }
         Message::Moved(p) => {
             if m.pointer == Pointer::Idle {
@@ -704,13 +708,13 @@ fn update(m: &mut Switcher, message: Message) -> Task<Message> {
                 m.cursor = Pt::new(m.press_origin.x + p.x, m.press_origin.y + p.y);
             }
             if let Pointer::Pressed { start, grab, .. } = m.pointer {
-                if m.shape == Shape::Full {
-                    let moved = (m.cursor.x - start.x).abs().max((m.cursor.y - start.y).abs());
-                    if moved > DRAG_START {
-                        m.pointer = Pointer::Dragging { grab };
-                        m.open = false;
-                        m.nothing = false;
-                    }
+                let moved = (m.cursor.x - start.x).abs().max((m.cursor.y - start.y).abs());
+                if moved > DRAG_START {
+                    m.pointer = Pointer::Dragging { grab };
+                    m.open = false;
+                    m.nothing = false;
+                    // Room to drag anywhere.
+                    return reshape(m, Shape::Full);
                 }
             }
         }
