@@ -2544,6 +2544,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "meridian-shell"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures-util",
+ "iced",
+ "iced_layershell",
+ "meridian-config",
+ "tiny-skia",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
 name = "meridian-wm"
 version = "0.1.0"
 dependencies = [

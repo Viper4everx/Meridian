@@ -1,0 +1,86 @@
+//! Talking to the compositor about desktops (org.meridian.Desktops1 on the
+//! session bus; see crates/comp/src/desktops_bus.rs).
+
+use std::time::Duration;
+
+use futures_util::StreamExt;
+
+const BUS_NAME: &str = "org.meridian.Compositor";
+const PATH: &str = "/org/meridian/Desktops";
+const INTERFACE: &str = "org.meridian.Desktops1";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DesktopEvent {
+    State { current: u8, count: u8 },
+    Arrived(u8),
+}
+
+async fn follow(send: &mut impl FnMut(DesktopEvent)) -> zbus::Result<()> {
+    let conn = zbus::Connection::session().await?;
+    // Listen first, so no change between reading and listening is missed.
+    let rule = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface(INTERFACE)?
+        .path(PATH)?
+        .build();
+    let mut signals = zbus::MessageStream::for_match_rule(rule, &conn, Some(16)).await?;
+    let reply = conn
+        .call_method(
+            Some(BUS_NAME),
+            PATH,
+            Some("org.freedesktop.DBus.Properties"),
+            "GetAll",
+            &(INTERFACE,),
+        )
+        .await?;
+    let props: std::collections::HashMap<String, zbus::zvariant::OwnedValue> =
+        reply.body().deserialize()?;
+    let get = |name: &str| props.get(name).and_then(|v| u8::try_from(v).ok());
+    if let (Some(current), Some(count)) = (get("Current"), get("Count")) {
+        send(DesktopEvent::State { current, count });
+    }
+    while let Some(message) = signals.next().await {
+        let message = message?;
+        let header = message.header();
+        match header.member().map(|m| m.as_str()) {
+            Some("Changed") => {
+                let (current, count): (u8, u8) = message.body().deserialize()?;
+                send(DesktopEvent::State { current, count });
+            }
+            Some("WindowArrived") => {
+                let desktop: u8 = message.body().deserialize()?;
+                send(DesktopEvent::Arrived(desktop));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// A never-ending stream of desktop events. Reconnects if the compositor
+/// restarts.
+pub fn events() -> impl futures_util::Stream<Item = DesktopEvent> {
+    iced::stream::channel(32, async |mut output| loop {
+        let mut send = |event| {
+            let _ = output.try_send(event);
+        };
+        if let Err(err) = follow(&mut send).await {
+            tracing::warn!("desktops: {err}; retrying");
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    })
+}
+
+/// Asks the compositor to show `desktop`.
+pub async fn switch(desktop: u8) {
+    let result = async {
+        let conn = zbus::Connection::session().await?;
+        conn.call_method(Some(BUS_NAME), PATH, Some(INTERFACE), "Switch", &(desktop,))
+            .await?;
+        zbus::Result::Ok(())
+    }
+    .await;
+    if let Err(err) = result {
+        tracing::warn!("could not switch to desktop {desktop}: {err}");
+    }
+}

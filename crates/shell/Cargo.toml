@@ -1,0 +1,23 @@
+[package]
+name = "meridian-shell"
+version = "0.1.0"
+description = "Everything Meridian draws on top of windows: from Milestone 4, the top bar and the live-mode notice."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+futures-util = { version = "0.3", default-features = false }
+# Same toolkit set-up as meridian-greeter (software drawing; see decisions).
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "crisp", "wayland", "image", "tokio"] }
+iced_layershell = "0.19"
+meridian-config = { path = "../config" }
+tiny-skia.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zbus.workspace = true
+
+[lints]
+workspace = true

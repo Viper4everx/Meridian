@@ -11,6 +11,7 @@ members = [
     "crates/comp",
     "crates/greeter",
     "crates/session",
+    "crates/shell",
     "xtask",
 ]
 

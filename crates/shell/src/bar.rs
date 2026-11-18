@@ -1,0 +1,298 @@
+//! The top bar: desktop pills on the left, nothing in the center, tools and
+//! status on the right (mirrored for right-to-left languages).
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use iced::widget::{button, container, image, row, text, Row, Space};
+use iced::{Alignment, Color, Element, Font, Length, Subscription, Task, Theme};
+use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer};
+use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
+use iced_layershell::to_layer_message;
+
+use crate::desktops::{self, DesktopEvent};
+use crate::pills::Pills;
+use crate::status::battery::{self, BatteryState};
+use crate::status::clock;
+use crate::status::network::{self, NetState};
+use crate::status::sound::{self, SoundState};
+use crate::style::{Look, SYMBOL_PX};
+use crate::symbols::{self, Symbol};
+
+struct Bar {
+    look: Look,
+    rtl: bool,
+    pills: Pills,
+    net: NetState,
+    sound: Option<SoundState>,
+    battery: Option<BatteryState>,
+    clock: String,
+    /// Drawn symbols, kept so each is drawn once.
+    icons: RefCell<HashMap<Symbol, image::Handle>>,
+}
+
+#[to_layer_message]
+#[derive(Debug, Clone)]
+enum Message {
+    Desktops(DesktopEvent),
+    SwitchTo(u8),
+    Switched,
+    Tick,
+    Net(NetState),
+    Sound(Option<SoundState>),
+    Battery(Option<BatteryState>),
+    Clock(String),
+}
+
+impl Bar {
+    fn icon(&self, symbol: Symbol) -> Element<'_, Message> {
+        let handle = self
+            .icons
+            .borrow_mut()
+            .entry(symbol)
+            .or_insert_with(|| symbols::handle(symbol, SYMBOL_PX, (255, 255, 255)))
+            .clone();
+        image(handle)
+            .width(Length::Fixed(SYMBOL_PX as f32))
+            .height(Length::Fixed(SYMBOL_PX as f32))
+            .into()
+    }
+}
+
+fn update(bar: &mut Bar, message: Message) -> Task<Message> {
+    match message {
+        Message::Desktops(DesktopEvent::State { current, count }) => bar.pills.set(current, count),
+        Message::Desktops(DesktopEvent::Arrived(desktop)) => {
+            bar.pills.arrived(desktop, Instant::now())
+        }
+        Message::SwitchTo(desktop) => {
+            return Task::perform(desktops::switch(desktop), |()| Message::Switched)
+        }
+        Message::Switched | Message::Tick => {}
+        Message::Net(state) => bar.net = state,
+        Message::Sound(state) => bar.sound = state,
+        Message::Battery(state) => bar.battery = state,
+        Message::Clock(now) => bar.clock = now,
+        _ => {}
+    }
+    Task::none()
+}
+
+fn label(content: String, look: Look) -> Element<'static, Message> {
+    text(content).size(13).color(look.white).into()
+}
+
+fn view(bar: &Bar) -> Element<'_, Message> {
+    let look = bar.look;
+    let now = Instant::now();
+    let bold = Font {
+        weight: iced::font::Weight::Bold,
+        ..Font::DEFAULT
+    };
+
+    let pills: Vec<Element<'_, Message>> = bar
+        .pills
+        .in_order(bar.rtl)
+        .into_iter()
+        .map(|(desktop, current)| {
+            button(
+                text(desktop.to_string())
+                    .size(12)
+                    .font(bold)
+                    .width(Length::Fill)
+                    .align_x(iced::alignment::Horizontal::Center),
+            )
+            .width(26)
+            .height(20)
+            .padding(iced::Padding::from([2, 0]))
+            .style(look.pill(current, bar.pills.glow(desktop, now)))
+            .on_press(Message::SwitchTo(desktop))
+            .into()
+        })
+        .collect();
+
+    let divider: Element<'_, Message> = container(Space::new())
+        .width(1)
+        .height(16)
+        .style(look.divider())
+        .into();
+
+    // Right group, in reading order for left-to-right languages.
+    let mut status: Vec<Element<'_, Message>> = vec![
+        bar.icon(Symbol::Messages),
+        bar.icon(Symbol::Search),
+        bar.icon(Symbol::Camera),
+        divider,
+        bar.icon(match bar.net {
+            NetState::Wifi(level) => Symbol::Wifi(level),
+            NetState::Wired => Symbol::Wired,
+            NetState::Offline => Symbol::WifiOff,
+        }),
+    ];
+    if let Some(s) = bar.sound {
+        status.push(bar.icon(if s.muted {
+            Symbol::SpeakerMuted
+        } else {
+            Symbol::Speaker(s.level)
+        }));
+    }
+    if let Some(b) = bar.battery {
+        let mut battery = vec![
+            bar.icon(Symbol::Battery {
+                percent: b.percent,
+                charging: b.charging,
+            }),
+            label(format!("{}%", b.percent), look),
+        ];
+        if bar.rtl {
+            battery.reverse();
+        }
+        status.push(
+            Row::with_children(battery)
+                .spacing(4)
+                .align_y(Alignment::Center)
+                .into(),
+        );
+    }
+    status.push(label(bar.clock.clone(), look));
+    if bar.rtl {
+        status.reverse();
+    }
+
+    let left = Row::with_children(pills)
+        .spacing(4)
+        .align_y(Alignment::Center);
+    let right = Row::with_children(status)
+        .spacing(14)
+        .align_y(Alignment::Center);
+    let filler = Space::new().width(Length::Fill);
+    let content = if bar.rtl {
+        row![right, filler, left]
+    } else {
+        row![left, filler, right]
+    };
+    container(content.align_y(Alignment::Center).height(Length::Fill))
+        .padding(iced::Padding::from([0, 10]))
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(look.bar())
+        .into()
+}
+
+// ----------------------------------------------------------- status feeds
+// Each is a never-ending stream; iced runs it in the background.
+
+fn network_feed() -> impl futures_util::Stream<Item = NetState> {
+    iced::stream::channel(4, async |mut out| {
+        let conn = loop {
+            match zbus::Connection::system().await {
+                Ok(c) => break c,
+                Err(_) => tokio::time::sleep(network::EVERY).await,
+            }
+        };
+        let mut last = None;
+        loop {
+            let now = network::read(&conn).await;
+            if last != Some(now) {
+                last = Some(now);
+                let _ = out.try_send(now);
+            }
+            tokio::time::sleep(network::EVERY).await;
+        }
+    })
+}
+
+fn sound_feed() -> impl futures_util::Stream<Item = Option<SoundState>> {
+    iced::stream::channel(4, async |mut out| {
+        let mut last: Option<Option<SoundState>> = None;
+        loop {
+            let now = sound::read().await;
+            if last != Some(now) {
+                last = Some(now);
+                let _ = out.try_send(now);
+            }
+            tokio::time::sleep(sound::EVERY).await;
+        }
+    })
+}
+
+fn battery_feed() -> impl futures_util::Stream<Item = Option<BatteryState>> {
+    iced::stream::channel(4, async |mut out| {
+        let conn = zbus::Connection::system().await.ok();
+        let mut last = None;
+        loop {
+            let now = match &conn {
+                Some(c) => battery::read(c).await,
+                None => None,
+            };
+            if last != Some(now) {
+                last = Some(now);
+                let _ = out.try_send(now);
+            }
+            tokio::time::sleep(battery::EVERY).await;
+        }
+    })
+}
+
+fn clock_feed() -> impl futures_util::Stream<Item = String> {
+    iced::stream::channel(4, async |mut out| loop {
+        let _ = out.try_send(clock::read().await);
+        tokio::time::sleep(clock::until_next_minute(std::time::SystemTime::now())).await;
+    })
+}
+
+fn subscription(bar: &Bar) -> Subscription<Message> {
+    let mut subs = vec![
+        Subscription::run(desktops::events).map(Message::Desktops),
+        Subscription::run(network_feed).map(Message::Net),
+        Subscription::run(sound_feed).map(Message::Sound),
+        Subscription::run(battery_feed).map(Message::Battery),
+        Subscription::run(clock_feed).map(Message::Clock),
+    ];
+    // Redraw smoothly only while a pill pulses.
+    if bar.pills.clone().animating(Instant::now()) {
+        subs.push(iced::time::every(Duration::from_millis(16)).map(|_| Message::Tick));
+    }
+    Subscription::batch(subs)
+}
+
+pub fn run() -> anyhow::Result<()> {
+    let look = Look::load();
+    iced_layershell::application(
+        move || Bar {
+            look,
+            rtl: crate::style::is_rtl(),
+            pills: Pills::default(),
+            net: NetState::Offline,
+            sound: None,
+            battery: None,
+            clock: String::new(),
+            icons: RefCell::new(HashMap::new()),
+        },
+        || "meridian-top-bar".to_owned(),
+        update,
+        view,
+    )
+    .style(|_: &Bar, _: &Theme| iced::theme::Style {
+        // See-through: the bar's own background is translucent.
+        background_color: Color::TRANSPARENT,
+        text_color: Color::WHITE,
+    })
+    .theme(|_: &Bar| Theme::Dark)
+    .subscription(subscription)
+    .settings(Settings {
+        layer_settings: LayerShellSettings {
+            anchor: Anchor::Top | Anchor::Left | Anchor::Right,
+            layer: Layer::Top,
+            exclusive_zone: look.bar_height as i32,
+            size: Some((0, look.bar_height)),
+            keyboard_interactivity: KeyboardInteractivity::None,
+            start_mode: StartMode::Active,
+            ..LayerShellSettings::default()
+        },
+        ..Settings::default()
+    })
+    .run()
+    .map_err(|e| anyhow::anyhow!("top bar: {e}"))
+}
