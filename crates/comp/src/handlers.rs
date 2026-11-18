@@ -369,6 +369,13 @@ pub fn edges_from_xdg(edge: xdg_toplevel::ResizeEdge) -> Edges {
 
 impl XdgDecorationHandler for Meridian {
     fn new_decoration(&mut self, toplevel: ToplevelSurface) {
+        // Remember that this app takes part in the title-bar arrangement;
+        // apps that never do (GTK 3, for example) draw their own.
+        with_states(toplevel.wl_surface(), |states| {
+            states
+                .data_map
+                .insert_if_missing(|| crate::state::UsesServerTitleBar);
+        });
         toplevel.with_pending_state(|state| {
             state.decoration_mode = Some(DecorationMode::ServerSide);
         });

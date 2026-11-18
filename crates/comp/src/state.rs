@@ -900,14 +900,23 @@ impl Meridian {
 
 /// True if the app agreed to let Meridian draw its title bar. Apps that do
 /// not support the xdg-decoration protocol draw their own.
+/// Marks a window whose app agreed that Meridian draws its title bar (it
+/// uses the xdg-decoration protocol). Without it, asking is not enough.
+#[derive(Debug, Clone, Copy)]
+pub struct UsesServerTitleBar;
+
 pub fn wants_server_side(window: &Window) -> bool {
     // X11 apps get Meridian's frame unless they draw their own.
     if let Some(x11) = window.x11_surface() {
         return !x11.is_decorated();
     }
     window.toplevel().is_some_and(|t| {
-        t.current_state().decoration_mode == Some(DecorationMode::ServerSide)
-            || t.with_pending_state(|s| s.decoration_mode) == Some(DecorationMode::ServerSide)
+        let agreed = with_states(t.wl_surface(), |states| {
+            states.data_map.get::<UsesServerTitleBar>().is_some()
+        });
+        agreed
+            && (t.current_state().decoration_mode == Some(DecorationMode::ServerSide)
+                || t.with_pending_state(|s| s.decoration_mode) == Some(DecorationMode::ServerSide))
     })
 }
 
