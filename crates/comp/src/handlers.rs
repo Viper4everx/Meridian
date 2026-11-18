@@ -482,7 +482,84 @@ delegate_pointer_gestures!(Meridian);
 // ------------------------------------------------------------ clipboard
 
 impl SelectionHandler for Meridian {
-    type SelectionUserData = ();
+    type SelectionUserData = crate::clipboard::Offer;
+
+    /// An app copied something (or cleared the clipboard).
+    fn new_selection(
+        &mut self,
+        ty: smithay::wayland::selection::SelectionTarget,
+        source: Option<smithay::wayland::selection::SelectionSource>,
+        seat: Seat<Self>,
+    ) {
+        let mime_types = source.as_ref().map(|s| s.mime_types());
+        // X11 apps see the same clipboard.
+        if let Some(xwm) = self.xwm.as_mut() {
+            if let Err(err) = xwm.new_selection(ty, mime_types.clone()) {
+                warn!(?err, "could not pass the clipboard to X11 apps");
+            }
+        }
+        // The history keeps plain text from the clipboard (not the
+        // "primary" selection), never passwords.
+        if ty != smithay::wayland::selection::SelectionTarget::Clipboard {
+            return;
+        }
+        let Some(mime_types) = mime_types else { return };
+        if crate::clipboard::is_password(&mime_types) {
+            return;
+        }
+        let Some(mime) = crate::clipboard::wanted_mime(&mime_types) else {
+            return;
+        };
+        let Some(reader_tx) = self.clipboard_reader.clone() else {
+            return;
+        };
+        let source_app = self
+            .layout
+            .focused()
+            .and_then(|id| self.managed(id))
+            .map(|m| m.app.clone())
+            .unwrap_or_else(|| "unknown app".into());
+        let (reader, writer) = match std::io::pipe() {
+            Ok(pair) => pair,
+            Err(err) => return warn!("clipboard history: {err}"),
+        };
+        if let Err(err) =
+            smithay::wayland::selection::data_device::request_data_device_client_selection(
+                &seat,
+                mime.to_string(),
+                writer.into(),
+            )
+        {
+            return warn!(?err, "clipboard history: could not read the copy");
+        }
+        crate::clipboard::read_in_background(reader, source_app, reader_tx);
+    }
+
+    /// An app pastes what Meridian offers: an item copied again from the
+    /// history, or a copy made in an X11 app.
+    fn send_selection(
+        &mut self,
+        ty: smithay::wayland::selection::SelectionTarget,
+        mime_type: String,
+        fd: std::os::fd::OwnedFd,
+        _seat: Seat<Self>,
+        offer: &crate::clipboard::Offer,
+    ) {
+        match offer {
+            crate::clipboard::Offer::Text(text) => {
+                crate::clipboard::write_in_background(text.clone(), fd);
+            }
+            crate::clipboard::Offer::X11 => {
+                if let Some(xwm) = self.xwm.as_mut() {
+                    if let Err(err) =
+                        xwm.send_selection(ty, mime_type, fd, self.loop_handle.clone())
+                    {
+                        warn!(?err, "could not paste from an X11 app");
+                    }
+                }
+            }
+        }
+    }
 }
 
 impl DataDeviceHandler for Meridian {
@@ -491,7 +568,22 @@ impl DataDeviceHandler for Meridian {
     }
 }
 
-impl ClientDndGrabHandler for Meridian {}
+impl ClientDndGrabHandler for Meridian {
+    fn started(
+        &mut self,
+        _source: Option<smithay::reexports::wayland_server::protocol::wl_data_source::WlDataSource>,
+        _icon: Option<WlSurface>,
+        _seat: Seat<Self>,
+    ) {
+        self.dragging_data = true;
+    }
+
+    fn dropped(&mut self, _target: Option<WlSurface>, _validated: bool, _seat: Seat<Self>) {
+        self.dragging_data = false;
+        self.cursor_override = None;
+        self.queue_redraw();
+    }
+}
 impl ServerDndGrabHandler for Meridian {}
 
 delegate_data_device!(Meridian);

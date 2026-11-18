@@ -40,6 +40,8 @@ pub enum Button {
     Close,
     Maximize,
     Minimize,
+    /// Send to desktop, in the middle of the title bar (blueprint 4.5).
+    SendTo,
 }
 
 /// What part of a window the pointer is over.
@@ -65,6 +67,9 @@ pub struct FrameStyle {
     /// Right-to-left languages: buttons on the left, title on the right
     /// (blueprint section 10: every layout mirrors).
     pub rtl: bool,
+    /// Show the Send to desktop button in the middle of the title bar
+    /// (only when there is more than one desktop).
+    pub send_to: bool,
 }
 
 impl FrameStyle {
@@ -132,6 +137,9 @@ pub fn hit_test(frame: Rect, style: FrameStyle, p: Point) -> Option<Hit> {
     }
 
     if style.title_bar && p.y < frame.y + style.title_h() {
+        if style.send_to && (p.x - (frame.x + frame.w / 2)).abs() < BUTTON_W / 2 {
+            return Some(Hit::Button(Button::SendTo));
+        }
         // Buttons sit at the end of the title bar: the right end, or the
         // left end in right-to-left languages.
         let from_end = if style.rtl {
@@ -177,6 +185,7 @@ mod tests {
         title_bar: true,
         maximized: false,
         rtl: false,
+        send_to: false,
     };
 
     fn hit(x: i32, y: i32) -> Option<Hit> {
@@ -191,8 +200,31 @@ mod tests {
             title_bar: true,
             maximized: true,
             rtl: false,
+            send_to: false,
         };
         assert_eq!(max.client_rect(FRAME), Rect::new(100, 136, 600, 364));
+    }
+
+    #[test]
+    fn send_to_button_sits_in_the_middle_when_shown() {
+        let with = FrameStyle {
+            send_to: true,
+            ..NORMAL
+        };
+        let middle = Point::new(FRAME.x + FRAME.w / 2, 110);
+        assert_eq!(
+            hit_test(FRAME, with, middle),
+            Some(Hit::Button(Button::SendTo))
+        );
+        assert_eq!(hit_test(FRAME, NORMAL, middle), Some(Hit::TitleBar));
+        let rtl = FrameStyle { rtl: true, ..with };
+        assert_eq!(
+            hit_test(FRAME, rtl, middle),
+            Some(Hit::Button(Button::SendTo))
+        );
+        // Below the title bar it is the app's area.
+        let below = Point::new(FRAME.x + FRAME.w / 2, 300);
+        assert_eq!(hit_test(FRAME, with, below), Some(Hit::Client));
     }
 
     #[test]
@@ -241,6 +273,7 @@ mod tests {
             title_bar: true,
             maximized: true,
             rtl: false,
+            send_to: false,
         };
         assert_eq!(
             hit_test(FRAME, max, Point::new(100, 300)),
@@ -257,6 +290,7 @@ mod tests {
     fn right_to_left_mirrors_the_buttons() {
         let rtl = FrameStyle {
             rtl: true,
+            send_to: false,
             ..NORMAL
         };
         let at = |x| hit_test(FRAME, rtl, Point::new(x, 110));
@@ -278,6 +312,7 @@ mod tests {
             title_bar: false,
             maximized: false,
             rtl: false,
+            send_to: false,
         };
         assert_eq!(csd.client_rect(FRAME), FRAME);
         assert_eq!(

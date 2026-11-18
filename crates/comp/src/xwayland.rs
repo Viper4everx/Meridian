@@ -11,7 +11,13 @@ use std::process::Stdio;
 
 use smithay::desktop::Window;
 use smithay::reexports::calloop::LoopHandle;
+use std::os::fd::OwnedFd;
+
 use smithay::utils::{Logical, Rectangle};
+use smithay::wayland::selection::data_device::{
+    clear_data_device_selection, request_data_device_client_selection, set_data_device_selection,
+};
+use smithay::wayland::selection::SelectionTarget;
 use smithay::wayland::xwayland_shell::{XWaylandShellHandler, XWaylandShellState};
 use smithay::xwayland::xwm::{Reorder, ResizeEdge, X11Window, XwmId};
 use smithay::xwayland::{X11Surface, X11Wm, XWayland, XWaylandEvent, XwmHandler};
@@ -192,6 +198,45 @@ impl XwmHandler for Meridian {
             let _ = self.layout.restore(id, area);
             self.apply(id);
             self.sync_space();
+        }
+    }
+
+    // ---- the clipboard, shared with Wayland apps
+
+    fn allow_selection_access(&mut self, _xwm: XwmId, _selection: SelectionTarget) -> bool {
+        true
+    }
+
+    /// An X11 app wants to paste what a Wayland app copied.
+    fn send_selection(
+        &mut self,
+        _xwm: XwmId,
+        selection: SelectionTarget,
+        mime_type: String,
+        fd: OwnedFd,
+    ) {
+        if selection == SelectionTarget::Clipboard {
+            if let Err(err) = request_data_device_client_selection(&self.seat, mime_type, fd) {
+                warn!(?err, "could not paste into an X11 app");
+            }
+        }
+    }
+
+    /// An X11 app copied something: Wayland apps can paste it.
+    fn new_selection(&mut self, _xwm: XwmId, selection: SelectionTarget, mime_types: Vec<String>) {
+        if selection == SelectionTarget::Clipboard {
+            set_data_device_selection(
+                &self.display_handle,
+                &self.seat,
+                mime_types,
+                crate::clipboard::Offer::X11,
+            );
+        }
+    }
+
+    fn cleared_selection(&mut self, _xwm: XwmId, selection: SelectionTarget) {
+        if selection == SelectionTarget::Clipboard {
+            clear_data_device_selection(&self.display_handle, &self.seat);
         }
     }
 

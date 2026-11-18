@@ -25,10 +25,22 @@ pub const BUS_NAME: &str = "org.meridian.Compositor";
 pub const PATH: &str = "/org/meridian/Desktops";
 
 /// What the compositor tells the bar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Update {
-    Changed { current: u8, count: u8 },
-    WindowArrived { desktop: u8 },
+    Changed {
+        current: u8,
+        count: u8,
+    },
+    WindowArrived {
+        desktop: u8,
+    },
+    /// For the desktop menu: is the desktop shown, are there windows.
+    DesktopMenu {
+        shown: bool,
+        has_windows: bool,
+    },
+    /// The clipboard history, newest first: (text, source app).
+    Clipboard(Vec<(String, String)>),
 }
 
 /// The compositor's side: send updates, remember what was last sent.
@@ -36,6 +48,7 @@ pub enum Update {
 pub struct DesktopsBus {
     updates: Option<mpsc::UnboundedSender<Update>>,
     last: Option<(u8, u8)>,
+    last_menu: Option<(bool, bool)>,
 }
 
 impl DesktopsBus {
@@ -49,6 +62,15 @@ impl DesktopsBus {
         self.send(Update::Changed { current, count });
     }
 
+    /// Sends the desktop menu's state if it changed.
+    pub fn publish_menu(&mut self, shown: bool, has_windows: bool) {
+        if self.last_menu == Some((shown, has_windows)) {
+            return;
+        }
+        self.last_menu = Some((shown, has_windows));
+        self.send(Update::DesktopMenu { shown, has_windows });
+    }
+
     pub fn send(&self, update: Update) {
         if let Some(updates) = &self.updates {
             let _ = updates.send(update);
@@ -57,10 +79,13 @@ impl DesktopsBus {
 }
 
 /// The values the D-Bus object answers with.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Default)]
 struct Shared {
     current: u8,
     count: u8,
+    shown: bool,
+    has_windows: bool,
+    clipboard: Vec<(String, String)>,
 }
 
 /// What the bar and drawer ask the compositor to do.
@@ -70,11 +95,26 @@ pub enum Request {
     /// Start an app; desktop 0 = the current one.
     Launch(Vec<String>, u8),
     Lock,
+    ShowApps,
+    /// "cut", "copy" or "paste" for the last window used.
+    Edit(String),
+    ToggleShowDesktop,
+    Arrange,
+    SendWindow(u64, u8),
+    Recopy(u32),
 }
 
 struct Desktops {
     shared: Arc<Mutex<Shared>>,
     requests: channel::Sender<Request>,
+}
+
+impl Desktops {
+    fn ask(&self, request: Request) -> zbus::fdo::Result<()> {
+        self.requests
+            .send(request)
+            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
+    }
 }
 
 #[zbus::interface(name = "org.meridian.Desktops1")]
@@ -115,9 +155,62 @@ impl Desktops {
 
     /// Locks the screen, as Super+L does.
     fn lock(&self) -> zbus::fdo::Result<()> {
-        self.requests
-            .send(Request::Lock)
-            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
+        self.ask(Request::Lock)
+    }
+
+    /// Opens the All apps drawer (desktop menu: Show Apps).
+    fn show_apps(&self) -> zbus::fdo::Result<()> {
+        self.ask(Request::ShowApps)
+    }
+
+    /// Cut, copy or paste in the window used before the menu opened.
+    fn edit(&self, action: String) -> zbus::fdo::Result<()> {
+        if !matches!(action.as_str(), "cut" | "copy" | "paste") {
+            return Err(zbus::fdo::Error::InvalidArgs(format!(
+                "unknown action {action}"
+            )));
+        }
+        self.ask(Request::Edit(action))
+    }
+
+    /// Show desktop / Show windows.
+    fn toggle_show_desktop(&self) -> zbus::fdo::Result<()> {
+        self.ask(Request::ToggleShowDesktop)
+    }
+
+    /// Arrange windows.
+    fn arrange_windows(&self) -> zbus::fdo::Result<()> {
+        self.ask(Request::Arrange)
+    }
+
+    /// Moves a window (its id from the Send to desktop menu) to a desktop.
+    fn send_window(&self, window: u64, desktop: u8) -> zbus::fdo::Result<()> {
+        self.ask(Request::SendWindow(window, desktop))
+    }
+
+    /// The clipboard history, newest first: (text, source app).
+    fn clipboard_history(&self) -> Vec<(String, String)> {
+        self.shared
+            .lock()
+            .map(|s| s.clipboard.clone())
+            .unwrap_or_default()
+    }
+
+    /// Copies a history item again.
+    fn recopy(&self, index: u32) -> zbus::fdo::Result<()> {
+        self.ask(Request::Recopy(index))
+    }
+
+    /// The desktop is shown (the menu then offers "Show windows").
+    #[zbus(property)]
+    fn desktop_shown(&self) -> bool {
+        self.shared.lock().map(|s| s.shown).unwrap_or(false)
+    }
+
+    /// The current desktop has windows (Cut, Copy and Paste are possible).
+    #[zbus(property)]
+    fn has_windows(&self) -> bool {
+        self.shared.lock().map(|s| s.has_windows).unwrap_or(false)
     }
 
     #[zbus(signal)]
@@ -136,6 +229,12 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 Request::Switch(desktop) => state.switch_to_desktop(desktop),
                 Request::Launch(argv, desktop) => state.launch(&argv, desktop),
                 Request::Lock => state.start_lock(),
+                Request::ShowApps => state.open_all_apps(),
+                Request::Edit(action) => state.edit_last_window(&action),
+                Request::ToggleShowDesktop => state.toggle_show_desktop(),
+                Request::Arrange => state.arrange_windows(),
+                Request::SendWindow(window, desktop) => state.send_window(window, desktop),
+                Request::Recopy(index) => state.recopy(index as usize),
             }
         }
     });
@@ -147,6 +246,7 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
     let shared = Arc::new(Mutex::new(Shared {
         current: state.layout.current_desktop(),
         count: state.layout.desktop_count(),
+        ..Shared::default()
     }));
     state.desktops_bus.updates = Some(updates);
     state.desktops_bus.last = Some((state.layout.current_desktop(), state.layout.desktop_count()));
@@ -181,7 +281,8 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                     match update {
                         Update::Changed { current, count } => {
                             if let Ok(mut s) = shared.lock() {
-                                *s = Shared { current, count };
+                                s.current = current;
+                                s.count = count;
                             }
                             Desktops::changed(emitter, current, count).await?;
                             let iface = iface.get().await;
@@ -190,6 +291,17 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                         }
                         Update::WindowArrived { desktop } => {
                             Desktops::window_arrived(emitter, desktop).await?;
+                        }
+                        Update::DesktopMenu { shown, has_windows } => {
+                            if let Ok(mut s) = shared.lock() {
+                                s.shown = shown;
+                                s.has_windows = has_windows;
+                            }
+                        }
+                        Update::Clipboard(items) => {
+                            if let Ok(mut s) = shared.lock() {
+                                s.clipboard = items;
+                            }
                         }
                     }
                 }
@@ -213,7 +325,7 @@ mod tests {
         let (tx, mut rx) = mpsc::unbounded_channel();
         let mut bus = DesktopsBus {
             updates: Some(tx),
-            last: None,
+            ..DesktopsBus::default()
         };
         bus.publish(1, 3);
         bus.publish(1, 3);

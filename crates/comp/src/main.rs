@@ -11,8 +11,10 @@
 
 mod audit;
 mod backend;
+mod clipboard;
 mod cursor;
 mod deco;
+mod desktop;
 mod desktops_bus;
 mod grabs;
 mod handlers;
@@ -118,6 +120,7 @@ fn run() -> anyhow::Result<()> {
             sleep::watch(&event_loop.handle());
             desktops_bus::start(&event_loop.handle(), &mut state);
             xwayland::start(&event_loop.handle(), &state);
+            clipboard::start(&event_loop.handle(), &mut state);
             session_ready(&state);
         }
     }

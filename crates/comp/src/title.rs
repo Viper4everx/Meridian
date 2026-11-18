@@ -29,6 +29,8 @@ pub struct TitleKey {
     pub pressed: Option<Button>,
     pub rtl: bool,
     pub scale: i32,
+    /// The Send to desktop button in the middle.
+    pub send_to: bool,
 }
 
 /// Keeps the loaded fonts, which are slow to load, for the whole session.
@@ -114,8 +116,37 @@ impl TitleRenderer {
             draw_icon(&mut pixmap, *button, key.maximized, area, s, color);
         }
 
-        // --- title text, from the start of the bar up to the buttons
-        let text_w = bar_w - TITLE_PAD * 2.0 - (button_count() * BUTTON_W) as f32;
+        // --- Send to desktop, in the middle
+        if key.send_to {
+            let x = (bar_w - BUTTON_W as f32) / 2.0;
+            let area = Rect::from_xywh(x * s, 0.0, BUTTON_W as f32 * s, TITLE_H as f32 * s)?;
+            let button = Button::SendTo;
+            let active = key.hover == Some(button) || key.pressed == Some(button);
+            if active {
+                let opacity = if key.pressed == Some(button) {
+                    0.16
+                } else {
+                    0.09
+                };
+                pixmap.fill_rect(
+                    area,
+                    &paint(palette.text, opacity),
+                    Transform::identity(),
+                    None,
+                );
+            }
+            draw_icon(&mut pixmap, button, key.maximized, area, s, icon_color);
+        }
+
+        // --- title text, from the start of the bar up to the buttons, or
+        // up to the Send to desktop button in the middle
+        let to_buttons = bar_w - TITLE_PAD * 2.0 - (button_count() * BUTTON_W) as f32;
+        let to_middle = (bar_w - BUTTON_W as f32) / 2.0 - TITLE_PAD * 1.5;
+        let text_w = if key.send_to {
+            to_buttons.min(to_middle)
+        } else {
+            to_buttons
+        };
         if text_w > 8.0 && !key.title.is_empty() {
             let metrics = Metrics::new(TITLE_FONT * s, TITLE_FONT * 1.4 * s);
             let attrs = Attrs::new()
@@ -292,6 +323,18 @@ fn draw_icon(
             pb.line_to(r - off, b - off);
         }
         Button::Maximize => rounded_rect(&mut pb, l, t, r, b, 1.5 * s),
+        Button::SendTo => {
+            // A small window with an arrow leaving it to the right.
+            let wide = size * 1.3;
+            let (l, r) = (cx - wide / 2.0, cx + wide / 2.0);
+            rounded_rect(&mut pb, l, t + 1.0 * s, cx + 1.0 * s, b - 1.0 * s, 1.5 * s);
+            let ay = cy;
+            pb.move_to(cx - 1.5 * s, ay);
+            pb.line_to(r, ay);
+            pb.move_to(r - 3.0 * s, ay - 3.0 * s);
+            pb.line_to(r, ay);
+            pb.line_to(r - 3.0 * s, ay + 3.0 * s);
+        }
     }
     let Some(path) = pb.finish() else { return };
     let stroke = Stroke {

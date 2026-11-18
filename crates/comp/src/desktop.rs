@@ -1,0 +1,200 @@
+//! The desktop surface (Milestone 6): the right-click menu's actions, the
+//! clipboard history, Send to desktop. The menus themselves are drawn by
+//! `meridian-shell`; they ask for these actions over D-Bus
+//! (desktops_bus.rs).
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use meridian_wm::WindowId;
+use smithay::backend::input::KeyState;
+use smithay::input::keyboard::{FilterResult, Keycode};
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use smithay::utils::{Logical, Point as SPoint, SERIAL_COUNTER};
+use smithay::wayland::selection::data_device::set_data_device_selection;
+use tracing::{info, warn};
+
+use crate::clipboard::{Offer, TEXT_TYPES};
+use crate::desktops_bus::Update;
+use crate::state::{Meridian, SessionMode};
+
+/// Linux key numbers (evdev) plus 8, as keyboards report them.
+const KEY_LEFTCTRL: u32 = 29 + 8;
+const KEY_X: u32 = 45 + 8;
+const KEY_C: u32 = 46 + 8;
+const KEY_V: u32 = 47 + 8;
+
+/// How long to wait for a menu to close before giving the window back its
+/// keyboard, so the key press reaches the window and not the menu.
+const MENU_CLOSE_WAIT: Duration = Duration::from_millis(250);
+
+impl Meridian {
+    /// Starts one of the shell's menus at a point, closing any menu already
+    /// open (only one at a time).
+    fn open_menu(&mut self, args: &[&str]) {
+        if let Some(menu) = self.menu.take() {
+            if menu.is_alive() {
+                menu.close();
+            }
+        }
+        if self.lock.is_locked() || self.mode != SessionMode::Desktop {
+            return;
+        }
+        // Remember the window Cut, Copy and Paste would act on.
+        self.edit_target = self.layout.focused();
+        self.publish_menu_state();
+        self.menu = crate::spawn::spawn(self, "meridian-shell", args);
+    }
+
+    fn at(p: SPoint<f64, Logical>) -> (String, String) {
+        (
+            (p.x.round() as i32).to_string(),
+            (p.y.round() as i32).to_string(),
+        )
+    }
+
+    /// Right-click on the empty desktop.
+    pub fn open_desktop_menu(&mut self, p: SPoint<f64, Logical>) {
+        let (x, y) = Self::at(p);
+        self.open_menu(&["desktop-menu", &x, &y]);
+    }
+
+    /// Ctrl+Alt+V: the clipboard history at the pointer.
+    pub fn open_clipboard_menu(&mut self) {
+        let (x, y) = Self::at(self.pointer_location);
+        self.open_menu(&["clipboard", &x, &y]);
+    }
+
+    /// The Send to desktop button of window `id`, pressed at `p`.
+    pub fn open_send_menu(&mut self, id: WindowId, p: SPoint<f64, Logical>) {
+        let (x, y) = Self::at(p);
+        let window = id.raw().to_string();
+        self.open_menu(&["send-menu", &x, &y, &window]);
+    }
+
+    /// What the desktop menu shows: "Show windows" or "Show desktop", and
+    /// whether Cut, Copy and Paste are possible.
+    pub fn publish_menu_state(&mut self) {
+        let shown = self.layout.desktop_shown();
+        let has_windows = self.layout.focused().is_some();
+        self.desktops_bus.publish_menu(shown, has_windows);
+    }
+
+    /// The history, for the clipboard menu.
+    pub fn publish_clipboard(&mut self) {
+        let items = self
+            .clipboard
+            .items()
+            .map(|i| (i.text.clone(), i.source.clone()))
+            .collect();
+        self.desktops_bus.send(Update::Clipboard(items));
+    }
+
+    /// Cut, Copy or Paste for the window used before the menu opened: once
+    /// the menu has closed, that window gets the keyboard back and Ctrl+X /
+    /// Ctrl+C / Ctrl+V is pressed for it.
+    pub fn edit_last_window(&mut self, action: &str) {
+        let key = match action {
+            "cut" => KEY_X,
+            "copy" => KEY_C,
+            "paste" => KEY_V,
+            _ => return,
+        };
+        let Some(target) = self.edit_target else {
+            return;
+        };
+        let timer = Timer::from_duration(MENU_CLOSE_WAIT);
+        let inserted = self.loop_handle.insert_source(timer, move |_, _, state| {
+            if state.layout.get(target).is_some() && !state.lock.is_locked() {
+                let _ = state.layout.focus(target);
+                state.sync_space();
+                state.press_with_ctrl(key);
+            }
+            TimeoutAction::Drop
+        });
+        if let Err(err) = inserted {
+            warn!("could not {action}: {err}");
+        }
+    }
+
+    /// Presses and releases Ctrl+`key` for the focused window.
+    fn press_with_ctrl(&mut self, key: u32) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        let time = self.start_time.elapsed().as_millis() as u32;
+        for (code, state) in [
+            (KEY_LEFTCTRL, KeyState::Pressed),
+            (key, KeyState::Pressed),
+            (key, KeyState::Released),
+            (KEY_LEFTCTRL, KeyState::Released),
+        ] {
+            let serial = SERIAL_COUNTER.next_serial();
+            keyboard.input::<(), _>(self, Keycode::new(code), state, serial, time, |_, _, _| {
+                FilterResult::Forward
+            });
+        }
+    }
+
+    pub fn toggle_show_desktop(&mut self) {
+        if self.layout.desktop_shown() {
+            self.layout.show_windows();
+        } else {
+            self.layout.show_desktop();
+        }
+        self.sync_space();
+    }
+
+    pub fn arrange_windows(&mut self) {
+        let area = self.area_at(self.pointer_location);
+        let ids: Vec<WindowId> = self.layout.visible().map(|r| r.id).collect();
+        self.layout.arrange(area);
+        for id in ids {
+            self.apply(id);
+        }
+        self.sync_space();
+    }
+
+    /// Send to desktop: the window moves, and that desktop's pill pulses.
+    pub fn send_window(&mut self, window: u64, desktop: u8) {
+        let id = WindowId::from_raw(window);
+        let Some(app) = self.managed(id).map(|m| m.app.clone()) else {
+            return;
+        };
+        if self.layout.get(id).is_some_and(|r| r.desktop == desktop) {
+            return;
+        }
+        if self.layout.send_to_desktop(id, desktop).is_ok() {
+            info!(desktop, "window sent to another desktop");
+            self.desktops_bus.send(Update::WindowArrived { desktop });
+            self.audit.send(meridian_audit::Event::WindowMoved {
+                app,
+                how: meridian_audit::WindowMove::SentToDesktop { desktop },
+            });
+            self.sync_space();
+        }
+    }
+
+    /// Copies a history item again: Meridian offers it as the clipboard.
+    pub fn recopy(&mut self, index: usize) {
+        let Some(item) = self.clipboard.promote(index) else {
+            return;
+        };
+        let text: Arc<str> = Arc::from(item.text.as_str());
+        let types: Vec<String> = TEXT_TYPES.iter().map(|t| (*t).to_string()).collect();
+        set_data_device_selection(
+            &self.display_handle,
+            &self.seat,
+            types.clone(),
+            Offer::Text(text),
+        );
+        // X11 apps can paste it too.
+        if let Some(xwm) = self.xwm.as_mut() {
+            let _ = xwm.new_selection(
+                smithay::wayland::selection::SelectionTarget::Clipboard,
+                Some(types),
+            );
+        }
+        self.publish_clipboard();
+    }
+}

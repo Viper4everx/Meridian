@@ -201,6 +201,17 @@ pub struct Meridian {
     /// X11 pop-ups (menus, tooltips), drawn above the windows, top last.
     pub x11_popups: Vec<smithay::xwayland::X11Surface>,
 
+    /// Something (a file, text) is being dragged between apps.
+    pub dragging_data: bool,
+    /// The shell menu open now (desktop menu, clipboard, Send to desktop).
+    pub menu: Option<crate::spawn::Running>,
+    /// The window Cut, Copy and Paste act on (focused when the menu opened).
+    pub edit_target: Option<WindowId>,
+    /// Clipboard history (memory only) and the mailbox its reader posts to.
+    pub clipboard: crate::clipboard::History,
+    pub clipboard_reader:
+        Option<smithay::reexports::calloop::channel::Sender<crate::clipboard::Item>>,
+
     /// The All apps drawer, while open.
     pub drawer: Option<crate::spawn::Running>,
     /// Where the next app window goes ("Open on desktop").
@@ -347,6 +358,11 @@ impl Meridian {
             xwm: None,
             x_display: None,
             x11_popups: Vec::new(),
+            dragging_data: false,
+            menu: None,
+            edit_target: None,
+            clipboard: crate::clipboard::History::default(),
+            clipboard_reader: None,
             drawer: None,
             target_desktop: crate::spawn::TargetDesktop::default(),
             backend,
@@ -438,6 +454,7 @@ impl Meridian {
             title_bar: self.mode == SessionMode::Desktop && wants_server_side(&m.window),
             maximized,
             rtl: self.rtl,
+            send_to: self.layout.desktop_count() > 1,
         }
     }
 
@@ -518,6 +535,7 @@ impl Meridian {
             title_bar: self.mode == SessionMode::Desktop && wants_server_side(&window),
             maximized: false,
             rtl: self.rtl,
+            send_to: self.layout.desktop_count() > 1,
         };
         let (fw, fh) = style.frame_size(geo.size.w.max(1), geo.size.h.max(1));
         let (mw, mh) = style.frame_size(min.w, min.h);
@@ -729,6 +747,7 @@ impl Meridian {
     pub fn sync_space(&mut self) {
         self.desktops_bus
             .publish(self.layout.current_desktop(), self.layout.desktop_count());
+        self.publish_menu_state();
         let visible: Vec<(Window, Rect)> = self
             .layout
             .visible()

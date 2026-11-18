@@ -29,6 +29,18 @@ pub const MAX_DESKTOPS: u8 = 9;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct WindowId(u64);
 
+impl WindowId {
+    /// The number behind the id, for passing to other programs (the Send to
+    /// desktop menu).
+    pub fn raw(self) -> u64 {
+        self.0
+    }
+
+    pub fn from_raw(raw: u64) -> Self {
+        Self(raw)
+    }
+}
+
 /// How a window is placed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placement {

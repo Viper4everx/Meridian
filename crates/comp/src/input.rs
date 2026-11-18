@@ -31,6 +31,7 @@ use smithay::wayland::session_lock::SessionLocker;
 use crate::state::{LockState, Meridian, PressedButton, SessionMode};
 
 const BTN_LEFT: u32 = 0x110;
+const BTN_RIGHT: u32 = 0x111;
 
 /// An app surface and where it starts on screen.
 type SurfaceAt = (
@@ -339,6 +340,8 @@ impl Meridian {
                     self.close_window(id);
                 }
             }
+            Action::Clipboard => self.open_clipboard_menu(),
+            Action::AllApps => self.open_all_apps(),
             // Arrive in later milestones; `available()` keeps them from
             // reaching here.
             _ => {}
@@ -348,7 +351,7 @@ impl Meridian {
     /// Blueprint 4.4: tapping Super opens the All apps drawer; tapping it
     /// again closes it. The drawer is its own short-lived program
     /// (`meridian-shell drawer`, see docs/architecture/milestone-5.md).
-    fn open_all_apps(&mut self) {
+    pub fn open_all_apps(&mut self) {
         if let Some(drawer) = self.drawer.take() {
             if drawer.is_alive() {
                 info!("closing the All apps drawer");
@@ -535,6 +538,11 @@ impl Meridian {
             if old_hover != self.hover {
                 self.queue_redraw();
             }
+        } else if self.dragging_data {
+            // Dragging a file or text: nothing on the desktop accepts a drop
+            // (blueprint 4.5b), and the pointer says so.
+            self.cursor_override = (under.is_none() && hit.is_none()).then_some(Shape::NotAllowed);
+            self.queue_redraw();
         }
 
         pointer.motion(
@@ -561,7 +569,11 @@ impl Meridian {
         let pos = self.pointer_location;
 
         if state == ButtonState::Pressed && !pointer.is_grabbed() && !self.lock.is_locked() {
-            let (_, hit) = self.pointer_target(pos);
+            let (surface, hit) = self.pointer_target(pos);
+            // Right-click on the empty desktop: the desktop menu.
+            if button == BTN_RIGHT && surface.is_none() && hit.is_none() {
+                self.open_desktop_menu(pos);
+            }
             if let Some((id, hit)) = hit {
                 if self.layout.focused() != Some(id) {
                     let _ = self.layout.focus(id);
@@ -664,6 +676,18 @@ impl Meridian {
             Button::Minimize => {
                 let _ = self.layout.minimize(id);
                 self.sync_space();
+            }
+            Button::SendTo => {
+                // The menu opens under the button.
+                let at = self.layout.get(id).map(|r| r.frame).map(|f| {
+                    SPoint::<f64, Logical>::from((
+                        f64::from(f.x + f.w / 2 - 90),
+                        f64::from(f.y + crate::deco::TITLE_H),
+                    ))
+                });
+                if let Some(at) = at {
+                    self.open_send_menu(id, at);
+                }
             }
         }
     }

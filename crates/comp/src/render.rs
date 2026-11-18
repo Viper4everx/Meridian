@@ -216,6 +216,7 @@ pub fn output_elements(
                 && crate::state::wants_server_side(&m.window),
             maximized: record.placement == Placement::Maximized,
             rtl: scene.rtl,
+            send_to: scene.layout.desktop_count() > 1,
         };
         let client = style.client_rect(record.frame);
         let geo_loc = m.window.geometry().loc;
@@ -351,6 +352,7 @@ fn title_element(
         pressed: pressed.filter(|p| p.id == m.id).map(|p| p.button),
         rtl: style.rtl,
         scale: int_scale,
+        send_to: style.send_to,
     };
     let stale = m.title_buffer.as_ref().is_none_or(|(old, _)| old != &key);
     if stale {

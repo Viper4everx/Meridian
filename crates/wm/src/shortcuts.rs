@@ -65,6 +65,7 @@ impl Action {
                 | Action::Restore
                 | Action::CloseWindow
                 | Action::AllApps
+                | Action::Clipboard
         )
     }
 }
