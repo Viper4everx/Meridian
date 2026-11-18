@@ -13,6 +13,7 @@ futures-util = { version = "0.3", default-features = false }
 iced = { version = "0.14", default-features = false, features = ["tiny-skia", "crisp", "wayland", "image", "tokio"] }
 iced_layershell = "0.19"
 meridian-config = { path = "../config" }
+meridian-icons = { path = "../icons" }
 tiny-skia.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "time"] }
 tracing.workspace = true

@@ -1,0 +1,511 @@
+//! Meridian's interface symbols for the top bar.
+//!
+//! Drawn by hand to the blueprint's rules: outline style on a 24 × 24 grid,
+//! 1.7 px stroke, rounded ends and corners, one color that follows the text.
+//! The prototype's symbols will replace these when it arrives (see
+//! docs/known-gaps.md). No stock icon set is used.
+//!
+//! Each symbol is described in grid units (0 to 24) and drawn with
+//! tiny-skia at the exact pixel size needed, so it is sharp at every size.
+
+use tiny_skia::{
+    BlendMode, Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Rect, Stroke,
+    Transform,
+};
+
+/// Stroke width on the 24-unit grid.
+pub const STROKE: f32 = 1.7;
+
+/// Strength of the parts of a signal symbol that are "off".
+const DIM: f32 = 0.35;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Symbol {
+    Messages,
+    Search,
+    Camera,
+    /// Connected by Wi-Fi; 0 to 3 arcs lit.
+    Wifi(u8),
+    /// Not connected.
+    WifiOff,
+    /// Connected by cable.
+    Wired,
+    /// Volume, 0 to 3 waves.
+    Speaker(u8),
+    SpeakerMuted,
+    Battery {
+        percent: u8,
+        charging: bool,
+    },
+    /// Mains power, on computers without a battery.
+    Plug,
+    Close,
+}
+
+impl Symbol {
+    /// Every symbol, for the icon test sheet and tests.
+    pub fn all() -> Vec<Symbol> {
+        let mut all = vec![Symbol::Messages, Symbol::Search, Symbol::Camera];
+        all.extend((0..=3).map(Symbol::Wifi));
+        all.extend([Symbol::WifiOff, Symbol::Wired]);
+        all.extend((0..=3).map(Symbol::Speaker));
+        all.push(Symbol::SpeakerMuted);
+        all.extend([
+            Symbol::Battery {
+                percent: 15,
+                charging: false,
+            },
+            Symbol::Battery {
+                percent: 80,
+                charging: true,
+            },
+            Symbol::Plug,
+            Symbol::Close,
+        ]);
+        all
+    }
+}
+
+/// A drawing in progress: grid units in, pixels out.
+pub(crate) struct Canvas {
+    pub(crate) pixmap: Pixmap,
+    pub(crate) transform: Transform,
+    pub(crate) color: Color,
+    /// Line width in grid units (normally [`STROKE`]; thicker on very small
+    /// tiles so lines stay visible).
+    pub(crate) stroke: f32,
+}
+
+impl Canvas {
+    fn paint(&self, alpha: f32) -> Paint<'static> {
+        let mut paint = Paint::default();
+        let mut color = self.color;
+        color.set_alpha(color.alpha() * alpha);
+        paint.set_color(color);
+        paint.anti_alias = true;
+        paint
+    }
+
+    pub(crate) fn stroke_path(&mut self, build: impl FnOnce(&mut PathBuilder), alpha: f32) {
+        let mut pb = PathBuilder::new();
+        build(&mut pb);
+        let Some(path) = pb.finish() else { return };
+        let stroke = Stroke {
+            width: self.stroke,
+            line_cap: LineCap::Round,
+            line_join: LineJoin::Round,
+            ..Stroke::default()
+        };
+        let paint = self.paint(alpha);
+        self.pixmap
+            .stroke_path(&path, &paint, &stroke, self.transform, None);
+    }
+
+    pub(crate) fn fill_path(
+        &mut self,
+        build: impl FnOnce(&mut PathBuilder),
+        alpha: f32,
+        mode: BlendMode,
+    ) {
+        let mut pb = PathBuilder::new();
+        build(&mut pb);
+        let Some(path) = pb.finish() else { return };
+        let mut paint = self.paint(alpha);
+        paint.blend_mode = mode;
+        self.pixmap
+            .fill_path(&path, &paint, FillRule::Winding, self.transform, None);
+    }
+}
+
+/// Adds a rectangle with rounded corners.
+pub(crate) fn rounded(pb: &mut PathBuilder, x: f32, y: f32, w: f32, h: f32, r: f32) {
+    // A circle's quarter as a cubic curve: control points at 0.5523 r.
+    let k = 0.5523 * r;
+    pb.move_to(x + r, y);
+    pb.line_to(x + w - r, y);
+    pb.cubic_to(x + w - r + k, y, x + w, y + r - k, x + w, y + r);
+    pb.line_to(x + w, y + h - r);
+    pb.cubic_to(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h);
+    pb.line_to(x + r, y + h);
+    pb.cubic_to(x + r - k, y + h, x, y + h - r + k, x, y + h - r);
+    pb.line_to(x, y + r);
+    pb.cubic_to(x, y + r - k, x + r - k, y, x + r, y);
+    pb.close();
+}
+
+/// Adds an arc of a circle around (cx, cy), angles in degrees, 0 = right,
+/// counting clockwise (screen coordinates), drawn as short cubic pieces.
+pub(crate) fn arc(pb: &mut PathBuilder, cx: f32, cy: f32, r: f32, from: f32, to: f32) {
+    let steps = (((to - from).abs() / 45.0).ceil() as usize).max(1);
+    let step = (to - from) / steps as f32;
+    let point = |a: f32| {
+        let a = a.to_radians();
+        (cx + r * a.cos(), cy + r * a.sin())
+    };
+    let (sx, sy) = point(from);
+    pb.move_to(sx, sy);
+    for i in 0..steps {
+        let a0 = (from + step * i as f32).to_radians();
+        let a1 = (from + step * (i + 1) as f32).to_radians();
+        let k = 4.0 / 3.0 * ((a1 - a0) / 4.0).tan() * r;
+        let (x0, y0) = (cx + r * a0.cos(), cy + r * a0.sin());
+        let (x1, y1) = (cx + r * a1.cos(), cy + r * a1.sin());
+        pb.cubic_to(
+            x0 - k * a0.sin(),
+            y0 + k * a0.cos(),
+            x1 + k * a1.sin(),
+            y1 - k * a1.cos(),
+            x1,
+            y1,
+        );
+    }
+}
+
+pub(crate) fn circle(pb: &mut PathBuilder, cx: f32, cy: f32, r: f32) {
+    if let Some(rect) = Rect::from_xywh(cx - r, cy - r, 2.0 * r, 2.0 * r) {
+        pb.push_oval(rect);
+    }
+}
+
+fn draw(c: &mut Canvas, symbol: Symbol) {
+    match symbol {
+        Symbol::Messages => c.stroke_path(
+            |pb| {
+                // A speech bubble with a small tail at the bottom left.
+                let (x, y, w, h, r) = (3.0, 4.0, 18.0, 13.0, 3.5);
+                let k = 0.5523 * r;
+                pb.move_to(x + r, y);
+                pb.line_to(x + w - r, y);
+                pb.cubic_to(x + w - r + k, y, x + w, y + r - k, x + w, y + r);
+                pb.line_to(x + w, y + h - r);
+                pb.cubic_to(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h);
+                pb.line_to(12.0, y + h);
+                pb.line_to(7.5, 21.0);
+                pb.line_to(8.0, y + h);
+                pb.line_to(x + r, y + h);
+                pb.cubic_to(x + r - k, y + h, x, y + h - r + k, x, y + h - r);
+                pb.line_to(x, y + r);
+                pb.cubic_to(x, y + r - k, x + r - k, y, x + r, y);
+                pb.close();
+            },
+            1.0,
+        ),
+        Symbol::Search => c.stroke_path(
+            |pb| {
+                circle(pb, 10.5, 10.5, 6.5);
+                pb.move_to(15.5, 15.5);
+                pb.line_to(20.5, 20.5);
+            },
+            1.0,
+        ),
+        Symbol::Camera => c.stroke_path(
+            |pb| {
+                rounded(pb, 3.0, 7.0, 18.0, 13.0, 3.0);
+                pb.move_to(8.5, 7.0);
+                pb.line_to(10.0, 4.5);
+                pb.line_to(14.0, 4.5);
+                pb.line_to(15.5, 7.0);
+                circle(pb, 12.0, 13.5, 3.5);
+            },
+            1.0,
+        ),
+        Symbol::Wifi(_) | Symbol::WifiOff => {
+            let lit = if let Symbol::Wifi(l) = symbol {
+                l.min(3)
+            } else {
+                0
+            };
+            let off = matches!(symbol, Symbol::WifiOff);
+            // Three arcs around the dot at the bottom.
+            for (i, r) in [5.5_f32, 10.0, 14.5].into_iter().enumerate() {
+                let alpha = if !off && (i as u8) < lit { 1.0 } else { DIM };
+                c.stroke_path(|pb| arc(pb, 12.0, 19.5, r, 225.0, 315.0), alpha);
+            }
+            c.fill_path(|pb| circle(pb, 12.0, 19.5, 1.6), 1.0, BlendMode::SourceOver);
+            if off {
+                c.stroke_path(
+                    |pb| {
+                        pb.move_to(4.0, 4.0);
+                        pb.line_to(20.0, 20.0);
+                    },
+                    1.0,
+                );
+            }
+        }
+        Symbol::Wired => c.stroke_path(
+            |pb| {
+                // Three connected points: one above, two below.
+                rounded(pb, 9.0, 3.0, 6.0, 5.0, 1.2);
+                pb.move_to(12.0, 8.0);
+                pb.line_to(12.0, 12.0);
+                pb.move_to(6.0, 16.0);
+                pb.line_to(6.0, 12.0);
+                pb.line_to(18.0, 12.0);
+                pb.line_to(18.0, 16.0);
+                rounded(pb, 3.0, 16.0, 6.0, 5.0, 1.2);
+                rounded(pb, 15.0, 16.0, 6.0, 5.0, 1.2);
+            },
+            1.0,
+        ),
+        Symbol::Speaker(_) | Symbol::SpeakerMuted => {
+            c.stroke_path(
+                |pb| {
+                    pb.move_to(3.5, 9.5);
+                    pb.line_to(7.0, 9.5);
+                    pb.line_to(11.5, 5.5);
+                    pb.line_to(11.5, 18.5);
+                    pb.line_to(7.0, 14.5);
+                    pb.line_to(3.5, 14.5);
+                    pb.close();
+                },
+                1.0,
+            );
+            match symbol {
+                Symbol::Speaker(level) => {
+                    for (i, r) in [3.5_f32, 6.5, 9.5].into_iter().enumerate() {
+                        if (i as u8) < level.min(3) {
+                            c.stroke_path(|pb| arc(pb, 11.5, 12.0, r, -45.0, 45.0), 1.0);
+                        }
+                    }
+                }
+                _ => c.stroke_path(
+                    |pb| {
+                        pb.move_to(15.5, 9.5);
+                        pb.line_to(20.5, 14.5);
+                        pb.move_to(20.5, 9.5);
+                        pb.line_to(15.5, 14.5);
+                    },
+                    1.0,
+                ),
+            }
+        }
+        Symbol::Battery { percent, charging } => {
+            c.stroke_path(
+                |pb| {
+                    rounded(pb, 2.0, 7.0, 18.0, 10.0, 2.5);
+                    pb.move_to(22.0, 10.5);
+                    pb.line_to(22.0, 13.5);
+                },
+                1.0,
+            );
+            let fill = 13.0 * f32::from(percent.min(100)) / 100.0;
+            if fill > 0.3 {
+                c.fill_path(
+                    |pb| rounded(pb, 4.5, 9.5, fill, 5.0, 1.0),
+                    1.0,
+                    BlendMode::SourceOver,
+                );
+            }
+            if charging {
+                // A lightning bolt inside the battery, with a clear gap
+                // around it so it reads over the filled part.
+                let bolt = |pb: &mut PathBuilder| {
+                    pb.move_to(12.8, 7.6);
+                    pb.line_to(8.9, 12.6);
+                    pb.line_to(11.6, 12.6);
+                    pb.line_to(10.6, 16.4);
+                    pb.line_to(14.5, 11.4);
+                    pb.line_to(11.8, 11.4);
+                    pb.close();
+                };
+                let gap = Stroke {
+                    width: 2.6,
+                    line_cap: LineCap::Round,
+                    line_join: LineJoin::Round,
+                    ..Stroke::default()
+                };
+                let mut pb = PathBuilder::new();
+                bolt(&mut pb);
+                if let Some(path) = pb.finish() {
+                    let mut clear = c.paint(1.0);
+                    clear.blend_mode = BlendMode::Clear;
+                    c.pixmap.stroke_path(&path, &clear, &gap, c.transform, None);
+                }
+                c.fill_path(bolt, 1.0, BlendMode::SourceOver);
+            }
+        }
+        Symbol::Plug => c.stroke_path(
+            |pb| {
+                // A plug seen from the side: two prongs, body, cable.
+                pb.move_to(9.0, 3.5);
+                pb.line_to(9.0, 7.5);
+                pb.move_to(15.0, 3.5);
+                pb.line_to(15.0, 7.5);
+                pb.move_to(6.0, 7.5);
+                pb.line_to(18.0, 7.5);
+                pb.line_to(18.0, 11.5);
+                pb.cubic_to(18.0, 14.8, 15.3, 17.5, 12.0, 17.5);
+                pb.cubic_to(8.7, 17.5, 6.0, 14.8, 6.0, 11.5);
+                pb.close();
+                pb.move_to(12.0, 17.5);
+                pb.line_to(12.0, 21.0);
+            },
+            1.0,
+        ),
+        Symbol::Close => c.stroke_path(
+            |pb| {
+                pb.move_to(6.0, 6.0);
+                pb.line_to(18.0, 18.0);
+                pb.move_to(18.0, 6.0);
+                pb.line_to(6.0, 18.0);
+            },
+            1.0,
+        ),
+    }
+}
+
+/// Draws a symbol `px` pixels square. Returns straight (not premultiplied)
+/// RGBA pixels, row by row.
+pub fn render_rgba(symbol: Symbol, px: u32, rgb: (u8, u8, u8)) -> Option<Vec<u8>> {
+    let pixmap = Pixmap::new(px, px)?;
+    let scale = px as f32 / 24.0;
+    let mut canvas = Canvas {
+        pixmap,
+        transform: Transform::from_scale(scale, scale),
+        color: Color::from_rgba8(rgb.0, rgb.1, rgb.2, 255),
+        stroke: STROKE,
+    };
+    draw(&mut canvas, symbol);
+    Some(
+        canvas
+            .pixmap
+            .pixels()
+            .iter()
+            .flat_map(|p| {
+                let c = p.demultiply();
+                [c.red(), c.green(), c.blue(), c.alpha()]
+            })
+            .collect(),
+    )
+}
+
+/// The blueprint's icon check: every symbol at 16, 24, 32 and 48 px, on the
+/// dark theme (left) and a light background (right).
+pub fn write_sheet(path: &std::path::Path) -> anyhow::Result<()> {
+    const SIZES: [u32; 4] = [16, 24, 32, 48];
+    const CELL: u32 = 64;
+    let symbols = Symbol::all();
+    let half = CELL * SIZES.len() as u32;
+    let width = half * 2;
+    let height = CELL * symbols.len() as u32;
+    let mut sheet = Pixmap::new(width, height).ok_or_else(|| anyhow::anyhow!("sheet too big"))?;
+    sheet.fill_rect(
+        Rect::from_xywh(0.0, 0.0, half as f32, height as f32)
+            .ok_or_else(|| anyhow::anyhow!("rect"))?,
+        &{
+            let mut p = Paint::default();
+            p.set_color_rgba8(0x1C, 0x1D, 0x20, 255);
+            p
+        },
+        Transform::identity(),
+        None,
+    );
+    sheet.fill_rect(
+        Rect::from_xywh(half as f32, 0.0, half as f32, height as f32)
+            .ok_or_else(|| anyhow::anyhow!("rect"))?,
+        &{
+            let mut p = Paint::default();
+            p.set_color_rgba8(0xF2, 0xF3, 0xF5, 255);
+            p
+        },
+        Transform::identity(),
+        None,
+    );
+    for (row, symbol) in symbols.iter().enumerate() {
+        for (col, px) in SIZES.iter().enumerate() {
+            for (side, rgb) in [(0, (255, 255, 255)), (1, (0x1C, 0x1D, 0x20))] {
+                let Some(pixels) = render_rgba(*symbol, *px, rgb) else {
+                    continue;
+                };
+                let Some(size) = tiny_skia::IntSize::from_wh(*px, *px) else {
+                    continue;
+                };
+                // Straight → premultiplied for tiny-skia.
+                let premultiplied: Vec<u8> = pixels
+                    .chunks(4)
+                    .flat_map(|p| {
+                        let a = u16::from(p[3]);
+                        let m = |c: u8| ((u16::from(c) * a + 127) / 255) as u8;
+                        [m(p[0]), m(p[1]), m(p[2]), p[3]]
+                    })
+                    .collect();
+                let Some(icon) = Pixmap::from_vec(premultiplied, size) else {
+                    continue;
+                };
+                let x = side * half + col as u32 * CELL + (CELL - px) / 2;
+                let y = row as u32 * CELL + (CELL - px) / 2;
+                sheet.draw_pixmap(
+                    x as i32,
+                    y as i32,
+                    icon.as_ref(),
+                    &tiny_skia::PixmapPaint::default(),
+                    Transform::identity(),
+                    None,
+                );
+            }
+        }
+    }
+    sheet.save_png(path)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_symbol_draws_at_every_size_in_one_color() {
+        for symbol in Symbol::all() {
+            for px in [16, 24, 32, 48] {
+                let Some(pixels) = render_rgba(symbol, px, (255, 255, 255)) else {
+                    panic!("{symbol:?} at {px}px did not draw");
+                };
+                let ink = pixels.chunks(4).filter(|p| p[3] > 0).count();
+                assert!(
+                    ink > (px * px / 30) as usize,
+                    "{symbol:?} at {px}px is nearly empty"
+                );
+                // Only the requested color (any transparency).
+                assert!(
+                    pixels
+                        .chunks(4)
+                        .filter(|p| p[3] > 40)
+                        .all(|p| p[0] > 200 && p[1] > 200 && p[2] > 200),
+                    "{symbol:?} at {px}px uses another color"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn signal_strength_changes_the_picture() {
+        let draw = |s| render_rgba(s, 24, (255, 255, 255)).unwrap_or_default();
+        assert_ne!(draw(Symbol::Wifi(1)), draw(Symbol::Wifi(3)));
+        assert_ne!(draw(Symbol::Speaker(0)), draw(Symbol::Speaker(2)));
+        assert_ne!(
+            draw(Symbol::Battery {
+                percent: 10,
+                charging: false
+            }),
+            draw(Symbol::Battery {
+                percent: 90,
+                charging: false
+            })
+        );
+    }
+
+    #[test]
+    fn symbols_stay_inside_their_square() {
+        // The outermost pixel ring stays nearly empty, so symbols never look
+        // cut off next to each other.
+        for symbol in Symbol::all() {
+            let px = 48;
+            let pixels = render_rgba(symbol, px, (255, 255, 255)).unwrap_or_default();
+            let edge_ink = (0..px)
+                .flat_map(|i| [(i, 0), (i, px - 1), (0, i), (px - 1, i)])
+                .filter(|(x, y)| pixels[((y * px + x) * 4 + 3) as usize] > 128)
+                .count();
+            assert!(edge_ink < 4, "{symbol:?} touches its edge");
+        }
+    }
+}

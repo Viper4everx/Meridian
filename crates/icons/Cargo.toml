@@ -1,0 +1,14 @@
+[package]
+name = "meridian-icons"
+version = "0.1.0"
+description = "Meridian's interface symbols and app tiles, drawn with tiny-skia. Shared by the shell and the image build."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+tiny-skia.workspace = true
+
+[lints]
+workspace = true

@@ -2536,6 +2536,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "meridian-icons"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "tiny-skia",
+]
+
+[[package]]
 name = "meridian-session"
 version = "0.1.0"
 dependencies = [
@@ -2552,6 +2560,7 @@ dependencies = [
  "iced",
  "iced_layershell",
  "meridian-config",
+ "meridian-icons",
  "tiny-skia",
  "tokio",
  "tracing",

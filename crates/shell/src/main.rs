@@ -29,7 +29,7 @@ fn main() {
         Some("bar") => bar::run(),
         Some("live-notice") => notice::run(),
         Some("icon-sheet") => match args.get(1) {
-            Some(path) => symbols::write_sheet(std::path::Path::new(path)),
+            Some(path) => meridian_icons::write_sheet(std::path::Path::new(path)),
             None => Err(anyhow::anyhow!("icon-sheet needs a file name")),
         },
         _ => {
