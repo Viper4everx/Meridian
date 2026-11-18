@@ -83,6 +83,15 @@ struct State {
     settings: AuditSettings,
 }
 
+impl State {
+    /// Are there records the central server has not confirmed yet?
+    fn has_unsent(&self) -> bool {
+        self.store
+            .as_ref()
+            .is_some_and(|s| s.forwarded().map_or(true, |f| f < s.last_seq()))
+    }
+}
+
 /// The D-Bus object.
 #[derive(Debug, Clone)]
 pub struct Audit {
@@ -158,14 +167,14 @@ impl Audit {
     /// Sends records to the central server, forever. Started once.
     pub async fn forward_forever(self) {
         loop {
-            let (server, organization) = {
+            let (server, unsent) = {
                 let state = self.state.lock().await;
-                (
-                    state.settings.server.clone(),
-                    state.purpose.is_organization(),
-                )
+                (state.settings.server.clone(), state.has_unsent())
             };
-            if !organization {
+            // Keep sending while there are records the server has not
+            // confirmed, also after the computer became personal (the
+            // record saying so must reach the server too).
+            if !unsent {
                 // Wait until something changes (a purpose change notifies).
                 self.added.notified().await;
                 continue;
@@ -218,8 +227,8 @@ impl Audit {
             // Wait for the next record (or check again now and then, so a
             // dropped connection is noticed).
             let _ = tokio::time::timeout(RETRY, self.added.notified()).await;
-            let organization = self.state.lock().await.purpose.is_organization();
-            if !organization {
+            let state = self.state.lock().await;
+            if !state.purpose.is_organization() && !state.has_unsent() {
                 return Ok(());
             }
         }
@@ -567,6 +576,20 @@ mod tests {
         }
         assert_eq!(*received.lock().await, vec![1, 2, 3, 4]);
         forwarder.abort();
+    }
+
+    #[tokio::test]
+    async fn the_last_record_is_sent_after_switching_to_personal() {
+        let dir = temp("last");
+        let audit = Audit::start(paths(&dir, Purpose::Organization, "127.0.0.1:9"));
+        assert!(audit.add(&someone(), Event::Locked).await.is_ok());
+        audit.state.lock().await.purpose = Purpose::Personal;
+        // Still one record the server has not confirmed: keep forwarding.
+        assert!(audit.state.lock().await.has_unsent());
+        if let Some(store) = audit.state.lock().await.store.as_ref() {
+            assert!(store.set_forwarded(1).is_ok());
+        }
+        assert!(!audit.state.lock().await.has_unsent());
     }
 
     #[tokio::test]
