@@ -381,6 +381,18 @@ shell).
 - **Brave and Thunderbird still run natively on Wayland** (sharper, safer);
   only apps that need X11 use it.
 
+## D23. Desktop right-click menu before Hub and the screenshot tool
+
+- **Date:** 2026-11-18
+- **Your answers:** Cut / Copy / Paste "act on the last window" (question
+  B9): they press Ctrl+X / Ctrl+C / Ctrl+V for the window that was focused
+  before the right-click. "Show Hub" and "Take a screenshot" are hidden
+  until Hub (Milestone 11) and the screenshot tool (Milestone 9) exist.
+- **My choices, listed for you to check:** the clipboard history is kept in
+  memory only (gone at sign-out); copies marked as passwords
+  (`x-kde-passwordManagerHint`) are never kept; Arrange windows cascades
+  instead of squeezing when a grid would break a minimum size.
+
 ---
 
 ## Decisions still to come

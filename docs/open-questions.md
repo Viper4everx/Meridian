@@ -119,7 +119,7 @@ screenshots appear in the milestones. **Suggest:** with Hub in Milestone 11.
 The blueprint does not mention it. Include support so user-installed apps work?
 **Suggest:** yes, added in Milestone 2 or 6.
 
-**B9. What do Cut / Copy / Paste do in the desktop right-click menu,** given
+**B9.** *Answered 2026-11-18: they act on the last window (decision D23).* **What do Cut / Copy / Paste do in the desktop right-click menu,** given
 that nothing can be on the desktop? I expect the prototype answers this.
 
 **B10. Where does the app menu appear on screen?** *Answered 2026-11-18: there is no app menu (decision D21).* It has no button. Prototype
