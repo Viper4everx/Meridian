@@ -42,7 +42,6 @@ pub enum Action {
     CloseWindow,
     // Their screens arrive in later milestones.
     Search,
-    AppMenu,
     AllApps,
     WindowSwitcher,
     Messages,
@@ -65,6 +64,7 @@ impl Action {
                 | Action::Maximize
                 | Action::Restore
                 | Action::CloseWindow
+                | Action::AllApps
         )
     }
 }
@@ -146,7 +146,6 @@ pub struct Shortcuts {
 const DEFAULTS: &[(&str, Action)] = &[
     ("Ctrl+Space", Action::Search),
     ("Ctrl+K", Action::Search),
-    ("Ctrl+Alt+A", Action::AppMenu),
     ("Ctrl+Alt+D", Action::AllApps),
     ("Ctrl+Alt+W", Action::WindowSwitcher),
     ("Ctrl+Alt+M", Action::Messages),

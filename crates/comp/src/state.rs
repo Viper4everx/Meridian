@@ -193,6 +193,11 @@ pub struct Meridian {
     /// Sleep waiting for the screen to be covered (see `sleep.rs`).
     pub sleep_gate: crate::sleep::SleepGate,
 
+    /// The All apps drawer, while open.
+    pub drawer: Option<crate::spawn::Running>,
+    /// Where the next app window goes ("Open on desktop").
+    pub target_desktop: crate::spawn::TargetDesktop,
+
     /// The desktops, offered to the top bar (see desktops_bus.rs).
     pub desktops_bus: crate::desktops_bus::DesktopsBus,
 
@@ -328,6 +333,8 @@ impl Meridian {
             sleep_gate: crate::sleep::SleepGate::default(),
             audit: crate::audit::AuditSender::start(mode == SessionMode::Desktop),
             desktops_bus: crate::desktops_bus::DesktopsBus::default(),
+            drawer: None,
+            target_desktop: crate::spawn::TargetDesktop::default(),
             backend,
         })
     }
@@ -489,6 +496,13 @@ impl Meridian {
         });
         if self.mode == SessionMode::Greeter {
             let _ = self.layout.maximize(id, area);
+        }
+        // "Open on desktop": this window belongs on another desktop.
+        if let Some(desktop) = self.target_desktop.take(std::time::Instant::now()) {
+            if self.layout.send_to_desktop(id, desktop).is_ok() {
+                self.desktops_bus
+                    .send(crate::desktops_bus::Update::WindowArrived { desktop });
+            }
         }
         let first = self
             .layout

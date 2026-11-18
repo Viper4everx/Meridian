@@ -27,17 +27,8 @@ pub const PATH: &str = "/org/meridian/Desktops";
 /// What the compositor tells the bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Update {
-    Changed {
-        current: u8,
-        count: u8,
-    },
-    #[expect(
-        dead_code,
-        reason = "sent by the Send to desktop button (Milestone 6); the bar handles it already"
-    )]
-    WindowArrived {
-        desktop: u8,
-    },
+    Changed { current: u8, count: u8 },
+    WindowArrived { desktop: u8 },
 }
 
 /// The compositor's side: send updates, remember what was last sent.
@@ -72,9 +63,18 @@ struct Shared {
     count: u8,
 }
 
+/// What the bar and drawer ask the compositor to do.
+#[derive(Debug, Clone)]
+pub enum Request {
+    Switch(u8),
+    /// Start an app; desktop 0 = the current one.
+    Launch(Vec<String>, u8),
+    Lock,
+}
+
 struct Desktops {
     shared: Arc<Mutex<Shared>>,
-    requests: channel::Sender<u8>,
+    requests: channel::Sender<Request>,
 }
 
 #[zbus::interface(name = "org.meridian.Desktops1")]
@@ -98,7 +98,25 @@ impl Desktops {
             )));
         }
         self.requests
-            .send(desktop)
+            .send(Request::Switch(desktop))
+            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
+    }
+
+    /// Starts an app (`argv`: program and arguments) on `desktop`, or on the
+    /// current desktop when 0.
+    fn launch(&self, argv: Vec<String>, desktop: u8) -> zbus::fdo::Result<()> {
+        if argv.is_empty() {
+            return Err(zbus::fdo::Error::InvalidArgs("nothing to start".into()));
+        }
+        self.requests
+            .send(Request::Launch(argv, desktop))
+            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
+    }
+
+    /// Locks the screen, as Super+L does.
+    fn lock(&self) -> zbus::fdo::Result<()> {
+        self.requests
+            .send(Request::Lock)
             .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
     }
 
@@ -111,10 +129,14 @@ impl Desktops {
 
 /// Starts the service. Called once, for a signed-in session.
 pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
-    let (requests, incoming) = channel::channel::<u8>();
+    let (requests, incoming) = channel::channel::<Request>();
     let inserted = handle.insert_source(incoming, |event, _, state| {
-        if let channel::Event::Msg(desktop) = event {
-            state.switch_to_desktop(desktop);
+        if let channel::Event::Msg(request) = event {
+            match request {
+                Request::Switch(desktop) => state.switch_to_desktop(desktop),
+                Request::Launch(argv, desktop) => state.launch(&argv, desktop),
+                Request::Lock => state.start_lock(),
+            }
         }
     });
     if let Err(err) = inserted {

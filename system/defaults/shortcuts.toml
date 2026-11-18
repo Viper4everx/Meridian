@@ -2,7 +2,6 @@
 # People change these in the Shortcuts app.
 
 search = "Ctrl+Space"
-app_menu = "Ctrl+Alt+A"
 all_apps = "Ctrl+Alt+D"
 window_switcher = "Ctrl+Alt+W"
 messages = "Ctrl+Alt+M"

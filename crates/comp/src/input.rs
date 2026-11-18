@@ -348,12 +348,37 @@ impl Meridian {
         }
     }
 
-    /// Blueprint 4.4: tapping Super opens the All apps drawer. The drawer
-    /// arrives in Milestone 5; until then a tap opens the Terminal, so there
-    /// is a way to start programs while testing. See docs/known-gaps.md.
+    /// Blueprint 4.4: tapping Super opens the All apps drawer; tapping it
+    /// again closes it. The drawer is its own short-lived program
+    /// (`meridian-shell drawer`, see docs/architecture/milestone-5.md).
     fn open_all_apps(&mut self) {
-        info!("Super tapped: All apps drawer (Milestone 5); opening Terminal meanwhile");
-        crate::spawn::spawn(self, "foot", &[]);
+        if let Some(drawer) = self.drawer.take() {
+            if drawer.is_alive() {
+                info!("closing the All apps drawer");
+                drawer.close();
+                return;
+            }
+        }
+        if self.lock.is_locked() || self.mode != SessionMode::Desktop {
+            return;
+        }
+        info!("opening the All apps drawer");
+        self.drawer = crate::spawn::spawn(self, "meridian-shell", &["drawer"]);
+    }
+
+    /// Starts an app for the drawer: on the current desktop (`desktop` 0) or
+    /// on the one given, where its first window will open.
+    pub fn launch(&mut self, argv: &[String], desktop: u8) {
+        let Some((program, args)) = argv.split_first() else {
+            return;
+        };
+        if (1..=self.layout.desktop_count()).contains(&desktop)
+            && desktop != self.layout.current_desktop()
+        {
+            self.target_desktop.set(desktop, Instant::now());
+        }
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        crate::spawn::spawn(self, program, &args);
     }
 
     /// Starts the lock screen program, which then asks to lock.
@@ -372,7 +397,7 @@ impl Meridian {
             .is_some_and(|t| t.elapsed().as_secs() < 5);
         if !recently {
             self.lock_program_started = Some(Instant::now());
-            crate::spawn::spawn(self, "meridian-greeter", &["lock"]);
+            let _ = crate::spawn::spawn(self, "meridian-greeter", &["lock"]);
         }
     }
 

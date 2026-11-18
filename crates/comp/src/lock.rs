@@ -52,7 +52,7 @@ pub fn check_idle(state: &mut Meridian) {
                 if !recently {
                     warn!("lock screen missing; starting it again");
                     state.lock_program_started = Some(std::time::Instant::now());
-                    crate::spawn::spawn(state, "meridian-greeter", &["lock", "--relock"]);
+                    let _ = crate::spawn::spawn(state, "meridian-greeter", &["lock", "--relock"]);
                 }
             }
         }
