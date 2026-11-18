@@ -8,8 +8,10 @@
 //! are drawn on top of the windows, without a frame.
 
 use std::process::Stdio;
+use std::time::Duration;
 
 use smithay::desktop::Window;
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::LoopHandle;
 use std::os::fd::OwnedFd;
 
@@ -25,9 +27,19 @@ use tracing::{info, warn};
 
 use crate::state::Meridian;
 
+/// How long apps wait for XWayland at most.
+const X_START_WAIT: Duration = Duration::from_secs(10);
+
+/// Starts the apps that were asked for while XWayland was starting.
+fn start_waiting_apps(state: &mut Meridian) {
+    for (argv, desktop) in state.waiting_for_x.take().unwrap_or_default() {
+        state.launch(&argv, desktop);
+    }
+}
+
 /// Starts XWayland. When it is ready, apps started by Meridian get
 /// `DISPLAY` so X11 apps find it.
-pub fn start(handle: &LoopHandle<'static, Meridian>, state: &Meridian) {
+pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
     let spawned = XWayland::spawn(
         &state.display_handle,
         None,
@@ -41,6 +53,16 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &Meridian) {
         Ok(started) => started,
         Err(err) => return warn!("X11 apps will not open: XWayland did not start: {err}"),
     };
+    // Apps asked for until XWayland is ready wait for it (at most
+    // X_START_WAIT, in case it never gets there).
+    state.waiting_for_x = Some(Vec::new());
+    let _ = handle.insert_source(Timer::from_duration(X_START_WAIT), |_, _, state| {
+        if state.waiting_for_x.is_some() {
+            warn!("XWayland is slow to start; opening waiting apps anyway");
+            start_waiting_apps(state);
+        }
+        TimeoutAction::Drop
+    });
     let inserted = handle.insert_source(xwayland, move |event, _, state| match event {
         XWaylandEvent::Ready {
             x11_socket,
@@ -50,6 +72,7 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &Meridian) {
                 info!(display = display_number, "X11 apps ready (XWayland)");
                 state.xwm = Some(wm);
                 state.x_display = Some(display_number);
+                start_waiting_apps(state);
                 // Programs started by systemd (not by Meridian) see it too.
                 // On its own thread: systemctl waits for systemd, and
                 // systemd may be waiting for this compositor to report
@@ -65,9 +88,15 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &Meridian) {
                         .status();
                 });
             }
-            Err(err) => warn!("X11 window manager did not start: {err}"),
+            Err(err) => {
+                warn!("X11 window manager did not start: {err}");
+                start_waiting_apps(state);
+            }
         },
-        XWaylandEvent::Error => warn!("XWayland stopped while starting"),
+        XWaylandEvent::Error => {
+            warn!("XWayland stopped while starting");
+            start_waiting_apps(state);
+        }
     });
     if let Err(err) = inserted {
         warn!("X11 apps will not open: {err}");

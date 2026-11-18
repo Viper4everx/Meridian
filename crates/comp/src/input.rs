@@ -369,6 +369,10 @@ impl Meridian {
     /// Starts an app for the drawer: on the current desktop (`desktop` 0) or
     /// on the one given, where its first window will open.
     pub fn launch(&mut self, argv: &[String], desktop: u8) {
+        if let Some(waiting) = self.waiting_for_x.as_mut() {
+            waiting.push((argv.to_vec(), desktop));
+            return;
+        }
         let Some((program, args)) = argv.split_first() else {
             return;
         };

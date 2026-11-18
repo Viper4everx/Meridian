@@ -198,6 +198,10 @@ pub struct Meridian {
     pub xwayland_shell_state: smithay::wayland::xwayland_shell::XWaylandShellState,
     pub xwm: Option<smithay::xwayland::X11Wm>,
     pub x_display: Option<u32>,
+    /// Apps asked for while XWayland is still starting (the first second or
+    /// so after sign-in). They start once it is ready, so X11 apps such as
+    /// VLC find it. `None` once XWayland is ready or has failed.
+    pub waiting_for_x: Option<Vec<(Vec<String>, u8)>>,
     /// X11 pop-ups (menus, tooltips), drawn above the windows, top last.
     pub x11_popups: Vec<smithay::xwayland::X11Surface>,
 
@@ -357,6 +361,7 @@ impl Meridian {
             xwayland_shell_state,
             xwm: None,
             x_display: None,
+            waiting_for_x: None,
             x11_popups: Vec::new(),
             dragging_data: false,
             menu: None,

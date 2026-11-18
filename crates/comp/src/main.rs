@@ -119,7 +119,7 @@ fn run() -> anyhow::Result<()> {
         SessionMode::Desktop => {
             sleep::watch(&event_loop.handle());
             desktops_bus::start(&event_loop.handle(), &mut state);
-            xwayland::start(&event_loop.handle(), &state);
+            xwayland::start(&event_loop.handle(), &mut state);
             clipboard::start(&event_loop.handle(), &mut state);
             session_ready(&state);
         }

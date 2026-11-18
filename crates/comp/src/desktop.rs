@@ -27,6 +27,10 @@ const KEY_V: u32 = 47 + 8;
 /// How long to wait for a menu to close before giving the window back its
 /// keyboard, so the key press reaches the window and not the menu.
 const MENU_CLOSE_WAIT: Duration = Duration::from_millis(250);
+/// Pause between giving a window the keyboard and pressing keys for it.
+const FOCUS_SETTLE: Duration = Duration::from_millis(120);
+/// How long the pressed keys are held.
+const KEY_HOLD: Duration = Duration::from_millis(40);
 
 impl Meridian {
     /// Starts one of the shell's menus at a point, closing any menu already
@@ -108,7 +112,21 @@ impl Meridian {
             if state.layout.get(target).is_some() && !state.lock.is_locked() {
                 let _ = state.layout.focus(target);
                 state.sync_space();
-                state.press_with_ctrl(key);
+                // Give the app a moment to notice it has the keyboard again
+                // (Brave ignores keys that arrive together with the focus),
+                // then press the keys.
+                let press = Timer::from_duration(FOCUS_SETTLE);
+                let _ = state.loop_handle.insert_source(press, move |_, _, state| {
+                    if state.layout.focused() == Some(target) && !state.lock.is_locked() {
+                        state.ctrl_key(key, KeyState::Pressed);
+                        let release = Timer::from_duration(KEY_HOLD);
+                        let _ = state.loop_handle.insert_source(release, move |_, _, state| {
+                            state.ctrl_key(key, KeyState::Released);
+                            TimeoutAction::Drop
+                        });
+                    }
+                    TimeoutAction::Drop
+                });
             }
             TimeoutAction::Drop
         });
@@ -117,18 +135,18 @@ impl Meridian {
         }
     }
 
-    /// Presses and releases Ctrl+`key` for the focused window.
-    fn press_with_ctrl(&mut self, key: u32) {
+    /// Presses (Ctrl, then `key`) or releases (`key`, then Ctrl) for the
+    /// focused window.
+    fn ctrl_key(&mut self, key: u32, state: KeyState) {
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
-        let time = self.start_time.elapsed().as_millis() as u32;
-        for (code, state) in [
-            (KEY_LEFTCTRL, KeyState::Pressed),
-            (key, KeyState::Pressed),
-            (key, KeyState::Released),
-            (KEY_LEFTCTRL, KeyState::Released),
-        ] {
+        let order = match state {
+            KeyState::Pressed => [KEY_LEFTCTRL, key],
+            KeyState::Released => [key, KEY_LEFTCTRL],
+        };
+        for code in order {
+            let time = self.start_time.elapsed().as_millis() as u32;
             let serial = SERIAL_COUNTER.next_serial();
             keyboard.input::<(), _>(self, Keycode::new(code), state, serial, time, |_, _, _| {
                 FilterResult::Forward

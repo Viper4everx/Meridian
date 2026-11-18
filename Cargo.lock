@@ -2581,6 +2581,7 @@ dependencies = [
  "iced_layershell",
  "meridian-config",
  "meridian-icons",
+ "serde",
  "tiny-skia",
  "tokio",
  "tracing",
