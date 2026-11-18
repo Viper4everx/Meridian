@@ -10,6 +10,8 @@
 //! milestones the shell and daemon) run as systemd services, so systemd can
 //! restart a helper that crashes and stop everything at sign-out.
 
+mod folders;
+
 use std::process::Command;
 
 use anyhow::{bail, Context, Result};
@@ -68,6 +70,18 @@ fn systemctl(args: &[&str]) -> Result<()> {
 }
 
 fn run() -> Result<()> {
+    // No Desktop folder (blueprint 4.5b). A problem here must never stop
+    // the person signing in.
+    if let Some((home, config)) = folders::locations() {
+        match folders::set_up(&home, &config) {
+            Ok(folders::OldDesktop::KeptBecauseNotEmpty) => eprintln!(
+                "meridian-session: ~/Desktop has files in it; left alone (saving goes to Documents)"
+            ),
+            Ok(_) => {}
+            Err(err) => eprintln!("meridian-session: setting up folders: {err}"),
+        }
+    }
+
     for (key, value) in DESKTOP_ENV {
         // Single-threaded at this point, so changing the environment is safe.
         std::env::set_var(key, value);
