@@ -5,6 +5,9 @@
 //! meridian-shell live-notice         the live-mode card with Install
 //! meridian-shell drawer              the All apps drawer (Milestone 5)
 //! meridian-shell power-menu [MARGIN] the battery indicator's menu
+//! meridian-shell desktop-menu X Y    the desktop right-click menu (Milestone 6)
+//! meridian-shell clipboard X Y       the clipboard list (Ctrl+Alt+V)
+//! meridian-shell send-menu X Y ID    Send to desktop, for window ID
 //! meridian-shell icon-sheet FILE     writes every symbol at 16/24/32/48 px,
 //!                                    on dark and light, to a PNG (for checks)
 //! ```
@@ -13,6 +16,7 @@
 
 mod apps;
 mod bar;
+mod desktop_menu;
 mod desktops;
 mod drawer;
 mod menu;
@@ -35,6 +39,22 @@ fn main() {
         Some("bar") => bar::run(),
         Some("live-notice") => notice::run(),
         Some("drawer") => drawer::run(),
+        Some(menu @ ("desktop-menu" | "clipboard" | "send-menu")) => {
+            let num = |i: usize| {
+                args.get(i)
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(0.0)
+            };
+            let at = iced::Point::new(num(1), num(2));
+            let mode = match menu {
+                "desktop-menu" => desktop_menu::Mode::Desktop,
+                "clipboard" => desktop_menu::Mode::Clipboard,
+                _ => desktop_menu::Mode::Send {
+                    window: args.get(3).and_then(|v| v.parse().ok()).unwrap_or(0),
+                },
+            };
+            desktop_menu::run(mode, at)
+        }
         Some("power-menu") => {
             let margin = args.get(1).and_then(|m| m.parse().ok()).unwrap_or(8);
             menu::run(margin)

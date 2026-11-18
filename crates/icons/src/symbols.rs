@@ -39,6 +39,12 @@ pub enum Symbol {
     },
     /// Mains power, on computers without a battery.
     Plug,
+    /// Desktop menu: Cut, Copy, Paste.
+    Cut,
+    Copy,
+    Paste,
+    /// A submenu opens here (points to the reading direction's end).
+    Chevron,
     Close,
 }
 
@@ -60,6 +66,10 @@ impl Symbol {
                 charging: true,
             },
             Symbol::Plug,
+            Symbol::Cut,
+            Symbol::Copy,
+            Symbol::Paste,
+            Symbol::Chevron,
             Symbol::Close,
         ]);
         all
@@ -339,6 +349,53 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.close();
                 pb.move_to(12.0, 17.5);
                 pb.line_to(12.0, 21.0);
+            },
+            1.0,
+        ),
+        Symbol::Cut => c.stroke_path(
+            |pb| {
+                // Scissors: two rings and crossed blades.
+                circle(pb, 6.5, 17.5, 3.0);
+                circle(pb, 17.5, 17.5, 3.0);
+                pb.move_to(8.7, 15.4);
+                pb.line_to(17.0, 3.5);
+                pb.move_to(15.3, 15.4);
+                pb.line_to(7.0, 3.5);
+            },
+            1.0,
+        ),
+        Symbol::Copy => c.stroke_path(
+            |pb| {
+                // Two overlapping pages.
+                rounded(pb, 8.5, 8.5, 12.0, 12.0, 2.0);
+                pb.move_to(15.5, 5.0);
+                pb.line_to(15.5, 4.5);
+                pb.cubic_to(15.5, 3.7, 14.8, 3.5, 14.0, 3.5);
+                pb.line_to(5.0, 3.5);
+                pb.cubic_to(4.2, 3.5, 3.5, 4.2, 3.5, 5.0);
+                pb.line_to(3.5, 14.0);
+                pb.cubic_to(3.5, 14.8, 4.2, 15.5, 5.0, 15.5);
+                pb.line_to(5.5, 15.5);
+            },
+            1.0,
+        ),
+        Symbol::Paste => c.stroke_path(
+            |pb| {
+                // A clipboard: board with a clip at the top.
+                rounded(pb, 4.5, 5.0, 15.0, 16.5, 2.0);
+                rounded(pb, 8.5, 3.0, 7.0, 4.0, 1.2);
+                pb.move_to(8.5, 12.0);
+                pb.line_to(15.5, 12.0);
+                pb.move_to(8.5, 16.0);
+                pb.line_to(13.0, 16.0);
+            },
+            1.0,
+        ),
+        Symbol::Chevron => c.stroke_path(
+            |pb| {
+                pb.move_to(9.5, 6.0);
+                pb.line_to(15.5, 12.0);
+                pb.line_to(9.5, 18.0);
             },
             1.0,
         ),

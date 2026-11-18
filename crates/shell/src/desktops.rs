@@ -138,3 +138,76 @@ pub async fn lock() {
         tracing::warn!("could not lock: {err}");
     }
 }
+
+/// Calls one of the compositor's methods; failures are logged.
+pub async fn call<B>(method: &'static str, body: B)
+where
+    B: serde::Serialize + zbus::zvariant::DynamicType + Send + Sync,
+{
+    let result = async {
+        let conn = zbus::Connection::session().await?;
+        conn.call_method(Some(BUS_NAME), PATH, Some(INTERFACE), method, &body)
+            .await?;
+        zbus::Result::Ok(())
+    }
+    .await;
+    if let Err(err) = result {
+        tracing::warn!("{method}: {err}");
+    }
+}
+
+/// What the desktop menus need to know from the compositor.
+#[derive(Debug, Clone, Default)]
+pub struct MenuState {
+    pub current: u8,
+    pub count: u8,
+    pub desktop_shown: bool,
+    pub has_windows: bool,
+    /// Newest first: (text, source app).
+    pub clipboard: Vec<(String, String)>,
+}
+
+pub async fn menu_state() -> MenuState {
+    let result = async {
+        let conn = zbus::Connection::session().await?;
+        let reply = conn
+            .call_method(
+                Some(BUS_NAME),
+                PATH,
+                Some("org.freedesktop.DBus.Properties"),
+                "GetAll",
+                &(INTERFACE,),
+            )
+            .await?;
+        let props: std::collections::HashMap<String, zbus::zvariant::OwnedValue> =
+            reply.body().deserialize()?;
+        let byte = |name: &str| props.get(name).and_then(|v| u8::try_from(v).ok());
+        let flag = |name: &str| props.get(name).and_then(|v| bool::try_from(v).ok());
+        let history = conn
+            .call_method(
+                Some(BUS_NAME),
+                PATH,
+                Some(INTERFACE),
+                "ClipboardHistory",
+                &(),
+            )
+            .await?;
+        let clipboard: Vec<(String, String)> = history.body().deserialize()?;
+        zbus::Result::Ok(MenuState {
+            current: byte("Current").unwrap_or(1),
+            count: byte("Count").unwrap_or(1),
+            desktop_shown: flag("DesktopShown").unwrap_or(false),
+            has_windows: flag("HasWindows").unwrap_or(false),
+            clipboard,
+        })
+    }
+    .await;
+    result.unwrap_or_else(|err| {
+        tracing::warn!("desktop menu: {err}");
+        MenuState {
+            current: 1,
+            count: 1,
+            ..MenuState::default()
+        }
+    })
+}

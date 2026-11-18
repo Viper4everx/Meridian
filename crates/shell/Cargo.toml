@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+serde.workspace = true
 futures-util = { version = "0.3", default-features = false }
 # Same toolkit set-up as meridian-greeter (software drawing; see decisions).
 iced = { version = "0.14", default-features = false, features = ["tiny-skia", "crisp", "wayland", "image", "tokio"] }
