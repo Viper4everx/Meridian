@@ -84,3 +84,57 @@ pub async fn switch(desktop: u8) {
         tracing::warn!("could not switch to desktop {desktop}: {err}");
     }
 }
+
+/// How many desktops there are (for "Open on desktop").
+pub async fn count() -> u8 {
+    let result = async {
+        let conn = zbus::Connection::session().await?;
+        let reply = conn
+            .call_method(
+                Some(BUS_NAME),
+                PATH,
+                Some("org.freedesktop.DBus.Properties"),
+                "Get",
+                &(INTERFACE, "Count"),
+            )
+            .await?;
+        let value: zbus::zvariant::OwnedValue = reply.body().deserialize()?;
+        zbus::Result::Ok(u8::try_from(value).unwrap_or(3))
+    }
+    .await;
+    result.unwrap_or(3)
+}
+
+/// Asks the compositor to start an app (`desktop` 0 = the current one).
+pub async fn launch(argv: Vec<String>, desktop: u8) {
+    let result = async {
+        let conn = zbus::Connection::session().await?;
+        conn.call_method(
+            Some(BUS_NAME),
+            PATH,
+            Some(INTERFACE),
+            "Launch",
+            &(argv, desktop),
+        )
+        .await?;
+        zbus::Result::Ok(())
+    }
+    .await;
+    if let Err(err) = result {
+        tracing::warn!("could not start the app: {err}");
+    }
+}
+
+/// Asks the compositor to lock the screen.
+pub async fn lock() {
+    let result = async {
+        let conn = zbus::Connection::session().await?;
+        conn.call_method(Some(BUS_NAME), PATH, Some(INTERFACE), "Lock", &())
+            .await?;
+        zbus::Result::Ok(())
+    }
+    .await;
+    if let Err(err) = result {
+        tracing::warn!("could not lock: {err}");
+    }
+}

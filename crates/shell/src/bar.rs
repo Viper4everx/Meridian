@@ -28,6 +28,8 @@ struct Bar {
     sound: Option<SoundState>,
     battery: Option<BatteryState>,
     clock: String,
+    /// The battery indicator's menu, while open.
+    menu: Option<std::process::Child>,
     /// Drawn symbols, kept so each is drawn once.
     icons: RefCell<HashMap<Symbol, image::Handle>>,
 }
@@ -43,6 +45,7 @@ enum Message {
     Sound(Option<SoundState>),
     Battery(Option<BatteryState>),
     Clock(String),
+    PowerMenu,
 }
 
 impl Bar {
@@ -74,6 +77,26 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
         Message::Sound(state) => bar.sound = state,
         Message::Battery(state) => bar.battery = state,
         Message::Clock(now) => bar.clock = now,
+        Message::PowerMenu => {
+            // A second click closes the menu again.
+            if let Some(mut child) = bar.menu.take() {
+                if matches!(child.try_wait(), Ok(None)) {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Task::none();
+                }
+            }
+            // Line the menu's edge up with the battery indicator: the clock
+            // (about 7 px per character at 13 px), the gap, the bar's padding.
+            let margin = 10 + bar.clock.chars().count() as u16 * 7 + 14 - 8;
+            match std::process::Command::new("/proc/self/exe")
+                .args(["power-menu", &margin.to_string()])
+                .spawn()
+            {
+                Ok(child) => bar.menu = Some(child),
+                Err(err) => tracing::warn!("power menu: {err}"),
+            }
+        }
         _ => {}
     }
     Task::none()
@@ -137,24 +160,45 @@ fn view(bar: &Bar) -> Element<'_, Message> {
             Symbol::Speaker(s.level)
         }));
     }
-    if let Some(b) = bar.battery {
-        let mut battery = vec![
+    // The battery indicator, always present: it opens the power menu
+    // (decision D21). Without a battery it shows a plug.
+    let mut battery: Vec<Element<'_, Message>> = match bar.battery {
+        Some(b) => vec![
             bar.icon(Symbol::Battery {
                 percent: b.percent,
                 charging: b.charging,
             }),
             label(format!("{}%", b.percent), look),
-        ];
-        if bar.rtl {
-            battery.reverse();
-        }
-        status.push(
+        ],
+        None => vec![bar.icon(Symbol::Plug)],
+    };
+    if bar.rtl {
+        battery.reverse();
+    }
+    status.push(
+        button(
             Row::with_children(battery)
                 .spacing(4)
-                .align_y(Alignment::Center)
-                .into(),
-        );
-    }
+                .align_y(Alignment::Center),
+        )
+        .padding(iced::Padding::from([3, 6]))
+        .style(move |_, s| button::Style {
+            background: matches!(s, button::Status::Hovered | button::Status::Pressed).then_some(
+                iced::Background::Color(Color {
+                    a: 0.14,
+                    ..look.white
+                }),
+            ),
+            text_color: look.white,
+            border: iced::Border {
+                radius: 6.0.into(),
+                ..iced::Border::default()
+            },
+            ..button::Style::default()
+        })
+        .on_press(Message::PowerMenu)
+        .into(),
+    );
     status.push(label(bar.clock.clone(), look));
     if bar.rtl {
         status.reverse();
@@ -268,6 +312,7 @@ pub fn run() -> anyhow::Result<()> {
             sound: None,
             battery: None,
             clock: String::new(),
+            menu: None,
             icons: RefCell::new(HashMap::new()),
         },
         || "meridian-top-bar".to_owned(),
