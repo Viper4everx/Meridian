@@ -47,6 +47,7 @@ use meridian_wm::{
     Edges, Layout, Placement, Point, Rect, Shortcuts, Side, Size, SuperKey, SwipeTracker, WindowId,
 };
 
+use crate::focus::KeyFocus;
 use crate::backend::Backend;
 use crate::cursor::{Cursors, Shape};
 use crate::deco::{Button, FrameStyle, Hit};
@@ -822,7 +823,7 @@ impl Meridian {
             return;
         };
         let serial = smithay::utils::SERIAL_COUNTER.next_serial();
-        let target: Option<WlSurface> = if let LockState::Locked { surfaces, .. } = &self.lock {
+        let target: Option<KeyFocus> = if let LockState::Locked { surfaces, .. } = &self.lock {
             let here = self
                 .output_at(self.pointer_location)
                 .map(|o| o.name())
@@ -830,16 +831,19 @@ impl Meridian {
             surfaces
                 .get(&here)
                 .or_else(|| surfaces.values().next())
-                .map(|s| s.wl_surface().clone())
+                .map(|s| KeyFocus::Surface(s.wl_surface().clone()))
         } else if self.lock.is_locked() {
             None
         } else if let Some(layer) = self.exclusive_layer() {
-            Some(layer)
+            Some(KeyFocus::Surface(layer))
         } else {
             self.layout
                 .focused()
                 .and_then(|id| self.managed(id))
-                .and_then(|m| m.window.wl_surface().map(|s| s.into_owned()))
+                .and_then(|m| match m.window.x11_surface() {
+                    Some(x11) => Some(KeyFocus::X11(x11.clone())),
+                    None => m.window.wl_surface().map(|s| KeyFocus::Surface(s.into_owned())),
+                })
         };
         if keyboard.current_focus() != target {
             keyboard.set_focus(self, target, serial);

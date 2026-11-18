@@ -455,7 +455,7 @@ delegate_layer_shell!(Meridian);
 // ------------------------------------------------------------ input seat
 
 impl SeatHandler for Meridian {
-    type KeyboardFocus = WlSurface;
+    type KeyboardFocus = crate::focus::KeyFocus;
     type PointerFocus = WlSurface;
     type TouchFocus = WlSurface;
 
@@ -470,9 +470,11 @@ impl SeatHandler for Meridian {
 
     /// Copy and paste follow the keyboard: the focused app can read the
     /// clipboard.
-    fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {
+    fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&crate::focus::KeyFocus>) {
         let dh = &self.display_handle;
-        let client = focused.and_then(|s| dh.get_client(s.id()).ok());
+        let client = focused
+            .and_then(smithay::wayland::seat::WaylandFocus::wl_surface)
+            .and_then(|s| dh.get_client(s.id()).ok());
         set_data_device_focus(dh, seat, client.clone());
         set_primary_focus(dh, seat, client);
     }

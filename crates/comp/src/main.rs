@@ -14,6 +14,7 @@ mod backend;
 mod clipboard;
 mod cursor;
 mod deco;
+mod focus;
 mod desktop;
 mod desktops_bus;
 mod grabs;
