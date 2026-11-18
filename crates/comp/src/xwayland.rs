@@ -45,13 +45,19 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &Meridian) {
                 state.xwm = Some(wm);
                 state.x_display = Some(display_number);
                 // Programs started by systemd (not by Meridian) see it too.
-                let _ = std::process::Command::new("systemctl")
-                    .args([
-                        "--user",
-                        "set-environment",
-                        &format!("DISPLAY=:{display_number}"),
-                    ])
-                    .status();
+                // On its own thread: systemctl waits for systemd, and
+                // systemd may be waiting for this compositor to report
+                // ready; waiting here would freeze both.
+                std::thread::spawn(move || {
+                    let _ = std::process::Command::new("systemctl")
+                        .args([
+                            "--user",
+                            "--no-block",
+                            "set-environment",
+                            &format!("DISPLAY=:{display_number}"),
+                        ])
+                        .status();
+                });
             }
             Err(err) => warn!("X11 window manager did not start: {err}"),
         },

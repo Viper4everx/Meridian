@@ -142,12 +142,33 @@ fn session_ready(state: &Meridian) {
     }
     let socket = state.socket_name.to_string_lossy().to_string();
     let _ = std::process::Command::new("systemctl")
-        .args(["--user", "set-environment"])
+        .args(["--user", "--no-block", "set-environment"])
         .arg(format!("WAYLAND_DISPLAY={socket}"))
         .arg("XDG_CURRENT_DESKTOP=Meridian")
         .arg("XDG_SESSION_TYPE=wayland")
         .status();
-    let _ = std::process::Command::new("systemd-notify")
-        .args(["--ready", "--no-block"])
-        .status();
+    if let Err(err) = notify_ready() {
+        error!("could not tell systemd the session is ready: {err}");
+    }
+}
+
+/// Tells systemd "ready" from this process itself, through the socket named
+/// in `NOTIFY_SOCKET`. (The `systemd-notify` helper program can lose the
+/// message: if it exits before systemd reads it, systemd cannot tell which
+/// service sent it. Under load this stopped sessions from starting.)
+fn notify_ready() -> std::io::Result<()> {
+    use std::os::linux::net::SocketAddrExt;
+    use std::os::unix::net::{SocketAddr, UnixDatagram};
+    let Some(path) = std::env::var_os("NOTIFY_SOCKET") else {
+        return Ok(());
+    };
+    let path = path.to_string_lossy().into_owned();
+    let address = match path.strip_prefix('@') {
+        // A name in the "abstract" space, not a file.
+        Some(name) => SocketAddr::from_abstract_name(name.as_bytes())?,
+        None => SocketAddr::from_pathname(&path)?,
+    };
+    let socket = UnixDatagram::unbound()?;
+    socket.send_to_addr(b"READY=1", &address)?;
+    Ok(())
 }
