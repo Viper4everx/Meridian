@@ -587,7 +587,8 @@ impl Meridian {
             return;
         };
         if record.frame.size() != Size::new(fw, fh) {
-            if let Ok(frame) = self.layout.settle_size(id, Size::new(fw, fh), anchor) {
+            let area = self.area_for(id);
+            if let Ok(frame) = self.layout.settle_size(id, Size::new(fw, fh), anchor, area) {
                 let client = style.client_rect(frame);
                 self.space.map_element(window, (client.x, client.y), false);
                 self.sync_space();

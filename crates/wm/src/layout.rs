@@ -138,7 +138,7 @@ impl Layout {
         frame.x += self.cascade;
         frame.y += self.cascade;
         self.cascade = (self.cascade + CASCADE_STEP) % (CASCADE_STEP * 6);
-        frame = keep_on_screen(frame, area);
+        frame = fit_inside(frame, area);
 
         let (placement, frame) = if !fits_area || size.w > area.w || size.h > area.h {
             (Placement::Maximized, area)
@@ -293,11 +293,16 @@ impl Layout {
     /// some). The frame takes that size; the edges named in `anchor` (the
     /// ones being dragged) move, the opposite ones stay put. With no anchor
     /// the top-left corner stays put. Placement is unchanged.
+    ///
+    /// A floating window that was entirely on screen stays entirely on
+    /// screen (moved up or left if the app made it bigger), as long as it
+    /// fits; one that someone dragged partly off screen is left alone.
     pub fn settle_size(
         &mut self,
         id: WindowId,
         size: Size,
         anchor: Edges,
+        area: Rect,
     ) -> Result<Rect, WmError> {
         let w = self.get_mut(id)?;
         let old = w.frame;
@@ -313,6 +318,9 @@ impl Layout {
         };
         w.frame = Rect::new(x, y, size.w, size.h);
         if w.placement == Placement::Floating {
+            if area.contains_rect(old) {
+                w.frame = fit_inside(w.frame, area);
+            }
             w.restore = w.frame;
         }
         Ok(w.frame)
@@ -397,6 +405,15 @@ fn check_count(count: u8) -> Result<(), WmError> {
 /// Moves `frame` so its title bar stays reachable inside `area`: the top edge
 /// never goes above the area (or below its bottom), and at least
 /// [`KEEP_VISIBLE`] points stay on screen horizontally.
+/// Moves `frame` the least needed to be entirely inside `area`. A frame
+/// bigger than the area keeps its top-left corner in the area's top-left, so
+/// the title bar is always reachable.
+pub fn fit_inside(frame: Rect, area: Rect) -> Rect {
+    let x = frame.x.min(area.right() - frame.w).max(area.x);
+    let y = frame.y.min(area.bottom() - frame.h).max(area.y);
+    frame.moved_to(Point::new(x, y))
+}
+
 pub fn keep_on_screen(frame: Rect, area: Rect) -> Rect {
     let min_x = area.x - frame.w + KEEP_VISIBLE;
     let max_x = area.right() - KEEP_VISIBLE;
@@ -655,19 +672,71 @@ mod tests {
             ..Edges::default()
         };
         let f = l
-            .settle_size(a, Size::new(450, 300), left)
+            .settle_size(a, Size::new(450, 300), left, AREA)
             .unwrap_or_default();
         assert_eq!(f.right(), start.right());
         assert_eq!(f.y, start.y);
         // No anchor: the top-left corner stays.
         let f = l
-            .settle_size(a, Size::new(380, 280), Edges::default())
+            .settle_size(a, Size::new(380, 280), Edges::default(), AREA)
             .unwrap_or_default();
         assert_eq!((f.x, f.y), (start.right() - 450, start.y));
         assert_eq!(f.size(), Size::new(380, 280));
         assert_eq!(
-            l.settle_size(WindowId(999), Size::new(1, 1), left),
+            l.settle_size(WindowId(999), Size::new(1, 1), left, AREA),
             Err(WmError::NoSuchWindow)
+        );
+    }
+
+    #[test]
+    fn new_windows_open_entirely_on_screen() {
+        let mut l = layout();
+        // Big windows, many times, so the cascade reaches its furthest step.
+        for _ in 0..8 {
+            let id = open(&mut l, AREA.w * 9 / 10, AREA.h * 9 / 10);
+            let frame = l.get(id).map(|r| r.frame).unwrap_or_default();
+            assert!(AREA.contains_rect(frame), "{frame:?} leaves {AREA:?}");
+        }
+    }
+
+    #[test]
+    fn an_app_growing_its_window_stays_on_screen() {
+        let mut l = layout();
+        let id = open(&mut l, 400, 300);
+        // The app decides it wants to be almost as tall as the screen.
+        let f = l
+            .settle_size(id, Size::new(1000, AREA.h - 10), Edges::default(), AREA)
+            .unwrap_or_default();
+        assert!(AREA.contains_rect(f), "{f:?}");
+        // A window someone dragged half off screen is left where it is.
+        let _ = l.move_to(id, Point::new(AREA.right() - 100, 100), AREA);
+        let before = l.get(id).map(|r| r.frame).unwrap_or_default();
+        let f = l
+            .settle_size(
+                id,
+                Size::new(before.w + 20, before.h),
+                Edges::default(),
+                AREA,
+            )
+            .unwrap_or_default();
+        assert_eq!(f.x, before.x);
+    }
+
+    #[test]
+    fn fit_inside_moves_the_least_and_favours_the_title_bar() {
+        let area = Rect::new(0, 0, 1000, 800);
+        assert_eq!(
+            fit_inside(Rect::new(900, 700, 200, 200), area),
+            Rect::new(800, 600, 200, 200)
+        );
+        assert_eq!(
+            fit_inside(Rect::new(10, 10, 200, 200), area),
+            Rect::new(10, 10, 200, 200)
+        );
+        // Too big: top-left corner at the area's top-left.
+        assert_eq!(
+            fit_inside(Rect::new(50, 50, 1200, 900), area),
+            Rect::new(0, 0, 1200, 900)
         );
     }
 

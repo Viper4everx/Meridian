@@ -90,6 +90,14 @@ impl Rect {
     }
 
     /// The same rectangle with its top-left corner at `at`.
+    /// Is `other` entirely inside this rectangle?
+    pub fn contains_rect(self, other: Rect) -> bool {
+        other.x >= self.x
+            && other.y >= self.y
+            && other.right() <= self.right()
+            && other.bottom() <= self.bottom()
+    }
+
     pub fn moved_to(self, at: Point) -> Rect {
         Rect::new(at.x, at.y, self.w, self.h)
     }
