@@ -4,6 +4,8 @@
 resolver = "2"
 members = [
     "crates/config",
+    "crates/audit",
+    "crates/daemon",
     "crates/live-tools",
     "crates/wm",
     "crates/comp",
