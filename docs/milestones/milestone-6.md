@@ -1,13 +1,17 @@
 # Milestone 6 write-up: Desktop surface and window styling
 
 Date: 2026-11-18. ISO: `distro-name-20261118-milestone-6-amd64.iso`, 1.24 GB.
-SHA-256: `5401d82790915b00078472e0e45b4602148a83361c1ad7a7b48aefc8857627fb`.
+SHA-256: `5efe349fbb06757f1f6db0c25274a98f0c7a098ff465ba9f513ea92e67705233`
+(rebuilt with your menu changes, D24; the first Milestone 6 ISO was
+`5401d827…7627fb`).
 
 ## What works
 
-- **Right-click the empty desktop** for the desktop menu (blueprint 4.6):
-  Show Apps, the Cut / Copy / Paste row, Show desktop, Arrange windows and
-  Clipboard. Arrow keys, Enter and Escape work too, and the menu always
+- **Right-click the empty desktop** for the desktop menu: Applications,
+  Hub (greyed out until Hub exists), the Cut / Copy / Paste row, Show
+  desktop, Arrange windows and Clipboard, each with a small symbol (your
+  changes after trying it, D24). Clipboard is greyed out until something
+  has been copied. Arrow keys, Enter and Escape work too, and the menu always
   stays on screen.
 - **Cut / Copy / Paste act on the last window you used** (your answer,
   D23). Greyed out when no window is open.

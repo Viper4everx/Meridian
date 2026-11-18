@@ -22,7 +22,8 @@ every milestone.
 
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
-| "Show Hub" and "Take a screenshot" are not in the desktop menu yet | Hidden until Hub and the screenshot tool exist (your answer, D23) | 9, 11 |
+| Hub is greyed out in the desktop menu; "Take a screenshot" is not there yet | Hub (11) and the screenshot tool (9) do not exist yet (your answers, D23 and D24) | 9, 11 |
+| The desktop menu's symbols are drawn by me | The prototype has not arrived (D24) | when the prototype arrives |
 | Cut / Copy / Paste press Ctrl+X / C / V for the last window; in the Terminal those keys mean something else (Ctrl+C stops a program) | Terminals use Ctrl+Shift+C / V for copying; the menu cannot know what each app expects | to decide |
 | Copies are kept out of the history only when the app marks them as passwords | Many apps do not mark them (browsers and password managers do). Text copied by hand from a password field of an unmarked app could be kept | stays (apps) |
 | Copies made in X11 apps (VLC) are pasted everywhere but not added to the history | The history reads copies from Wayland apps | 9 |

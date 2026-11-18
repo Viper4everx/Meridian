@@ -9,20 +9,22 @@ includes your answers of 2026-11-18 (decision D23).
 
 Right-clicking the empty desktop opens a menu at the pointer (menu style:
 8 px radius, border tinted toward the accent, highlighted row with the 2 px
-accent bar). Blueprint section 4.6 order, with today's items:
+accent bar). Your order of 2026-11-18 (after trying Milestone 6), each text
+item with a small symbol before it:
 
 ```
-  Show Apps
+  ▦  Applications             opens the All apps drawer
+  ▭  Hub                      opens the Hub folder; greyed out until Hub exists
   ─────────────
   [Cut] [Copy] [Paste]        icon row; acts on the last window you used
-  Show desktop                (reads "Show windows" while the desktop shows)
-  Arrange windows
-  Clipboard            ›      submenu beside the menu
+  ▢  Show desktop             (reads "Show windows" while the desktop shows)
+  ◫  Arrange windows
+  ↺  Clipboard          ›     submenu; greyed out while nothing is copied
 ```
 
-- **Show Hub** (Milestone 11) and **Take a screenshot** (Milestone 9) are
-  hidden until they exist, then take their places in the blueprint's order
-  (your answer).
+- **Hub** (Milestone 11) is shown greyed out until it exists (your answer of
+  2026-11-18; it replaces "Show Hub"). **Take a screenshot** (Milestone 9)
+  stays hidden until it exists, then takes its place.
 - **Cut / Copy / Paste act on the window that was focused before the
   right-click** (your answer to B9): the compositor gives that window the
   keyboard back and presses Ctrl+X / Ctrl+C / Ctrl+V for it. Greyed out when

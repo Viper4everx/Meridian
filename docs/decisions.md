@@ -398,6 +398,18 @@ shell).
   desktops behave; the blueprint does not mention dialogs. Without it, VLC's
   first-run dialog opened behind VLC and VLC ignored the keyboard.
 
+## D24. Desktop menu changes after trying Milestone 6
+
+- **Date:** 2026-11-18
+- **Your changes:** "Show Apps" is now **Applications**; **Hub** sits right
+  below it and opens the Hub folder (greyed out until Hub exists, your
+  answer); every text item has a small symbol before it (your answer:
+  every item); **Clipboard** is greyed out while nothing has been copied.
+- **My choices, listed for you to check:** the symbols (a grid of squares
+  for Applications, a folder for Hub, a screen for Show desktop, a split
+  screen for Arrange windows, a clock with a turning arrow for Clipboard),
+  and the divider now sits below Hub instead of below Applications.
+
 ---
 
 ## Decisions still to come

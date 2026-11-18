@@ -471,6 +471,16 @@ Live mode, UEFI unless noted, same set-up as before. Screenshots in
 | 7 | X11 apps got typing only with the pointer over them, and none after a dialog closed | The X11 side is told which window has the keyboard |
 | 8 | In Arabic the Clipboard arrow pointed right | Points left in right-to-left languages |
 
+### Your changes after trying it (decision D24), tested 2026-11-18
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Menu reads Applications, then Hub, then the divider; a symbol before every text item | ✅ | `14` |
+| Hub is greyed out and does nothing | ✅ | `14` |
+| With nothing copied, Clipboard is greyed out; pointing at or clicking it opens nothing | ✅ | `14` |
+| After copying a word, Clipboard is active and opens the list | ✅ | `15` |
+| Arabic: the symbols sit on the right, after the words | ✅ | `16` |
+
 ### Not tested yet
 
 - Copying in an X11 app (VLC) and pasting in a Wayland app: works through
