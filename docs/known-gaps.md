@@ -28,6 +28,7 @@ every milestone.
 | Not yet recorded: files, sharing, messages, clipboard, shortcuts, appearance, remote help, screenshots, Terminal commands | The features that produce them come later; their event kinds are already defined | 6 to 13 |
 | Apps opened are recorded by app name only, not with the file name | The blueprint wants the file name; it has to come from the app (Hub, Milestone 11), not the window title, which can contain message text | 11 |
 | Reading the log asks for the administrator password, not a separate auditor password | The auditor role comes with the Audit Log app | 10 |
+| The installer's summary page does not repeat the Purpose choice | Calamares only lists software choices there | before release |
 | The installer's "Purpose" page uses Calamares' standard look, with no pictures | Pictures would have to be designed; waiting for the prototype | when the prototype arrives |
 | Changing IT policy for the audit settings needs a restart of the audit service | It reads `[audit]` at start; other settings are read fresh each time | 10 |
 

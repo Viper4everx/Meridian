@@ -255,3 +255,65 @@ Installed (ONLY on a computer whose disk may be erased)
 
 Anything else that looked wrong:
 ```
+
+---
+
+## Milestone 3: Audit logging foundation
+
+ISO: `distro-name-20261118-milestone-3-amd64.iso`. SHA-256: in the `.sha256`
+file beside it and in `milestones/milestone-3.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-18)
+
+Same set-up as Milestone 2. One full install, UEFI with Secure Boot,
+choosing **Organization use**, then the tests below on the installed system.
+They ran on the build before the final one, with the daemon fixes (2 and 3
+below) copied in; the final build contains them.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| The installer lists a "Purpose" step after Users | ✅ | `01` |
+| The Purpose page explains both choices; Personal use is pre-selected | ✅ | `02` |
+| The choice is saved: `/etc/meridian/purpose.toml` says organization | ✅ | `03` |
+| Recorded: sign-in, app opened, desktop switches, maximize, restore, two setting changes, administrator password accepted, log viewed | ✅ | `05` |
+| Reading the log asks for the administrator password, with our message | ✅ | `04` |
+| The log folder cannot be read without administrator rights | ✅ | |
+| Every record reached the stand-in central server ("not yet confirmed: 0") | ✅ | `03` |
+| Untouched log: "intact" | ✅ | |
+| One word changed in the log file as administrator: "ALTERED at record 2: its contents were changed"; the server's copy still has the original | ✅ | `06` |
+| Changing the purpose asks for the administrator password | ✅ | `07` |
+| After switching to personal: the last record ("purpose changed") reached the server, and locking, unlocking and switching desktops add nothing | ✅ after fix 3 | `08` |
+| Final ISO, live mode, in legacy BIOS, UEFI and UEFI with Secure Boot: Meridian, the password prompt and the audit service run; purpose is personal; the log folder is closed to the demo user | ✅ | |
+
+Screenshots are in `docs/screenshots/milestone-3/`.
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | The Purpose page said "Package Selection" with a stock package picture, and offered an "introduction" line that could itself be selected | Our wording and picture; Personal use pre-selected (the blueprint's default, and the choice that records nothing) |
+| 2 | Desktop numbers in the log were one too high | Corrected |
+| 3 | The record saying the computer switched to personal never reached the server | The daemon keeps sending until the server has every record |
+| 4 | A new window could open partly below the screen (seen while testing; Milestone 2 code) | Windows open entirely on screen, and stay there when the app makes them bigger; tests added |
+
+### Not tested yet
+
+- Legacy BIOS and plain UEFI installs of this ISO.
+- Retention removing year-old records (unit-tested; needs a clock moved forward).
+- A server that is down for a while, then comes back (unit-tested; not in the VM).
+
+### 2 to 4. Your hardware checklist
+
+```
+Installer (ONLY on a computer whose disk may be erased)
+  The Purpose page appears after Users and reads clearly:
+  Chose: personal / organization
+  After installing, in the Terminal: meridianctl status
+    shows the purpose you chose:
+
+Organization install only
+  meridianctl log  (asks for your password) lists your sign-in:
+  meridianctl verify says "intact":
+
+Anything else that looked wrong:
+```
