@@ -314,6 +314,10 @@ fn view(d: &Drawer) -> Element<'_, Message> {
                 } else {
                     content.into()
                 };
+                // Centred vertically in the row.
+                let content = container(content)
+                    .height(Length::Fill)
+                    .align_y(Alignment::Center);
                 mouse_area(
                     button(content)
                         .width(Length::Fill)

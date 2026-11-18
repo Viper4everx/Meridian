@@ -62,24 +62,58 @@ pub fn spawn(state: &Meridian, program: &str, args: &[&str]) -> Option<Running> 
     }
 }
 
-/// "The next window to open goes to desktop N" (Open on desktop). Expires
-/// after [`TargetDesktop::WAIT`], in case the app never opens a window.
-#[derive(Debug, Default, Clone, Copy)]
+/// "Open on desktop": apps started for another desktop, waiting for their
+/// first window. A window belongs to an app if its process is the one
+/// started or one of that process's children. Forgotten after
+/// [`TargetDesktop::WAIT`], in case the app never opens a window.
+#[derive(Debug, Default, Clone)]
 pub struct TargetDesktop {
-    pending: Option<(u8, Instant)>,
+    waiting: Vec<(u32, u8, Instant)>,
+}
+
+/// The parent of a process, from /proc.
+fn parent_of(pid: u32) -> Option<u32> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    // The name is in brackets and may contain spaces: read after the last ')'.
+    let rest = &stat[stat.rfind(')')? + 1..];
+    rest.split_whitespace().nth(1)?.parse().ok()
 }
 
 impl TargetDesktop {
-    pub const WAIT: Duration = Duration::from_secs(15);
+    pub const WAIT: Duration = Duration::from_secs(60);
 
-    pub fn set(&mut self, desktop: u8, now: Instant) {
-        self.pending = Some((desktop, now));
+    pub fn add(&mut self, pid: u32, desktop: u8, now: Instant) {
+        self.waiting.push((pid, desktop, now));
     }
 
-    /// The desktop for a window opening `now`, used up once taken.
-    pub fn take(&mut self, now: Instant) -> Option<u8> {
-        let (desktop, since) = self.pending.take()?;
-        (now.saturating_duration_since(since) < Self::WAIT).then_some(desktop)
+    /// The desktop for a new window of process `pid`, used up once taken.
+    /// `parent` finds a process's parent (passed in so tests need no /proc).
+    pub fn take_for(
+        &mut self,
+        pid: u32,
+        now: Instant,
+        parent: impl Fn(u32) -> Option<u32>,
+    ) -> Option<u8> {
+        self.waiting
+            .retain(|(_, _, since)| now.saturating_duration_since(*since) < Self::WAIT);
+        // Walk up from the window's process to the start of the system.
+        let mut current = Some(pid);
+        let mut steps = 0;
+        while let Some(p) = current {
+            if let Some(i) = self.waiting.iter().position(|(w, _, _)| *w == p) {
+                return Some(self.waiting.remove(i).1);
+            }
+            steps += 1;
+            if p <= 1 || steps > 64 {
+                break;
+            }
+            current = parent(p);
+        }
+        None
+    }
+
+    pub fn take(&mut self, pid: u32, now: Instant) -> Option<u8> {
+        self.take_for(pid, now, parent_of)
     }
 }
 
@@ -88,14 +122,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_next_window_goes_once_and_only_in_time() {
+    fn windows_of_the_app_or_its_children_go_once_and_only_in_time() {
         let now = Instant::now();
+        // 300 started 400, which started 500.
+        let parent = |p: u32| match p {
+            500 => Some(400),
+            400 => Some(300),
+            _ => Some(1),
+        };
         let mut target = TargetDesktop::default();
-        assert_eq!(target.take(now), None);
-        target.set(3, now);
-        assert_eq!(target.take(now + Duration::from_secs(2)), Some(3));
-        assert_eq!(target.take(now + Duration::from_secs(3)), None);
-        target.set(2, now);
-        assert_eq!(target.take(now + TargetDesktop::WAIT), None);
+        target.add(300, 2, now);
+        assert_eq!(target.take_for(999, now, parent), None); // another app
+        assert_eq!(target.take_for(500, now, parent), Some(2)); // a grandchild
+        assert_eq!(target.take_for(500, now, parent), None); // only once
+        target.add(300, 3, now);
+        assert_eq!(
+            target.take_for(300, now + TargetDesktop::WAIT, parent),
+            None
+        );
     }
 }

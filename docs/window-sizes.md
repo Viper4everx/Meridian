@@ -25,3 +25,10 @@ past its minimum stopped at 240 × 140 with the title and both buttons intact.
 | Sign-in screen | full screen (card 380 points wide) | none needed: the card fits 1366 × 768 and smaller | 2 |
 | Lock screen | full screen (card 380 points wide) | none needed | 2 |
 | Administrator password prompt | full screen (card 420 points wide) | none needed | 2 |
+
+## Milestone 5
+
+| Surface | Size | Notes |
+| :-- | :-- | :-- |
+| All apps drawer | fixed 440 × 540 | Never resizes; the list scrolls inside. Fits a 1366 × 768 screen at 100 % with the top bar. |
+| Battery indicator menu | 180 wide, height by content | Four rows at most. |

@@ -173,6 +173,7 @@ const fn known(
 /// Programs whose entries are helpers, not apps people open from the drawer.
 const HIDDEN_PROGRAMS: &[&str] = &[
     "calamares",
+    "calamares-install-debian",
     "install-debian",
     "qt5ct",
     "qt6ct",
@@ -426,6 +427,11 @@ pub fn build(entries: Vec<(String, Entry)>, tiles: &BTreeMap<String, (u8, u8, u8
         aliases.extend(entry.keywords.iter().cloned());
         aliases.retain(|a| !a.is_empty());
         if let Some(known) = KNOWN.iter().find(|k| k.program == program) {
+            // Extra entries that open something specific (VLC's "Open
+            // DVD", with an address like dvd://) are not the app itself.
+            if exec.iter().any(|a| a.contains("://")) {
+                continue;
+            }
             // One entry per known app (some ship several).
             if !seen_known.insert(known.name) {
                 continue;
@@ -629,6 +635,18 @@ mod tests {
                 (
                     "d.desktop".into(),
                     entry("Install Debian", "install-debian", "System;"),
+                ),
+                (
+                    "g.desktop".into(),
+                    entry("Install Debian", "calamares-install-debian", "System;"),
+                ),
+                (
+                    "vlc-opendvd.desktop".into(),
+                    entry(
+                        "VLC DVD",
+                        "/usr/bin/vlc --started-from-file dvd://",
+                        "AudioVideo;",
+                    ),
                 ),
                 (
                     "e.desktop".into(),

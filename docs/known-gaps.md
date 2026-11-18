@@ -18,6 +18,22 @@ every milestone.
 - **Demo files and conversations** for the live user are not included, because
   they must match the prototype.
 
+## Milestone 5
+
+| Gap | Why | Fixed in |
+| :-- | :-- | :-- |
+| No app menu, no pinning; Power, Lock and Settings in the battery indicator | Your decision D21 (differs from blueprint sections 4.2 and 4.3) | stays |
+| Settings is missing from the battery indicator's menu | The Settings app does not exist yet | 14 |
+| Our own apps (Calculator, Calendar, Settings, Shortcuts, Appearance Studio, Audit Log) and Notes, Contacts, Image Viewer are not in the drawer | Not built yet (Notes, Contacts and Image Viewer in Rust, your choice) | 8, 10, 14, later |
+| App tile symbols are drawn by me | The prototype has not arrived; they deliberately do not copy the apps' logos | when the prototype arrives |
+| Inside Brave, Thunderbird, VLC, qpdfview and qps, toolbar icons and some colours are the apps' own | We theme apps, we do not change their code (blueprint); the Meridian icon theme covers app icons only so far | file and toolbar icons with Hub (11) |
+| The drawer's outline uses the accent colour, not yet the separate "Window highlight" setting | Nothing reads that setting until Appearance Studio | 10 |
+| "Open on desktop": if another app opens a window within 15 seconds, that window may land on the chosen desktop instead | The compositor matches "the next new window", not the exact app | 6 |
+| The battery menu lines up with the indicator by an estimate | The bar cannot yet ask exactly where its indicator is drawn | 9 |
+| Menus and the drawer have no drop shadow | iced's software renderer drew shadows over the content (Milestone 2) | 6 |
+| Opening the drawer starts a small program each time (a brief delay on slow computers) | Simplest reliable design; can become always-running later | if needed |
+| No light theme for Thunderbird and Brave | Meridian's light theme is not defined yet (prototype) | 10 |
+
 ## Milestone 4
 
 | Gap | Why | Fixed in |
@@ -50,7 +66,7 @@ every milestone.
 
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
-| Tapping Super opens the Terminal, not the All apps drawer | The drawer is Milestone 5 (decision D11) | 5 |
+| ~~Tapping Super opens the Terminal, not the All apps drawer~~ | Done in Milestone 5 | 5 |
 | ~~No top bar, so no clock, desktop numbers or way to see which desktop is shown~~ | Done in Milestone 4 | 4 |
 | No minimize button | Minimized windows come back through the window switcher (Milestone 7) | 7 |
 | ~~Live mode: no way to start the installer or saved-changes helper from the desktop~~ | Done in Milestone 4: the live notice card has an Install button | 4 |
@@ -76,7 +92,7 @@ every milestone.
 | TPM unlock of the encrypted disk is not offered yet | Planned for the hardening milestone | 15 |
 | Firmware boot list shows the installed system as "debian" (the boot menu itself shows the distro name) | Needed for Secure Boot with Debian's signed boot loader (question E3) | 15, if wanted |
 | Sound, brightness keys, touchpad gestures, fingerprint, and external monitors have no controls | Their panels and settings come later; the hardware drivers and firmware are on the ISO | 9, 14, 15 |
-| Brave and the other apps are not on the ISO | Apps arrive with the drawer | 5 |
+| ~~Brave and the other apps are not on the ISO~~ | Done in Milestone 5 (decision D20) | 5 |
 | Default settings and policy files are on the ISO but nothing reads them | `meridian-daemon` is Milestone 3 | 3 |
 | Proprietary NVIDIA drivers are not included | The blueprint forbids unsigned kernel modules | stays |
 | The installed system still contains the installer's Qt libraries | Removing the installer package leaves its libraries behind; harmless, costs disk space | 5 |

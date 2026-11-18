@@ -453,6 +453,10 @@ impl Meridian {
         let Some(toplevel) = window.toplevel() else {
             return;
         };
+        // The app's process, for "Open on desktop".
+        let pid = smithay::reexports::wayland_server::Resource::client(toplevel.wl_surface())
+            .and_then(|c| c.get_credentials(&self.display_handle).ok())
+            .and_then(|c| u32::try_from(c.pid).ok());
         let (min, title, app) = with_states(toplevel.wl_surface(), |states| {
             let min = states
                 .cached_state
@@ -498,7 +502,8 @@ impl Meridian {
             let _ = self.layout.maximize(id, area);
         }
         // "Open on desktop": this window belongs on another desktop.
-        if let Some(desktop) = self.target_desktop.take(std::time::Instant::now()) {
+        let target = pid.and_then(|pid| self.target_desktop.take(pid, std::time::Instant::now()));
+        if let Some(desktop) = target {
             if self.layout.send_to_desktop(id, desktop).is_ok() {
                 self.desktops_bus
                     .send(crate::desktops_bus::Update::WindowArrived { desktop });

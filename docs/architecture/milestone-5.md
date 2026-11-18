@@ -76,7 +76,7 @@ symbol, so the menu is always reachable) opens, directly under it:
 ```
    ┌──────────────────┐
    │ Lock             │   hidden in live mode (decision D12)
-   │ Sign out         │
+   │ Sign out         │   hidden in live mode (no password to sign back in)
    │ Restart          │
    │ Shut down        │
    └──────────────────┘

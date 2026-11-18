@@ -197,8 +197,10 @@ pub fn run(side_margin: u16) -> anyhow::Result<()> {
         Choice::ShutDown,
     ];
     if live {
-        // Live sessions do not lock (decision D12).
-        choices.retain(|c| *c != Choice::Lock);
+        // Live sessions do not lock (decision D12), and signing out would
+        // lead to a sign-in screen asking for a password visitors do not
+        // know.
+        choices.retain(|c| !matches!(c, Choice::Lock | Choice::SignOut));
     }
     iced_layershell::application(
         move || Menu {

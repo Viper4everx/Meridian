@@ -229,7 +229,7 @@ shell).
   laying out titles in VM testing; 0.15 is the version iced uses. 0.15 has no
   built-in "…", so Meridian cuts long titles itself.
 
-## D11. Temporary: tapping Super opens the Terminal
+## D11. Temporary: tapping Super opens the Terminal *(replaced in Milestone 5: Super opens the drawer)*
 
 - **Date:** 2026-11-17
 - **Choice:** blueprint 4.4 says a Super tap opens the All apps drawer, which

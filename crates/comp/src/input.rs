@@ -372,13 +372,15 @@ impl Meridian {
         let Some((program, args)) = argv.split_first() else {
             return;
         };
-        if (1..=self.layout.desktop_count()).contains(&desktop)
-            && desktop != self.layout.current_desktop()
-        {
-            self.target_desktop.set(desktop, Instant::now());
-        }
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        crate::spawn::spawn(self, program, &args);
+        let started = crate::spawn::spawn(self, program, &args);
+        if let Some(app) = started {
+            if (1..=self.layout.desktop_count()).contains(&desktop)
+                && desktop != self.layout.current_desktop()
+            {
+                self.target_desktop.add(app.pid, desktop, Instant::now());
+            }
+        }
     }
 
     /// Starts the lock screen program, which then asks to lock.
