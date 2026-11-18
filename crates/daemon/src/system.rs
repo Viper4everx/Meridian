@@ -1,0 +1,596 @@
+//! `meridian-daemon system`: the audit log and the computer's purpose.
+//!
+//! Runs as root, from boot. Other programs send events over the system bus;
+//! on an organization computer each one is added to the log and sent on to
+//! the central log server. On a personal computer events are dropped
+//! without being stored (decision D15).
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use meridian_audit::{Event, Integrity, Record, Sender, Store};
+use meridian_config::settings::{Layers, SettingsDirs};
+use meridian_config::{read_purpose, write_purpose, Purpose, PurposeNote};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::{Mutex, Notify};
+use tracing::{info, warn};
+use zbus::message::Header;
+use zbus::object_server::SignalEmitter;
+
+use crate::caller::{authorize, identify, ACTION_CHANGE_PURPOSE, ACTION_READ_LOG};
+
+/// How often the forwarder retries an unreachable server.
+const RETRY: Duration = Duration::from_secs(30);
+/// How long to wait for the server's answer to one record.
+const ANSWER_WAIT: Duration = Duration::from_secs(10);
+/// The most records `Recent` returns at once.
+const MAX_RECENT: u32 = 10_000;
+
+/// Where things live; the installed locations, changeable for tests.
+#[derive(Debug, Clone)]
+pub struct Paths {
+    pub purpose_file: PathBuf,
+    pub audit_dir: PathBuf,
+    pub settings: SettingsDirs,
+}
+
+impl Paths {
+    pub fn installed() -> Self {
+        Self {
+            purpose_file: PathBuf::from(meridian_config::PURPOSE_FILE),
+            audit_dir: PathBuf::from(meridian_audit::AUDIT_DIR),
+            settings: SettingsDirs::installed(false),
+        }
+    }
+}
+
+/// The audit settings, from `[audit]` in the settings files.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AuditSettings {
+    pub server: String,
+    pub retention_days: u32,
+}
+
+impl AuditSettings {
+    fn load(paths: &Paths, purpose: Purpose) -> Self {
+        let layers = Layers::load(&paths.settings, purpose);
+        for problem in &layers.problems {
+            warn!(path = %problem.path.display(), "settings file: {}", problem.problem);
+        }
+        let server = layers
+            .get("audit", "server")
+            .and_then(|e| e.value.as_str().map(String::from))
+            .unwrap_or_else(|| "127.0.0.1:5140".to_string());
+        let retention_days = layers
+            .get("audit", "retention_days")
+            .and_then(|e| e.value.as_integer())
+            .and_then(|d| u32::try_from(d).ok())
+            .unwrap_or(1825);
+        Self {
+            server,
+            retention_days,
+        }
+    }
+}
+
+/// Everything the service keeps, behind one lock.
+#[derive(Debug)]
+struct State {
+    purpose: Purpose,
+    /// Open on organization computers.
+    store: Option<Store>,
+    settings: AuditSettings,
+}
+
+/// The D-Bus object.
+#[derive(Debug, Clone)]
+pub struct Audit {
+    state: Arc<Mutex<State>>,
+    paths: Paths,
+    /// Wakes the forwarder when a record was added.
+    added: Arc<Notify>,
+}
+
+/// The daemon's own identity in records it writes itself.
+fn daemon_sender(caller_user: &str, uid: u32) -> Sender {
+    Sender {
+        user: caller_user.to_string(),
+        uid,
+        source: "meridian-daemon".to_string(),
+    }
+}
+
+fn failed(e: impl std::fmt::Display) -> zbus::fdo::Error {
+    zbus::fdo::Error::Failed(e.to_string())
+}
+
+impl Audit {
+    /// Reads the purpose and opens the log if needed.
+    pub fn start(paths: Paths) -> Self {
+        let (purpose, note) = read_purpose(&paths.purpose_file);
+        match note {
+            PurposeNote::Read => info!(%purpose, "computer purpose"),
+            PurposeNote::NoFile => info!("no purpose file: personal computer"),
+            PurposeNote::Unreadable(why) => {
+                warn!("purpose file unreadable ({why}); treating as personal")
+            }
+        }
+        let settings = AuditSettings::load(&paths, purpose);
+        let store = purpose
+            .is_organization()
+            .then(|| open_store(&paths))
+            .flatten();
+        Self {
+            state: Arc::new(Mutex::new(State {
+                purpose,
+                store,
+                settings,
+            })),
+            paths,
+            added: Arc::new(Notify::new()),
+        }
+    }
+
+    /// Adds an event (organization computers only). Returns the record, or
+    /// `None` if nothing was stored because the computer is personal.
+    async fn add(&self, sender: &Sender, event: Event) -> zbus::fdo::Result<Option<Record>> {
+        let event = event.redacted();
+        event
+            .validate()
+            .map_err(|e| zbus::fdo::Error::InvalidArgs(e.to_string()))?;
+        let mut state = self.state.lock().await;
+        if !state.purpose.is_organization() {
+            return Ok(None);
+        }
+        let store = state
+            .store
+            .as_mut()
+            .ok_or_else(|| failed("the audit log could not be opened; see the system journal"))?;
+        let record = store
+            .append(sender, event, meridian_audit::time::now_secs())
+            .map_err(failed)?;
+        drop(state);
+        self.added.notify_one();
+        Ok(Some(record))
+    }
+
+    /// Sends records to the central server, forever. Started once.
+    pub async fn forward_forever(self) {
+        loop {
+            let (server, organization) = {
+                let state = self.state.lock().await;
+                (
+                    state.settings.server.clone(),
+                    state.purpose.is_organization(),
+                )
+            };
+            if !organization {
+                // Wait until something changes (a purpose change notifies).
+                self.added.notified().await;
+                continue;
+            }
+            match self.forward_once(&server).await {
+                Ok(()) => {}
+                Err(err) => {
+                    warn!(%server, "central log server: {err}; retrying in {}s", RETRY.as_secs());
+                    tokio::time::sleep(RETRY).await;
+                }
+            }
+        }
+    }
+
+    /// One connection: sends everything the server has not confirmed, then
+    /// each new record as it comes. Returns on any error.
+    async fn forward_once(&self, server: &str) -> anyhow::Result<()> {
+        let stream =
+            tokio::time::timeout(ANSWER_WAIT, tokio::net::TcpStream::connect(server)).await??;
+        let (read_half, mut write_half) = stream.into_split();
+        let mut answers = BufReader::new(read_half).lines();
+        info!(%server, "connected to the central log server");
+        loop {
+            let pending = {
+                let state = self.state.lock().await;
+                let Some(store) = state.store.as_ref() else {
+                    return Ok(());
+                };
+                store.records_after(store.forwarded()?)?
+            };
+            for record in pending {
+                let mut line = record.to_line();
+                line.push('\n');
+                write_half.write_all(line.as_bytes()).await?;
+                let answer = tokio::time::timeout(ANSWER_WAIT, answers.next_line())
+                    .await??
+                    .ok_or_else(|| anyhow::anyhow!("the server closed the connection"))?;
+                let confirmed: u64 = answer
+                    .strip_prefix("ok ")
+                    .and_then(|n| n.trim().parse().ok())
+                    .ok_or_else(|| anyhow::anyhow!("unexpected answer: {answer}"))?;
+                if confirmed != record.seq {
+                    anyhow::bail!("server confirmed {confirmed}, expected {}", record.seq);
+                }
+                let state = self.state.lock().await;
+                if let Some(store) = state.store.as_ref() {
+                    store.set_forwarded(confirmed)?;
+                }
+            }
+            // Wait for the next record (or check again now and then, so a
+            // dropped connection is noticed).
+            let _ = tokio::time::timeout(RETRY, self.added.notified()).await;
+            let organization = self.state.lock().await.purpose.is_organization();
+            if !organization {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Removes records older than the retention time, once a day.
+    pub async fn prune_daily(self) {
+        loop {
+            {
+                let state = self.state.lock().await;
+                if let Some(store) = state.store.as_ref() {
+                    match store.prune(
+                        state.settings.retention_days,
+                        meridian_audit::time::now_secs(),
+                    ) {
+                        Ok(removed) if !removed.is_empty() => {
+                            info!(
+                                files = removed.len(),
+                                "removed audit records past the retention time"
+                            )
+                        }
+                        Ok(_) => {}
+                        Err(err) => warn!("retention: {err}"),
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(24 * 3600)).await;
+        }
+    }
+}
+
+fn open_store(paths: &Paths) -> Option<Store> {
+    match Store::open(&paths.audit_dir) {
+        Ok(store) => {
+            info!(records = store.last_seq(), "audit log open");
+            Some(store)
+        }
+        Err(err) => {
+            warn!("cannot open the audit log: {err}");
+            None
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+struct Status {
+    purpose: Purpose,
+    records: u64,
+    server: String,
+    waiting_for_server: u64,
+    retention_days: u32,
+}
+
+#[derive(serde::Serialize)]
+struct RecentRecord<'a> {
+    #[serde(flatten)]
+    record: &'a Record,
+    category: meridian_audit::Category,
+    description: String,
+}
+
+#[zbus::interface(name = "org.meridian.Audit1")]
+impl Audit {
+    /// Records one event (JSON, see `meridian_audit::Event`).
+    async fn record(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        event: String,
+    ) -> zbus::fdo::Result<()> {
+        let event =
+            Event::from_json(&event).map_err(|e| zbus::fdo::Error::InvalidArgs(e.to_string()))?;
+        // Changing the purpose and reading the log are recorded by the
+        // daemon itself; nobody may send those events.
+        if matches!(
+            event,
+            Event::PurposeChanged { .. } | Event::LogViewed | Event::IntegrityChecked { .. }
+        ) {
+            return Err(zbus::fdo::Error::AccessDenied(
+                "only the audit service records this kind of event".into(),
+            ));
+        }
+        let caller = identify(conn, &header).await?;
+        let sender = Sender {
+            user: caller.user,
+            uid: caller.uid,
+            source: caller.program,
+        };
+        self.add(&sender, event).await.map(|_| ())
+    }
+
+    /// "personal" or "organization".
+    #[zbus(property)]
+    async fn purpose(&self) -> String {
+        self.state.lock().await.purpose.to_string()
+    }
+
+    /// Changes the computer's purpose (administrator password).
+    async fn set_purpose(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+        purpose: String,
+    ) -> zbus::fdo::Result<()> {
+        let to: Purpose = purpose.parse().map_err(|e: meridian_config::BadPurpose| {
+            zbus::fdo::Error::InvalidArgs(e.to_string())
+        })?;
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_CHANGE_PURPOSE).await?;
+        let from = self.state.lock().await.purpose;
+        if from == to {
+            return Ok(());
+        }
+        let sender = daemon_sender(&caller.user, caller.uid);
+        let event = Event::PurposeChanged { from, to };
+        if to == Purpose::Personal {
+            // The last record, written while still an organization computer.
+            self.add(&sender, event.clone()).await?;
+        }
+        write_purpose(&self.paths.purpose_file, to).map_err(failed)?;
+        {
+            let mut state = self.state.lock().await;
+            state.purpose = to;
+            state.settings = AuditSettings::load(&self.paths, to);
+            if to.is_organization() && state.store.is_none() {
+                state.store = open_store(&self.paths);
+            }
+        }
+        if to == Purpose::Organization {
+            // The first record of the newly connected computer.
+            self.add(&sender, event).await?;
+        }
+        info!(%from, %to, by = %caller.user, "computer purpose changed");
+        self.added.notify_one();
+        self.purpose_changed(&emitter).await?;
+        Ok(())
+    }
+
+    /// The newest records as JSON, newest first (administrator password).
+    async fn recent(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        count: u32,
+    ) -> zbus::fdo::Result<String> {
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_READ_LOG).await?;
+        // Viewing the log is itself recorded, before the records are read,
+        // so it is part of what the viewer sees.
+        self.add(&daemon_sender(&caller.user, caller.uid), Event::LogViewed)
+            .await?;
+        let state = self.state.lock().await;
+        let Some(store) = state.store.as_ref() else {
+            return Ok("[]".to_string());
+        };
+        let records = store
+            .recent(count.min(MAX_RECENT) as usize)
+            .map_err(failed)?;
+        let shown: Vec<RecentRecord<'_>> = records
+            .iter()
+            .map(|record| RecentRecord {
+                record,
+                category: record.event.category(),
+                description: record.event.describe(),
+            })
+            .collect();
+        serde_json::to_string(&shown).map_err(failed)
+    }
+
+    /// Checks the chain (administrator password). Returns the result as
+    /// JSON and records that the check was made.
+    async fn verify(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+    ) -> zbus::fdo::Result<String> {
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_READ_LOG).await?;
+        let integrity = {
+            let state = self.state.lock().await;
+            match state.store.as_ref() {
+                Some(store) => store.verify().map_err(failed)?,
+                None => Integrity::Intact { records: 0 },
+            }
+        };
+        self.add(
+            &daemon_sender(&caller.user, caller.uid),
+            Event::IntegrityChecked {
+                result: integrity.describe(),
+            },
+        )
+        .await?;
+        serde_json::to_string(&integrity).map_err(failed)
+    }
+
+    /// Purpose, record count, server and backlog. No record contents, so
+    /// anyone may ask.
+    async fn status(&self) -> zbus::fdo::Result<String> {
+        let state = self.state.lock().await;
+        let (records, forwarded) = match state.store.as_ref() {
+            Some(store) => (store.last_seq(), store.forwarded().map_err(failed)?),
+            None => (0, 0),
+        };
+        let status = Status {
+            purpose: state.purpose,
+            records,
+            server: state.settings.server.clone(),
+            waiting_for_server: records.saturating_sub(forwarded),
+            retention_days: state.settings.retention_days,
+        };
+        serde_json::to_string(&status).map_err(failed)
+    }
+}
+
+/// Runs the system service until stopped.
+pub async fn run(paths: Paths) -> anyhow::Result<()> {
+    let audit = Audit::start(paths);
+    let _connection = zbus::connection::Builder::system()?
+        .name(meridian_audit::client::BUS_NAME)?
+        .serve_at(meridian_audit::client::AUDIT_PATH, audit.clone())?
+        .build()
+        .await?;
+    info!("audit service ready");
+    tokio::spawn(audit.clone().forward_forever());
+    tokio::spawn(audit.prune_daily());
+    crate::wait_for_stop().await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("meridian-daemon-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    }
+
+    fn paths(dir: &std::path::Path, purpose: Purpose, server: &str) -> Paths {
+        let defaults = dir.join("defaults");
+        let _ = std::fs::create_dir_all(&defaults);
+        let _ = std::fs::write(
+            defaults.join("audit.toml"),
+            format!("server = \"{server}\"\nretention_days = 1825\n"),
+        );
+        let purpose_file = dir.join("purpose.toml");
+        let _ = write_purpose(&purpose_file, purpose);
+        Paths {
+            purpose_file,
+            audit_dir: dir.join("audit"),
+            settings: SettingsDirs {
+                defaults,
+                policy: dir.join("policy"),
+                user: None,
+            },
+        }
+    }
+
+    fn someone() -> Sender {
+        Sender {
+            user: "samt".into(),
+            uid: 1000,
+            source: "test".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn personal_computers_store_nothing() {
+        let dir = temp("personal");
+        let audit = Audit::start(paths(&dir, Purpose::Personal, "127.0.0.1:9"));
+        assert_eq!(audit.add(&someone(), Event::Locked).await.ok(), Some(None));
+        assert!(!dir.join("audit").exists());
+    }
+
+    #[tokio::test]
+    async fn records_wait_for_the_server_and_none_are_lost() {
+        // Find a free port, then leave it closed: the server is "down".
+        let probe = tokio::net::TcpListener::bind("127.0.0.1:0").await.ok();
+        let address = probe
+            .as_ref()
+            .and_then(|l| l.local_addr().ok())
+            .map(|a| a.to_string())
+            .unwrap_or_default();
+        drop(probe);
+
+        let dir = temp("forward");
+        let audit = Audit::start(paths(&dir, Purpose::Organization, &address));
+        for _ in 0..3 {
+            assert!(matches!(
+                audit.add(&someone(), Event::Locked).await,
+                Ok(Some(_))
+            ));
+        }
+        // Down: one attempt fails, nothing is confirmed.
+        assert!(audit.forward_once(&address).await.is_err());
+        let confirmed = |a: &Audit| {
+            let a = a.clone();
+            async move {
+                let state = a.state.lock().await;
+                state
+                    .store
+                    .as_ref()
+                    .and_then(|s| s.forwarded().ok())
+                    .unwrap_or(0)
+            }
+        };
+        assert_eq!(confirmed(&audit).await, 0);
+
+        // The server comes up and answers "ok N" for each record.
+        let listener = match tokio::net::TcpListener::bind(&address).await {
+            Ok(l) => l,
+            Err(err) => panic!("{err}"),
+        };
+        let received = Arc::new(Mutex::new(Vec::<u64>::new()));
+        let seen = Arc::clone(&received);
+        tokio::spawn(async move {
+            if let Ok((stream, _)) = listener.accept().await {
+                let (r, mut w) = stream.into_split();
+                let mut lines = BufReader::new(r).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    if let Ok(record) = Record::from_line(&line) {
+                        seen.lock().await.push(record.seq);
+                        let _ = w.write_all(format!("ok {}\n", record.seq).as_bytes()).await;
+                    }
+                }
+            }
+        });
+        let forwarder = tokio::spawn(audit.clone().forward_forever());
+        let mut waited = 0;
+        while confirmed(&audit).await < 3 && waited < 100 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            waited += 1;
+        }
+        assert_eq!(confirmed(&audit).await, 3);
+
+        // A new record goes straight out.
+        assert!(audit.add(&someone(), Event::Unlocked).await.is_ok());
+        let mut waited = 0;
+        while confirmed(&audit).await < 4 && waited < 100 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            waited += 1;
+        }
+        assert_eq!(*received.lock().await, vec![1, 2, 3, 4]);
+        forwarder.abort();
+    }
+
+    #[tokio::test]
+    async fn secret_settings_are_hidden_and_invalid_events_refused() {
+        let dir = temp("redact");
+        let audit = Audit::start(paths(&dir, Purpose::Organization, "127.0.0.1:9"));
+        let stored = audit
+            .add(
+                &someone(),
+                Event::SettingChanged {
+                    section: "network".into(),
+                    key: "wifi_password".into(),
+                    from: "a".into(),
+                    to: "b".into(),
+                },
+            )
+            .await;
+        let Ok(Some(record)) = stored else {
+            panic!("not stored")
+        };
+        assert!(!record.to_line().contains("\"b\""));
+        assert!(audit
+            .add(&someone(), Event::AppOpened { app: String::new() })
+            .await
+            .is_err());
+    }
+}

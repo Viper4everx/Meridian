@@ -1,0 +1,21 @@
+# STAND-IN for the organization's central log server (see
+# docs/architecture/milestone-3.md). Listens on this computer only and keeps
+# its copy in /var/lib/meridian-mock-logserver. Replaced by a real server
+# before release.
+[Unit]
+Description=Meridian stand-in central log server
+
+[Service]
+ExecStart=/usr/libexec/meridian-mock-logserver 127.0.0.1:5140 /var/lib/meridian-mock-logserver
+Restart=on-failure
+DynamicUser=yes
+StateDirectory=meridian-mock-logserver
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,29 @@
+# The audit log and the computer's purpose (meridian-daemon system).
+# Records nothing on personal computers.
+[Unit]
+Description=Meridian audit log and computer purpose
+After=dbus.service
+
+[Service]
+Type=dbus
+BusName=org.meridian.Daemon
+ExecStart=/usr/bin/meridian-daemon system
+Restart=on-failure
+# /var/lib/meridian, readable by root only. The log lives in its audit/ folder.
+StateDirectory=meridian
+StateDirectoryMode=0700
+# Limit what the service can touch: only its own folder and the purpose file.
+ProtectSystem=strict
+ReadWritePaths=/etc/meridian
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

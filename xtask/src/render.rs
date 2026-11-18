@@ -122,6 +122,9 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-greeter", "usr/bin/meridian-greeter"),
     ("meridian-session", "usr/bin/meridian-session"),
     ("live-persistence-setup", "usr/sbin/live-persistence-setup"),
+    ("meridian-daemon", "usr/bin/meridian-daemon"),
+    ("meridianctl", "usr/bin/meridianctl"),
+    ("meridian-mock-logserver", "usr/libexec/meridian-mock-logserver"),
 ];
 
 /// The Cargo packages that produce [`PROGRAMS`].
@@ -130,6 +133,7 @@ pub const PACKAGES: &[&str] = &[
     "meridian-greeter",
     "meridian-session",
     "live-tools",
+    "meridian-daemon",
 ];
 
 /// Where things live inside the repository.
@@ -210,6 +214,23 @@ pub fn render(
     copy_tree(
         &repo.root.join("system/environment.d"),
         &chroot.join("usr/lib/environment.d"),
+        None,
+    )?;
+    // The background services (Milestone 3): system services, who may use
+    // them on D-Bus, and the administrator-password rules for them.
+    copy_tree(
+        &repo.root.join("system/systemd/system"),
+        &chroot.join("usr/lib/systemd/system"),
+        None,
+    )?;
+    copy_tree(
+        &repo.root.join("system/dbus-1"),
+        &chroot.join("usr/share/dbus-1"),
+        None,
+    )?;
+    copy_tree(
+        &repo.root.join("system/polkit/actions"),
+        &chroot.join("usr/share/polkit-1/actions"),
         None,
     )?;
 

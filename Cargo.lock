@@ -2500,6 +2500,18 @@ dependencies = [
 [[package]]
 name = "meridian-daemon"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "meridian-audit",
+ "meridian-config",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml 0.8.23",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+]
 
 [[package]]
 name = "meridian-greeter"

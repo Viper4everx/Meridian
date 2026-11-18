@@ -1,0 +1,12 @@
+# Settings for the signed-in person (meridian-daemon user). Started on first
+# use through D-Bus.
+[Unit]
+Description=Meridian settings
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.meridian.Settings
+ExecStart=/usr/bin/meridian-daemon user
+Restart=on-failure
+Slice=session.slice

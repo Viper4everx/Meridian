@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.meridian.Settings
+Exec=/usr/bin/meridian-daemon user
+SystemdService=meridian-settings.service

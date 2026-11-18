@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Actions meridian-daemon asks polkit about. Each needs the
+     administrator password every time (no remembering). -->
+<policyconfig>
+  <vendor>Meridian</vendor>
+
+  <action id="org.meridian.audit.read">
+    <description>Read the audit log</description>
+    <message>Reading the audit log needs the administrator password. This is recorded in the log.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.meridian.purpose.change">
+    <description>Change what this computer is for</description>
+    <message>Connecting this computer to an organization, or disconnecting it, needs the administrator password.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+</policyconfig>
