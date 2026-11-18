@@ -108,7 +108,7 @@ problem.
 Milestone 3 but the Connect button is in Milestone 14. **Suggest:** a small
 developer command until then.
 
-**B6. No milestone says when third-party apps, the GTK/Qt themes, and the
+**B6.** *Answered: Milestone 5 (decision D20).* **No milestone says when third-party apps, the GTK/Qt themes, and the
 "Meridian" icon theme are added.** **Suggest:** Milestone 5, when the drawer
 first lists them.
 
@@ -122,7 +122,7 @@ The blueprint does not mention it. Include support so user-installed apps work?
 **B9. What do Cut / Copy / Paste do in the desktop right-click menu,** given
 that nothing can be on the desktop? I expect the prototype answers this.
 
-**B10. Where does the app menu appear on screen?** It has no button. Prototype
+**B10. Where does the app menu appear on screen?** *Answered 2026-11-18: there is no app menu (decision D21).* It has no button. Prototype
 should answer.
 
 **B11. "Multi-agent" roles in section 2b.** I will follow the four phases

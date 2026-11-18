@@ -63,6 +63,8 @@ shortcuts = "#5A7CA0"
 settings = "#7D8796"
 terminal = "#334155"
 audit_log = "#1E3A5F"
+pdf_reader = "#B4235A"
+task_manager = "#4D7C0F"
 
 # ------------------------------------------------------------- folder icons
 [folder]

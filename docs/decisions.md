@@ -349,6 +349,26 @@ shell).
   live mode only, with Install and Close. It is a floating message, not a
   desktop item, so the "nothing on the desktop" rule holds.
 
+## D20. Third-party apps
+
+- **Date:** 2026-11-18
+- **Your choices:** PDF Reader = qpdfview; Task Manager = qps; Notes,
+  Contacts and Image Viewer are built in Rust later and not listed until
+  then. Mail = Thunderbird, Brave from Brave's own repository, VLC, Terminal
+  = foot (as planned). Installed in Milestone 5 (question B6).
+
+## D21. No app menu; Power in the battery indicator; no pinning
+
+- **Date:** 2026-11-18
+- **Your answers:** "No app menu, only an app drawer that appears in the
+  center." Power, Lock and Settings: "put it in the battery indicator".
+  Pinning: does not apply.
+- **Differs from the blueprint** (sections 4.2 and 4.3): no app menu and its
+  Ctrl+Alt+A shortcut, no Pin/Unpin in the drawer. The battery indicator
+  opens a menu with Lock, Sign out, Restart, Shut down (Settings once it
+  exists). On computers without a battery it shows a plug symbol, so the
+  menu is always reachable (my choice; tell me if you prefer otherwise).
+
 ---
 
 ## Decisions still to come
