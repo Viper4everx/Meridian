@@ -17,6 +17,7 @@ item with a small symbol before it:
   ▭  Hub                      opens the Hub folder; greyed out until Hub exists
   ─────────────
   [Cut] [Copy] [Paste]        icon row; acts on the last window you used
+  ─────────────
   ▢  Show desktop             (reads "Show windows" while the desktop shows)
   ◫  Arrange windows
   ↺  Clipboard          ›     submenu; greyed out while nothing is copied

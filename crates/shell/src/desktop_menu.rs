@@ -241,7 +241,8 @@ impl Menu {
         } else {
             0.0
         };
-        let divider = if self.mode == Mode::Desktop { 9.0 } else { 0.0 };
+        // Two dividers: below Hub and below the Cut / Copy / Paste row.
+        let divider = if self.mode == Mode::Desktop { 18.0 } else { 0.0 };
         Size::new(MENU_W, rows + title + divider + 10.0)
     }
 
@@ -583,8 +584,9 @@ fn main_menu(m: &Menu) -> Element<'_, Message> {
             }
         };
         list = list.push(element);
-        // The divider after the two "open" items, Applications and Hub.
-        if item == Item::Hub {
+        // Dividers after the two "open" items (Applications and Hub) and
+        // after the Cut / Copy / Paste row (your request of 2026-11-18).
+        if item == Item::Hub || item == Item::Edit {
             list = list.push(
                 container(container(Space::new()).height(1).width(Length::Fill).style(
                     move |_: &Theme| container::Style {
