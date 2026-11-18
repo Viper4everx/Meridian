@@ -1,0 +1,215 @@
+//! The desktops, offered to the top bar over D-Bus.
+//!
+//! Session bus name `org.meridian.Compositor`, object `/org/meridian/Desktops`,
+//! interface `org.meridian.Desktops1`:
+//!
+//! * `Current` and `Count` properties (desktops are numbered from 1);
+//! * `Switch(desktop)` method, used when a pill is clicked;
+//! * `Changed(current, count)` signal, sent whenever either changes;
+//! * `WindowArrived(desktop)` signal, so that desktop's pill can pulse.
+//!
+//! Like the sleep watch, the D-Bus side runs on its own thread. It talks to
+//! the compositor through two mailboxes: requests come in through a calloop
+//! channel (read by the main loop), updates go out through a tokio channel.
+
+use std::sync::{Arc, Mutex};
+
+use smithay::reexports::calloop::{channel, LoopHandle};
+use tokio::sync::mpsc;
+use tracing::{info, warn};
+use zbus::object_server::SignalEmitter;
+
+use crate::state::Meridian;
+
+pub const BUS_NAME: &str = "org.meridian.Compositor";
+pub const PATH: &str = "/org/meridian/Desktops";
+
+/// What the compositor tells the bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Update {
+    Changed {
+        current: u8,
+        count: u8,
+    },
+    #[expect(
+        dead_code,
+        reason = "sent by the Send to desktop button (Milestone 6); the bar handles it already"
+    )]
+    WindowArrived {
+        desktop: u8,
+    },
+}
+
+/// The compositor's side: send updates, remember what was last sent.
+#[derive(Debug, Default)]
+pub struct DesktopsBus {
+    updates: Option<mpsc::UnboundedSender<Update>>,
+    last: Option<(u8, u8)>,
+}
+
+impl DesktopsBus {
+    /// Sends the desktop state if it changed since last time. Cheap; called
+    /// after every layout change.
+    pub fn publish(&mut self, current: u8, count: u8) {
+        if self.last == Some((current, count)) {
+            return;
+        }
+        self.last = Some((current, count));
+        self.send(Update::Changed { current, count });
+    }
+
+    pub fn send(&self, update: Update) {
+        if let Some(updates) = &self.updates {
+            let _ = updates.send(update);
+        }
+    }
+}
+
+/// The values the D-Bus object answers with.
+#[derive(Debug, Clone, Copy)]
+struct Shared {
+    current: u8,
+    count: u8,
+}
+
+struct Desktops {
+    shared: Arc<Mutex<Shared>>,
+    requests: channel::Sender<u8>,
+}
+
+#[zbus::interface(name = "org.meridian.Desktops1")]
+impl Desktops {
+    #[zbus(property)]
+    fn current(&self) -> u8 {
+        self.shared.lock().map(|s| s.current).unwrap_or(1)
+    }
+
+    #[zbus(property)]
+    fn count(&self) -> u8 {
+        self.shared.lock().map(|s| s.count).unwrap_or(1)
+    }
+
+    /// Shows desktop `desktop` (1 = the first).
+    fn switch(&self, desktop: u8) -> zbus::fdo::Result<()> {
+        let count = self.shared.lock().map(|s| s.count).unwrap_or(1);
+        if !(1..=count).contains(&desktop) {
+            return Err(zbus::fdo::Error::InvalidArgs(format!(
+                "there is no desktop {desktop}"
+            )));
+        }
+        self.requests
+            .send(desktop)
+            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
+    }
+
+    #[zbus(signal)]
+    async fn changed(emitter: &SignalEmitter<'_>, current: u8, count: u8) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    async fn window_arrived(emitter: &SignalEmitter<'_>, desktop: u8) -> zbus::Result<()>;
+}
+
+/// Starts the service. Called once, for a signed-in session.
+pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
+    let (requests, incoming) = channel::channel::<u8>();
+    let inserted = handle.insert_source(incoming, |event, _, state| {
+        if let channel::Event::Msg(desktop) = event {
+            state.switch_to_desktop(desktop);
+        }
+    });
+    if let Err(err) = inserted {
+        warn!("desktops service disabled: {err}");
+        return;
+    }
+    let (updates, mut outgoing) = mpsc::unbounded_channel::<Update>();
+    let shared = Arc::new(Mutex::new(Shared {
+        current: state.layout.current_desktop(),
+        count: state.layout.desktop_count(),
+    }));
+    state.desktops_bus.updates = Some(updates);
+    state.desktops_bus.last = Some((state.layout.current_desktop(), state.layout.desktop_count()));
+
+    let started = std::thread::Builder::new()
+        .name("desktops-bus".into())
+        .spawn(move || {
+            let runtime = match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(rt) => rt,
+                Err(err) => return warn!("desktops service: {err}"),
+            };
+            let result: zbus::Result<()> = runtime.block_on(async move {
+                let object = Desktops {
+                    shared: Arc::clone(&shared),
+                    requests,
+                };
+                let connection = zbus::connection::Builder::session()?
+                    .name(BUS_NAME)?
+                    .serve_at(PATH, object)?
+                    .build()
+                    .await?;
+                info!("desktops service ready");
+                let iface = connection
+                    .object_server()
+                    .interface::<_, Desktops>(PATH)
+                    .await?;
+                while let Some(update) = outgoing.recv().await {
+                    let emitter = iface.signal_emitter();
+                    match update {
+                        Update::Changed { current, count } => {
+                            if let Ok(mut s) = shared.lock() {
+                                *s = Shared { current, count };
+                            }
+                            Desktops::changed(emitter, current, count).await?;
+                            let iface = iface.get().await;
+                            iface.current_changed(emitter).await?;
+                            iface.count_changed(emitter).await?;
+                        }
+                        Update::WindowArrived { desktop } => {
+                            Desktops::window_arrived(emitter, desktop).await?;
+                        }
+                    }
+                }
+                Ok(())
+            });
+            if let Err(err) = result {
+                warn!("desktops service stopped: {err}");
+            }
+        });
+    if let Err(err) = started {
+        warn!("desktops service: {err}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_changes_are_sent() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut bus = DesktopsBus {
+            updates: Some(tx),
+            last: None,
+        };
+        bus.publish(1, 3);
+        bus.publish(1, 3);
+        bus.publish(2, 3);
+        assert_eq!(
+            rx.try_recv().ok(),
+            Some(Update::Changed {
+                current: 1,
+                count: 3
+            })
+        );
+        assert_eq!(
+            rx.try_recv().ok(),
+            Some(Update::Changed {
+                current: 2,
+                count: 3
+            })
+        );
+        assert!(rx.try_recv().is_err());
+    }
+}

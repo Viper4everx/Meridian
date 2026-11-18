@@ -193,6 +193,9 @@ pub struct Meridian {
     /// Sleep waiting for the screen to be covered (see `sleep.rs`).
     pub sleep_gate: crate::sleep::SleepGate,
 
+    /// The desktops, offered to the top bar (see desktops_bus.rs).
+    pub desktops_bus: crate::desktops_bus::DesktopsBus,
+
     /// Events for the audit log (see audit.rs).
     pub audit: crate::audit::AuditSender,
 
@@ -208,6 +211,21 @@ pub struct ClientState {
 impl ClientData for ClientState {
     fn initialized(&self, _client_id: ClientId) {}
     fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+}
+
+/// The number of desktops from the settings (`desktops.count`, 1 to 9),
+/// read once at start. Settings changes apply from the next sign-in until
+/// the Settings app arrives (Milestone 14).
+fn desktop_count_setting() -> u8 {
+    use meridian_config::settings::{Layers, SettingsDirs};
+    let (purpose, _) =
+        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+    Layers::load(&SettingsDirs::installed(true), purpose)
+        .get("desktops", "count")
+        .and_then(|e| e.value.as_integer())
+        .and_then(|n| u8::try_from(n).ok())
+        .filter(|n| (1..=meridian_wm::layout::MAX_DESKTOPS).contains(n))
+        .unwrap_or(meridian_wm::layout::DEFAULT_DESKTOPS)
 }
 
 impl Meridian {
@@ -280,7 +298,7 @@ impl Meridian {
             popups: PopupManager::default(),
             seat,
             space: Space::default(),
-            layout: Layout::new(meridian_wm::layout::DEFAULT_DESKTOPS)?,
+            layout: Layout::new(desktop_count_setting())?,
             windows: Vec::new(),
             unmapped: Vec::new(),
             superkey: SuperKey::new(),
@@ -309,6 +327,7 @@ impl Meridian {
             lock_program_started: None,
             sleep_gate: crate::sleep::SleepGate::default(),
             audit: crate::audit::AuditSender::start(mode == SessionMode::Desktop),
+            desktops_bus: crate::desktops_bus::DesktopsBus::default(),
             backend,
         })
     }
@@ -602,6 +621,8 @@ impl Meridian {
     /// desktop are shown, in the right stacking order, and the top one has
     /// keyboard focus.
     pub fn sync_space(&mut self) {
+        self.desktops_bus
+            .publish(self.layout.current_desktop(), self.layout.desktop_count());
         let visible: Vec<(Window, Rect)> = self
             .layout
             .visible()

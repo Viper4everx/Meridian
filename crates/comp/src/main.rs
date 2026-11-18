@@ -13,6 +13,7 @@ mod audit;
 mod backend;
 mod cursor;
 mod deco;
+mod desktops_bus;
 mod grabs;
 mod handlers;
 mod input;
@@ -114,6 +115,7 @@ fn run() -> anyhow::Result<()> {
         }
         SessionMode::Desktop => {
             sleep::watch(&event_loop.handle());
+            desktops_bus::start(&event_loop.handle(), &mut state);
             session_ready(&state);
         }
     }

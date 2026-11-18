@@ -295,19 +295,13 @@ impl Meridian {
         let focused = self.layout.focused();
         match action {
             Action::NextDesktop | Action::PreviousDesktop => {
-                let before = self.layout.current_desktop();
-                if action == Action::NextDesktop {
-                    self.layout.next_desktop();
+                let current = self.layout.current_desktop();
+                let target = if action == Action::NextDesktop {
+                    (current + 1).min(self.layout.desktop_count())
                 } else {
-                    self.layout.previous_desktop();
-                }
-                self.sync_space();
-                let now = self.layout.current_desktop();
-                if now != before {
-                    // Desktops are numbered from 1 already, as people see them.
-                    self.audit
-                        .send(meridian_audit::Event::DesktopSwitched { to: now });
-                }
+                    current.saturating_sub(1).max(1)
+                };
+                self.switch_to_desktop(target);
             }
             Action::Lock => self.start_lock(),
             Action::SnapLeft | Action::SnapRight => {
@@ -426,6 +420,18 @@ impl Meridian {
         self.lock = LockState::Locking(locker);
         self.update_keyboard_focus();
         self.queue_redraw();
+    }
+
+    /// Shows desktop `to` (numbered from 1), recording the switch.
+    pub fn switch_to_desktop(&mut self, to: u8) {
+        let before = self.layout.current_desktop();
+        if self.lock.is_locked() || self.layout.switch_desktop(to).is_err() || to == before {
+            return;
+        }
+        self.sync_space();
+        self.update_keyboard_focus();
+        self.audit
+            .send(meridian_audit::Event::DesktopSwitched { to });
     }
 
     pub fn note_activity(&mut self) {
