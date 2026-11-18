@@ -61,6 +61,9 @@ pub struct WindowRecord {
     /// The larger of the app's own minimum and [`MIN_FRAME`].
     pub min_size: Size,
     pub minimized: bool,
+    /// The window this one belongs to (a dialog's main window). A dialog
+    /// always stays above its window, on the same desktop.
+    pub parent: Option<WindowId>,
 }
 
 /// Which edges a resize moves.
@@ -171,12 +174,91 @@ impl Layout {
             placement,
             min_size,
             minimized: false,
+            parent: None,
         });
         id
     }
 
+    /// Removes a window. Its dialogs now belong to its own parent, if any.
     pub fn remove_window(&mut self, id: WindowId) {
+        let parent = self.get(id).and_then(|w| w.parent);
         self.windows.retain(|w| w.id != id);
+        for w in &mut self.windows {
+            if w.parent == Some(id) {
+                w.parent = parent;
+            }
+        }
+    }
+
+    /// Records that `id` is a dialog of `parent` (or of nothing). The dialog
+    /// moves to its window's desktop and above it. A parent that is
+    /// unknown, or that would make a loop, is ignored.
+    pub fn set_parent(&mut self, id: WindowId, parent: Option<WindowId>) -> Result<(), WmError> {
+        self.get(id).ok_or(WmError::NoSuchWindow)?;
+        let parent = parent.filter(|&p| self.get(p).is_some() && !self.is_within(p, id));
+        if self.get(id).is_some_and(|w| w.parent == parent) {
+            return Ok(());
+        }
+        let desktop = parent.and_then(|p| self.get(p)).map(|p| p.desktop);
+        let w = self.get_mut(id)?;
+        w.parent = parent;
+        if let Some(desktop) = desktop {
+            w.desktop = desktop;
+        }
+        if let Some(p) = parent {
+            let parent_at = self.windows.iter().position(|w| w.id == p);
+            let at = self.windows.iter().position(|w| w.id == id);
+            if let (Some(parent_at), Some(at)) = (parent_at, at) {
+                if at < parent_at {
+                    // Below its window: lift it (and its own dialogs) up.
+                    let record = self.windows.remove(at);
+                    self.windows.insert(parent_at, record);
+                    self.raise_dialogs_of(id);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// True if `id` is `ancestor` or one of its dialogs (at any depth).
+    fn is_within(&self, id: WindowId, ancestor: WindowId) -> bool {
+        let mut at = Some(id);
+        // The depth limit guards against a loop, which set_parent prevents.
+        for _ in 0..=self.windows.len() {
+            match at {
+                Some(w) if w == ancestor => return true,
+                Some(w) => at = self.get(w).and_then(|r| r.parent),
+                None => return false,
+            }
+        }
+        false
+    }
+
+    /// Moves the dialogs of `id` (and theirs) above it, keeping their order.
+    fn raise_dialogs_of(&mut self, id: WindowId) {
+        let dialogs: Vec<WindowId> = self
+            .windows
+            .iter()
+            .map(|w| w.id)
+            .filter(|&w| w != id && self.is_within(w, id))
+            .collect();
+        if dialogs.is_empty() {
+            return;
+        }
+        let (mut lifted, rest): (Vec<WindowRecord>, Vec<WindowRecord>) = self
+            .windows
+            .drain(..)
+            .partition(|w| dialogs.contains(&w.id));
+        self.windows = rest;
+        let at = self
+            .windows
+            .iter()
+            .position(|w| w.id == id)
+            .map_or(self.windows.len(), |i| i + 1);
+        for (offset, mut d) in lifted.drain(..).enumerate() {
+            d.minimized = false;
+            self.windows.insert(at + offset, d);
+        }
     }
 
     /// The app changed its minimum size. The window grows if it is now too
@@ -205,6 +287,8 @@ impl Layout {
         record.minimized = false;
         self.current = record.desktop;
         self.windows.push(record);
+        // Its dialogs come along, above it: the top one gets the focus.
+        self.raise_dialogs_of(id);
         Ok(())
     }
 
@@ -293,6 +377,18 @@ impl Layout {
             return Err(WmError::NoSuchDesktop(to));
         }
         self.get_mut(id)?.desktop = to;
+        // Dialogs go with their window.
+        let dialogs: Vec<WindowId> = self
+            .windows
+            .iter()
+            .map(|w| w.id)
+            .filter(|&w| w != id && self.is_within(w, id))
+            .collect();
+        for w in &mut self.windows {
+            if dialogs.contains(&w.id) {
+                w.desktop = to;
+            }
+        }
         Ok(())
     }
 
@@ -534,6 +630,67 @@ mod tests {
 
     fn open(l: &mut Layout, w: i32, h: i32) -> WindowId {
         l.add_window(Size::new(0, 0), Size::new(w, h), AREA)
+    }
+
+    fn order(l: &Layout) -> Vec<WindowId> {
+        l.visible().map(|w| w.id).collect()
+    }
+
+    #[test]
+    fn a_dialog_opened_before_its_window_ends_up_above_it() {
+        // VLC: the dialog appears first, then the main window on top.
+        let mut l = layout();
+        let dialog = open(&mut l, 400, 300);
+        let main = open(&mut l, 600, 400);
+        assert_eq!(l.focused(), Some(main));
+        assert!(l.set_parent(dialog, Some(main)).is_ok());
+        assert_eq!(order(&l), vec![main, dialog]);
+        assert_eq!(l.focused(), Some(dialog));
+    }
+
+    #[test]
+    fn clicking_a_window_brings_its_dialog_along_on_top() {
+        let mut l = layout();
+        let main = open(&mut l, 600, 400);
+        let dialog = open(&mut l, 400, 300);
+        let other = open(&mut l, 600, 400);
+        assert!(l.set_parent(dialog, Some(main)).is_ok());
+        assert_eq!(order(&l), vec![main, dialog, other]);
+        assert!(l.focus(main).is_ok());
+        assert_eq!(order(&l), vec![other, main, dialog]);
+        assert_eq!(l.focused(), Some(dialog));
+    }
+
+    #[test]
+    fn dialogs_follow_their_window_and_survive_it() {
+        let mut l = layout();
+        let main = open(&mut l, 600, 400);
+        let dialog = open(&mut l, 400, 300);
+        let inner = open(&mut l, 300, 200);
+        assert!(l.set_parent(dialog, Some(main)).is_ok());
+        assert!(l.set_parent(inner, Some(dialog)).is_ok());
+        assert!(l.send_to_desktop(main, 2).is_ok());
+        for id in [main, dialog, inner] {
+            assert_eq!(l.get(id).map(|w| w.desktop), Some(2));
+        }
+        // Closing the middle one: its dialog now belongs to the main window.
+        l.remove_window(dialog);
+        assert_eq!(l.get(inner).and_then(|w| w.parent), Some(main));
+    }
+
+    #[test]
+    fn parent_loops_and_unknown_parents_are_ignored() {
+        let mut l = layout();
+        let a = open(&mut l, 600, 400);
+        let b = open(&mut l, 400, 300);
+        assert!(l.set_parent(b, Some(a)).is_ok());
+        assert!(l.set_parent(a, Some(b)).is_ok());
+        assert_eq!(l.get(a).and_then(|w| w.parent), None);
+        assert!(l.set_parent(a, Some(a)).is_ok());
+        assert_eq!(l.get(a).and_then(|w| w.parent), None);
+        assert!(l.set_parent(a, Some(WindowId::from_raw(999))).is_ok());
+        assert_eq!(l.get(a).and_then(|w| w.parent), None);
+        assert!(l.set_parent(WindowId::from_raw(999), Some(a)).is_err());
     }
 
     #[test]

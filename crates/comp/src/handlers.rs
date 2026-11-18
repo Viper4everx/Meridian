@@ -191,6 +191,12 @@ impl XdgShellHandler for Meridian {
         &mut self.xdg_shell_state
     }
 
+    /// An app said which window a dialog belongs to (or changed it).
+    fn parent_changed(&mut self, _surface: ToplevelSurface) {
+        self.update_parents();
+        self.sync_space();
+    }
+
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         // Ask every app to let Meridian draw its title bar. Apps that
         // support the decoration protocol confirm it before their first

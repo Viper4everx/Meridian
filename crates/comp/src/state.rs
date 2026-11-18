@@ -579,8 +579,36 @@ impl Meridian {
             m.recorded_placement = first;
         }
         self.audit.send(Event::AppOpened { app });
+        self.update_parents();
         self.apply(id);
         self.sync_space();
+    }
+
+    /// Tells the window rules which window is a dialog of which, so dialogs
+    /// stay above their window. Apps can name the window before it appears
+    /// (VLC does), so this looks at every window each time one opens.
+    pub fn update_parents(&mut self) {
+        let parents: Vec<(WindowId, Option<WindowId>)> = self
+            .windows
+            .iter()
+            .map(|m| (m.id, self.parent_of(&m.window)))
+            .collect();
+        for (id, parent) in parents {
+            let _ = self.layout.set_parent(id, parent);
+        }
+    }
+
+    fn parent_of(&self, window: &Window) -> Option<WindowId> {
+        if let Some(x11) = window.x11_surface() {
+            let parent = x11.is_transient_for()?;
+            return self
+                .windows
+                .iter()
+                .find(|m| m.window.x11_surface().is_some_and(|p| p.window_id() == parent))
+                .map(|m| m.id);
+        }
+        let parent = window.toplevel()?.parent()?;
+        self.id_for_surface(&parent)
     }
 
     pub fn window_closed(&mut self, surface: &WlSurface) {

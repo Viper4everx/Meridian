@@ -21,7 +21,7 @@ use smithay::wayland::selection::data_device::{
 };
 use smithay::wayland::selection::SelectionTarget;
 use smithay::wayland::xwayland_shell::{XWaylandShellHandler, XWaylandShellState};
-use smithay::xwayland::xwm::{Reorder, ResizeEdge, X11Window, XwmId};
+use smithay::xwayland::xwm::{Reorder, ResizeEdge, WmWindowProperty, X11Window, XwmId};
 use smithay::xwayland::{X11Surface, X11Wm, XWayland, XWaylandEvent, XwmHandler};
 use tracing::{info, warn};
 
@@ -130,6 +130,14 @@ impl XWaylandShellHandler for Meridian {
 }
 
 impl XwmHandler for Meridian {
+    /// An X11 app said which window a dialog belongs to (or changed it).
+    fn property_notify(&mut self, _xwm: XwmId, _window: X11Surface, property: WmWindowProperty) {
+        if property == WmWindowProperty::TransientFor {
+            self.update_parents();
+            self.sync_space();
+        }
+    }
+
     #[allow(clippy::expect_used)]
     fn xwm_state(&mut self, _xwm: XwmId) -> &mut X11Wm {
         // Smithay only calls this while the window manager runs, and it is
