@@ -294,13 +294,20 @@ impl Meridian {
     pub fn run_action(&mut self, action: Action) {
         let focused = self.layout.focused();
         match action {
-            Action::NextDesktop => {
-                self.layout.next_desktop();
+            Action::NextDesktop | Action::PreviousDesktop => {
+                let before = self.layout.current_desktop();
+                if action == Action::NextDesktop {
+                    self.layout.next_desktop();
+                } else {
+                    self.layout.previous_desktop();
+                }
                 self.sync_space();
-            }
-            Action::PreviousDesktop => {
-                self.layout.previous_desktop();
-                self.sync_space();
+                let now = self.layout.current_desktop();
+                if now != before {
+                    // People count desktops from 1.
+                    self.audit
+                        .send(meridian_audit::Event::DesktopSwitched { to: now + 1 });
+                }
             }
             Action::Lock => self.start_lock(),
             Action::SnapLeft | Action::SnapRight => {
@@ -407,6 +414,9 @@ impl Meridian {
     /// lock becomes `Locked` once that frame has been shown (render.rs).
     pub fn cover_screen(&mut self, locker: Option<SessionLocker>) {
         info!("locking the screen");
+        if !self.lock.is_locked() {
+            self.audit.send(meridian_audit::Event::Locked);
+        }
         self.superkey.reset();
         if let Some(pointer) = self.seat.get_pointer() {
             // End any drag in progress.

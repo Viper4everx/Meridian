@@ -13,6 +13,7 @@
 use std::process::Command;
 
 use anyhow::{bail, Context, Result};
+use meridian_audit::Event;
 
 /// Settings passed on to every program in the session.
 const DESKTOP_ENV: &[(&str, &str)] = &[
@@ -40,6 +41,17 @@ fn main() {
     if let Err(err) = run() {
         eprintln!("meridian-session: {err:#}");
         std::process::exit(1);
+    }
+}
+
+/// Sends an event to the audit log. A failure is reported but never stops
+/// the session: people must always be able to sign in.
+fn record(event: Event) {
+    if let Err(err) = meridian_audit::client::record_blocking(&event) {
+        eprintln!(
+            "meridian-session: could not record {}: {err}",
+            event.describe()
+        );
     }
 }
 
@@ -87,8 +99,12 @@ fn run() -> Result<()> {
         .args(&present)
         .status();
 
+    // Recorded on organization computers (the audit service decides).
+    record(Event::SignedIn);
+
     // Start the compositor and wait for it to stop (sign-out or failure).
     let result = systemctl(&["--wait", "start", "meridian.service"]);
+    record(Event::SignedOut);
 
     // Stop the session's helpers too.
     let _ = systemctl(&["stop", "graphical-session.target"]);

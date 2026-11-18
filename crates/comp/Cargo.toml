@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 anyhow.workspace = true
 cosmic-text.workspace = true
+meridian-audit = { path = "../audit" }
 meridian-config = { path = "../config" }
 meridian-wm = { path = "../wm" }
 thiserror.workspace = true

@@ -325,6 +325,20 @@ fn login_for_uid(uid: u32) -> Option<String> {
     })
 }
 
+/// Notes in the audit log that an administrator password was accepted.
+async fn record_admin_access(action: &str) {
+    let event = meridian_audit::Event::AdminAccess {
+        action: action.to_string(),
+    };
+    let result = match meridian_audit::AuditClient::connect().await {
+        Ok(client) => client.record(&event).await,
+        Err(err) => Err(err),
+    };
+    if let Err(err) = result {
+        tracing::warn!("could not record administrator access: {err}");
+    }
+}
+
 #[zbus::interface(name = "org.freedesktop.PolicyKit1.AuthenticationAgent")]
 impl Agent {
     /// polkit asks for a password. Returns when the person has answered.
@@ -363,7 +377,12 @@ impl Agent {
         let status = child.wait().await;
         self.open.lock().await.remove(&cookie);
         match status {
-            Ok(s) if s.success() => Ok(()),
+            Ok(s) if s.success() => {
+                // Recorded on organization computers (the audit service
+                // decides). The password itself never leaves the dialog.
+                record_admin_access(&action_id).await;
+                Ok(())
+            }
             _ => Err(zbus::fdo::Error::Failed("cancelled".into())),
         }
     }
@@ -408,13 +427,9 @@ async fn own_session(connection: &zbus::Connection) -> anyhow::Result<String> {
             Err(_) => {
                 let user: zbus::zvariant::OwnedObjectPath =
                     manager.call("GetUserByPID", &(std::process::id())).await?;
-                let user = zbus::Proxy::new(
-                    connection,
-                    LOGIND,
-                    user,
-                    "org.freedesktop.login1.User",
-                )
-                .await?;
+                let user =
+                    zbus::Proxy::new(connection, LOGIND, user, "org.freedesktop.login1.User")
+                        .await?;
                 let (_, display): (String, zbus::zvariant::OwnedObjectPath) =
                     user.get_property("Display").await?;
                 display

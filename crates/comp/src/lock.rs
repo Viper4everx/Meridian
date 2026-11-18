@@ -1,50 +1,28 @@
 //! Locking after inactivity, and keeping a lock safe if the lock program
 //! fails.
 
-use std::path::Path;
 use std::time::Duration;
 
+use meridian_config::settings::{Layers, SettingsDirs};
 use tracing::{info, warn};
 
 use crate::state::{LockState, Meridian, SessionMode};
 
-/// Reads the inactivity limit from the settings files: the default in
-/// /etc/meridian/defaults/security.toml, lowered (never raised) by IT policy
-/// in /etc/meridian/policy/. In Milestone 3 `meridian-daemon` takes over
-/// reading settings; this keeps the lock working until then.
+/// The inactivity limit: the person's choice, the default, or IT's maximum,
+/// following the shared settings rules (`meridian_config::settings`; IT
+/// policy only counts on organization computers). 0 or missing means never.
 pub fn idle_limit() -> Option<Duration> {
-    idle_limit_from(
-        Path::new("/etc/meridian/defaults/security.toml"),
-        Path::new("/etc/meridian/policy"),
-    )
+    let (purpose, _) =
+        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+    let layers = Layers::load(&SettingsDirs::installed(true), purpose);
+    limit_from(&layers)
 }
 
-/// The same, reading from the given default file and policy folder (so tests
-/// can use a temporary folder).
-fn idle_limit_from(defaults: &Path, policy_dir: &Path) -> Option<Duration> {
-    let read = |path: &Path| -> Option<u64> {
-        let text = std::fs::read_to_string(path).ok()?;
-        let value: toml::Value = text.parse().ok()?;
-        let table = value.get("security").unwrap_or(&value);
-        table
-            .get("lock_screen_timeout_minutes")?
-            .as_integer()
-            .and_then(|m| u64::try_from(m).ok())
-    };
-    let mut minutes = read(defaults);
-    if let Ok(entries) = std::fs::read_dir(policy_dir) {
-        let mut paths: Vec<_> = entries.flatten().map(|e| e.path()).collect();
-        paths.sort();
-        for path in paths
-            .iter()
-            .filter(|p| p.extension().is_some_and(|e| e == "toml"))
-        {
-            if let Some(policy) = read(path) {
-                minutes = Some(minutes.map_or(policy, |m| m.min(policy)));
-            }
-        }
-    }
-    minutes
+fn limit_from(layers: &Layers) -> Option<Duration> {
+    layers
+        .get("security", "lock_screen_timeout_minutes")
+        .and_then(|e| e.value.as_integer())
+        .and_then(|m| u64::try_from(m).ok())
         .filter(|m| *m > 0)
         .map(|m| Duration::from_secs(m * 60))
 }
@@ -86,63 +64,45 @@ pub fn check_idle(state: &mut Meridian) {
 mod tests {
     use super::*;
 
-    /// A fresh, empty folder for one test.
-    fn folder(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("meridian-lock-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("policy")).ok();
-        dir
+    fn table(text: &str) -> toml::Table {
+        text.parse().unwrap_or_default()
     }
 
-    #[test]
-    fn default_file_sets_the_limit() {
-        let dir = folder("default");
-        std::fs::write(
-            dir.join("security.toml"),
-            "lock_screen_timeout_minutes = 5\n",
-        )
-        .ok();
-        let limit = idle_limit_from(&dir.join("security.toml"), &dir.join("policy"));
-        assert_eq!(limit, Some(Duration::from_secs(300)));
-    }
-
-    #[test]
-    fn policy_can_lower_but_not_raise_the_limit() {
-        let dir = folder("policy");
-        std::fs::write(
-            dir.join("security.toml"),
-            "lock_screen_timeout_minutes = 5\n",
-        )
-        .ok();
-        std::fs::write(
-            dir.join("policy/a.toml"),
-            "[security]\nlock_screen_timeout_minutes = 2\n",
-        )
-        .ok();
-        std::fs::write(
-            dir.join("policy/b.toml"),
-            "lock_screen_timeout_minutes = 30\n",
-        )
-        .ok();
-        let limit = idle_limit_from(&dir.join("security.toml"), &dir.join("policy"));
-        assert_eq!(limit, Some(Duration::from_secs(120)));
-    }
-
-    #[test]
-    fn zero_or_missing_means_never() {
-        let dir = folder("zero");
-        std::fs::write(
-            dir.join("security.toml"),
-            "lock_screen_timeout_minutes = 0\n",
-        )
-        .ok();
-        assert_eq!(
-            idle_limit_from(&dir.join("security.toml"), &dir.join("policy")),
-            None
+    fn limit(policy: Option<&str>, user: &str) -> Option<Duration> {
+        let defaults = table("lock_screen_timeout_minutes = 5\n");
+        let policy = policy.map(table);
+        let layers = Layers::from_tables(
+            &[("security", defaults)],
+            policy.as_ref(),
+            &[("security", table(user))],
         );
+        limit_from(&layers)
+    }
+
+    #[test]
+    fn default_then_personal_choice() {
+        assert_eq!(limit(None, ""), Some(Duration::from_secs(300)));
         assert_eq!(
-            idle_limit_from(&dir.join("missing.toml"), &dir.join("nothing")),
-            None
+            limit(None, "lock_screen_timeout_minutes = 2\n"),
+            Some(Duration::from_secs(120))
+        );
+        assert_eq!(limit(None, "lock_screen_timeout_minutes = 0\n"), None);
+    }
+
+    #[test]
+    fn it_policy_is_a_maximum() {
+        let policy = Some("[security]\nlock_screen_timeout_minutes = 3\n");
+        // The default 5 is above IT's 3: 3 applies.
+        assert_eq!(limit(policy, ""), Some(Duration::from_secs(180)));
+        // A shorter personal choice still counts.
+        assert_eq!(
+            limit(policy, "lock_screen_timeout_minutes = 1\n"),
+            Some(Duration::from_secs(60))
+        );
+        // "Never" is not allowed under a maximum.
+        assert_eq!(
+            limit(policy, "lock_screen_timeout_minutes = 0\n"),
+            Some(Duration::from_secs(180))
         );
     }
 }

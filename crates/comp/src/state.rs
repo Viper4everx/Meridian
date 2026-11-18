@@ -40,6 +40,7 @@ use smithay::wayland::socket::ListeningSocketSource;
 use smithay::wayland::viewporter::ViewporterState;
 use tracing::{info, warn};
 
+use meridian_audit::{Event, WindowMove};
 use meridian_config::Tokens;
 use meridian_wm::{
     Edges, Layout, Placement, Point, Rect, Shortcuts, Side, Size, SuperKey, SwipeTracker, WindowId,
@@ -73,6 +74,10 @@ pub struct Managed {
     pub resizing: Option<Edges>,
     /// The app area size most recently asked of the app.
     pub requested: Option<Size>,
+    /// The app's identifier (for the audit log; never the window title).
+    pub app: String,
+    /// The placement last recorded in the audit log.
+    pub recorded_placement: Placement,
 }
 
 /// The screen lock (blueprint: Super+L, and after inactivity).
@@ -188,6 +193,9 @@ pub struct Meridian {
     /// Sleep waiting for the screen to be covered (see `sleep.rs`).
     pub sleep_gate: crate::sleep::SleepGate,
 
+    /// Events for the audit log (see audit.rs).
+    pub audit: crate::audit::AuditSender,
+
     pub backend: Backend,
 }
 
@@ -300,6 +308,7 @@ impl Meridian {
             idle_lock_after: None,
             lock_program_started: None,
             sleep_gate: crate::sleep::SleepGate::default(),
+            audit: crate::audit::AuditSender::start(mode == SessionMode::Desktop),
             backend,
         })
     }
@@ -418,19 +427,24 @@ impl Meridian {
         let Some(toplevel) = window.toplevel() else {
             return;
         };
-        let (min, title) = with_states(toplevel.wl_surface(), |states| {
+        let (min, title, app) = with_states(toplevel.wl_surface(), |states| {
             let min = states
                 .cached_state
                 .get::<SurfaceCachedState>()
                 .current()
                 .min_size;
-            let title = states
+            let data = states
                 .data_map
                 .get::<XdgToplevelSurfaceData>()
-                .and_then(|d| d.lock().ok().and_then(|d| d.title.clone()))
-                .unwrap_or_default();
-            (min, title)
+                .and_then(|d| d.lock().ok().map(|d| (d.title.clone(), d.app_id.clone())));
+            let (title, app) = data.unwrap_or_default();
+            (min, title.unwrap_or_default(), app.unwrap_or_default())
         });
+        let app = if app.trim().is_empty() {
+            "unknown app".to_string()
+        } else {
+            app
+        };
         let geo = window.geometry();
         let style = FrameStyle {
             title_bar: self.mode == SessionMode::Desktop && wants_server_side(&window),
@@ -451,10 +465,21 @@ impl Meridian {
             frame_element: None,
             resizing: None,
             requested: None,
+            app: app.clone(),
+            recorded_placement: Placement::Floating,
         });
         if self.mode == SessionMode::Greeter {
             let _ = self.layout.maximize(id, area);
         }
+        let first = self
+            .layout
+            .get(id)
+            .map_or(Placement::Floating, |r| r.placement);
+        if let Some(m) = self.managed_mut(id) {
+            // The first placement is not a change worth recording.
+            m.recorded_placement = first;
+        }
+        self.audit.send(Event::AppOpened { app });
         self.apply(id);
         self.sync_space();
     }
@@ -463,6 +488,9 @@ impl Meridian {
         self.unmapped
             .retain(|w| w.toplevel().is_some_and(|t| t.wl_surface() != surface));
         if let Some(id) = self.id_for_surface(surface) {
+            if let Some(m) = self.managed(id) {
+                self.audit.send(Event::AppClosed { app: m.app.clone() });
+            }
             self.layout.remove_window(id);
             self.windows.retain(|m| m.id != id);
             if self.hover.is_some_and(|(h, _)| h == id) {
@@ -520,8 +548,22 @@ impl Meridian {
         if toplevel.is_initial_configure_sent() {
             toplevel.send_pending_configure();
         }
+        let mut placement_change = None;
         if let Some(m) = self.managed_mut(id) {
             m.requested = Some(size);
+            if m.recorded_placement != record.placement {
+                m.recorded_placement = record.placement;
+                placement_change = Some((m.app.clone(), record.placement));
+            }
+        }
+        if let Some((app, placement)) = placement_change {
+            let how = match placement {
+                Placement::Maximized => WindowMove::Maximized,
+                Placement::Snapped(Side::Left) => WindowMove::SnappedLeft,
+                Placement::Snapped(Side::Right) => WindowMove::SnappedRight,
+                Placement::Floating => WindowMove::Restored,
+            };
+            self.audit.send(Event::WindowMoved { app, how });
         }
         if self.space.elements().any(|w| w == &window) {
             self.space.map_element(window, (client.x, client.y), false);

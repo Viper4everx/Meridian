@@ -9,6 +9,7 @@
 //! pictures each app draws, adds window frames, puts them in place, and sends
 //! keyboard and mouse input to the right app.
 
+mod audit;
 mod backend;
 mod cursor;
 mod deco;

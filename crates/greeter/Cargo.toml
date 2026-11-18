@@ -24,6 +24,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io
 tracing.workspace = true
 tracing-subscriber.workspace = true
 zbus.workspace = true
+meridian-audit = { path = "../audit" }
 
 [lints]
 workspace = true

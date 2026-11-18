@@ -22,6 +22,8 @@ pub const SETTINGS_INTERFACE: &str = "org.meridian.Settings1";
 pub enum ClientError {
     #[error("could not reach the audit service: {0}")]
     Bus(#[from] zbus::Error),
+    #[error("could not start: {0}")]
+    Runtime(std::io::Error),
 }
 
 /// A connection to the audit service.
@@ -58,7 +60,11 @@ impl AuditClient {
 /// (for example `meridian-session`). Failures are returned, not hidden, so
 /// the caller can log them; they should never stop the caller.
 pub fn record_blocking(event: &Event) -> Result<(), ClientError> {
-    zbus::block_on(async {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(ClientError::Runtime)?;
+    runtime.block_on(async {
         let client = AuditClient::connect().await?;
         client.record(event).await
     })

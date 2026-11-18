@@ -542,6 +542,7 @@ impl SessionLockHandler for Meridian {
 
     fn unlock(&mut self) {
         info!("unlocked");
+        self.audit.send(meridian_audit::Event::Unlocked);
         self.lock = LockState::Unlocked;
         // The lock screen's last pointer shape must not linger.
         self.cursor_status = CursorImageStatus::default_named();
