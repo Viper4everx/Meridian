@@ -32,6 +32,16 @@ pipewire
 pipewire-pulse
 wireplumber
 upower
+# The apps that ship with Meridian (decision D20). Brave comes from Brave's
+# own repository (archives/brave.*).
+brave-browser
+thunderbird
+vlc
+qpdfview
+qps
+# VLC is a Qt 5 program: Wayland support and Meridian colours for it.
+qtwayland5
+qt5ct
 wpasupplicant
 iw
 rfkill

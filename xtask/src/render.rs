@@ -204,6 +204,11 @@ pub fn render(
     Image::rounded_square(256, 56.0, dark.accent).save(&installer.join("logo.png"))?;
     Image::radial(800, 300, wall.center, wall.edge).save(&installer.join("welcome.png"))?;
 
+    // 3b. The "Meridian" icon theme: app tiles under the names the apps'
+    //     own desktop entries ask for, so every app's window and entry shows
+    //     Meridian's tile.
+    write_icon_theme(&chroot.join("usr/share/icons/Meridian"), tokens)?;
+
     // 4. Meridian's session files: systemd services, the lock screen's
     //    password-check settings, and session-wide settings.
     copy_tree(
@@ -252,6 +257,59 @@ pub fn render(
     }
 
     check_no_stray_name(config_dir, branding)?;
+    Ok(())
+}
+
+/// Icon names (from the apps' desktop entries) and the tile each gets.
+/// `None` as the tile key: the neutral fallback colour.
+const THEME_ICONS: &[(&str, meridian_icons::AppSymbol, Option<&str>)] = &[
+    ("qpdfview", meridian_icons::AppSymbol::Document, Some("pdf_reader")),
+    ("thunderbird", meridian_icons::AppSymbol::Envelope, Some("mail")),
+    ("brave-browser", meridian_icons::AppSymbol::Globe, Some("brave")),
+    ("vlc", meridian_icons::AppSymbol::Play, Some("vlc")),
+    ("qps", meridian_icons::AppSymbol::Activity, Some("task_manager")),
+    ("foot", meridian_icons::AppSymbol::Prompt, Some("terminal")),
+    // Meridian's fallback for apps without an icon of their own.
+    ("application-x-executable", meridian_icons::AppSymbol::Fallback, None),
+    ("application-default-icon", meridian_icons::AppSymbol::Fallback, None),
+];
+
+/// Sizes of the icon theme, in pixels.
+const THEME_SIZES: [u32; 7] = [16, 24, 32, 48, 64, 128, 256];
+
+/// The neutral colour of the fallback tile (not any app's colour).
+const FALLBACK_TILE: (u8, u8, u8) = (0x5B, 0x62, 0x70);
+
+fn write_icon_theme(dir: &Path, tokens: &Tokens) -> Result<()> {
+    let mut directories = Vec::new();
+    for px in THEME_SIZES {
+        let sub = format!("{px}x{px}/apps");
+        let folder = dir.join(&sub);
+        fs::create_dir_all(&folder)?;
+        for (name, symbol, key) in THEME_ICONS {
+            let rgb = match key {
+                Some(key) => tokens
+                    .tiles
+                    .get(*key)
+                    .map(|c| (c.r, c.g, c.b))
+                    .with_context(|| format!("no tile colour \"{key}\" in tokens"))?,
+                None => FALLBACK_TILE,
+            };
+            let tile = meridian_icons::tile(*symbol, rgb, false, px)
+                .with_context(|| format!("drawing {name} at {px}px"))?;
+            tile.save_png(folder.join(format!("{name}.png")))
+                .with_context(|| format!("saving {name}.png"))?;
+        }
+        directories.push(sub);
+    }
+    let mut index = String::from(
+        "[Icon Theme]\nName=Meridian\nComment=Meridian's app tiles\nInherits=hicolor\n",
+    );
+    index.push_str(&format!("Directories={}\n", directories.join(",")));
+    for (sub, px) in directories.iter().zip(THEME_SIZES) {
+        index.push_str(&format!("\n[{sub}]\nSize={px}\nContext=Applications\nType=Fixed\n"));
+    }
+    fs::write(dir.join("index.theme"), index)?;
     Ok(())
 }
 

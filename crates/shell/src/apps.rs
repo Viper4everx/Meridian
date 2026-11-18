@@ -70,59 +70,105 @@ struct Known {
     symbol: AppSymbol,
     /// Key in `[tiles]` of theme/tokens.toml.
     tile: &'static str,
+    /// Put before the command (for example a setting for one app only).
+    before: &'static [&'static str],
+    /// Added after the program name.
+    after: &'static [&'static str],
 }
 
+/// Brave is told to draw natively on Wayland: Meridian has no X11 support
+/// (question B8), and Brave still defaults to X11. VLC 3 uses Qt 5, whose
+/// colour settings come from qt5ct (Qt 6 apps use qt6ct, set for the whole
+/// session).
 const KNOWN: &[Known] = &[
-    Known {
-        program: "qpdfview",
-        name: "PDF Reader",
-        category: Category::Office,
-        symbol: AppSymbol::Document,
-        tile: "pdf_reader",
-    },
-    Known {
-        program: "thunderbird",
-        name: "Mail",
-        category: Category::Communication,
-        symbol: AppSymbol::Envelope,
-        tile: "mail",
-    },
-    Known {
-        program: "brave-browser",
-        name: "Brave",
-        category: Category::InternetMedia,
-        symbol: AppSymbol::Globe,
-        tile: "brave",
-    },
-    Known {
-        program: "brave-browser-stable",
-        name: "Brave",
-        category: Category::InternetMedia,
-        symbol: AppSymbol::Globe,
-        tile: "brave",
-    },
-    Known {
-        program: "vlc",
-        name: "VLC",
-        category: Category::InternetMedia,
-        symbol: AppSymbol::Play,
-        tile: "vlc",
-    },
-    Known {
-        program: "qps",
-        name: "Task Manager",
-        category: Category::System,
-        symbol: AppSymbol::Activity,
-        tile: "task_manager",
-    },
-    Known {
-        program: "foot",
-        name: "Terminal",
-        category: Category::Administration,
-        symbol: AppSymbol::Prompt,
-        tile: "terminal",
-    },
+    known(
+        "qpdfview",
+        "PDF Reader",
+        Category::Office,
+        AppSymbol::Document,
+        "pdf_reader",
+        &[],
+        &[],
+    ),
+    known(
+        "thunderbird",
+        "Mail",
+        Category::Communication,
+        AppSymbol::Envelope,
+        "mail",
+        &[],
+        &[],
+    ),
+    known(
+        "brave-browser",
+        "Brave",
+        Category::InternetMedia,
+        AppSymbol::Globe,
+        "brave",
+        &[],
+        WAYLAND,
+    ),
+    known(
+        "brave-browser-stable",
+        "Brave",
+        Category::InternetMedia,
+        AppSymbol::Globe,
+        "brave",
+        &[],
+        WAYLAND,
+    ),
+    known(
+        "vlc",
+        "VLC",
+        Category::InternetMedia,
+        AppSymbol::Play,
+        "vlc",
+        QT5,
+        &[],
+    ),
+    known(
+        "qps",
+        "Task Manager",
+        Category::System,
+        AppSymbol::Activity,
+        "task_manager",
+        &[],
+        &[],
+    ),
+    known(
+        "foot",
+        "Terminal",
+        Category::Administration,
+        AppSymbol::Prompt,
+        "terminal",
+        &[],
+        &[],
+    ),
 ];
+
+const WAYLAND: &[&str] = &["--ozone-platform=wayland"];
+const QT5: &[&str] = &["env", "QT_QPA_PLATFORMTHEME=qt5ct"];
+
+#[allow(clippy::too_many_arguments)]
+const fn known(
+    program: &'static str,
+    name: &'static str,
+    category: Category,
+    symbol: AppSymbol,
+    tile: &'static str,
+    before: &'static [&'static str],
+    after: &'static [&'static str],
+) -> Known {
+    Known {
+        program,
+        name,
+        category,
+        symbol,
+        tile,
+        before,
+        after,
+    }
+}
 
 /// Programs whose entries are helpers, not apps people open from the drawer.
 const HIDDEN_PROGRAMS: &[&str] = &[
@@ -339,6 +385,10 @@ fn entries_in(dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>) {
     }
 }
 
+fn exec_parts(exec: &str) -> Vec<String> {
+    parse_exec(exec)
+}
+
 /// Builds the app list from entries (id, parsed entry). `tiles` maps
 /// catalogue tile keys to colours (from the design tokens).
 pub fn build(entries: Vec<(String, Entry)>, tiles: &BTreeMap<String, (u8, u8, u8)>) -> Vec<App> {
@@ -381,6 +431,14 @@ pub fn build(entries: Vec<(String, Entry)>, tiles: &BTreeMap<String, (u8, u8, u8
                 continue;
             }
             let rgb = tiles.get(known.tile).copied().unwrap_or((0x7D, 0x87, 0x96));
+            let mut exec: Vec<String> = known.before.iter().map(|s| (*s).to_string()).collect();
+            let mut original = exec_parts(&entry.exec);
+            if !original.is_empty() {
+                let program = original.remove(0);
+                exec.push(program);
+                exec.extend(known.after.iter().map(|s| (*s).to_string()));
+                exec.extend(original);
+            }
             apps.push(App {
                 id,
                 name: known.name.to_string(),
@@ -529,7 +587,30 @@ mod tests {
         assert_eq!(apps[0].tile.rgb, (0x0E, 0x8F, 0xB8));
         assert!(apps[0].aliases.contains(&"Thunderbird".to_string()));
         assert_eq!(apps[1].name, "VLC");
-        assert_eq!(apps[1].exec, ["/usr/bin/vlc", "--started-from-file"]);
+        assert_eq!(
+            apps[1].exec,
+            [
+                "env",
+                "QT_QPA_PLATFORMTHEME=qt5ct",
+                "/usr/bin/vlc",
+                "--started-from-file"
+            ]
+        );
+    }
+
+    #[test]
+    fn brave_is_told_to_use_wayland() {
+        let apps = build(
+            vec![(
+                "brave-browser.desktop".into(),
+                entry("Brave Web Browser", "/usr/bin/brave-browser-stable %U", ""),
+            )],
+            &tiles(),
+        );
+        assert_eq!(
+            apps[0].exec,
+            ["/usr/bin/brave-browser-stable", "--ozone-platform=wayland"]
+        );
     }
 
     #[test]

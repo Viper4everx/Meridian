@@ -1,0 +1,4 @@
+# Brave's official repository (blueprint: "installed from Brave's official
+# repository"), so the installed system keeps Brave up to date. Key:
+# brave.key.binary, Brave's published archive keyring.
+deb https://brave-browser-apt-release.s3.brave.com/ stable main

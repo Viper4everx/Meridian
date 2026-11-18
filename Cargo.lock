@@ -5645,6 +5645,7 @@ dependencies = [
  "anyhow",
  "clap",
  "meridian-config",
+ "meridian-icons",
  "png 0.17.16",
  "serde",
  "sha2",

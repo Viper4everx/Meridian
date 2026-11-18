@@ -1,0 +1,21 @@
+/* Meridian's GTK 3 theme, for third-party GTK apps (Thunderbird, Brave's
+   dialogs). It starts from GTK's own built-in dark theme (part of GTK
+   itself, not of GNOME) and replaces its colours with Meridian's, from
+   theme/tokens.toml. Generated when the image is built. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+@define-color theme_bg_color @C_SURFACE@;
+@define-color theme_base_color @C_SURFACE_2@;
+@define-color theme_fg_color @C_TEXT@;
+@define-color theme_text_color @C_TEXT@;
+@define-color theme_selected_bg_color @C_ACCENT@;
+@define-color theme_selected_fg_color @C_BAR@;
+@define-color insensitive_fg_color @C_TEXT_3@;
+@define-color borders @C_SURFACE_3@;
+@define-color content_view_bg @C_SURFACE_2@;
+@define-color text_view_bg @C_SURFACE_2@;
+
+window, .background { background-color: @C_SURFACE@; color: @C_TEXT@; }
+headerbar, .titlebar { background-color: @C_BAR@; background-image: none; border-color: @C_SURFACE_3@; }
+*:selected, selection { background-color: @C_ACCENT@; color: @C_BAR@; }
+entry:focus, button:focus { outline-color: @C_ACCENT@; border-color: @C_ACCENT@; }
