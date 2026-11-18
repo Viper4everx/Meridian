@@ -82,6 +82,25 @@ use is fixed now:
 - The open questions (which widgets, how to add/move/remove them, IT
   control, behaviour across desktops) stay listed in `docs/known-gaps.md`.
 
+### Found while testing: dialogs and X11 typing
+
+Not part of the original plan; fixes for what testing showed.
+
+- **A dialog stays above its window.** Apps say which window a dialog
+  belongs to (Wayland: the toplevel's parent; X11: "transient for"). The
+  dialog is kept above that window and on the same desktop; clicking the
+  window brings its dialog along on top, with the keyboard. VLC's first-run
+  dialog used to open behind VLC, so VLC ignored every key until it was
+  found.
+- **X11 apps get the keyboard properly.** The compositor now also tells the
+  X11 side which window has the focus. Before, keys went to the X11 window
+  under the pointer, or nowhere after a dialog closed.
+- **Apps asked for in the first second after sign-in wait for XWayland**
+  (at most 10 seconds), so X11 apps such as VLC open then too.
+- **Cut / Copy / Paste wait a moment** (0.12 s) after giving the window the
+  keyboard back, then press the keys. Brave ignored keys that arrived
+  together with the focus.
+
 ## The pieces
 
 ```

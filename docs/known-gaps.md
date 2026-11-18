@@ -18,6 +18,22 @@ every milestone.
 - **Demo files and conversations** for the live user are not included, because
   they must match the prototype.
 
+## Milestone 6
+
+| Gap | Why | Fixed in |
+| :-- | :-- | :-- |
+| "Show Hub" and "Take a screenshot" are not in the desktop menu yet | Hidden until Hub and the screenshot tool exist (your answer, D23) | 9, 11 |
+| Cut / Copy / Paste press Ctrl+X / C / V for the last window; in the Terminal those keys mean something else (Ctrl+C stops a program) | Terminals use Ctrl+Shift+C / V for copying; the menu cannot know what each app expects | to decide |
+| Copies are kept out of the history only when the app marks them as passwords | Many apps do not mark them (browsers and password managers do). Text copied by hand from a password field of an unmarked app could be kept | stays (apps) |
+| Copies made in X11 apps (VLC) are pasted everywhere but not added to the history | The history reads copies from Wayland apps | 9 |
+| The history is gone after signing out | Kept in memory only on purpose (D23) | stays |
+| Arranged windows cannot be put back as they were in one step | Each window's Restore brings back its size | when the window switcher (7) is built, if wanted |
+| The Send to desktop button shows the other desktops as a list, without their names or contents | The blueprint only asks for "a menu of desktops" | stays unless the prototype differs |
+| Dialogs open in the middle of the screen, not over their own window | Placement of dialogs is not in the blueprint; they are kept above their window (D23) | when the prototype arrives |
+| The greyed-out Cut / Copy / Paste icons differ only slightly from active ones | They use the theme's secondary text colour; the prototype may show a different disabled look | when the prototype arrives |
+| Menus are not translated (English words in every language; right-to-left layout does mirror) | No translations exist for any part of Meridian, and the blueprint does not schedule them | to decide (your call) |
+| Widgets: a widget layer exists (layer-shell, `bottom` layer, namespace `meridian-widget…`), but no widgets | Not designed (blueprint 4.5b); open questions below | when designed |
+
 ## Milestone 5
 
 | Gap | Why | Fixed in |
@@ -28,13 +44,13 @@ every milestone.
 | App tile symbols are drawn by me | The prototype has not arrived; they deliberately do not copy the apps' logos | when the prototype arrives |
 | Inside Brave, Thunderbird, VLC, qpdfview and qps, toolbar icons and some colours are the apps' own | We theme apps, we do not change their code (blueprint); the Meridian icon theme covers app icons only so far | file and toolbar icons with Hub (11) |
 | The drawer's outline uses the accent colour, not yet the separate "Window highlight" setting | Nothing reads that setting until Appearance Studio | 10 |
-| "Open on desktop": if another app opens a window within 15 seconds, that window may land on the chosen desktop instead | The compositor matches "the next new window", not the exact app | 6 |
+| ~~"Open on desktop": if another app opens a window within 15 seconds, that window may land on the chosen desktop instead~~ | Done in Milestone 5 (matched by the app's own process) | 6 |
 | The battery menu lines up with the indicator by an estimate | The bar cannot yet ask exactly where its indicator is drawn | 9 |
-| Menus and the drawer have no drop shadow | iced's software renderer drew shadows over the content (Milestone 2) | 6 |
+| Menus and the drawer have no drop shadow | iced's software renderer drew shadows over the content (Milestone 2) | 9 (with the top bar panels) |
 | Opening the drawer starts a small program each time (a brief delay on slow computers) | Simplest reliable design; can become always-running later | if needed |
-| An X11 app (VLC) started in the first few seconds after sign-in does not open | XWayland is still starting; starting it is quick but not instant | 6 |
+| ~~An X11 app (VLC) started in the first few seconds after sign-in does not open~~ | Done in Milestone 6: apps asked for while XWayland starts wait for it (at most 10 seconds) | 6 |
 | Apps whose toolkit cannot hand the title bar to Meridian (Thunderbird, GTK 3 apps) show their own title bar and buttons | They do not support the Wayland title-bar arrangement; we theme apps, we do not change them (question C1) | stays |
-| X11 apps may only receive typing when the pointer is over them | Full X11 keyboard focus needs a change to how the compositor tracks focus | 6 |
+| ~~X11 apps may only receive typing when the pointer is over them~~ | Done in Milestone 6: the X11 side is told which window has the keyboard | 6 |
 | No light theme for Thunderbird and Brave | Meridian's light theme is not defined yet (prototype) | 10 |
 
 ## Milestone 4
@@ -45,7 +61,7 @@ every milestone.
 | Clicking Messages, Search, Screenshot, Wi-Fi, Sound, Battery or the clock does nothing | Their panels and tools are Milestones 9 and 12 | 9, 12 |
 | No red unread badge on Messages | Messages has no backend yet | 12 |
 | No background blur behind the bar | Only the wallpaper is ever behind it (windows stop below the bar), and blurring a soft gradient changes nothing visible. Needed once full-screen apps can reveal the bar | 9 |
-| Pills never pulse yet | They pulse when a window is sent to another desktop; the Send to desktop button arrives in Milestone 6. The bar side is built and tested | 6 |
+| ~~Pills never pulse yet~~ | Done in Milestone 6 (Send to desktop) | 6 |
 | One top bar, on the screen that was active when the session started | A bar on every monitor needs a change in how the bar program starts | 9 |
 | Choices the blueprint leaves open: battery hidden on computers without one; a cable symbol when connected by cable; clock reads `Tue 18 Nov 14:05` | Not in the blueprint; the prototype may show otherwise (decision D18) | when the prototype arrives |
 | Screen readers cannot read the bar | iced has no accessibility support yet (noted in decision D1) | when iced gains it |

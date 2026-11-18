@@ -424,3 +424,76 @@ Live mode, ThinkPad
 
 Anything else that looked wrong:
 ```
+
+## Milestone 6: Desktop surface and window styling
+
+ISO: `distro-name-20261118-milestone-6-amd64.iso` (1.24 GB). SHA-256: in the
+`.sha256` file and `milestones/milestone-6.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-18)
+
+Live mode, UEFI unless noted, same set-up as before. Screenshots in
+`screenshots/milestone-6/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Right-click on the empty desktop opens the menu at the pointer: Show Apps, divider, Cut/Copy/Paste row, Show desktop, Arrange windows, Clipboard › | ✅ | `01` |
+| With no window open, Cut / Copy / Paste are greyed out and do nothing | ✅ | `01` |
+| Near a screen corner the menu stays fully on screen | ✅ | `02` |
+| Show Apps opens the drawer | ✅ | |
+| Arrange windows: 4 Terminal windows tile into a grid, none below its minimum size | ✅ | `03` |
+| Show desktop hides the windows; the item then reads "Show windows" and brings them back | ✅ | `04` |
+| Send to desktop button in the middle of every Meridian title bar; its menu lists the other desktops; the window moves and that pill pulses | ✅ | `05` |
+| Clipboard: the last copies, newest first, one line each with the app they came from | ✅ after fix 2 | `06` |
+| Clicking an entry copies it again, shows "Copied again, ready to paste", and pasting works | ✅ | `07` |
+| The submenu opens on the other side when there is no room | ✅ | `11` |
+| Ctrl+Alt+V opens the clipboard list at the pointer | ✅ | `13` |
+| Menu Paste into the Terminal | ✅ | |
+| Menu Paste into Brave's address bar | ✅ after fix 4 | `08` |
+| No Desktop folder: home holds Documents, Downloads, Music, Pictures, Videos; `XDG_DESKTOP_DIR` points to Documents | ✅ | `10`, `12` |
+| Ctrl+Alt+D opens the drawer (did not work in Milestone 5) | ✅ after fix 1 | |
+| VLC started right after sign-in opens (was a Milestone 5 gap) | ✅ after fix 5 | |
+| VLC's first-run dialog is above VLC; clicking VLC keeps it on top; Enter answers it | ✅ after fix 6 | `09` |
+| VLC gets typing with the pointer elsewhere (Ctrl+O opens its file dialog; typing fills it) | ✅ after fix 7 | `10` |
+| Arabic (right-to-left): the menu mirrors (accent bar right, icon row reversed, arrow on the left pointing left) | ✅ after fix 8 | `11` |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled): desktop with bar, menu, XWayland running | ✅ | `01`, `12` |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | Ctrl+Alt+D (All apps) did nothing: the shortcut was never connected in Milestone 5 | Connected |
+| 2 | The clipboard list stayed empty: the compositor read the copy before Smithay had stored it | Reads it a moment later |
+| 3 | The Clipboard arrow sat right after the word, not at the end of the row | Rows use their full width |
+| 4 | Menu Paste did nothing in Brave (worked in the Terminal) | Brave ignores keys that arrive together with the keyboard focus; the keys now follow 0.12 s later |
+| 5 | An X11 app asked for in the first second after sign-in did not open | Apps wait for XWayland (at most 10 seconds) |
+| 6 | VLC's first-run dialog opened behind VLC, so VLC ignored every key | Dialogs stay above their window (my choice, listed in D23) |
+| 7 | X11 apps got typing only with the pointer over them, and none after a dialog closed | The X11 side is told which window has the keyboard |
+| 8 | In Arabic the Clipboard arrow pointed right | Points left in right-to-left languages |
+
+### Not tested yet
+
+- Copying in an X11 app (VLC) and pasting in a Wayland app: works through
+  XWayland, but X11 copies are not added to the history (known gap).
+- A password copied from a password manager is kept out of the history:
+  tested with the rules (unit tests), not with a real password manager.
+- Organization mode: "Copied text from …" audit records (the record type was
+  tested in Milestone 3).
+
+### 2 to 4. Your hardware checklist
+
+```
+Live mode, ThinkPad
+  Right-click the empty desktop: the menu opens at the pointer:
+  Open two apps, then Arrange windows: they sit side by side:
+  Show desktop, then Show windows: they come back:
+  Click the Send to desktop button (middle of a title bar) > Desktop 2:
+    the window moves and pill 2 pulses:
+  Copy a few words in two apps, then right-click > Clipboard:
+    they are listed, newest first:
+  Click a window's text field, right-click the desktop, click Paste:
+    the text appears:
+  Open VLC: its first window takes the keyboard (Ctrl+O opens a file):
+
+Anything else that looked wrong:
+```

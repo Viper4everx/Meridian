@@ -392,6 +392,11 @@ shell).
   memory only (gone at sign-out); copies marked as passwords
   (`x-kde-passwordManagerHint`) are never kept; Arrange windows cascades
   instead of squeezing when a grid would break a minimum size.
+- **Added while testing (also my choice, for you to check):** a dialog
+  always stays above the window it belongs to, and clicking that window
+  brings the dialog to the front with the keyboard. This is how most
+  desktops behave; the blueprint does not mention dialogs. Without it, VLC's
+  first-run dialog opened behind VLC and VLC ignored the keyboard.
 
 ---
 
