@@ -411,6 +411,14 @@ shell).
   screen for Arrange windows, a clock with a turning arrow for Clipboard),
   and the divider now sits below Hub instead of below Applications.
 
+## D25. No email app
+
+- **Date:** 2026-11-18
+- **Your decision:** remove Thunderbird ("Mail"); you don't need an email
+  app. It is no longer on the ISO, in the drawer, or in the icon theme. This
+  replaces the Mail part of D20. The drawer's Communication heading
+  disappears while it has no apps (empty headings are never shown).
+
 ---
 
 ## Decisions still to come

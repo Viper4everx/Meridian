@@ -56,7 +56,7 @@ Escape and clicking outside it.
 | Category | App | Program | Tile |
 | :-- | :-- | :-- | :-- |
 | Office | PDF Reader | qpdfview (your choice) | `#B4235A`, document symbol |
-| Communication | Mail | Thunderbird | `#0E8FB8`, envelope |
+| Communication | ~~Mail~~ | ~~Thunderbird~~ (removed, your decision D25) | |
 | Internet & media | Brave | Brave, from Brave's own repository | `#FB542B`, globe |
 | Internet & media | VLC | VLC | `#F59E0B`, play symbol |
 | System | Task Manager | qps (your choice) | `#4D7C0F`, activity line |

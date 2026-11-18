@@ -169,8 +169,8 @@ mod tests {
 
     #[test]
     fn other_names_help_but_count_less() {
-        // "thunderbird" finds Mail through the program's own name.
-        assert!(best_score("thunder", ["Mail", "Thunderbird"]) > 0);
+        // A program's own name finds it too ("qpdf" finds PDF Reader).
+        assert!(best_score("qpdf", ["PDF Reader", "qpdfview"]) > 0);
         assert!(best_score("mail", ["Mail", "Mailer"]) > best_score("mail", ["Post", "Mail"]));
     }
 }

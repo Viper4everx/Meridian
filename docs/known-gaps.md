@@ -43,16 +43,16 @@ every milestone.
 | Settings is missing from the battery indicator's menu | The Settings app does not exist yet | 14 |
 | Our own apps (Calculator, Calendar, Settings, Shortcuts, Appearance Studio, Audit Log) and Notes, Contacts, Image Viewer are not in the drawer | Not built yet (Notes, Contacts and Image Viewer in Rust, your choice) | 8, 10, 14, later |
 | App tile symbols are drawn by me | The prototype has not arrived; they deliberately do not copy the apps' logos | when the prototype arrives |
-| Inside Brave, Thunderbird, VLC, qpdfview and qps, toolbar icons and some colours are the apps' own | We theme apps, we do not change their code (blueprint); the Meridian icon theme covers app icons only so far | file and toolbar icons with Hub (11) |
+| Inside Brave, VLC, qpdfview and qps, toolbar icons and some colours are the apps' own | We theme apps, we do not change their code (blueprint); the Meridian icon theme covers app icons only so far | file and toolbar icons with Hub (11) |
 | The drawer's outline uses the accent colour, not yet the separate "Window highlight" setting | Nothing reads that setting until Appearance Studio | 10 |
 | ~~"Open on desktop": if another app opens a window within 15 seconds, that window may land on the chosen desktop instead~~ | Done in Milestone 5 (matched by the app's own process) | 6 |
 | The battery menu lines up with the indicator by an estimate | The bar cannot yet ask exactly where its indicator is drawn | 9 |
 | Menus and the drawer have no drop shadow | iced's software renderer drew shadows over the content (Milestone 2) | 9 (with the top bar panels) |
 | Opening the drawer starts a small program each time (a brief delay on slow computers) | Simplest reliable design; can become always-running later | if needed |
 | ~~An X11 app (VLC) started in the first few seconds after sign-in does not open~~ | Done in Milestone 6: apps asked for while XWayland starts wait for it (at most 10 seconds) | 6 |
-| Apps whose toolkit cannot hand the title bar to Meridian (Thunderbird, GTK 3 apps) show their own title bar and buttons | They do not support the Wayland title-bar arrangement; we theme apps, we do not change them (question C1) | stays |
+| Apps whose toolkit cannot hand the title bar to Meridian (GTK 3 apps) show their own title bar and buttons | They do not support the Wayland title-bar arrangement; we theme apps, we do not change them (question C1) | stays |
 | ~~X11 apps may only receive typing when the pointer is over them~~ | Done in Milestone 6: the X11 side is told which window has the keyboard | 6 |
-| No light theme for Thunderbird and Brave | Meridian's light theme is not defined yet (prototype) | 10 |
+| No light theme for Brave | Meridian's light theme is not defined yet (prototype) | 10 |
 
 ## Milestone 4
 

@@ -264,7 +264,6 @@ pub fn render(
 /// `None` as the tile key: the neutral fallback colour.
 const THEME_ICONS: &[(&str, meridian_icons::AppSymbol, Option<&str>)] = &[
     ("qpdfview", meridian_icons::AppSymbol::Document, Some("pdf_reader")),
-    ("thunderbird", meridian_icons::AppSymbol::Envelope, Some("mail")),
     ("brave-browser", meridian_icons::AppSymbol::Globe, Some("brave")),
     ("vlc", meridian_icons::AppSymbol::Play, Some("vlc")),
     ("qps", meridian_icons::AppSymbol::Activity, Some("task_manager")),

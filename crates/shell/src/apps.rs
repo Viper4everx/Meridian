@@ -91,15 +91,6 @@ const KNOWN: &[Known] = &[
         &[],
     ),
     known(
-        "thunderbird",
-        "Mail",
-        Category::Communication,
-        AppSymbol::Envelope,
-        "mail",
-        &[],
-        &[],
-    ),
-    known(
         "brave-browser",
         "Brave",
         Category::InternetMedia,
@@ -537,7 +528,11 @@ mod tests {
     }
 
     fn tiles() -> BTreeMap<String, (u8, u8, u8)> {
-        [("mail", (0x0E, 0x8F, 0xB8)), ("vlc", (0xF5, 0x9E, 0x0B))]
+        [
+            ("mail", (0x0E, 0x8F, 0xB8)),
+            ("pdf_reader", (0xB4, 0x23, 0x5A)),
+            ("vlc", (0xF5, 0x9E, 0x0B)),
+        ]
             .into_iter()
             .map(|(k, v)| (k.to_string(), v))
             .collect()
@@ -573,8 +568,8 @@ mod tests {
         let apps = build(
             vec![
                 (
-                    "thunderbird.desktop".into(),
-                    entry("Thunderbird", "/usr/bin/thunderbird %u", "Network;Email;"),
+                    "qpdfview.desktop".into(),
+                    entry("qpdfview", "/usr/bin/qpdfview --unique %F", "Office;Viewer;"),
                 ),
                 (
                     "vlc.desktop".into(),
@@ -588,10 +583,10 @@ mod tests {
             &tiles(),
         );
         assert_eq!(apps.len(), 2);
-        assert_eq!(apps[0].name, "Mail");
-        assert_eq!(apps[0].category, Category::Communication);
-        assert_eq!(apps[0].tile.rgb, (0x0E, 0x8F, 0xB8));
-        assert!(apps[0].aliases.contains(&"Thunderbird".to_string()));
+        assert_eq!(apps[0].name, "PDF Reader");
+        assert_eq!(apps[0].category, Category::Office);
+        assert_eq!(apps[0].tile.rgb, (0xB4, 0x23, 0x5A));
+        assert!(apps[0].aliases.contains(&"qpdfview".to_string()));
         assert_eq!(apps[1].name, "VLC");
         assert_eq!(
             apps[1].exec,
@@ -705,7 +700,7 @@ mod tests {
         let apps = build(
             vec![
                 ("t.desktop".into(), entry("Foot", "foot", "")),
-                ("m.desktop".into(), entry("Thunderbird", "thunderbird", "")),
+                ("m.desktop".into(), entry("Chat", "chat", "Chat;")),
                 ("o.desktop".into(), entry("Writer", "writer", "Office;")),
             ],
             &tiles(),
