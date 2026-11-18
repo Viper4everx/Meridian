@@ -1,7 +1,22 @@
 # How IT manages settings
 
-This applies only to computers connected to an organization. A personal
-computer has no policy files and nothing is locked.
+This applies only to computers connected to an organization. **On a
+personal computer policy files are ignored**, even if some are present, and
+nothing is locked.
+
+## Personal or organization: the computer's purpose
+
+The installer asks "What is this computer for?" and stores the answer in
+`/etc/meridian/purpose.toml`:
+
+```toml
+purpose = "organization"
+```
+
+No file means personal. To change it later, an administrator runs
+`meridianctl purpose organization` (or `personal`); it asks for the
+administrator password, and the change is recorded in the audit log. From
+Milestone 14 the same is in Settings → Account → Work or school.
 
 ## The three layers
 
@@ -48,10 +63,26 @@ A complete example for a government deployment is in
 | Bluetooth device kinds | `[security] bluetooth_device_classes` | list of `"audio"`, `"mouse"`, `"keyboard"`, `"hearing-aid"` |
 | Password for Terminal | `[security.protected_apps] terminal` | `true` / `false` |
 | Password for Appearance Studio | `[security.protected_apps] appearance_studio` | `true` / `false` |
+| Central log server | `[audit] server` | `"host:port"`; default: the stand-in server on the computer, `127.0.0.1:5140` |
+| How long the computer keeps audit records | `[audit] retention_days` | days; default 1825 (5 years) |
+
+The `[audit]` settings belong to the system: people cannot change them, only
+a policy file can. The audit service reads them when it starts, so restart
+it after changing them: `systemctl restart meridian-daemon`.
+
+## Checking what applies
+
+On the computer, as the person:
+
+```bash
+meridianctl settings list
+```
+
+Each setting shows its value and where it comes from (`default`, `policy`,
+`user`); IT-locked ones are marked `[Managed]`, and limits `[at most N]`.
 
 ## Status
 
-Milestone 1 ships these files and this format. The service that reads them and
-enforces locks (`meridian-daemon`) is built in Milestone 3, so until then the
-files have no effect. The format may still change when that service is
-designed; any change will be recorded in `docs/decisions.md`.
+Since Milestone 3, `meridian-daemon` reads these files and refuses changes to
+locked settings, and the screen lock follows them. The Settings app that shows
+"Managed" arrives in Milestone 14.

@@ -18,6 +18,19 @@ every milestone.
 - **Demo files and conversations** for the live user are not included, because
   they must match the prototype.
 
+## Milestone 3
+
+| Gap | Why | Fixed in |
+| :-- | :-- | :-- |
+| The central log server is a stand-in running on the same computer, with no encryption | No real server exists yet. A real one must be on another machine and use an encrypted, authenticated connection; until then someone with administrator rights on the computer could erase both copies | before release |
+| The stand-in server runs on personal computers too (it stays empty there) | Starting it only for organization computers needs a little more plumbing; it listens on the computer itself only | before release |
+| Someone with administrator rights could rewrite the *whole* local log with fresh hashes | A hash chain cannot catch a complete rewrite; the copy on the central server can. That is why every record is forwarded at once | stays (by design) |
+| Not yet recorded: files, sharing, messages, clipboard, shortcuts, appearance, remote help, screenshots, Terminal commands | The features that produce them come later; their event kinds are already defined | 6 to 13 |
+| Apps opened are recorded by app name only, not with the file name | The blueprint wants the file name; it has to come from the app (Hub, Milestone 11), not the window title, which can contain message text | 11 |
+| Reading the log asks for the administrator password, not a separate auditor password | The auditor role comes with the Audit Log app | 10 |
+| The installer's "Purpose" page uses Calamares' standard look, with no pictures | Pictures would have to be designed; waiting for the prototype | when the prototype arrives |
+| Changing IT policy for the audit settings needs a restart of the audit service | It reads `[audit]` at start; other settings are read fresh each time | 10 |
+
 ## Milestone 2
 
 | Gap | Why | Fixed in |

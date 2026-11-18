@@ -124,7 +124,10 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("live-persistence-setup", "usr/sbin/live-persistence-setup"),
     ("meridian-daemon", "usr/bin/meridian-daemon"),
     ("meridianctl", "usr/bin/meridianctl"),
-    ("meridian-mock-logserver", "usr/libexec/meridian-mock-logserver"),
+    (
+        "meridian-mock-logserver",
+        "usr/libexec/meridian-mock-logserver",
+    ),
 ];
 
 /// The Cargo packages that produce [`PROGRAMS`].
