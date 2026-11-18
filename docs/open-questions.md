@@ -82,7 +82,7 @@ system exactly, minus the demo-only notices". Does an installed system also
 drop the demo user "Amina" and the sample files and conversations?
 **Suggest:** yes, a fresh install starts empty.
 
-**A9. Where does the live-session notice go?** The top bar has a fixed layout
+**A9. Where does the live-session notice go?** *Answered 2026-11-18: a card in the bottom-right corner (decision D19).* The top bar has a fixed layout
 and nothing may sit on the desktop. The blueprint does not say where the notice
 and its Install shortcut appear.
 

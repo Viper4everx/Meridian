@@ -44,3 +44,9 @@ unsafe_code = "deny"
 [workspace.lints.clippy]
 unwrap_used = "warn"
 expect_used = "warn"
+
+# A local copy of softbuffer 0.4.8 with one change: Wayland buffers carry
+# transparency (Argb8888 instead of Xrgb8888), so the top bar can be
+# translucent. See third_party/README.md and decision D18.
+[patch.crates-io]
+softbuffer = { path = "third_party/softbuffer" }

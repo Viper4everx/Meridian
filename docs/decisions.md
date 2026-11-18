@@ -326,6 +326,29 @@ shell).
   existing log system can receive it; which one is still to be chosen
   (see the open question below). The stand-in server stays only for testing.
 
+## D18. Top bar: see-through drawing, D-Bus to the compositor, new packages
+
+- **Date:** 2026-11-18
+- **See-through:** a copy of `softbuffer` with one change (Argb8888) lets
+  iced's software-drawn surfaces be translucent. Details in
+  `docs/architecture/milestone-4.md` and `third_party/README.md`.
+- **Compositor ↔ bar:** a D-Bus interface (`org.meridian.Desktops1`), since
+  the Wayland workspace protocol is not available in our libraries yet.
+- **Packages added to the ISO:** `pipewire`, `pipewire-pulse`, `wireplumber`
+  (sound, needed for the volume symbol and for sound at all) and `upower`
+  (battery). Standard Debian, not GNOME.
+- **Choices the blueprint leaves open, made here and listed in known gaps:**
+  battery hidden on computers without one; a cable symbol when connected by
+  cable; the clock reads `Tue 18 Nov 14:05` (24-hour) until the prototype
+  shows its format.
+
+## D19. Live notice: a card in the bottom-right corner
+
+- **Date:** 2026-11-18
+- **Your answer** to question A9: a small card in the bottom-right corner in
+  live mode only, with Install and Close. It is a floating message, not a
+  desktop item, so the "nothing on the desktop" rule holds.
+
 ---
 
 ## Decisions still to come
