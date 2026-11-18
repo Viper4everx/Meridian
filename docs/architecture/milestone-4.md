@@ -37,7 +37,7 @@ Milestones 9 and 12; until then clicking them does nothing.
 | Item | Shows | Comes from |
 | :-- | :-- | :-- |
 | Wi-Fi | Wi-Fi with signal strength (0-3 arcs); a cable symbol when connected by cable; a crossed symbol when offline | NetworkManager, over D-Bus, checked every 5 s |
-| Sound | Speaker with 0-3 waves by volume; crossed when muted | PipeWire (`wpctl get-volume`), checked every 2 s |
+| Sound | Speaker with 0-3 waves by volume; crossed when muted (hidden only if the sound service is not running) | PipeWire (`wpctl get-volume`), checked every 2 s |
 | Battery | Battery outline filled to the level, percentage beside it; a charging mark when plugged in. **Hidden on computers without a battery** | UPower, over D-Bus, checked every 30 s |
 | Clock | `Tue 18 Nov 14:05` in the computer's time zone, 24-hour | the system clock (`date`), updated on the minute |
 | Messages | the symbol; the red unread badge arrives with Messages (Milestone 12) | — |

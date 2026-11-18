@@ -18,6 +18,20 @@ every milestone.
 - **Demo files and conversations** for the live user are not included, because
   they must match the prototype.
 
+## Milestone 4
+
+| Gap | Why | Fixed in |
+| :-- | :-- | :-- |
+| The bar's symbols are drawn by me, not exported from the prototype | The prototype has not arrived; they follow the blueprint's rules (24 × 24 grid, 1.7 px stroke, rounded) | when the prototype arrives |
+| Clicking Messages, Search, Screenshot, Wi-Fi, Sound, Battery or the clock does nothing | Their panels and tools are Milestones 9 and 12 | 9, 12 |
+| No red unread badge on Messages | Messages has no backend yet | 12 |
+| No background blur behind the bar | Only the wallpaper is ever behind it (windows stop below the bar), and blurring a soft gradient changes nothing visible. Needed once full-screen apps can reveal the bar | 9 |
+| Pills never pulse yet | They pulse when a window is sent to another desktop; the Send to desktop button arrives in Milestone 6. The bar side is built and tested | 6 |
+| One top bar, on the screen that was active when the session started | A bar on every monitor needs a change in how the bar program starts | 9 |
+| Choices the blueprint leaves open: battery hidden on computers without one; a cable symbol when connected by cable; clock reads `Tue 18 Nov 14:05` | Not in the blueprint; the prototype may show otherwise (decision D18) | when the prototype arrives |
+| Screen readers cannot read the bar | iced has no accessibility support yet (noted in decision D1) | when iced gains it |
+| Changing the number of desktops needs a new sign-in | The compositor reads `desktops.count` at start; live changes come with Settings | 14 |
+
 ## Milestone 3
 
 | Gap | Why | Fixed in |
@@ -37,9 +51,9 @@ every milestone.
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
 | Tapping Super opens the Terminal, not the All apps drawer | The drawer is Milestone 5 (decision D11) | 5 |
-| No top bar, so no clock, desktop numbers or way to see which desktop is shown | The top bar is Milestone 4. Ctrl+Alt+Left/Right and three-finger swipes work | 4 |
+| ~~No top bar, so no clock, desktop numbers or way to see which desktop is shown~~ | Done in Milestone 4 | 4 |
 | No minimize button | Minimized windows come back through the window switcher (Milestone 7) | 7 |
-| Live mode: no way to start the installer or saved-changes helper from the desktop | The live notice with an Install shortcut needs the top bar. Meanwhile: "Install" in the boot menu, or tap Super and type `sudo -E calamares` or `sudo live-persistence-setup` | 4 |
+| ~~Live mode: no way to start the installer or saved-changes helper from the desktop~~ | Done in Milestone 4: the live notice card has an Install button | 4 |
 | No lock screen in live mode, also not on sleep or lid close | The demo user's password is unknown to visitors (decision D12) | stays |
 | Window corners: the app's own picture is square at the bottom corners | Clipping apps to the 6 px radius is possible in Smithay but not done yet | 6 |
 | Only the main graphics card is used | Laptops with two GPUs may wire external monitor ports to the second one; those ports would stay dark | 9 |
@@ -55,7 +69,7 @@ every milestone.
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
 | ~~The session is a stand-in window manager (labwc)~~ | Done in Milestone 2 | 2 |
-| No live-session notice with an Install shortcut | It needs a Meridian surface, and the blueprint does not say where it goes (question A9) | 4 |
+| ~~No live-session notice with an Install shortcut~~ | Done in Milestone 4 (decision D19) | 4 |
 | ~~Installed system signs in at a text prompt~~ | Done in Milestone 2 | 2 |
 | The installer has no distro logo; it shows a plain accent-colored square | No logo has been designed. I did not invent one | when you supply one |
 | Installer is styled with our colors but is Calamares' own layout | Third-party app; we theme it, we do not redraw it | stays |

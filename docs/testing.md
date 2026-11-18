@@ -317,3 +317,48 @@ Organization install only
 
 Anything else that looked wrong:
 ```
+
+---
+
+## Milestone 4: Top bar
+
+ISO: `distro-name-20261118-milestone-4-amd64.iso`. SHA-256: in the `.sha256`
+file beside it and in `milestones/milestone-4.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-18)
+
+Live mode, same set-up as before, with a virtual sound card added.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| The bar appears by itself: translucent, 32 px, pills left, nothing in the center, tools and status right | ✅ | `01` |
+| See-through: the bar's colour is its dark tint mixed with the wallpaper, not solid black | ✅ (measured) | `01` |
+| Volume symbol appears with a sound card; network shows the cable symbol; no battery symbol (the VM has none) | ✅ | `01` |
+| Clock shows weekday, day, month and time, and moves on with the minute | ✅ | |
+| A maximized window stops below the bar | ✅ | `02` |
+| Clicking pill 2 shows desktop 2; Ctrl+Alt+Right and Left move the white pill; clicking pill 1 brings the windows back | ✅ | `03` |
+| A window arriving on desktop 3 (signal sent by hand) makes pill 3 pulse once | ✅ | `05` |
+| Arabic (right-to-left): the bar mirrors | ✅ | `05` |
+| Live card appears bottom-right; Install opens the installer and the card closes | ✅ | `01`, `04` |
+| Icon sheet: every symbol at 16, 24, 32, 48 px, on dark and light | ✅ | `06` |
+| Legacy BIOS and UEFI with Secure Boot (`mokutil`: enabled): bar, compositor and password prompt running | ✅ | |
+
+### Not tested yet
+
+- Wi-Fi signal and battery on real hardware (the VM has neither).
+- Close on the live card (same code path as Install, without starting it).
+- Two monitors.
+
+### 2 to 4. Your hardware checklist
+
+```
+Live mode, ThinkPad
+  The bar is translucent; the wallpaper shows faintly through it:
+  Wi-Fi symbol shows signal arcs; unplug Wi-Fi (airplane key): crossed symbol:
+  Battery symbol and percentage match the battery; plug in: bolt appears:
+  Volume keys change the speaker waves within 2 seconds; mute: crossed:
+  Clicking pills switches desktops:
+  The live card's Install button opens the installer:
+
+Anything else that looked wrong:
+```
