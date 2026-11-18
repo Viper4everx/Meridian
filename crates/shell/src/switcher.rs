@@ -48,8 +48,11 @@ const MENU_ROW_H: f32 = 32.0;
 const DESK_W: f32 = 220.0;
 const LIST_TILE: u32 = 22;
 const LABEL_H: f32 = 32.0;
-/// How long the scroll label and "Nothing open" stay.
+/// How long the scroll label stays.
 const LABEL_TIME: Duration = Duration::from_millis(1500);
+/// How long "Nothing open on this desktop" stays (longer: on a slow
+/// computer drawing the panel takes part of that time).
+const NOTHING_TIME: Duration = Duration::from_millis(2500);
 /// How far the pointer must move before a press becomes a drag.
 const DRAG_START: f32 = 5.0;
 
@@ -556,7 +559,8 @@ fn close(m: &mut Switcher) -> Task<Message> {
 
 fn fold_later(m: &Switcher) -> Task<Message> {
     let token = m.timer;
-    Task::perform(tokio::time::sleep(LABEL_TIME), move |()| {
+    let wait = if m.nothing { NOTHING_TIME } else { LABEL_TIME };
+    Task::perform(tokio::time::sleep(wait), move |()| {
         Message::Timer(token)
     })
 }
