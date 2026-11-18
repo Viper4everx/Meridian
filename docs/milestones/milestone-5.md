@@ -58,5 +58,4 @@ See `docs/known-gaps.md`, Milestone 5. The main ones:
 ## Waiting for your answer
 
 Still open: the prototype file, a GitHub repository to push to, and the
-questions in `docs/open-questions.md`. One older test ISO is in `out/`
-(`m5-fourth-build.iso`); it can be deleted if you agree.
+questions in `docs/open-questions.md`.
