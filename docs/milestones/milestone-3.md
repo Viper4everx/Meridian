@@ -80,9 +80,8 @@ See `docs/known-gaps.md`, Milestone 3. The main ones:
 
 ## Waiting for your answer
 
-1. **Where will the real central log server run?** Your organization's own
-   server, a service we build, or an existing product (for example a syslog
-   server)? This decides the connection format. No rush: the stand-in works
-   until then.
+1. ~~Where will the real central log server run?~~ Answered 2026-11-18: each
+   organization runs its own, reached through an open standard; no vendor
+   cloud (decision D17).
 2. Still open: the prototype file, a GitHub repository to push to, and the
    questions in `docs/open-questions.md`.

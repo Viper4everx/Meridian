@@ -313,6 +313,19 @@ shell).
   clipboard contents or passwords, instead of filtering text afterwards.
   Window titles are not recorded (they can contain message text).
 
+## D17. No vendor cloud: organizations run their own central log server
+
+- **Date:** 2026-11-18
+- **Your decision:** "As an OS vendor, you do not host a cloud backend.
+  Customer organizations must host their own central log server or use open
+  industry standards (such as Syslog over TLS or OpenTelemetry) that point
+  directly to their own internal infrastructure."
+- **What it means:** Meridian never sends records anywhere we control. The
+  server address is set by the organization's IT (`[audit] server` in a
+  policy file). The forwarding format will be an open standard so any
+  existing log system can receive it; which one is still to be chosen
+  (see the open question below). The stand-in server stays only for testing.
+
 ---
 
 ## Decisions still to come

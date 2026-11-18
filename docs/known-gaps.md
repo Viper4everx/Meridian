@@ -22,7 +22,7 @@ every milestone.
 
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
-| The central log server is a stand-in running on the same computer, with no encryption | No real server exists yet. A real one must be on another machine and use an encrypted, authenticated connection; until then someone with administrator rights on the computer could erase both copies | before release |
+| The central log server is a stand-in running on the same computer, with no encryption | By your decision (D17) each organization runs its own server; Meridian must speak an open standard (Syslog over TLS or OpenTelemetry) to it. Not built yet; until then someone with administrator rights on the computer could erase both copies | before release |
 | The stand-in server runs on personal computers too (it stays empty there) | Starting it only for organization computers needs a little more plumbing; it listens on the computer itself only | before release |
 | Someone with administrator rights could rewrite the *whole* local log with fresh hashes | A hash chain cannot catch a complete rewrite; the copy on the central server can. That is why every record is forwarded at once | stays (by design) |
 | Not yet recorded: files, sharing, messages, clipboard, shortcuts, appearance, remote help, screenshots, Terminal commands | The features that produce them come later; their event kinds are already defined | 6 to 13 |
