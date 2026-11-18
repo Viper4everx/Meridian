@@ -18,6 +18,16 @@ every milestone.
 - **Demo files and conversations** for the live user are not included, because
   they must match the prototype.
 
+## Milestone 7
+
+| Gap | Why | Fixed in |
+| :-- | :-- | :-- |
+| Style and colours can only be changed by editing the settings file (or IT policy) | The Settings app is Milestone 14 (blueprint: Settings → Keyboard, "Window switcher") | 14 |
+| The button, symbol, arc and label shapes are drawn by me | The prototype has not arrived | when the prototype arrives |
+| One button, on the screen where the session started | Same as the top bar: one per monitor needs a change to how shell programs start | 9 |
+| Titles are shortened at about 36 characters in the list | Exact measuring of text width is not available in the toolkit we use | if needed |
+| In live mode the button's place is forgotten at restart | Live mode keeps nothing (by design) | stays |
+
 ## Milestone 6
 
 | Gap | Why | Fixed in |
@@ -88,7 +98,7 @@ every milestone.
 | :-- | :-- | :-- |
 | ~~Tapping Super opens the Terminal, not the All apps drawer~~ | Done in Milestone 5 | 5 |
 | ~~No top bar, so no clock, desktop numbers or way to see which desktop is shown~~ | Done in Milestone 4 | 4 |
-| No minimize button | Minimized windows come back through the window switcher (Milestone 7) | 7 |
+| ~~No minimize button~~ | Done in Milestone 7 | 7 |
 | ~~Live mode: no way to start the installer or saved-changes helper from the desktop~~ | Done in Milestone 4: the live notice card has an Install button | 4 |
 | No lock screen in live mode, also not on sleep or lid close | The demo user's password is unknown to visitors (decision D12) | stays |
 | Window corners: the app's own picture is square at the bottom corners | Clipping apps to the 6 px radius is possible in Smithay but not done yet | 6 |

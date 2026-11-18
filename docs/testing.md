@@ -507,3 +507,58 @@ Live mode, ThinkPad
 
 Anything else that looked wrong:
 ```
+
+## Milestone 7: Floating window switcher
+
+ISO: `distro-name-20261118-milestone-7-amd64.iso`. SHA-256: in the `.sha256`
+file and `milestones/milestone-7.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-18)
+
+Live mode, UEFI unless noted. Screenshots in `screenshots/milestone-7/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| The round button sits at the middle of the right edge: accent colour, light rim, glow and shadow, white "layers" symbol | ✅ after fix 2 | `01` |
+| Click: List panel "Open on desktop 1", one row per window with its app tile, the current window marked | ✅ after fixes 1 and 4 | `02` |
+| Clicking a row brings that window to the front and closes the switcher | ✅ | |
+| Right-click a row: Maximize, Close window, Move to desktop › with the other desktops and their window counts | ✅ | `03`, `04` |
+| Move to desktop 2: the window moves, the switcher stays open and updates | ✅ | |
+| Ctrl+Alt+W opens it with the next window highlighted; Down, Right (menu), Right (desktops), Escape | ✅ | `04` |
+| Scrolling over the button brings the next window forward and shows "Title, 2 of 3" | ✅ | `05` |
+| Minimize button back in title bars; a minimized window is faded and labelled, clicking it restores it | ✅ | `06` |
+| Dragging the button moves it; the place is remembered after restarting the switcher; the list opens on the side with room | ✅ after fix 3 | `07` |
+| Icons style (set as the person's own setting): tiles fan out away from the edge, the highlighted tile has a ring and its title beside it | ✅ after fix 5 | `08` |
+| X11 app (VLC) listed with its own tile | ✅ | `08` |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | The switcher never shrank to the button and covered the screen, so clicks on windows did nothing | Its first size arrives as an "opened" event, not "resized"; both are read now. The desktop menu had the same flaw (it assumed a 1280 × 800 screen) |
+| 2 | The symbol was dark on the accent colour | The blueprint's white symbol is kept unless the button is truly light |
+| 3 | Dragging put the button in the wrong place | While a button is held the compositor measures from where the press began; the switcher now does too |
+| 4 | PDF Reader showed a grey tile | Qt's "local.qpdfview" style names are matched to the app |
+| 5 | Icons style: the title label covered a neighbouring tile | The label sits on the tile's outer side |
+
+### Not tested yet
+
+- A touchpad's two-finger scroll (only a mouse wheel in the VM).
+- More than 8 windows in the Icons style (the placement rules are tested
+  up to 12 in unit tests).
+
+### 2 to 4. Your hardware checklist
+
+```
+Live mode, ThinkPad
+  The round button is at the middle of the right edge:
+  Open three apps, click the button: the list shows them:
+  Click one: it comes to the front:
+  Right-click one > Move to desktop > 2: it moves, pill 2 pulses:
+  Scroll over the button with two fingers: windows come forward in turn:
+  Drag the button somewhere else, restart the computer: still there?
+     (live mode forgets it; only on an installed system)
+  Ctrl+Alt+W, arrow keys, Enter:
+
+Anything else that looked wrong:
+```
