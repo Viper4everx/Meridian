@@ -126,10 +126,15 @@ impl Audit {
             }
         }
         let settings = AuditSettings::load(&paths, purpose);
-        let store = purpose
-            .is_organization()
-            .then(|| open_store(&paths))
-            .flatten();
+        // Organization computers always open the log. A personal computer opens
+        // an existing one (from when it was an organization computer) so any
+        // records the server has not confirmed are still sent; it never
+        // creates one or adds to it.
+        let store = if purpose.is_organization() || paths.audit_dir.exists() {
+            open_store(&paths)
+        } else {
+            None
+        };
         Self {
             state: Arc::new(Mutex::new(State {
                 purpose,
