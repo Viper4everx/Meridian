@@ -43,8 +43,10 @@ pub enum Symbol {
     Cut,
     Copy,
     Paste,
-    /// A submenu opens here (points to the reading direction's end).
+    /// A submenu opens here: points right, toward the end of the line.
     Chevron,
+    /// The same for right-to-left languages: points left.
+    ChevronLeft,
     Close,
 }
 
@@ -70,6 +72,7 @@ impl Symbol {
             Symbol::Copy,
             Symbol::Paste,
             Symbol::Chevron,
+            Symbol::ChevronLeft,
             Symbol::Close,
         ]);
         all
@@ -396,6 +399,14 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.move_to(9.5, 6.0);
                 pb.line_to(15.5, 12.0);
                 pb.line_to(9.5, 18.0);
+            },
+            1.0,
+        ),
+        Symbol::ChevronLeft => c.stroke_path(
+            |pb| {
+                pb.move_to(14.5, 6.0);
+                pb.line_to(8.5, 12.0);
+                pb.line_to(14.5, 18.0);
             },
             1.0,
         ),

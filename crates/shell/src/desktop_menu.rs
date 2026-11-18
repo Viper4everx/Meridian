@@ -490,7 +490,11 @@ fn main_menu(m: &Menu) -> Element<'_, Message> {
                     .into()
             }
             Item::Clipboard => {
-                let chevron = m.icon(Symbol::Chevron, true);
+                let chevron = if m.rtl {
+                    m.icon(Symbol::ChevronLeft, true)
+                } else {
+                    m.icon(Symbol::Chevron, true)
+                };
                 let label: Element<'_, Message> = text(m.label(item)).size(13).into();
                 let content: Element<'_, Message> = if m.rtl {
                     row![chevron, Space::new().width(Length::Fill), label]
