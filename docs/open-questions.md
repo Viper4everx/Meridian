@@ -98,13 +98,13 @@ Daylight, and Sand. I will take them from the prototype if they are there.
 Studio offers five named themes. How do they relate? For example, does "Dark"
 mean Graphite and "Light" mean Daylight?
 
-**B4. Does audit logging run in personal mode?** Milestone 3 says every later
+**B4. Does audit logging run in personal mode?** *Answered 2026-11-18: no, nothing is recorded (decision D15).* Milestone 3 says every later
 milestone logs its events. Section 7.4 says the Audit Log app does not exist in
 personal mode. **Suggest:** in personal mode nothing is recorded at all, since
 recording a home user's activity with no way to see it would be a privacy
 problem.
 
-**B5. Switching modes before Settings exists.** The mode switch arrives in
+**B5. Switching modes before Settings exists.** *Answered 2026-11-18: the installer asks; an administrator can change it later (decision D15).* The mode switch arrives in
 Milestone 3 but the Connect button is in Milestone 14. **Suggest:** a small
 developer command until then.
 

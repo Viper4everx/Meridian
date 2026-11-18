@@ -282,6 +282,37 @@ shell).
   Power source makes no difference.
 - **Exception kept:** the live session still does not lock (decision D12).
 
+## D15. The computer's purpose is chosen when it is installed
+
+- **Date:** 2026-11-18
+- **Your answers:** personal computers record nothing (question B4). "Ideally
+  an organization computer is only used for work and a personal computer only
+  for personal use; the use should be decided at installation." Personal
+  users "might also want to network their computers like an organization
+  would", so connecting later stays possible. The installer asks only for the
+  choice.
+- **Choice:** the installer asks "What is this computer for?" (personal or
+  organization) and stores the answer in `/etc/meridian/purpose.toml`. No
+  file (live sessions, older installs) means personal. An administrator can
+  change it later: `meridianctl purpose ...` now, Settings → Account → Work
+  or school → Connect from Milestone 14. Each change is recorded.
+- **Differs from the blueprint:** the blueprint turns organization mode on
+  only through Connect in Settings; this adds the installer question in
+  front of it, at your request.
+
+## D16. One daemon program, two services
+
+- **Date:** 2026-11-18
+- **Choice:** `meridian-daemon system` (root, system bus) owns the audit log,
+  the computer's purpose and forwarding; `meridian-daemon user` (the signed-in
+  person, session bus) owns settings. Same program and crate, as the
+  blueprint lists one `meridian-daemon`.
+- **Why:** the log must be out of reach of the person being recorded, and
+  personal settings code should not run with root powers.
+- **Events are a fixed list of kinds** with no room for message text,
+  clipboard contents or passwords, instead of filtering text afterwards.
+  Window titles are not recorded (they can contain message text).
+
 ---
 
 ## Decisions still to come
