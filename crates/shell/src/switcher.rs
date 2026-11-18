@@ -97,6 +97,10 @@ struct Switcher {
     /// Until then pointer positions are still measured from the small
     /// surface's corner and must not be mistaken for a drag.
     full_ready: bool,
+    /// While the mouse button is held, the compositor keeps measuring the
+    /// pointer from where the surface's corner was when the press began
+    /// (a held button keeps its surface). This is that corner.
+    press_origin: Pt,
     spot: Spot,
     shape: Shape,
     open: bool,
@@ -448,11 +452,24 @@ fn app_for<'a>(apps: &'a [App], app: &str) -> Option<&'a App> {
     if app.is_empty() {
         return None;
     }
-    apps.iter().find(|a| {
-        a.id.trim_end_matches(".desktop").to_lowercase() == app
-            || a.aliases.iter().any(|alias| alias.to_lowercase() == app)
-            || a.name.to_lowercase() == app
-    })
+    // Qt apps often use a reverse-domain id ("local.qpdfview"): its last
+    // part is the program's name.
+    let last = app.rsplit('.').next().unwrap_or(&app).to_string();
+    let matches = |name: &str| {
+        let name = name.to_lowercase();
+        name == app || name == last
+    };
+    apps.iter()
+        .find(|a| {
+            a.id.trim_end_matches(".desktop").to_lowercase() == app
+                || a.aliases.iter().any(|alias| alias.to_lowercase() == app)
+                || a.name.to_lowercase() == app
+        })
+        .or_else(|| {
+            apps.iter().find(|a| {
+                matches(a.id.trim_end_matches(".desktop")) || a.aliases.iter().any(|x| matches(x))
+            })
+        })
 }
 
 // ------------------------------------------------------- surface shapes
@@ -647,10 +664,23 @@ fn update(m: &mut Switcher, message: Message) -> Task<Message> {
                 _ => m.spot.to_px(m.screen),
             };
             let at = Pt::new(origin.x + m.cursor.x, origin.y + m.cursor.y);
+            m.press_origin = origin;
+            m.cursor = at;
+            // The pointer is on the button, so it is never further than the
+            // button's radius from its centre. If it seems to be, its place
+            // was not known yet (no movement before the press): grab the
+            // centre.
+            let grab = Pt::new(at.x - center.x, at.y - center.y);
+            let grab = if grab.x.hypot(grab.y) <= BUTTON / 2.0 + 2.0 {
+                grab
+            } else {
+                Pt::new(0.0, 0.0)
+            };
+            let at = Pt::new(center.x + grab.x, center.y + grab.y);
             m.cursor = at;
             m.pointer = Pointer::Pressed {
                 start: at,
-                grab: Pt::new(at.x - center.x, at.y - center.y),
+                grab,
                 was_open: m.open,
             };
             m.timer += 1;
@@ -659,14 +689,19 @@ fn update(m: &mut Switcher, message: Message) -> Task<Message> {
             }
         }
         Message::Moved(p) => {
-            if m.shape == Shape::Full && !m.full_ready {
-                // Still the small surface's coordinates: ignore.
-                return Task::none();
+            if m.pointer == Pointer::Idle {
+                if m.shape == Shape::Full && !m.full_ready {
+                    // Still the small surface's coordinates: ignore.
+                    return Task::none();
+                }
+                m.cursor = Pt::new(p.x, p.y);
+            } else {
+                // A held button: measured from the corner at the press.
+                m.cursor = Pt::new(m.press_origin.x + p.x, m.press_origin.y + p.y);
             }
-            m.cursor = Pt::new(p.x, p.y);
             if let Pointer::Pressed { start, grab, .. } = m.pointer {
                 if m.shape == Shape::Full {
-                    let moved = (p.x - start.x).abs().max((p.y - start.y).abs());
+                    let moved = (m.cursor.x - start.x).abs().max((m.cursor.y - start.y).abs());
                     if moved > DRAG_START {
                         m.pointer = Pointer::Dragging { grab };
                         m.open = false;
@@ -1119,13 +1154,15 @@ fn icons_view(m: &Switcher, center: Pt) -> Vec<Element<'_, Message>> {
             label
         };
         let width = Switcher::label_width(&label);
-        let x = (at.x - width / 2.0).clamp(8.0, m.screen.w - width - 8.0);
-        let below = at.y + TILE / 2.0 + 8.0;
-        let y = if below + LABEL_H < m.screen.h - 8.0 {
-            below
+        // On the tile's outer side, away from the button: the other tiles
+        // are beside it on the arc, never further out.
+        let x = if at.x < center.x {
+            at.x - TILE / 2.0 - 10.0 - width
         } else {
-            at.y - TILE / 2.0 - 8.0 - LABEL_H
+            at.x + TILE / 2.0 + 10.0
         };
+        let x = x.clamp(8.0, m.screen.w - width - 8.0);
+        let y = (at.y - LABEL_H / 2.0).clamp(logic::TOP + 8.0, m.screen.h - LABEL_H - 8.0);
         out.push(
             pin(label_view(look, &label))
                 .position(Point::new(x, y))
@@ -1279,6 +1316,7 @@ pub fn run() -> anyhow::Result<()> {
                     screen: Sz::new(1280.0, 800.0),
                     measured: false,
                     full_ready: false,
+                    press_origin: Pt::new(0.0, 0.0),
                     spot,
                     shape: Shape::Full,
                     open: false,
@@ -1371,6 +1409,13 @@ mod tests {
             Some("Terminal")
         );
         assert!(app_for(&apps, "unknown-app").is_none());
+        // Qt's reverse-domain ids.
+        let pdf = vec![app("qpdfview.desktop", "PDF Reader", &["qpdfview"])];
+        assert_eq!(
+            app_for(&pdf, "qpdfview.local.qpdfview").map(|a| a.name.as_str()),
+            Some("PDF Reader")
+        );
+        assert_eq!(app_for(&pdf, "local.qpdfview").map(|a| a.name.as_str()), Some("PDF Reader"));
         assert!(app_for(&apps, "").is_none());
     }
 }
