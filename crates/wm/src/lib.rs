@@ -6,6 +6,7 @@
 //! `meridian-comp`, carries those decisions out. Keeping them apart means
 //! every rule can be checked with `cargo test` without a screen.
 
+pub mod arrange;
 pub mod error;
 pub mod geometry;
 pub mod gesture;

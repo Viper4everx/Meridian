@@ -68,6 +68,8 @@ pub struct Layout {
     current: DesktopIndex,
     next_id: u64,
     cascade: i32,
+    /// "Show desktop": the desktop and the windows it hid, bottom first.
+    shown: Option<(DesktopIndex, Vec<WindowId>)>,
 }
 
 impl Layout {
@@ -79,6 +81,7 @@ impl Layout {
             current: 1,
             next_id: 1,
             cascade: 0,
+            shown: None,
         })
     }
 
@@ -125,6 +128,9 @@ impl Layout {
     /// `area` the usable part of the screen. A window that cannot fit opens
     /// maximized rather than squeezed (blueprint section 3, rule 5).
     pub fn add_window(&mut self, min: Size, preferred: Size, area: Rect) -> WindowId {
+        // A new window ends "Show desktop": the hidden windows come back
+        // (there is no other way back to them until the window switcher).
+        self.show_windows();
         let id = WindowId(self.next_id);
         self.next_id += 1;
         let min_size = min.max(MIN_FRAME);
@@ -177,6 +183,7 @@ impl Layout {
     /// desktop brings that desktop into view (for example when a background
     /// app asks for attention and the person clicks it).
     pub fn focus(&mut self, id: WindowId) -> Result<(), WmError> {
+        self.show_windows();
         let index = self
             .windows
             .iter()
@@ -198,18 +205,74 @@ impl Layout {
         if !(1..=self.desktops).contains(&to) {
             return Err(WmError::NoSuchDesktop(to));
         }
+        self.show_windows();
         self.current = to;
         Ok(())
     }
 
     /// The next desktop to the right, stopping at the last one.
     pub fn next_desktop(&mut self) {
+        self.show_windows();
         self.current = (self.current + 1).min(self.desktops);
     }
 
     /// The next desktop to the left, stopping at the first one.
     pub fn previous_desktop(&mut self) {
+        self.show_windows();
         self.current = self.current.saturating_sub(1).max(1);
+    }
+
+    /// "Show desktop": hides every window on the current desktop. Returns
+    /// false if there was nothing to hide.
+    pub fn show_desktop(&mut self) -> bool {
+        let hidden: Vec<WindowId> = self.visible().map(|w| w.id).collect();
+        if hidden.is_empty() {
+            return false;
+        }
+        for id in &hidden {
+            if let Ok(w) = self.get_mut(*id) {
+                w.minimized = true;
+            }
+        }
+        self.shown = Some((self.current, hidden));
+        true
+    }
+
+    /// "Show windows": brings back exactly the windows "Show desktop" hid,
+    /// in their stacking order. Does nothing otherwise.
+    pub fn show_windows(&mut self) {
+        let Some((_, hidden)) = self.shown.take() else {
+            return;
+        };
+        for id in hidden {
+            if let Ok(w) = self.get_mut(id) {
+                w.minimized = false;
+            }
+        }
+    }
+
+    /// Is the current desktop showing its empty desktop ("Show windows")?
+    pub fn desktop_shown(&self) -> bool {
+        self.shown.as_ref().is_some_and(|(d, _)| *d == self.current)
+    }
+
+    /// "Arrange windows": tiles the current desktop's windows (see
+    /// [`crate::arrange`]). They become floating windows in their cells.
+    pub fn arrange(&mut self, area: Rect) {
+        self.show_windows();
+        let ids: Vec<WindowId> = self.visible().map(|w| w.id).collect();
+        let mins: Vec<Size> = ids
+            .iter()
+            .filter_map(|id| self.get(*id).map(|w| w.min_size))
+            .collect();
+        let cells = crate::arrange::arrangement(&mins, area, crate::arrange::GAP);
+        for (id, cell) in ids.into_iter().zip(cells) {
+            if let Ok(w) = self.get_mut(id) {
+                w.placement = Placement::Floating;
+                w.frame = cell;
+                w.restore = cell;
+            }
+        }
     }
 
     /// Moves a window to another desktop. It keeps its place on screen.
@@ -776,6 +839,59 @@ mod tests {
         let r = l.get(a).cloned().unwrap_or_else(|| panic!("missing"));
         assert_eq!(r.frame.size(), Size::new(500, 200));
         assert_eq!(r.min_size, Size::new(500, MIN_FRAME.h));
+    }
+
+    #[test]
+    fn show_desktop_hides_and_brings_back_only_this_desktop() {
+        let mut l = layout();
+        let a = open(&mut l, 400, 300);
+        let b = open(&mut l, 400, 300);
+        let _ = l.send_to_desktop(b, 2);
+        let c = open(&mut l, 400, 300);
+        assert!(l.show_desktop());
+        assert!(l.desktop_shown());
+        assert_eq!(l.visible().count(), 0);
+        // Desktop 2's window was not touched.
+        assert_eq!(l.get(b).map(|w| w.minimized), Some(false));
+        l.show_windows();
+        assert!(!l.desktop_shown());
+        let order: Vec<WindowId> = l.visible().map(|w| w.id).collect();
+        assert_eq!(order, vec![a, c]);
+        // Nothing to hide: stays off.
+        let mut empty = layout();
+        assert!(!empty.show_desktop());
+        assert!(!empty.desktop_shown());
+    }
+
+    #[test]
+    fn opening_or_switching_ends_show_desktop() {
+        let mut l = layout();
+        let a = open(&mut l, 400, 300);
+        assert!(l.show_desktop());
+        let b = open(&mut l, 400, 300);
+        assert!(!l.desktop_shown());
+        assert_eq!(l.visible().count(), 2);
+        assert_eq!(l.focused(), Some(b));
+        assert!(l.show_desktop());
+        l.next_desktop();
+        assert_eq!(l.get(a).map(|w| w.minimized), Some(false));
+    }
+
+    #[test]
+    fn arrange_tiles_the_current_desktop() {
+        let mut l = layout();
+        let a = open(&mut l, 400, 300);
+        let b = open(&mut l, 400, 300);
+        let _ = l.maximize(b, AREA);
+        l.arrange(AREA);
+        let (fa, fb) = (
+            l.get(a).map(|w| w.frame).unwrap_or_default(),
+            l.get(b).map(|w| w.frame).unwrap_or_default(),
+        );
+        assert_eq!(l.get(b).map(|w| w.placement), Some(Placement::Floating));
+        assert_eq!(fa.y, fb.y);
+        assert!(fa.right() <= fb.x || fb.right() <= fa.x);
+        assert!(AREA.contains_rect(fa) && AREA.contains_rect(fb));
     }
 
     #[test]
