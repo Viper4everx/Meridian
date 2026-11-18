@@ -43,6 +43,14 @@ pub enum Symbol {
     Cut,
     Copy,
     Paste,
+    /// Desktop menu items: Applications (a grid of four squares), Hub (a
+    /// folder), Show desktop (a screen), Arrange windows (a screen split
+    /// into tiles) and Clipboard history (a clock with a turning arrow).
+    Apps,
+    Folder,
+    Screen,
+    Arrange,
+    History,
     /// A submenu opens here: points right, toward the end of the line.
     Chevron,
     /// The same for right-to-left languages: points left.
@@ -71,6 +79,11 @@ impl Symbol {
             Symbol::Cut,
             Symbol::Copy,
             Symbol::Paste,
+            Symbol::Apps,
+            Symbol::Folder,
+            Symbol::Screen,
+            Symbol::Arrange,
+            Symbol::History,
             Symbol::Chevron,
             Symbol::ChevronLeft,
             Symbol::Close,
@@ -391,6 +404,69 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.line_to(15.5, 12.0);
                 pb.move_to(8.5, 16.0);
                 pb.line_to(13.0, 16.0);
+            },
+            1.0,
+        ),
+        Symbol::Apps => c.stroke_path(
+            |pb| {
+                rounded(pb, 4.0, 4.0, 6.5, 6.5, 1.8);
+                rounded(pb, 13.5, 4.0, 6.5, 6.5, 1.8);
+                rounded(pb, 4.0, 13.5, 6.5, 6.5, 1.8);
+                rounded(pb, 13.5, 13.5, 6.5, 6.5, 1.8);
+            },
+            1.0,
+        ),
+        Symbol::Folder => c.stroke_path(
+            |pb| {
+                // A folder with a tab at the top left.
+                pb.move_to(3.5, 7.0);
+                pb.cubic_to(3.5, 5.9, 4.4, 5.0, 5.5, 5.0);
+                pb.line_to(9.2, 5.0);
+                pb.line_to(11.2, 7.5);
+                pb.line_to(18.5, 7.5);
+                pb.cubic_to(19.6, 7.5, 20.5, 8.4, 20.5, 9.5);
+                pb.line_to(20.5, 17.5);
+                pb.cubic_to(20.5, 18.6, 19.6, 19.5, 18.5, 19.5);
+                pb.line_to(5.5, 19.5);
+                pb.cubic_to(4.4, 19.5, 3.5, 18.6, 3.5, 17.5);
+                pb.close();
+            },
+            1.0,
+        ),
+        Symbol::Screen => c.stroke_path(
+            |pb| {
+                // A screen on a small stand.
+                rounded(pb, 3.0, 4.0, 18.0, 12.5, 2.0);
+                pb.move_to(12.0, 16.5);
+                pb.line_to(12.0, 20.0);
+                pb.move_to(8.5, 20.0);
+                pb.line_to(15.5, 20.0);
+            },
+            1.0,
+        ),
+        Symbol::Arrange => c.stroke_path(
+            |pb| {
+                // A screen split into one tall tile and two stacked ones.
+                rounded(pb, 3.0, 4.0, 18.0, 16.0, 2.0);
+                pb.move_to(11.0, 4.0);
+                pb.line_to(11.0, 20.0);
+                pb.move_to(11.0, 12.0);
+                pb.line_to(21.0, 12.0);
+            },
+            1.0,
+        ),
+        Symbol::History => c.stroke_path(
+            |pb| {
+                // A clock face, open at the top left, with an arrowhead:
+                // "going back in time".
+                arc(pb, 12.0, 12.0, 8.0, 210.0, 510.0);
+                pb.move_to(5.1, 8.0);
+                pb.line_to(4.6, 4.6);
+                pb.move_to(5.1, 8.0);
+                pb.line_to(8.5, 7.6);
+                pb.move_to(12.0, 8.0);
+                pb.line_to(12.0, 12.0);
+                pb.line_to(15.0, 14.0);
             },
             1.0,
         ),

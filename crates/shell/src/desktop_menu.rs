@@ -46,7 +46,11 @@ pub enum Mode {
 /// One line of the main menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Item {
-    ShowApps,
+    /// Opens the All apps drawer.
+    Applications,
+    /// Opens the Hub folder. Greyed out until Hub exists (Milestone 11;
+    /// your answer of 2026-11-18).
+    Hub,
     /// The Cut / Copy / Paste row.
     Edit,
     ShowDesktop,
@@ -129,10 +133,11 @@ impl Menu {
             return Vec::new();
         };
         match self.mode {
-            // Blueprint 4.6 order. Show Hub (Milestone 11) and Take a
-            // screenshot (Milestone 9) take their places once they exist.
+            // Your order of 2026-11-18: Applications, then Hub. Take a
+            // screenshot (Milestone 9) takes its place once it exists.
             Mode::Desktop => vec![
-                Item::ShowApps,
+                Item::Applications,
+                Item::Hub,
                 Item::Edit,
                 Item::ShowDesktop,
                 Item::Arrange,
@@ -172,13 +177,52 @@ impl Menu {
     fn label(&self, item: Item) -> String {
         let shown = self.state.as_ref().is_some_and(|s| s.desktop_shown);
         match item {
-            Item::ShowApps => "Show Apps".into(),
+            Item::Applications => "Applications".into(),
+            Item::Hub => "Hub".into(),
             Item::Edit => String::new(),
             Item::ShowDesktop if shown => "Show windows".into(),
             Item::ShowDesktop => "Show desktop".into(),
             Item::Arrange => "Arrange windows".into(),
             Item::Clipboard => "Clipboard".into(),
             Item::Desktop(d) => format!("Desktop {d}"),
+        }
+    }
+
+    /// Greyed-out items do nothing: Hub until it exists, Cut / Copy /
+    /// Paste with no window open, Clipboard with nothing copied yet.
+    fn enabled(&self, item: Item) -> bool {
+        match item {
+            Item::Hub => false,
+            Item::Edit => self.has_windows(),
+            Item::Clipboard => !self.clips().is_empty(),
+            _ => true,
+        }
+    }
+
+    /// The small symbol on the leading side of an item.
+    fn symbol(item: Item) -> Option<Symbol> {
+        match item {
+            Item::Applications => Some(Symbol::Apps),
+            Item::Hub => Some(Symbol::Folder),
+            Item::ShowDesktop => Some(Symbol::Screen),
+            Item::Arrange => Some(Symbol::Arrange),
+            Item::Clipboard => Some(Symbol::History),
+            Item::Edit | Item::Desktop(_) => None,
+        }
+    }
+
+    /// Symbol and label side by side (mirrored for right-to-left).
+    fn icon_label(&self, item: Item) -> Element<'_, Message> {
+        let enabled = self.enabled(item);
+        let label: Element<'_, Message> = text(self.label(item)).size(13).into();
+        let Some(symbol) = Self::symbol(item) else {
+            return label;
+        };
+        let icon = self.icon(symbol, enabled);
+        if self.rtl {
+            row![label, icon].spacing(10).align_y(Alignment::Center).into()
+        } else {
+            row![icon, label].spacing(10).align_y(Alignment::Center).into()
         }
     }
 
@@ -212,8 +256,12 @@ impl Menu {
     }
 
     fn act(&mut self, item: Item) -> Task<Message> {
+        if !self.enabled(item) {
+            return Task::none();
+        }
         match item {
-            Item::ShowApps => Task::perform(desktops::call("ShowApps", ()), |()| Message::Done),
+            Item::Hub => Task::none(),
+            Item::Applications => Task::perform(desktops::call("ShowApps", ()), |()| Message::Done),
             Item::Edit => self.edit(self.edit_col),
             Item::ShowDesktop => {
                 Task::perform(desktops::call("ToggleShowDesktop", ()), |()| Message::Done)
@@ -278,7 +326,7 @@ fn update(m: &mut Menu, message: Message) -> Task<Message> {
             m.highlighted = i;
             // Pointing at Clipboard opens its submenu; at anything else
             // closes it.
-            m.sub_open = m.items().get(i) == Some(&Item::Clipboard);
+            m.sub_open = m.items().get(i) == Some(&Item::Clipboard) && m.enabled(Item::Clipboard);
         }
         Message::Pick(i) => {
             if let Some(item) = m.items().get(i).copied() {
@@ -319,7 +367,7 @@ fn update(m: &mut Menu, message: Message) -> Task<Message> {
                         m.edit_col.saturating_sub(1)
                     };
                 }
-                Some(Item::Clipboard) if forward => {
+                Some(Item::Clipboard) if forward && m.enabled(Item::Clipboard) => {
                     m.sub_open = true;
                     m.sub_highlighted = 0;
                 }
@@ -490,12 +538,13 @@ fn main_menu(m: &Menu) -> Element<'_, Message> {
                     .into()
             }
             Item::Clipboard => {
+                let enabled = m.enabled(item);
                 let chevron = if m.rtl {
-                    m.icon(Symbol::ChevronLeft, true)
+                    m.icon(Symbol::ChevronLeft, enabled)
                 } else {
-                    m.icon(Symbol::Chevron, true)
+                    m.icon(Symbol::Chevron, enabled)
                 };
-                let label: Element<'_, Message> = text(m.label(item)).size(13).into();
+                let label = m.icon_label(item);
                 let content: Element<'_, Message> = if m.rtl {
                     row![chevron, Space::new().width(Length::Fill), label]
                         .align_y(Alignment::Center)
@@ -510,7 +559,7 @@ fn main_menu(m: &Menu) -> Element<'_, Message> {
                     look,
                     m.rtl,
                     on || m.sub_open,
-                    true,
+                    enabled,
                     content,
                     ROW_H,
                     Message::Pick(i),
@@ -519,12 +568,12 @@ fn main_menu(m: &Menu) -> Element<'_, Message> {
                 .into()
             }
             _ => {
-                let content = text(m.label(item)).size(13).into();
+                let content = m.icon_label(item);
                 mouse_area(row_button(
                     look,
                     m.rtl,
                     on,
-                    true,
+                    m.enabled(item),
                     content,
                     ROW_H,
                     Message::Pick(i),
@@ -534,8 +583,8 @@ fn main_menu(m: &Menu) -> Element<'_, Message> {
             }
         };
         list = list.push(element);
-        // The divider after Show Apps (blueprint 4.6).
-        if item == Item::ShowApps {
+        // The divider after the two "open" items, Applications and Hub.
+        if item == Item::Hub {
             list = list.push(
                 container(container(Space::new()).height(1).width(Length::Fill).style(
                     move |_: &Theme| container::Style {
