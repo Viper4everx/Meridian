@@ -530,6 +530,8 @@ Live mode, UEFI unless noted. Screenshots in `screenshots/milestone-7/`.
 | Dragging the button moves it; the place is remembered after restarting the switcher; the list opens on the side with room | ✅ after fix 3 | `07` |
 | Icons style (set as the person's own setting): tiles fan out away from the edge, the highlighted tile has a ring and its title beside it | ✅ after fix 5 | `08` |
 | X11 app (VLC) listed with its own tile | ✅ | `08` |
+| Clicking with no windows open shows "Nothing open on this desktop", then folds away | ✅ after fix 6 | `10` |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled): desktop with bar and button, switcher service running, list opens | ✅ | `01`, `09` |
 
 ### Problems found and fixed during these tests
 
@@ -540,6 +542,7 @@ Live mode, UEFI unless noted. Screenshots in `screenshots/milestone-7/`.
 | 3 | Dragging put the button in the wrong place | While a button is held the compositor measures from where the press began; the switcher now does too |
 | 4 | PDF Reader showed a grey tile | Qt's "local.qpdfview" style names are matched to the app |
 | 5 | Icons style: the title label covered a neighbouring tile | The label sits on the tile's outer side |
+| 6 | "Nothing open on this desktop" disappeared before a slow computer had drawn it | It stays 2.5 seconds |
 
 ### Not tested yet
 
