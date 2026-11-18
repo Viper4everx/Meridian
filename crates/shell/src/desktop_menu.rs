@@ -220,9 +220,15 @@ impl Menu {
         };
         let icon = self.icon(symbol, enabled);
         if self.rtl {
-            row![label, icon].spacing(10).align_y(Alignment::Center).into()
+            row![label, icon]
+                .spacing(10)
+                .align_y(Alignment::Center)
+                .into()
         } else {
-            row![icon, label].spacing(10).align_y(Alignment::Center).into()
+            row![icon, label]
+                .spacing(10)
+                .align_y(Alignment::Center)
+                .into()
         }
     }
 
@@ -242,7 +248,11 @@ impl Menu {
             0.0
         };
         // Two dividers: below Hub and below the Cut / Copy / Paste row.
-        let divider = if self.mode == Mode::Desktop { 18.0 } else { 0.0 };
+        let divider = if self.mode == Mode::Desktop {
+            18.0
+        } else {
+            0.0
+        };
         Size::new(MENU_W, rows + title + divider + 10.0)
     }
 

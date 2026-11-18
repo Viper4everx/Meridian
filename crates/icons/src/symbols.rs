@@ -48,6 +48,8 @@ pub enum Symbol {
     /// into tiles) and Clipboard history (a clock with a turning arrow).
     Apps,
     Folder,
+    /// The window switcher's button: three stacked sheets.
+    Layers,
     Screen,
     Arrange,
     History,
@@ -81,6 +83,7 @@ impl Symbol {
             Symbol::Paste,
             Symbol::Apps,
             Symbol::Folder,
+            Symbol::Layers,
             Symbol::Screen,
             Symbol::Arrange,
             Symbol::History,
@@ -416,6 +419,24 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
             },
             1.0,
         ),
+        Symbol::Layers => c.stroke_path(
+            |pb| {
+                // The top sheet, seen at an angle, and the edges of two more
+                // sheets below it.
+                pb.move_to(12.0, 3.5);
+                pb.line_to(21.0, 8.0);
+                pb.line_to(12.0, 12.5);
+                pb.line_to(3.0, 8.0);
+                pb.close();
+                pb.move_to(3.0, 12.0);
+                pb.line_to(12.0, 16.5);
+                pb.line_to(21.0, 12.0);
+                pb.move_to(3.0, 16.0);
+                pb.line_to(12.0, 20.5);
+                pb.line_to(21.0, 16.0);
+            },
+            1.0,
+        ),
         Symbol::Folder => c.stroke_path(
             |pb| {
                 // A folder with a tab at the top left.
@@ -496,6 +517,21 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
             1.0,
         ),
     }
+}
+
+/// Draws a symbol `px` pixels square onto a new transparent picture, for
+/// painting into a larger one.
+pub fn render_pixmap(symbol: Symbol, px: u32, rgb: (u8, u8, u8)) -> Option<Pixmap> {
+    let pixmap = Pixmap::new(px, px)?;
+    let scale = px as f32 / 24.0;
+    let mut canvas = Canvas {
+        pixmap,
+        transform: Transform::from_scale(scale, scale),
+        color: Color::from_rgba8(rgb.0, rgb.1, rgb.2, 255),
+        stroke: STROKE,
+    };
+    draw(&mut canvas, symbol);
+    Some(canvas.pixmap)
 }
 
 /// Draws a symbol `px` pixels square. Returns straight (not premultiplied)

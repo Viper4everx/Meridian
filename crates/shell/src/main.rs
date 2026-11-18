@@ -8,6 +8,7 @@
 //! meridian-shell desktop-menu X Y    the desktop right-click menu (Milestone 6)
 //! meridian-shell clipboard X Y       the clipboard list (Ctrl+Alt+V)
 //! meridian-shell send-menu X Y ID    Send to desktop, for window ID
+//! meridian-shell switcher            the floating window switcher (Milestone 7)
 //! meridian-shell icon-sheet FILE     writes every symbol at 16/24/32/48 px,
 //!                                    on dark and light, to a PNG (for checks)
 //! ```
@@ -25,6 +26,7 @@ mod pills;
 mod search;
 mod status;
 mod style;
+mod switcher;
 mod switcher_logic;
 mod symbols;
 
@@ -40,6 +42,7 @@ fn main() {
         Some("bar") => bar::run(),
         Some("live-notice") => notice::run(),
         Some("drawer") => drawer::run(),
+        Some("switcher") => switcher::run(),
         Some(menu @ ("desktop-menu" | "clipboard" | "send-menu")) => {
             let num = |i: usize| {
                 args.get(i)

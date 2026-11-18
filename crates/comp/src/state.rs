@@ -47,10 +47,10 @@ use meridian_wm::{
     Edges, Layout, Placement, Point, Rect, Shortcuts, Side, Size, SuperKey, SwipeTracker, WindowId,
 };
 
-use crate::focus::KeyFocus;
 use crate::backend::Backend;
 use crate::cursor::{Cursors, Shape};
 use crate::deco::{Button, FrameStyle, Hit};
+use crate::focus::KeyFocus;
 use crate::shaders::{FrameLook, Shaders};
 use crate::title::{TitleKey, TitleRenderer};
 
@@ -605,7 +605,11 @@ impl Meridian {
             return self
                 .windows
                 .iter()
-                .find(|m| m.window.x11_surface().is_some_and(|p| p.window_id() == parent))
+                .find(|m| {
+                    m.window
+                        .x11_surface()
+                        .is_some_and(|p| p.window_id() == parent)
+                })
                 .map(|m| m.id);
         }
         let parent = window.toplevel()?.parent()?;
@@ -813,6 +817,7 @@ impl Meridian {
             }
         }
         self.update_keyboard_focus();
+        self.publish_windows();
         self.queue_redraw();
     }
 
@@ -842,7 +847,10 @@ impl Meridian {
                 .and_then(|id| self.managed(id))
                 .and_then(|m| match m.window.x11_surface() {
                     Some(x11) => Some(KeyFocus::X11(x11.clone())),
-                    None => m.window.wl_surface().map(|s| KeyFocus::Surface(s.into_owned())),
+                    None => m
+                        .window
+                        .wl_surface()
+                        .map(|s| KeyFocus::Surface(s.into_owned())),
                 })
         };
         if keyboard.current_focus() != target {

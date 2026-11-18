@@ -132,6 +132,48 @@ impl Layout {
         self.visible().last().map(|w| w.id)
     }
 
+    /// The windows the window switcher lists on `desktop`: in the order they
+    /// were opened, minimized ones included, dialogs left out (they come
+    /// with their window).
+    pub fn listed_on(&self, desktop: DesktopIndex) -> Vec<WindowId> {
+        let mut ids: Vec<WindowId> = self
+            .windows
+            .iter()
+            .filter(|w| w.desktop == desktop && w.parent.is_none())
+            .map(|w| w.id)
+            .collect();
+        ids.sort_by_key(|id| id.0);
+        ids
+    }
+
+    /// Scrolling over the switcher's button: brings the next (`step` > 0) or
+    /// previous listed window of the current desktop to the front, wrapping
+    /// around. Returns it, or None when nothing is listed.
+    pub fn cycle(&mut self, step: i32) -> Option<WindowId> {
+        let listed = self.listed_on(self.current);
+        if listed.is_empty() {
+            return None;
+        }
+        // Where we are: the focused window, or its main window if a dialog
+        // has the focus.
+        let mut here = self.focused();
+        for _ in 0..self.windows.len() {
+            match here.and_then(|id| self.get(id)).and_then(|w| w.parent) {
+                Some(parent) => here = Some(parent),
+                None => break,
+            }
+        }
+        let len = listed.len() as i32;
+        let next = match here.and_then(|h| listed.iter().position(|id| *id == h)) {
+            Some(i) => (i as i32 + step.signum()).rem_euclid(len) as usize,
+            None if step >= 0 => 0,
+            None => listed.len() - 1,
+        };
+        let id = listed[next];
+        self.focus(id).ok()?;
+        Some(id)
+    }
+
     /// How many windows each desktop holds, for "Move to desktop" menus.
     pub fn count_on(&self, desktop: DesktopIndex) -> usize {
         self.windows.iter().filter(|w| w.desktop == desktop).count()
@@ -630,6 +672,47 @@ mod tests {
 
     fn open(l: &mut Layout, w: i32, h: i32) -> WindowId {
         l.add_window(Size::new(0, 0), Size::new(w, h), AREA)
+    }
+
+    #[test]
+    fn the_switcher_lists_windows_in_opening_order_without_dialogs() {
+        let mut l = layout();
+        let a = open(&mut l, 600, 400);
+        let b = open(&mut l, 600, 400);
+        let dialog = open(&mut l, 300, 200);
+        let c = open(&mut l, 600, 400);
+        assert!(l.set_parent(dialog, Some(b)).is_ok());
+        assert!(l.minimize(a).is_ok());
+        // Clicking changes the stacking order, not the list.
+        assert!(l.focus(b).is_ok());
+        assert_eq!(l.listed_on(1), vec![a, b, c]);
+        assert!(l.send_to_desktop(c, 2).is_ok());
+        assert_eq!(l.listed_on(1), vec![a, b]);
+        assert_eq!(l.listed_on(2), vec![c]);
+    }
+
+    #[test]
+    fn scrolling_cycles_through_the_list_and_wraps() {
+        let mut l = layout();
+        let a = open(&mut l, 600, 400);
+        let b = open(&mut l, 600, 400);
+        let c = open(&mut l, 600, 400);
+        assert_eq!(l.focused(), Some(c));
+        assert_eq!(l.cycle(1), Some(a), "wraps from the last to the first");
+        assert_eq!(l.focused(), Some(a));
+        assert_eq!(l.cycle(1), Some(b));
+        assert_eq!(l.cycle(-1), Some(a));
+        assert_eq!(l.cycle(-1), Some(c));
+        // A minimized window comes back when scrolled to.
+        assert!(l.minimize(a).is_ok());
+        assert_eq!(l.cycle(1), Some(a));
+        assert_eq!(l.get(a).map(|w| w.minimized), Some(false));
+        // With a dialog focused, scrolling counts from its window.
+        let dialog = open(&mut l, 300, 200);
+        assert!(l.set_parent(dialog, Some(a)).is_ok());
+        assert_eq!(l.cycle(1), Some(b));
+        let mut empty = layout();
+        assert_eq!(empty.cycle(1), None);
     }
 
     fn order(l: &Layout) -> Vec<WindowId> {

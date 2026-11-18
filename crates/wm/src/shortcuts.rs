@@ -66,6 +66,7 @@ impl Action {
                 | Action::CloseWindow
                 | Action::AllApps
                 | Action::Clipboard
+                | Action::WindowSwitcher
         )
     }
 }

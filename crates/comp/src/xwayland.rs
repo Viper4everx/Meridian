@@ -132,9 +132,13 @@ impl XWaylandShellHandler for Meridian {
 impl XwmHandler for Meridian {
     /// An X11 app said which window a dialog belongs to (or changed it).
     fn property_notify(&mut self, _xwm: XwmId, _window: X11Surface, property: WmWindowProperty) {
-        if property == WmWindowProperty::TransientFor {
-            self.update_parents();
-            self.sync_space();
+        match property {
+            WmWindowProperty::TransientFor => {
+                self.update_parents();
+                self.sync_space();
+            }
+            WmWindowProperty::Title => self.publish_windows(),
+            _ => {}
         }
     }
 

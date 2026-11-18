@@ -85,6 +85,26 @@ pub async fn switch(desktop: u8) {
     }
 }
 
+/// Which desktop is showing (1 = the first).
+pub async fn current() -> u8 {
+    let result = async {
+        let conn = zbus::Connection::session().await?;
+        let reply = conn
+            .call_method(
+                Some(BUS_NAME),
+                PATH,
+                Some("org.freedesktop.DBus.Properties"),
+                "Get",
+                &(INTERFACE, "Current"),
+            )
+            .await?;
+        let value: zbus::zvariant::OwnedValue = reply.body().deserialize()?;
+        zbus::Result::Ok(u8::try_from(value).unwrap_or(1))
+    }
+    .await;
+    result.unwrap_or(1)
+}
+
 /// How many desktops there are (for "Open on desktop").
 pub async fn count() -> u8 {
     let result = async {

@@ -258,7 +258,9 @@ pub fn write_tile_sheet(
     }
     for (row, (symbol, rgb, dark)) in tiles.iter().enumerate() {
         for (col, px) in SIZES.iter().enumerate() {
-            let Some(icon) = tile(*symbol, *rgb, *dark, *px) else { continue };
+            let Some(icon) = tile(*symbol, *rgb, *dark, *px) else {
+                continue;
+            };
             for side in 0..2 {
                 let x = side * half + col as u32 * CELL + (CELL - px) / 2;
                 let y = row as u32 * CELL + (CELL - px) / 2;

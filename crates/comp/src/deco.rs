@@ -21,9 +21,9 @@ pub const SHADOW: i32 = 24;
 /// Width of each title bar button (minimize, maximize, close).
 pub const BUTTON_W: i32 = 40;
 
-/// The minimize button is hidden until the floating window switcher exists
-/// (Milestone 7): before then a minimized window could not be brought back.
-pub const MINIMIZE_BUTTON: bool = false;
+/// The minimize button was hidden until the floating window switcher
+/// existed (Milestone 7), which brings minimized windows back.
+pub const MINIMIZE_BUTTON: bool = true;
 
 /// How many buttons the title bar shows.
 pub const fn button_count() -> i32 {

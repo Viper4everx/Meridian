@@ -342,6 +342,11 @@ impl Meridian {
             }
             Action::Clipboard => self.open_clipboard_menu(),
             Action::AllApps => self.open_all_apps(),
+            // The switcher (meridian-shell switcher) is always running; it
+            // opens when told.
+            Action::WindowSwitcher => self
+                .desktops_bus
+                .send(crate::desktops_bus::Update::OpenSwitcher),
             // Arrive in later milestones; `available()` keeps them from
             // reaching here.
             _ => {}

@@ -132,7 +132,13 @@ impl Spot {
     /// off screen or over the bar is pulled back in.
     pub fn from_px(at: Pt, screen: Sz) -> Self {
         let (free_w, free_h) = free(screen);
-        let frac = |v: f32, len: f32| if len > 0.0 { (v / len).clamp(0.0, 1.0) } else { 0.0 };
+        let frac = |v: f32, len: f32| {
+            if len > 0.0 {
+                (v / len).clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        };
         Self {
             x: frac(at.x, free_w),
             y: frac(at.y - TOP, free_h),
@@ -176,7 +182,11 @@ pub fn menu_origin(row: Pt, row_size: Sz, menu: Sz, screen: Sz, prefer_left: boo
     let left = row.x - menu.w - 4.0;
     let right = row.x + row_size.w + 4.0;
     let x = if prefer_left {
-        if left >= EDGE { left } else { right }
+        if left >= EDGE {
+            left
+        } else {
+            right
+        }
     } else if right + menu.w <= screen.w - EDGE {
         right
     } else {
@@ -184,7 +194,8 @@ pub fn menu_origin(row: Pt, row_size: Sz, menu: Sz, screen: Sz, prefer_left: boo
     };
     Pt::new(
         x.clamp(EDGE, (screen.w - menu.w - EDGE).max(EDGE)),
-        row.y.clamp(TOP + EDGE, (screen.h - menu.h - EDGE).max(TOP + EDGE)),
+        row.y
+            .clamp(TOP + EDGE, (screen.h - menu.h - EDGE).max(TOP + EDGE)),
     )
 }
 
@@ -207,8 +218,16 @@ pub fn fan(button: Pt, n: usize, screen: Sz) -> Vec<Pt> {
     let near_x = room_left.min(room_right) < reach;
     let near_y = room_up.min(room_down) < reach;
     let away = |more: f32, less: f32| if more >= less { 1.0_f32 } else { -1.0 };
-    let fx = if near_x || !near_y { away(room_right, room_left) } else { 0.0 };
-    let fy: f32 = if near_y { away(room_down, room_up) } else { 0.0 };
+    let fx = if near_x || !near_y {
+        away(room_right, room_left)
+    } else {
+        0.0
+    };
+    let fy: f32 = if near_y {
+        away(room_down, room_up)
+    } else {
+        0.0
+    };
     let facing = fy.atan2(fx);
     // In a corner there is a quarter circle to use; along one edge, a half
     // circle (a little less, so tiles keep off the edge).
@@ -230,7 +249,11 @@ pub fn fan(button: Pt, n: usize, screen: Sz) -> Vec<Pt> {
     let mut out = Vec::with_capacity(n);
     let mut radius = BUTTON / 2.0 + TILE / 2.0 + 14.0;
     for count in rings {
-        let angle_step = if count > 1 { span / (count as f32 - 1.0) } else { 0.0 };
+        let angle_step = if count > 1 {
+            span / (count as f32 - 1.0)
+        } else {
+            0.0
+        };
         // Wide enough that neighbours (a chord of angle_step apart) do not
         // touch.
         if count > 1 {
@@ -251,7 +274,10 @@ fn keep_tile_on_screen(p: Pt, screen: Sz) -> Pt {
     let half = TILE / 2.0;
     Pt::new(
         p.x.clamp(EDGE + half, (screen.w - EDGE - half).max(EDGE + half)),
-        p.y.clamp(TOP + EDGE + half, (screen.h - EDGE - half).max(TOP + EDGE + half)),
+        p.y.clamp(
+            TOP + EDGE + half,
+            (screen.h - EDGE - half).max(TOP + EDGE + half),
+        ),
     )
 }
 
@@ -422,7 +448,11 @@ impl Nav {
 /// The label shown while scrolling over the button: "Title, 3 of 6".
 pub fn cycle_label(title: &str, index: u32, count: u32) -> String {
     let title = crate::desktop_menu::one_line(title, 40);
-    let title = if title.is_empty() { "Window".to_string() } else { title };
+    let title = if title.is_empty() {
+        "Window".to_string()
+    } else {
+        title
+    };
     format!("{title}, {index} of {count}")
 }
 
@@ -470,7 +500,10 @@ mod tests {
             ((0xF5, 0xD0, 0x2E), (0x11, 0x22, 0x33))
         );
         // Unreadable values fall back to the defaults.
-        assert_eq!(resolve_colors("bright", "nonsense", accent), (accent, WHITE));
+        assert_eq!(
+            resolve_colors("bright", "nonsense", accent),
+            (accent, WHITE)
+        );
     }
 
     #[test]
@@ -537,16 +570,28 @@ mod tests {
         assert_eq!(tiles.len(), n);
         let half = TILE / 2.0;
         for t in &tiles {
-            assert!(t.x - half >= EDGE - 0.01 && t.x + half <= screen.w - EDGE + 0.01, "{t:?}");
-            assert!(t.y - half >= TOP + EDGE - 0.01 && t.y + half <= screen.h - EDGE + 0.01, "{t:?}");
+            assert!(
+                t.x - half >= EDGE - 0.01 && t.x + half <= screen.w - EDGE + 0.01,
+                "{t:?}"
+            );
+            assert!(
+                t.y - half >= TOP + EDGE - 0.01 && t.y + half <= screen.h - EDGE + 0.01,
+                "{t:?}"
+            );
             // Never on top of the button.
             let d = ((t.x - button.x).powi(2) + (t.y - button.y).powi(2)).sqrt();
-            assert!(d >= BUTTON / 2.0 + half - 0.01, "tile on the button at {button:?}, n={n}");
+            assert!(
+                d >= BUTTON / 2.0 + half - 0.01,
+                "tile on the button at {button:?}, n={n}"
+            );
         }
         for (i, a) in tiles.iter().enumerate() {
             for b in &tiles[i + 1..] {
                 let apart = (a.x - b.x).abs().max((a.y - b.y).abs());
-                assert!(apart >= TILE, "tiles overlap at {button:?}, n={n}: {a:?} {b:?}");
+                assert!(
+                    apart >= TILE,
+                    "tiles overlap at {button:?}, n={n}: {a:?} {b:?}"
+                );
             }
         }
     }
@@ -597,9 +642,15 @@ mod tests {
         assert_eq!(nav.level, Level::List);
         // Menu: Maximize, Close, Move to desktop.
         nav.press(Key::Forward, 4, 2);
-        assert_eq!(nav.press(Key::Enter, 4, 2), Outcome::Action(MenuItem::Maximize, 3));
+        assert_eq!(
+            nav.press(Key::Enter, 4, 2),
+            Outcome::Action(MenuItem::Maximize, 3)
+        );
         nav.press(Key::Down, 4, 2);
-        assert_eq!(nav.press(Key::Enter, 4, 2), Outcome::Action(MenuItem::Close, 3));
+        assert_eq!(
+            nav.press(Key::Enter, 4, 2),
+            Outcome::Action(MenuItem::Close, 3)
+        );
         nav.press(Key::Down, 4, 2);
         assert_eq!(nav.press(Key::Forward, 4, 2), Outcome::Nothing);
         assert_eq!(nav.level, Level::Desktops);
@@ -622,7 +673,10 @@ mod tests {
         nav.press(Key::Down, 2, 0);
         nav.press(Key::Down, 2, 0);
         // Only Maximize and Close: wrapped back to Maximize.
-        assert_eq!(nav.press(Key::Enter, 2, 0), Outcome::Action(MenuItem::Maximize, 0));
+        assert_eq!(
+            nav.press(Key::Enter, 2, 0),
+            Outcome::Action(MenuItem::Maximize, 0)
+        );
     }
 
     #[test]
@@ -641,7 +695,10 @@ mod tests {
 
     #[test]
     fn labels() {
-        assert_eq!(cycle_label("GL detail.xlsx", 3, 6), "GL detail.xlsx, 3 of 6");
+        assert_eq!(
+            cycle_label("GL detail.xlsx", 3, 6),
+            "GL detail.xlsx, 3 of 6"
+        );
         assert_eq!(cycle_label("", 1, 1), "Window, 1 of 1");
         let long = "a very long window title that goes on and on and on forever";
         assert!(cycle_label(long, 1, 2).chars().count() <= 40 + ", 1 of 2".len());

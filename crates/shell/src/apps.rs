@@ -533,9 +533,9 @@ mod tests {
             ("pdf_reader", (0xB4, 0x23, 0x5A)),
             ("vlc", (0xF5, 0x9E, 0x0B)),
         ]
-            .into_iter()
-            .map(|(k, v)| (k.to_string(), v))
-            .collect()
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect()
     }
 
     #[test]
@@ -569,7 +569,11 @@ mod tests {
             vec![
                 (
                     "qpdfview.desktop".into(),
-                    entry("qpdfview", "/usr/bin/qpdfview --unique %F", "Office;Viewer;"),
+                    entry(
+                        "qpdfview",
+                        "/usr/bin/qpdfview --unique %F",
+                        "Office;Viewer;",
+                    ),
                 ),
                 (
                     "vlc.desktop".into(),

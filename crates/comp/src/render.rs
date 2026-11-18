@@ -324,22 +324,7 @@ fn title_element(
     scale: Scale<f64>,
     int_scale: i32,
 ) -> Option<MemoryRenderBufferRenderElement<GlesRenderer>> {
-    let title = if let Some(x11) = m.window.x11_surface() {
-        x11.title()
-    } else {
-        m.window
-            .toplevel()
-            .map(|t| {
-                with_states(t.wl_surface(), |states| {
-                    states
-                        .data_map
-                        .get::<smithay::wayland::shell::xdg::XdgToplevelSurfaceData>()
-                        .and_then(|d| d.lock().ok().and_then(|d| d.title.clone()))
-                        .unwrap_or_default()
-                })
-            })
-            .unwrap_or_default()
-    };
+    let title = crate::desktop::window_title(&m.window);
     let key = TitleKey {
         title,
         width: frame.w,

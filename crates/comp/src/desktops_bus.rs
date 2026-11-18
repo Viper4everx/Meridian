@@ -41,7 +41,16 @@ pub enum Update {
     },
     /// The clipboard history, newest first: (text, source app).
     Clipboard(Vec<(String, String)>),
+    /// The window switcher's list for the current desktop, and how many
+    /// listed windows each desktop holds.
+    Windows(Vec<WindowInfo>, Vec<u8>),
+    /// Ctrl+Alt+W: the switcher should open.
+    OpenSwitcher,
 }
+
+/// One window as the switcher shows it: (id, title, app, focused,
+/// minimized, maximized).
+pub type WindowInfo = (u64, String, String, bool, bool, bool);
 
 /// The compositor's side: send updates, remember what was last sent.
 #[derive(Debug, Default)]
@@ -49,6 +58,7 @@ pub struct DesktopsBus {
     updates: Option<mpsc::UnboundedSender<Update>>,
     last: Option<(u8, u8)>,
     last_menu: Option<(bool, bool)>,
+    last_windows: Option<(Vec<WindowInfo>, Vec<u8>)>,
 }
 
 impl DesktopsBus {
@@ -71,6 +81,19 @@ impl DesktopsBus {
         self.send(Update::DesktopMenu { shown, has_windows });
     }
 
+    /// Sends the switcher's list if it changed (called often: after every
+    /// layout change and every commit, so new titles show up).
+    pub fn publish_windows(&mut self, windows: Vec<WindowInfo>, counts: Vec<u8>) {
+        let now = Some((windows, counts));
+        if self.last_windows == now {
+            return;
+        }
+        self.last_windows.clone_from(&now);
+        if let Some((windows, counts)) = now {
+            self.send(Update::Windows(windows, counts));
+        }
+    }
+
     pub fn send(&self, update: Update) {
         if let Some(updates) = &self.updates {
             let _ = updates.send(update);
@@ -86,6 +109,8 @@ struct Shared {
     shown: bool,
     has_windows: bool,
     clipboard: Vec<(String, String)>,
+    windows: Vec<WindowInfo>,
+    counts: Vec<u8>,
 }
 
 /// What the bar and drawer ask the compositor to do.
@@ -102,6 +127,10 @@ pub enum Request {
     Arrange,
     SendWindow(u64, u8),
     Recopy(u32),
+    Activate(u64),
+    CloseWindow(u64),
+    ToggleMaximize(u64),
+    Cycle(i32),
 }
 
 struct Desktops {
@@ -213,6 +242,51 @@ impl Desktops {
         self.shared.lock().map(|s| s.has_windows).unwrap_or(false)
     }
 
+    /// The window switcher's list for the current desktop, in the order the
+    /// windows were opened, dialogs left out: (id, title, app, focused,
+    /// minimized, maximized).
+    fn windows(&self) -> Vec<WindowInfo> {
+        self.shared
+            .lock()
+            .map(|s| s.windows.clone())
+            .unwrap_or_default()
+    }
+
+    /// How many listed windows each desktop holds (index 0 = desktop 1).
+    fn window_counts(&self) -> Vec<u8> {
+        self.shared
+            .lock()
+            .map(|s| s.counts.clone())
+            .unwrap_or_default()
+    }
+
+    /// Brings a window to the front with focus (restoring it if minimized).
+    fn activate(&self, window: u64) -> zbus::fdo::Result<()> {
+        self.ask(Request::Activate(window))
+    }
+
+    /// Asks a window's app to close it.
+    fn close_window(&self, window: u64) -> zbus::fdo::Result<()> {
+        self.ask(Request::CloseWindow(window))
+    }
+
+    /// Maximize, or Restore size when maximized.
+    fn toggle_maximize(&self, window: u64) -> zbus::fdo::Result<()> {
+        self.ask(Request::ToggleMaximize(window))
+    }
+
+    /// Scrolling over the switcher: the next (step > 0) or previous window
+    /// to the front.
+    fn cycle(&self, step: i32) -> zbus::fdo::Result<()> {
+        self.ask(Request::Cycle(step))
+    }
+
+    #[zbus(signal)]
+    async fn windows_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    async fn open_switcher(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+
     #[zbus(signal)]
     async fn changed(emitter: &SignalEmitter<'_>, current: u8, count: u8) -> zbus::Result<()>;
 
@@ -235,6 +309,12 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 Request::Arrange => state.arrange_windows(),
                 Request::SendWindow(window, desktop) => state.send_window(window, desktop),
                 Request::Recopy(index) => state.recopy(index as usize),
+                Request::Activate(window) => state.activate_window(window),
+                Request::CloseWindow(window) => {
+                    state.close_window(meridian_wm::WindowId::from_raw(window));
+                }
+                Request::ToggleMaximize(window) => state.toggle_maximize_window(window),
+                Request::Cycle(step) => state.cycle_windows(step),
             }
         }
     });
@@ -302,6 +382,16 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                             if let Ok(mut s) = shared.lock() {
                                 s.clipboard = items;
                             }
+                        }
+                        Update::Windows(windows, counts) => {
+                            if let Ok(mut s) = shared.lock() {
+                                s.windows = windows;
+                                s.counts = counts;
+                            }
+                            Desktops::windows_changed(emitter).await?;
+                        }
+                        Update::OpenSwitcher => {
+                            Desktops::open_switcher(emitter).await?;
                         }
                     }
                 }

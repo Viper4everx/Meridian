@@ -120,10 +120,12 @@ impl Meridian {
                     if state.layout.focused() == Some(target) && !state.lock.is_locked() {
                         state.ctrl_key(key, KeyState::Pressed);
                         let release = Timer::from_duration(KEY_HOLD);
-                        let _ = state.loop_handle.insert_source(release, move |_, _, state| {
-                            state.ctrl_key(key, KeyState::Released);
-                            TimeoutAction::Drop
-                        });
+                        let _ = state
+                            .loop_handle
+                            .insert_source(release, move |_, _, state| {
+                                state.ctrl_key(key, KeyState::Released);
+                                TimeoutAction::Drop
+                            });
                     }
                     TimeoutAction::Drop
                 });
@@ -151,6 +153,68 @@ impl Meridian {
             keyboard.input::<(), _>(self, Keycode::new(code), state, serial, time, |_, _, _| {
                 FilterResult::Forward
             });
+        }
+    }
+
+    /// The window switcher's list for the current desktop and the counts
+    /// per desktop, sent when they change.
+    pub fn publish_windows(&mut self) {
+        let focused = self.layout.focused().map(|id| self.main_window_of(id));
+        let windows: Vec<crate::desktops_bus::WindowInfo> = self
+            .layout
+            .listed_on(self.layout.current_desktop())
+            .into_iter()
+            .filter_map(|id| {
+                let record = self.layout.get(id)?;
+                let m = self.managed(id)?;
+                Some((
+                    id.raw(),
+                    window_title(&m.window),
+                    m.app.clone(),
+                    focused == Some(id),
+                    record.minimized,
+                    record.placement == meridian_wm::Placement::Maximized,
+                ))
+            })
+            .collect();
+        let counts = (1..=self.layout.desktop_count())
+            .map(|d| u8::try_from(self.layout.listed_on(d).len()).unwrap_or(u8::MAX))
+            .collect();
+        self.desktops_bus.publish_windows(windows, counts);
+    }
+
+    /// A dialog's main window (or the window itself).
+    fn main_window_of(&self, mut id: WindowId) -> WindowId {
+        for _ in 0..self.windows.len() {
+            match self.layout.get(id).and_then(|r| r.parent) {
+                Some(parent) => id = parent,
+                None => break,
+            }
+        }
+        id
+    }
+
+    /// Switcher: bring a window to the front (restoring it if minimized).
+    pub fn activate_window(&mut self, window: u64) {
+        if self.layout.focus(WindowId::from_raw(window)).is_ok() {
+            self.sync_space();
+        }
+    }
+
+    /// Switcher: Maximize / Restore size.
+    pub fn toggle_maximize_window(&mut self, window: u64) {
+        let id = WindowId::from_raw(window);
+        let area = self.area_for(id);
+        if self.layout.toggle_maximize(id, area).is_ok() {
+            self.apply(id);
+            self.sync_space();
+        }
+    }
+
+    /// Switcher: scrolling over the button.
+    pub fn cycle_windows(&mut self, step: i32) {
+        if self.layout.cycle(step).is_some() {
+            self.sync_space();
         }
     }
 
@@ -215,4 +279,23 @@ impl Meridian {
         }
         self.publish_clipboard();
     }
+}
+
+/// A window's title (Wayland and X11 apps alike).
+pub fn window_title(window: &smithay::desktop::Window) -> String {
+    if let Some(x11) = window.x11_surface() {
+        return x11.title();
+    }
+    window
+        .toplevel()
+        .map(|t| {
+            smithay::wayland::compositor::with_states(t.wl_surface(), |states| {
+                states
+                    .data_map
+                    .get::<smithay::wayland::shell::xdg::XdgToplevelSurfaceData>()
+                    .and_then(|d| d.lock().ok().and_then(|d| d.title.clone()))
+                    .unwrap_or_default()
+            })
+        })
+        .unwrap_or_default()
 }

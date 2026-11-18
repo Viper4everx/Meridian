@@ -157,6 +157,8 @@ impl CompositorHandler for Meridian {
             }
         }
 
+        // A new title shows in the window switcher (sent only on change).
+        self.publish_windows();
         // A pointer picture set by an app.
         self.queue_redraw();
     }
