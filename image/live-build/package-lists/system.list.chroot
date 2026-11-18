@@ -27,6 +27,11 @@ nano
 
 # --- Networking
 network-manager
+# Sound (PipeWire) and battery status (UPower) for the top bar (decision D18).
+pipewire
+pipewire-pulse
+wireplumber
+upower
 wpasupplicant
 iw
 rfkill

@@ -121,6 +121,7 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-comp", "usr/bin/meridian-comp"),
     ("meridian-greeter", "usr/bin/meridian-greeter"),
     ("meridian-session", "usr/bin/meridian-session"),
+    ("meridian-shell", "usr/bin/meridian-shell"),
     ("live-persistence-setup", "usr/sbin/live-persistence-setup"),
     ("meridian-daemon", "usr/bin/meridian-daemon"),
     ("meridianctl", "usr/bin/meridianctl"),
@@ -135,6 +136,7 @@ pub const PACKAGES: &[&str] = &[
     "meridian-comp",
     "meridian-greeter",
     "meridian-session",
+    "meridian-shell",
     "live-tools",
     "meridian-daemon",
 ];

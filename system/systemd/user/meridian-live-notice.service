@@ -1,0 +1,17 @@
+# Live mode only: the card with Install and Close (decision D19).
+# Not shown when the computer was started with "Install" (the installer
+# opens by itself then), and never on installed computers.
+[Unit]
+Description=Meridian live-mode notice
+PartOf=graphical-session.target
+After=graphical-session.target meridian-shell.service
+ConditionKernelCommandLine=boot=live
+ConditionKernelCommandLine=!start-installer
+
+[Service]
+ExecStart=/usr/bin/meridian-shell live-notice
+Restart=no
+Slice=session.slice
+
+[Install]
+WantedBy=graphical-session.target
