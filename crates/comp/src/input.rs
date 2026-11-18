@@ -304,9 +304,9 @@ impl Meridian {
                 self.sync_space();
                 let now = self.layout.current_desktop();
                 if now != before {
-                    // People count desktops from 1.
+                    // Desktops are numbered from 1 already, as people see them.
                     self.audit
-                        .send(meridian_audit::Event::DesktopSwitched { to: now + 1 });
+                        .send(meridian_audit::Event::DesktopSwitched { to: now });
                 }
             }
             Action::Lock => self.start_lock(),
