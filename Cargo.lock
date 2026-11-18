@@ -2461,15 +2461,18 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "cosmic-text",
+ "futures-util",
  "meridian-config",
  "meridian-wm",
  "smithay",
  "smithay-drm-extras",
  "thiserror 2.0.21",
  "tiny-skia",
+ "tokio",
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
+ "zbus",
 ]
 
 [[package]]

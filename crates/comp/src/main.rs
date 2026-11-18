@@ -18,6 +18,7 @@ mod input;
 mod lock;
 mod render;
 mod shaders;
+mod sleep;
 mod spawn;
 mod state;
 mod title;
@@ -111,6 +112,7 @@ fn run() -> anyhow::Result<()> {
                 .map_err(|e| anyhow::anyhow!("greeter watch: {e}"))?;
         }
         SessionMode::Desktop => {
+            sleep::watch(&event_loop.handle());
             session_ready(&state);
         }
     }

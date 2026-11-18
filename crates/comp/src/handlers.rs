@@ -537,16 +537,7 @@ impl SessionLockHandler for Meridian {
     /// The lock program asks to lock. Cover every screen first; the lock is
     /// confirmed once a covered frame has been shown (see `backend`).
     fn lock(&mut self, confirmation: SessionLocker) {
-        info!("locking the screen");
-        self.superkey.reset();
-        if let Some(pointer) = self.seat.get_pointer() {
-            // End any drag in progress.
-            let serial = smithay::utils::SERIAL_COUNTER.next_serial();
-            pointer.unset_grab(self, serial, 0);
-        }
-        self.lock = LockState::Locking(Some(confirmation));
-        self.update_keyboard_focus();
-        self.queue_redraw();
+        self.cover_screen(Some(confirmation));
     }
 
     fn unlock(&mut self) {

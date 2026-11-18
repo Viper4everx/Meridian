@@ -624,4 +624,9 @@ fn finish_locking(state: &mut Meridian) {
         state.update_keyboard_focus();
         state.queue_redraw();
     }
+    // A covered picture has been shown: sleep may go ahead.
+    if matches!(state.lock, LockState::Locked { .. }) && state.sleep_gate.is_waiting() {
+        tracing::info!("screen covered: sleep may go ahead");
+        state.sleep_gate.covered();
+    }
 }

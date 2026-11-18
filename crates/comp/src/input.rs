@@ -26,7 +26,9 @@ use crate::cursor::Shape;
 use crate::deco::{Button, Hit};
 use crate::grabs::{resize_shape, MoveGrab, ResizeGrab};
 use crate::handlers::wm_point;
-use crate::state::{Meridian, PressedButton, SessionMode};
+use smithay::wayland::session_lock::SessionLocker;
+
+use crate::state::{LockState, Meridian, PressedButton, SessionMode};
 
 const BTN_LEFT: u32 = 0x110;
 
@@ -371,6 +373,49 @@ impl Meridian {
             self.lock_program_started = Some(Instant::now());
             crate::spawn::spawn(self, "meridian-greeter", &["lock"]);
         }
+    }
+
+    /// Covers every screen at once and starts the lock screen program,
+    /// without waiting for the program (used before sleep and when the lid
+    /// closes). The program's password field appears when it is ready.
+    pub fn lock_now(&mut self) {
+        if self.mode != SessionMode::Desktop || self.live_session {
+            return;
+        }
+        let was_locked = self.lock.is_locked();
+        self.start_lock();
+        if !was_locked {
+            self.cover_screen(None);
+        }
+    }
+
+    /// Locks before sleep; `reply` is answered once a covered picture has
+    /// been shown, which lets the computer go to sleep.
+    pub fn lock_for_sleep(&mut self, reply: tokio::sync::oneshot::Sender<()>) {
+        self.lock_now();
+        match &self.lock {
+            // Nothing to hide (sign-in screen, live session) or already
+            // covered.
+            LockState::Unlocked | LockState::Locked { .. } => {
+                let _ = reply.send(());
+            }
+            LockState::Locking(_) => self.sleep_gate.wait(reply),
+        }
+    }
+
+    /// Hides everything behind the lock cover from the next frame on. The
+    /// lock becomes `Locked` once that frame has been shown (render.rs).
+    pub fn cover_screen(&mut self, locker: Option<SessionLocker>) {
+        info!("locking the screen");
+        self.superkey.reset();
+        if let Some(pointer) = self.seat.get_pointer() {
+            // End any drag in progress.
+            let serial = SERIAL_COUNTER.next_serial();
+            pointer.unset_grab(self, serial, 0);
+        }
+        self.lock = LockState::Locking(locker);
+        self.update_keyboard_focus();
+        self.queue_redraw();
     }
 
     pub fn note_activity(&mut self) {

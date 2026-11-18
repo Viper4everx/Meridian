@@ -185,6 +185,8 @@ pub struct Meridian {
     pub last_activity: Instant,
     pub idle_lock_after: Option<Duration>,
     pub lock_program_started: Option<Instant>,
+    /// Sleep waiting for the screen to be covered (see `sleep.rs`).
+    pub sleep_gate: crate::sleep::SleepGate,
 
     pub backend: Backend,
 }
@@ -297,6 +299,7 @@ impl Meridian {
             last_activity: Instant::now(),
             idle_lock_after: None,
             lock_program_started: None,
+            sleep_gate: crate::sleep::SleepGate::default(),
             backend,
         })
     }
