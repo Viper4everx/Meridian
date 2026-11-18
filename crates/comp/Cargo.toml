@@ -36,6 +36,8 @@ features = [
     "use_system_lib",
     "desktop",
     "wayland_frontend",
+    # Older X11 apps (VLC 3), through XWayland: your answer to question B8.
+    "xwayland",
 ]
 
 [dependencies.smithay-drm-extras]

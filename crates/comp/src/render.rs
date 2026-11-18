@@ -70,6 +70,7 @@ pub struct Scene<'a> {
     pub rtl: bool,
     pub hover: Option<(meridian_wm::WindowId, Hit)>,
     pub pressed: Option<PressedButton>,
+    pub x11_popups: &'a [smithay::xwayland::X11Surface],
 }
 
 impl Meridian {
@@ -96,6 +97,7 @@ impl Meridian {
             rtl,
             hover,
             pressed_button,
+            x11_popups,
             ..
         } = self;
         (
@@ -120,6 +122,7 @@ impl Meridian {
                 rtl: *rtl,
                 hover: *hover,
                 pressed: *pressed_button,
+                x11_popups,
             },
         )
     }
@@ -180,6 +183,26 @@ pub fn output_elements(
         &[Layer::Overlay, Layer::Top],
         &mut elements,
     );
+
+    // --- X11 pop-ups (menus, tooltips) above the windows, top first
+    for popup in scene.x11_popups.iter().rev() {
+        let Some(surface) = popup.wl_surface() else {
+            continue;
+        };
+        let at = popup.geometry().loc - origin;
+        elements.extend(
+            render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<GlesRenderer>>(
+                renderer,
+                &surface,
+                to_physical(at, scale),
+                scale,
+                1.0,
+                Kind::Unspecified,
+            )
+            .into_iter()
+            .map(MeridianElement::from),
+        );
+    }
 
     // --- windows, top first
     let records: Vec<_> = scene.layout.visible().cloned().collect();
@@ -300,19 +323,22 @@ fn title_element(
     scale: Scale<f64>,
     int_scale: i32,
 ) -> Option<MemoryRenderBufferRenderElement<GlesRenderer>> {
-    let title = m
-        .window
-        .toplevel()
-        .map(|t| {
-            with_states(t.wl_surface(), |states| {
-                states
-                    .data_map
-                    .get::<smithay::wayland::shell::xdg::XdgToplevelSurfaceData>()
-                    .and_then(|d| d.lock().ok().and_then(|d| d.title.clone()))
-                    .unwrap_or_default()
+    let title = if let Some(x11) = m.window.x11_surface() {
+        x11.title()
+    } else {
+        m.window
+            .toplevel()
+            .map(|t| {
+                with_states(t.wl_surface(), |states| {
+                    states
+                        .data_map
+                        .get::<smithay::wayland::shell::xdg::XdgToplevelSurfaceData>()
+                        .and_then(|d| d.lock().ok().and_then(|d| d.title.clone()))
+                        .unwrap_or_default()
+                })
             })
-        })
-        .unwrap_or_default();
+            .unwrap_or_default()
+    };
     let key = TitleKey {
         title,
         width: frame.w,

@@ -32,6 +32,7 @@ every milestone.
 | The battery menu lines up with the indicator by an estimate | The bar cannot yet ask exactly where its indicator is drawn | 9 |
 | Menus and the drawer have no drop shadow | iced's software renderer drew shadows over the content (Milestone 2) | 6 |
 | Opening the drawer starts a small program each time (a brief delay on slow computers) | Simplest reliable design; can become always-running later | if needed |
+| X11 apps may only receive typing when the pointer is over them | Full X11 keyboard focus needs a change to how the compositor tracks focus | 6 |
 | No light theme for Thunderbird and Brave | Meridian's light theme is not defined yet (prototype) | 10 |
 
 ## Milestone 4
@@ -75,7 +76,7 @@ every milestone.
 | Only the main graphics card is used | Laptops with two GPUs may wire external monitor ports to the second one; those ports would stay dark | 9 |
 | Title bar and sign-in text use the system's default sans-serif font | The prototype's font is not known yet | when the prototype arrives |
 | Screen scaling (125%, 150%) is fixed at 100% | Scaling comes with Settings | 14 |
-| Older X11 apps do not run | XWayland is not enabled (question B8) | to decide |
+| ~~Older X11 apps do not run~~ | Done in Milestone 5 (decision D22) | 5 |
 | Dialogs (for example the installer's "are you sure?" box) also get a maximize button | Apps tell the compositor which windows are dialogs; Meridian does not treat them differently yet | 6 |
 | The nested development mode crashed in the VM | Only matters for development; real sessions are unaffected | — |
 | Text consoles still greet with "Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY" | That message is Debian's /etc/motd | 15 |

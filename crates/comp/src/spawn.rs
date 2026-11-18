@@ -39,6 +39,7 @@ pub fn spawn(state: &Meridian, program: &str, args: &[&str]) -> Option<Running> 
         .env("XDG_CURRENT_DESKTOP", "Meridian")
         .env("XDG_SESSION_TYPE", "wayland")
         .env_remove("DISPLAY")
+        .envs(state.x_display.map(|n| ("DISPLAY", format!(":{n}"))))
         .stdin(Stdio::null())
         .process_group(0);
     match command.spawn() {

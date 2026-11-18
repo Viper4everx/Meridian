@@ -115,7 +115,7 @@ first lists them.
 **B7. The file picker.** `meridian-portal` should let apps pick files, but only
 screenshots appear in the milestones. **Suggest:** with Hub in Milestone 11.
 
-**B8. Older apps (XWayland).** Some Linux apps still need the older X11 system.
+**B8. Older apps (XWayland).** *Answered 2026-11-18: added in Milestone 5 (decision D22).* Some Linux apps still need the older X11 system.
 The blueprint does not mention it. Include support so user-installed apps work?
 **Suggest:** yes, added in Milestone 2 or 6.
 

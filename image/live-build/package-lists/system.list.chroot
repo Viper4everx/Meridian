@@ -39,6 +39,8 @@ thunderbird
 vlc
 qpdfview
 qps
+# Older X11 apps (VLC 3 among them) run through XWayland (decision D22).
+xwayland
 # VLC is a Qt 5 program: Wayland support and Meridian colours for it.
 qtwayland5
 qt5ct

@@ -335,11 +335,8 @@ impl Meridian {
                 }
             }
             Action::CloseWindow => {
-                if let Some(t) = focused
-                    .and_then(|id| self.managed(id))
-                    .and_then(|m| m.window.toplevel().cloned())
-                {
-                    t.send_close();
+                if let Some(id) = focused {
+                    self.close_window(id);
                 }
             }
             // Arrive in later milestones; `available()` keeps them from
@@ -380,6 +377,16 @@ impl Meridian {
             {
                 self.target_desktop.add(app.pid, desktop, Instant::now());
             }
+        }
+    }
+
+    /// Asks a window's app to close it (native and X11 apps alike).
+    pub fn close_window(&mut self, id: meridian_wm::WindowId) {
+        let Some(m) = self.managed(id) else { return };
+        if let Some(t) = m.window.toplevel() {
+            t.send_close();
+        } else if let Some(x11) = m.window.x11_surface() {
+            let _ = x11.close();
         }
     }
 
@@ -647,11 +654,7 @@ impl Meridian {
 
     fn title_button(&mut self, id: meridian_wm::WindowId, button: Button) {
         match button {
-            Button::Close => {
-                if let Some(t) = self.managed(id).and_then(|m| m.window.toplevel().cloned()) {
-                    t.send_close();
-                }
-            }
+            Button::Close => self.close_window(id),
             Button::Maximize => {
                 let area = self.area_for(id);
                 let _ = self.layout.toggle_maximize(id, area);

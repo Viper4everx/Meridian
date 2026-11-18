@@ -369,6 +369,18 @@ shell).
   exists). On computers without a battery it shows a plug symbol, so the
   menu is always reachable (my choice; tell me if you prefer otherwise).
 
+## D22. X11 apps through XWayland
+
+- **Date:** 2026-11-18
+- **Your answer** to question B8 (after VLC 3 turned out to need X11):
+  "Add X11 support now."
+- **How:** Smithay's XWayland support and Debian's `xwayland` package. The
+  compositor starts XWayland at sign-in; ordinary X11 windows get Meridian's
+  layout, frame, title bar and desktops like any other window; X11 menus
+  and tooltips place themselves above the windows.
+- **Brave and Thunderbird still run natively on Wayland** (sharper, safer);
+  only apps that need X11 use it.
+
 ---
 
 ## Decisions still to come

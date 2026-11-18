@@ -9,6 +9,7 @@ use std::ffi::OsString;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use smithay::wayland::seat::WaylandFocus;
 use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
 use smithay::backend::renderer::gles::element::PixelShaderElement;
 use smithay::desktop::{layer_map_for_output, PopupManager, Space, Window, WindowSurfaceType};
@@ -193,6 +194,13 @@ pub struct Meridian {
     /// Sleep waiting for the screen to be covered (see `sleep.rs`).
     pub sleep_gate: crate::sleep::SleepGate,
 
+    /// X11 apps (see xwayland.rs).
+    pub xwayland_shell_state: smithay::wayland::xwayland_shell::XWaylandShellState,
+    pub xwm: Option<smithay::xwayland::X11Wm>,
+    pub x_display: Option<u32>,
+    /// X11 pop-ups (menus, tooltips), drawn above the windows, top last.
+    pub x11_popups: Vec<smithay::xwayland::X11Surface>,
+
     /// The All apps drawer, while open.
     pub drawer: Option<crate::spawn::Running>,
     /// Where the next app window goes ("Open on desktop").
@@ -246,6 +254,8 @@ impl Meridian {
 
         let compositor_state = CompositorState::new::<Self>(&dh);
         let xdg_shell_state = XdgShellState::new::<Self>(&dh);
+        let xwayland_shell_state =
+            smithay::wayland::xwayland_shell::XWaylandShellState::new::<Self>(&dh);
         let xdg_decoration_state = XdgDecorationState::new::<Self>(&dh);
         let layer_shell_state = WlrLayerShellState::new::<Self>(&dh);
         let shm_state = ShmState::new::<Self>(&dh, vec![]);
@@ -333,6 +343,10 @@ impl Meridian {
             sleep_gate: crate::sleep::SleepGate::default(),
             audit: crate::audit::AuditSender::start(mode == SessionMode::Desktop),
             desktops_bus: crate::desktops_bus::DesktopsBus::default(),
+            xwayland_shell_state,
+            xwm: None,
+            x_display: None,
+            x11_popups: Vec::new(),
             drawer: None,
             target_desktop: crate::spawn::TargetDesktop::default(),
             backend,
@@ -438,11 +452,7 @@ impl Meridian {
     pub fn id_for_surface(&self, surface: &WlSurface) -> Option<WindowId> {
         self.windows
             .iter()
-            .find(|m| {
-                m.window
-                    .toplevel()
-                    .is_some_and(|t| t.wl_surface() == surface)
-            })
+            .find(|m| m.window.wl_surface().is_some_and(|s| *s == *surface))
             .map(|m| m.id)
     }
 
@@ -450,14 +460,32 @@ impl Meridian {
 
     /// A new window drew its first picture: give it a place.
     pub fn map_new_window(&mut self, window: Window) {
-        let Some(toplevel) = window.toplevel() else {
-            return;
+        let (pid, min, title, app) = if let Some(x11) = window.x11_surface() {
+            // An X11 app: its class is its name ("vlc").
+            let min = x11.min_size().unwrap_or_default();
+            (x11.pid(), min, x11.title(), x11.class().to_lowercase())
+        } else {
+            let Some(toplevel) = window.toplevel() else {
+                return;
+            };
+            // The app's process, for "Open on desktop".
+            let pid = smithay::reexports::wayland_server::Resource::client(toplevel.wl_surface())
+                .and_then(|c| c.get_credentials(&self.display_handle).ok())
+                .and_then(|c| u32::try_from(c.pid).ok());
+            let (min, title, app) = Self::xdg_info(toplevel);
+            (pid, min, title, app)
         };
-        // The app's process, for "Open on desktop".
-        let pid = smithay::reexports::wayland_server::Resource::client(toplevel.wl_surface())
-            .and_then(|c| c.get_credentials(&self.display_handle).ok())
-            .and_then(|c| u32::try_from(c.pid).ok());
-        let (min, title, app) = with_states(toplevel.wl_surface(), |states| {
+        self.place_new_window(window, pid, min, title, app);
+    }
+
+    fn xdg_info(
+        toplevel: &smithay::wayland::shell::xdg::ToplevelSurface,
+    ) -> (
+        smithay::utils::Size<i32, smithay::utils::Logical>,
+        String,
+        String,
+    ) {
+        with_states(toplevel.wl_surface(), |states| {
             let min = states
                 .cached_state
                 .get::<SurfaceCachedState>()
@@ -469,7 +497,17 @@ impl Meridian {
                 .and_then(|d| d.lock().ok().map(|d| (d.title.clone(), d.app_id.clone())));
             let (title, app) = data.unwrap_or_default();
             (min, title.unwrap_or_default(), app.unwrap_or_default())
-        });
+        })
+    }
+
+    fn place_new_window(
+        &mut self,
+        window: Window,
+        pid: Option<u32>,
+        min: smithay::utils::Size<i32, smithay::utils::Logical>,
+        title: String,
+        app: String,
+    ) {
         let app = if app.trim().is_empty() {
             "unknown app".to_string()
         } else {
@@ -526,15 +564,59 @@ impl Meridian {
         self.unmapped
             .retain(|w| w.toplevel().is_some_and(|t| t.wl_surface() != surface));
         if let Some(id) = self.id_for_surface(surface) {
-            if let Some(m) = self.managed(id) {
-                self.audit.send(Event::AppClosed { app: m.app.clone() });
+            self.close_managed(id);
+        }
+    }
+
+    /// Forgets a window that closed.
+    pub fn close_managed(&mut self, id: WindowId) {
+        if let Some(m) = self.managed(id) {
+            self.audit.send(Event::AppClosed { app: m.app.clone() });
+        }
+        self.layout.remove_window(id);
+        self.windows.retain(|m| m.id != id);
+        if self.hover.is_some_and(|(h, _)| h == id) {
+            self.hover = None;
+        }
+        self.sync_space();
+    }
+
+    /// An X11 app asked for a new size: granted for floating windows (the
+    /// layout keeps the minimum and the screen rules).
+    pub fn x11_wants_size(&mut self, id: WindowId, w: i32, h: i32) {
+        let Some(m) = self.managed(id) else { return };
+        let style = self.style_of(m);
+        let floating = self
+            .layout
+            .get(id)
+            .is_some_and(|r| r.placement == Placement::Floating);
+        if floating && w > 0 && h > 0 {
+            let (fw, fh) = style.frame_size(w, h);
+            let area = self.area_for(id);
+            let _ = self
+                .layout
+                .settle_size(id, Size::new(fw, fh), Default::default(), area);
+        }
+    }
+
+    /// Records a change of placement (snapped, maximized, restored) in the
+    /// audit log.
+    fn note_placement(&mut self, id: WindowId, placement: Placement) {
+        let mut placement_change = None;
+        if let Some(m) = self.managed_mut(id) {
+            if m.recorded_placement != placement {
+                m.recorded_placement = placement;
+                placement_change = Some((m.app.clone(), placement));
             }
-            self.layout.remove_window(id);
-            self.windows.retain(|m| m.id != id);
-            if self.hover.is_some_and(|(h, _)| h == id) {
-                self.hover = None;
-            }
-            self.sync_space();
+        }
+        if let Some((app, placement)) = placement_change {
+            let how = match placement {
+                Placement::Maximized => WindowMove::Maximized,
+                Placement::Snapped(Side::Left) => WindowMove::SnappedLeft,
+                Placement::Snapped(Side::Right) => WindowMove::SnappedRight,
+                Placement::Floating => WindowMove::Restored,
+            };
+            self.audit.send(Event::WindowMoved { app, how });
         }
     }
 
@@ -549,10 +631,28 @@ impl Meridian {
         let style = self.style_of(m);
         let client = style.client_rect(record.frame);
         let window = m.window.clone();
+        let size = Size::new(client.w, client.h);
+        if let Some(x11) = window.x11_surface() {
+            let rect = smithay::utils::Rectangle::new(
+                (client.x, client.y).into(),
+                (client.w, client.h).into(),
+            );
+            let _ = x11.configure(rect);
+            let _ = x11.set_maximized(record.placement == Placement::Maximized);
+            let _ = x11.set_activated(focused);
+            if let Some(m) = self.managed_mut(id) {
+                m.requested = Some(size);
+            }
+            self.note_placement(id, record.placement);
+            if self.space.elements().any(|w| w == &window) {
+                self.space.map_element(window, (client.x, client.y), false);
+            }
+            self.queue_redraw();
+            return;
+        }
         let Some(toplevel) = window.toplevel() else {
             return;
         };
-        let size = Size::new(client.w, client.h);
         toplevel.with_pending_state(|state| {
             state.size = Some((client.w, client.h).into());
             state.states.unset(xdg_toplevel::State::Maximized);
@@ -586,23 +686,10 @@ impl Meridian {
         if toplevel.is_initial_configure_sent() {
             toplevel.send_pending_configure();
         }
-        let mut placement_change = None;
         if let Some(m) = self.managed_mut(id) {
             m.requested = Some(size);
-            if m.recorded_placement != record.placement {
-                m.recorded_placement = record.placement;
-                placement_change = Some((m.app.clone(), record.placement));
-            }
         }
-        if let Some((app, placement)) = placement_change {
-            let how = match placement {
-                Placement::Maximized => WindowMove::Maximized,
-                Placement::Snapped(Side::Left) => WindowMove::SnappedLeft,
-                Placement::Snapped(Side::Right) => WindowMove::SnappedRight,
-                Placement::Floating => WindowMove::Restored,
-            };
-            self.audit.send(Event::WindowMoved { app, how });
-        }
+        self.note_placement(id, record.placement);
         if self.space.elements().any(|w| w == &window) {
             self.space.map_element(window, (client.x, client.y), false);
         }
@@ -700,7 +787,7 @@ impl Meridian {
             self.layout
                 .focused()
                 .and_then(|id| self.managed(id))
-                .and_then(|m| m.window.toplevel().map(|t| t.wl_surface().clone()))
+                .and_then(|m| m.window.wl_surface().map(|s| s.into_owned()))
         };
         if keyboard.current_focus() != target {
             keyboard.set_focus(self, target, serial);
@@ -751,6 +838,15 @@ impl Meridian {
                     {
                         return Some((surface, (loc + geo.loc + output_geo.loc).to_f64()));
                     }
+                }
+            }
+        }
+        // X11 pop-ups lie above the windows; the top one is last.
+        for popup in self.x11_popups.iter().rev() {
+            let geo = popup.geometry();
+            if geo.to_f64().contains(p) {
+                if let Some(surface) = popup.wl_surface() {
+                    return Some((surface, geo.loc.to_f64()));
                 }
             }
         }
@@ -805,6 +901,10 @@ impl Meridian {
 /// True if the app agreed to let Meridian draw its title bar. Apps that do
 /// not support the xdg-decoration protocol draw their own.
 pub fn wants_server_side(window: &Window) -> bool {
+    // X11 apps get Meridian's frame unless they draw their own.
+    if let Some(x11) = window.x11_surface() {
+        return !x11.is_decorated();
+    }
     window.toplevel().is_some_and(|t| {
         t.current_state().decoration_mode == Some(DecorationMode::ServerSide)
             || t.with_pending_state(|s| s.decoration_mode) == Some(DecorationMode::ServerSide)
