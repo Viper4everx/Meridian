@@ -362,3 +362,65 @@ Live mode, ThinkPad
 
 Anything else that looked wrong:
 ```
+
+---
+
+## Milestone 5: All apps drawer
+
+ISO: `distro-name-20261118-milestone-5-amd64.iso` (1.24 GB, larger because
+of the apps). SHA-256: in the `.sha256` file and `milestones/milestone-5.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-18)
+
+Live mode, UEFI, same set-up as before.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Tapping Super opens the drawer: centred, dimmed background, top bar visible, accent outline, categories in order, search at the bottom | ✅ | `01` |
+| Tapping Super again, Escape, or clicking beside it closes it | ✅ | |
+| Up and Down move the highlight (stronger background and 2 px accent bar); Enter opens | ✅ | `02` |
+| Typing filters at once; a typo ("brvae") still finds Brave; Enter opens the first result | ✅ | `03` |
+| Right-click → Open on desktop → Desktop 2: Mail opens on desktop 2, desktop 1 stays empty | ✅ after fix 3 | `04` |
+| Every app opens: Brave, Mail, VLC, PDF Reader, Task Manager, Terminal | ✅ after fixes 4 and 5 | `05` |
+| PDF Reader and Task Manager (Qt 6), VLC (Qt 5) and its menus in Meridian's dark colours | ✅ | `05`, `06` |
+| Brave shows only Meridian's title bar | ✅ after fix 6 | `05` |
+| Installer and helper entries are not listed | ✅ after fix 1 | `01` |
+| Arabic (right-to-left): the drawer mirrors | ✅ | `07` |
+| Battery indicator (a plug here: no battery) opens the menu under it; live mode offers Restart and Shut down only | ✅ | `08` |
+| Tile sheet: every tile at 16 to 64 px on dark and light | ✅ | `09` |
+| Shut down from the battery menu turns the computer off | ✅ | |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled): desktop with bar, drawer opens VLC (X11), compositor, bar and password prompt running, XWayland running | ✅ | `10` |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | The installer's own "Install Debian" entry was listed | Hidden |
+| 2 | Rows: the tile and name sat at the top of the row | Centred |
+| 3 | "Open on desktop" put Mail on the current desktop: under emulation it took longer than 15 seconds to open | The compositor now matches the window to the app's own process, and waits up to 60 seconds |
+| 4 | VLC never opened: VLC 3 needs X11 | XWayland added (your answer, decision D22) |
+| 5 | VLC's disc entries ("Open DVD") could be picked instead of VLC itself | Ignored |
+| 6 | Brave and Thunderbird showed two sets of window buttons | Brave: told to use the system title bar. Meridian now only draws its title bar for apps that agree to it, so Thunderbird keeps just its own |
+| 7 | "Sign out" in live mode would lead to a password nobody knows | Hidden in live mode |
+| 8 | Sometimes (2 of 4 starts under emulation) the desktop appeared without the top bar and ended after 90 seconds, back at the sign-in screen | systemd never got the compositor's "ready" message: the helper program that sent it could exit before systemd read it, and the message was then dropped. The compositor now sends it itself. Afterwards 5 sign-ins in a row and every start below came up complete. This also affected Milestones 2 to 4, more rarely |
+
+### Not tested yet
+
+- Lock, Sign out, Restart and Shut down on an installed system (live mode
+  only offers Restart and Shut down).
+- A real battery (percentage and menu on the ThinkPad).
+- Playing a video in VLC, opening a PDF, sending mail (needs files and an
+  account; the apps themselves are unchanged Debian/Brave builds).
+
+### 2 to 4. Your hardware checklist
+
+```
+Live mode, ThinkPad
+  Tap Super: the drawer opens quickly (how long, roughly?):
+  Type "brave" and press Enter: Brave opens:
+  Open each app once (Mail, VLC, PDF Reader, Task Manager, Terminal):
+  Right-click an app > Open on desktop > 2: it opens on desktop 2:
+  Click the battery: the menu shows Restart and Shut down:
+
+Anything else that looked wrong:
+```

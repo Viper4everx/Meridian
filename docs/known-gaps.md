@@ -32,6 +32,8 @@ every milestone.
 | The battery menu lines up with the indicator by an estimate | The bar cannot yet ask exactly where its indicator is drawn | 9 |
 | Menus and the drawer have no drop shadow | iced's software renderer drew shadows over the content (Milestone 2) | 6 |
 | Opening the drawer starts a small program each time (a brief delay on slow computers) | Simplest reliable design; can become always-running later | if needed |
+| An X11 app (VLC) started in the first few seconds after sign-in does not open | XWayland is still starting; starting it is quick but not instant | 6 |
+| Apps whose toolkit cannot hand the title bar to Meridian (Thunderbird, GTK 3 apps) show their own title bar and buttons | They do not support the Wayland title-bar arrangement; we theme apps, we do not change them (question C1) | stays |
 | X11 apps may only receive typing when the pointer is over them | Full X11 keyboard focus needs a change to how the compositor tracks focus | 6 |
 | No light theme for Thunderbird and Brave | Meridian's light theme is not defined yet (prototype) | 10 |
 

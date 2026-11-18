@@ -1,6 +1,6 @@
 # Build plan
 
-Status: **in progress.** Milestones 1 to 4 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). Milestone 5 (All apps drawer and app menu) is next.
+Status: **in progress.** Milestones 1 to 5 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). Milestone 6 (desktop surface and window styling) is next.
 Written 2026-11-17 from the blueprint only.
 
 > **Important limitation.** The prototype (`test-desktop.html`) did not arrive
