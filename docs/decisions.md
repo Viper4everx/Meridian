@@ -419,6 +419,17 @@ shell).
   replaces the Mail part of D20. The drawer's Communication heading
   disappears while it has no apps (empty headings are never shown).
 
+## D26. Window switcher: List by default
+
+- **Date:** 2026-11-18
+- **Your answer:** the floating window switcher opens in the **List**
+  style by default ("Open on desktop N", one row per window). Icons stays
+  available in Settings (Milestone 14).
+- **My choices, listed for you to check:** see the end of
+  `architecture/milestone-7.md` (dialogs not listed separately, opening
+  order, position remembered per person rather than as a setting, the
+  shapes).
+
 ---
 
 ## Decisions still to come

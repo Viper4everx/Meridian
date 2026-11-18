@@ -25,6 +25,7 @@ mod pills;
 mod search;
 mod status;
 mod style;
+mod switcher_logic;
 mod symbols;
 
 fn main() {
