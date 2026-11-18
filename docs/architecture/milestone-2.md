@@ -137,6 +137,8 @@ shaders/       two small GPU programs: frame.frag, wallpaper.frag
 text.rs        title text (cosmic-text, so right-to-left titles shape correctly)
 cursor.rs      the pointer drawn by Meridian (no stock cursor theme)
 lock.rs        session lock: what is shown and who gets input while locked
+sleep.rs       locks before sleep and on lid close (talks to logind; added
+               2026-11-18 at your request)
 ```
 
 Protocols supported in this milestone: core Wayland, xdg-shell (windows and

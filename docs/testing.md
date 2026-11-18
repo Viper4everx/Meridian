@@ -66,6 +66,24 @@ Master Boot Record. The installed system asked for the disk passphrase on
 GRUB's text screen, unlocked, and reached the sign-in prompt showing
 "Distro Name".
 
+**Sleep test in detail (2026-11-18).** In this emulator a virtual machine
+that goes to sleep never wakes up again, whatever is installed (the log
+ends at "suspend entry"; tried with two firmware types and two graphics
+cards). So two checks were made instead:
+
+1. Real sleep: the system log shows Meridian's "computer is about to sleep"
+   and "locking the screen" first, and the computer going to sleep about
+   1 second later.
+2. The kernel's test mode (`echo freezer > /sys/power/pm_test`), which goes
+   through the whole going-to-sleep sequence, pauses 5 seconds and wakes up.
+   Screenshots every 1.5 seconds: the Terminal disappeared at once (only the
+   wallpaper showed during the pause), the lock screen was there on waking,
+   and the password unlocked it.
+
+Closing the lid could not be tried: the virtual machine has no lid. It uses
+the same lock path as sleep, and logind's lid messages were checked in
+systemd's source code.
+
 ### Problems found and fixed during these tests
 
 | # | Problem | Cause | Fixed by |
@@ -131,14 +149,17 @@ Anything else that looked wrong:
 
 ## Milestone 2: Compositor and session
 
-ISO: `distro-name-20261117-milestone-2-amd64.iso` (0.84 GB).
+ISO: `distro-name-20261118-milestone-2-amd64.iso` (0.84 GB).
 SHA-256 of the final build:
-`85e83b0d3ffe8c5279aa8f261606adc3ebbf5377aeffab9384d96074ef9d651b`
+`afbcbf9e5145057bcd8fb2f1734dffeb4ad51deada569796d1c6b66429b56a9e`
 (also in the `.sha256` file beside it).
 
-The install and sign-in tests ran on the build made just before the final
-one, with the corrected password prompt copied in (fix 2). The final build
-contains that fix and was then started in all three firmware modes.
+The install and sign-in tests ran on an earlier build with the corrected
+password prompt copied in (fix 2), and the sleep tests with the new
+compositor copied in. The final build (2026-11-18) contains both and was
+started in all three firmware modes (legacy BIOS, UEFI, UEFI with Secure
+Boot), each reaching Meridian with the password prompt and the sleep watch
+running.
 
 ### 1. Virtual machine tests (done by me, 2026-11-17)
 
@@ -170,6 +191,8 @@ computers.
 | "Shut down" on the sign-in screen turns the computer off | ✅ | |
 | Live mode does not lock (the demo password is unknown to visitors) | ✅ | |
 | Locks by itself after inactivity; an IT policy file of 1 minute overrode the 5-minute default | ✅ | |
+| Going to sleep (`systemctl suspend`): the screen is covered at once, sleep waits for it (about 1 second), then the computer sleeps | ✅ (added 2026-11-18) | `19` |
+| Waking up: the lock screen is shown; the password unlocks | ✅ with the kernel's sleep test mode, see below | `20` |
 | Final ISO: live session with Meridian and the password prompt running, legacy BIOS | ✅ | |
 | Final ISO: the same, UEFI with Secure Boot on (`mokutil --sb-state`) | ✅ | |
 
@@ -195,6 +218,8 @@ checked: it is gone (screenshot `05`).
 - Real hardware, including real graphics cards (the VM uses software drawing).
 - Three-finger swipes (QEMU has no touchpad).
 - Two monitors.
+- Sleep with a real wake-up, and closing a real lid (no lid and no working
+  wake-up in the emulator).
 - Legacy BIOS and plain UEFI full installs of this ISO (the Milestone 1
   installs in those modes used the same installer; this milestone changes only
   what happens after sign-in). The live session was checked in both modes.
@@ -221,8 +246,12 @@ Installed (ONLY on a computer whose disk may be erased)
   In the Terminal: pkexec true  -> our password prompt appears:
   Super+L locks; password unlocks:
   Leave it alone for 5 minutes: it locks by itself:
-  Close the lid and open it again: the desktop comes back and works
-  (it does NOT lock by itself on lid close yet; see known-gaps.md):
+  Close the lid, wait 10 seconds, open it: the lock screen is showing,
+  never your desktop, and the password unlocks:
+  Same on battery (unplugged):
+  With an external monitor attached, close the lid: the screen locks:
+  There is no Sleep button yet. In the Terminal: systemctl suspend,
+  then press the power button to wake: lock screen first:
 
 Anything else that looked wrong:
 ```

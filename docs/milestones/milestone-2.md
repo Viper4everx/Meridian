@@ -1,7 +1,7 @@
 # Milestone 2 write-up: Compositor and session
 
-Date: 2026-11-17. ISO: `distro-name-20261117-milestone-2-amd64.iso`, 0.84 GB.
-SHA-256: `85e83b0d3ffe8c5279aa8f261606adc3ebbf5377aeffab9384d96074ef9d651b`.
+Date: 2026-11-17, updated 2026-11-18. ISO: `distro-name-20261118-milestone-2-amd64.iso`, 0.84 GB.
+SHA-256: `afbcbf9e5145057bcd8fb2f1734dffeb4ad51deada569796d1c6b66429b56a9e`.
 
 ## What this ISO is, honestly
 
@@ -40,6 +40,11 @@ Terminals the same way.
   IT policy files can shorten that time but not lengthen it. The compositor
   is built so that if the lock screen program crashes, the screen stays
   covered and the program restarts (not yet forced to happen in a test).
+- **Locks before sleep and when the lid closes** (added 2026-11-18, your
+  answer): on battery and on mains power, the screen is covered before the
+  computer sleeps, and the lock screen is waiting when it wakes. Closing the
+  lid locks even if the computer stays awake (for example with an external
+  monitor). The live session is the exception, as before.
 - **Administrator password prompt:** when an app needs administrator rights
   it shows our dialog (what is being asked, password, Cancel / Allow; Escape
   cancels).
@@ -75,11 +80,7 @@ See `docs/known-gaps.md`, Milestone 2 table. The main ones:
 
 ## Waiting for your answer
 
-1. **Lock on sleep?** The screen does not lock when the lid closes or the
-   computer goes to sleep. Most desktops lock just before sleep. The
-   blueprint does not mention it for this milestone, so I did not add it.
-   Shall I?
-2. Everything still open from Milestone 1: the prototype file
+1. Everything still open from Milestone 1: the prototype file
    (`test-desktop.html`), a GitHub repository to push to, and the questions
    in `docs/open-questions.md`.
 
@@ -88,4 +89,5 @@ See `docs/known-gaps.md`, Milestone 2 table. The main ones:
 Please run the Milestone 2 checklist at the end of `docs/testing.md` on the
 spare computer and the ThinkPad. The most important things to try on real
 hardware: dragging windows (is it smooth?), the three-finger swipe, an
-external monitor, and closing and opening the lid.
+external monitor, and closing and opening the lid (it must show the lock
+screen, never your desktop, on battery and on mains power).

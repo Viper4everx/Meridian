@@ -26,7 +26,7 @@ every milestone.
 | No top bar, so no clock, desktop numbers or way to see which desktop is shown | The top bar is Milestone 4. Ctrl+Alt+Left/Right and three-finger swipes work | 4 |
 | No minimize button | Minimized windows come back through the window switcher (Milestone 7) | 7 |
 | Live mode: no way to start the installer or saved-changes helper from the desktop | The live notice with an Install shortcut needs the top bar. Meanwhile: "Install" in the boot menu, or tap Super and type `sudo -E calamares` or `sudo live-persistence-setup` | 4 |
-| No lock screen in live mode | The demo user's password is unknown to visitors (decision D12) | stays |
+| No lock screen in live mode, also not on sleep or lid close | The demo user's password is unknown to visitors (decision D12) | stays |
 | Window corners: the app's own picture is square at the bottom corners | Clipping apps to the 6 px radius is possible in Smithay but not done yet | 6 |
 | Only the main graphics card is used | Laptops with two GPUs may wire external monitor ports to the second one; those ports would stay dark | 9 |
 | Title bar and sign-in text use the system's default sans-serif font | The prototype's font is not known yet | when the prototype arrives |
@@ -34,7 +34,6 @@ every milestone.
 | Older X11 apps do not run | XWayland is not enabled (question B8) | to decide |
 | Dialogs (for example the installer's "are you sure?" box) also get a maximize button | Apps tell the compositor which windows are dialogs; Meridian does not treat them differently yet | 6 |
 | The nested development mode crashed in the VM | Only matters for development; real sessions are unaffected | — |
-| The screen does not lock by itself when the lid closes or the computer goes to sleep | Not listed in the blueprint's Milestone 2. Locking after 5 minutes without activity and Super+L both work. **Suggestion, waiting for your answer:** lock just before sleep, like other desktops | when you decide |
 | Text consoles still greet with "Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY" | That message is Debian's /etc/motd | 15 |
 
 ## Milestone 1

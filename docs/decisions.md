@@ -268,6 +268,20 @@ shell).
   (`graphical-session.target`), so systemd restarts them if they crash and
   stops everything at sign-out.
 
+## D14. Lock before sleep and when the lid closes
+
+- **Date:** 2026-11-18
+- **Your answer:** "Yes, lock the screen immediately when the lid closes or
+  the computer goes to sleep, both on AC power and battery, before the
+  system suspends."
+- **How:** the compositor holds a logind *delay lock*, so logind waits for it
+  (at most 5 seconds) before sleeping. When sleep starts, every screen is
+  covered at once and the lock screen starts; sleep continues only after a
+  covered picture has been shown. Closing the lid locks too, even when the
+  computer stays awake (external monitor, or IT set the lid to do nothing).
+  Power source makes no difference.
+- **Exception kept:** the live session still does not lock (decision D12).
+
 ---
 
 ## Decisions still to come
