@@ -367,10 +367,17 @@ fn row_button<'a>(
             background: (on && enabled).then_some(Background::Color(look.accent)),
             ..container::Style::default()
         });
-    let inner = if rtl {
-        row![Space::new().width(Length::Fill), content, bar]
+    // The content takes the row's whole width, so things in it can sit at
+    // its far end (the Clipboard arrow).
+    let content = container(content).width(Length::Fill).align_x(if rtl {
+        Alignment::End
     } else {
-        row![bar, content, Space::new().width(Length::Fill)]
+        Alignment::Start
+    });
+    let inner = if rtl {
+        row![content, bar]
+    } else {
+        row![bar, content]
     }
     .spacing(10)
     .align_y(Alignment::Center)

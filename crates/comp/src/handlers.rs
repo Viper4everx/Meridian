@@ -519,20 +519,26 @@ impl SelectionHandler for Meridian {
             .and_then(|id| self.managed(id))
             .map(|m| m.app.clone())
             .unwrap_or_else(|| "unknown app".into());
-        let (reader, writer) = match std::io::pipe() {
-            Ok(pair) => pair,
-            Err(err) => return warn!("clipboard history: {err}"),
-        };
-        if let Err(err) =
-            smithay::wayland::selection::data_device::request_data_device_client_selection(
-                &seat,
-                mime.to_string(),
-                writer.into(),
-            )
-        {
-            return warn!(?err, "clipboard history: could not read the copy");
-        }
-        crate::clipboard::read_in_background(reader, source_app, reader_tx);
+        let mime = mime.to_string();
+        // Smithay stores the new selection only after this call returns, so
+        // read it on the next turn of the event loop.
+        self.loop_handle.insert_idle(move |state| {
+            let (reader, writer) = match std::io::pipe() {
+                Ok(pair) => pair,
+                Err(err) => return warn!("clipboard history: {err}"),
+            };
+            if let Err(err) =
+                smithay::wayland::selection::data_device::request_data_device_client_selection(
+                    &state.seat,
+                    mime,
+                    writer.into(),
+                )
+            {
+                return warn!(?err, "clipboard history: could not read the copy");
+            }
+            crate::clipboard::read_in_background(reader, source_app, reader_tx);
+        });
+        let _ = seat;
     }
 
     /// An app pastes what Meridian offers: an item copied again from the
