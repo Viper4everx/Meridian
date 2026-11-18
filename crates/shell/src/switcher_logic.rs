@@ -41,24 +41,24 @@ pub fn luminance((r, g, b): Rgb) -> f32 {
     0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
 }
 
-fn contrast(a: Rgb, b: Rgb) -> f32 {
-    let (la, lb) = (luminance(a), luminance(b));
-    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
-}
-
 pub const WHITE: Rgb = (0xFF, 0xFF, 0xFF);
 /// The dark used on light buttons (near-black, slightly blue like the theme).
 pub const DARK: Rgb = (0x1B, 0x1C, 0x22);
 
-/// "Automatic" border and icon colour: white or dark, whichever stands out
-/// more from the button.
+/// "Automatic" border and icon colour. The blueprint's button has a white
+/// symbol, so white is kept unless the button is genuinely light (yellow,
+/// mint, white), where it would be hard to see; then a near-black.
 pub fn auto_icon_color(button: Rgb) -> Rgb {
-    if contrast(button, WHITE) >= contrast(button, DARK) {
-        WHITE
-    } else {
+    if luminance(button) > LIGHT_BUTTON {
         DARK
+    } else {
+        WHITE
     }
 }
+
+/// Above this brightness a button counts as light. The default accent
+/// (#8F86FF, about 0.30) stays below it.
+const LIGHT_BUTTON: f32 = 0.5;
 
 /// The colours from the settings: `button_color` ("accent" or "#RRGGBB")
 /// and `border_and_icon_color` ("auto" or "#RRGGBB"). Anything unreadable
@@ -484,6 +484,8 @@ mod tests {
         assert_eq!(auto_icon_color((0xF5, 0xD0, 0x2E)), DARK);
         assert_eq!(auto_icon_color((0xFF, 0xFF, 0xFF)), DARK);
         assert_eq!(auto_icon_color((0xB8, 0xF0, 0xC8)), DARK);
+        // The default accent keeps the blueprint's white symbol.
+        assert_eq!(auto_icon_color((0x8F, 0x86, 0xFF)), WHITE);
         assert!(luminance(WHITE) > 0.99 && luminance((0, 0, 0)) < 0.01);
     }
 

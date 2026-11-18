@@ -729,7 +729,10 @@ fn subscription(_: &Menu) -> Subscription<Message> {
                 Named::Escape => Some(Message::Escape),
                 _ => None,
             },
-            iced::Event::Window(iced::window::Event::Resized(size)) => Some(Message::Resized(size)),
+            // The first size comes with "opened", later ones with "resized".
+            iced::Event::Window(
+                iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
+            ) => Some(Message::Resized(size)),
             _ => None,
         }
     })

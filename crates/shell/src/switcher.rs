@@ -93,6 +93,10 @@ struct Switcher {
     screen: Sz,
     /// The screen size is known (the surface has been full screen once).
     measured: bool,
+    /// The surface has really become full screen (the compositor answered).
+    /// Until then pointer positions are still measured from the small
+    /// surface's corner and must not be mistaken for a drag.
+    full_ready: bool,
     spot: Spot,
     shape: Shape,
     open: bool,
@@ -454,6 +458,9 @@ fn app_for<'a>(apps: &'a [App], app: &str) -> Option<&'a App> {
 // ------------------------------------------------------- surface shapes
 
 fn reshape(m: &mut Switcher, shape: Shape) -> Task<Message> {
+    if shape != m.shape {
+        m.full_ready = false;
+    }
     m.shape = shape.clone();
     let at = m.spot.to_px(m.screen);
     let keyboard = if m.open {
@@ -586,6 +593,7 @@ fn update(m: &mut Switcher, message: Message) -> Task<Message> {
     match message {
         Message::Resized(size) => {
             if m.shape == Shape::Full && size.width > SURFACE * 2.0 {
+                m.full_ready = true;
                 let first = !m.measured;
                 m.screen = Sz::new(size.width, size.height);
                 m.measured = true;
@@ -651,6 +659,10 @@ fn update(m: &mut Switcher, message: Message) -> Task<Message> {
             }
         }
         Message::Moved(p) => {
+            if m.shape == Shape::Full && !m.full_ready {
+                // Still the small surface's coordinates: ignore.
+                return Task::none();
+            }
             m.cursor = Pt::new(p.x, p.y);
             if let Pointer::Pressed { start, grab, .. } = m.pointer {
                 if m.shape == Shape::Full {
@@ -1241,7 +1253,10 @@ fn subscription(_: &Switcher) -> Subscription<Message> {
             }
             iced::Event::Mouse(Mouse::CursorMoved { position }) => Some(Message::Moved(position)),
             iced::Event::Mouse(Mouse::ButtonReleased(Button::Left)) => Some(Message::Released),
-            iced::Event::Window(iced::window::Event::Resized(size)) => Some(Message::Resized(size)),
+            // The first size comes with "opened", later ones with "resized".
+            iced::Event::Window(
+                iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
+            ) => Some(Message::Resized(size)),
             _ => None,
         }
     });
@@ -1263,6 +1278,7 @@ pub fn run() -> anyhow::Result<()> {
                     accent,
                     screen: Sz::new(1280.0, 800.0),
                     measured: false,
+                    full_ready: false,
                     spot,
                     shape: Shape::Full,
                     open: false,
