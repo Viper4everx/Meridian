@@ -1,0 +1,11 @@
+# Audit log settings. Installed to /etc/meridian/defaults/audit.toml.
+# Only used on organization computers; personal computers record nothing.
+# These belong to the system: people cannot change them, IT can (in a
+# policy file, under an [audit] heading).
+
+# The central log server every record is sent to. The default is the
+# stand-in server on this computer (see docs/architecture/milestone-3.md).
+server = "127.0.0.1:5140"
+
+# How long records are kept on this computer, in days (1825 = 5 years).
+retention_days = 1825

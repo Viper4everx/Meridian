@@ -1,7 +1,7 @@
 [package]
 name = "meridian-config"
 version = "0.1.0"
-description = "Reads the design tokens and the distro branding file."
+description = "Reads the design tokens, the distro branding file, the computer's purpose and settings."
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

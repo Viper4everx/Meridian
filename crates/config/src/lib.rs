@@ -1,4 +1,5 @@
-//! `meridian-config`: reads the project's two foundation files.
+//! `meridian-config`: reads the project's foundation files: branding, design
+//! tokens, the computer's purpose ([`Purpose`]) and settings ([`settings`]).
 //!
 //! * [`Branding`] comes from `image/branding.toml`, the single place where the
 //!   operating system's name is set.
@@ -13,11 +14,16 @@
 mod branding;
 mod color;
 mod error;
+mod purpose;
+pub mod settings;
 mod tokens;
 
 pub use branding::Branding;
 pub use color::Color;
 pub use error::ConfigError;
+pub use purpose::{
+    purpose_file_text, read_purpose, write_purpose, BadPurpose, Purpose, PurposeNote, PURPOSE_FILE,
+};
 pub use tokens::{
     FileIcon, FolderIcon, MenuStyle, Palette, Tokens, TopBar, Wallpaper, WindowStyle,
 };
