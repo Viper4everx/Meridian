@@ -124,6 +124,7 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-shell", "usr/bin/meridian-shell"),
     ("meridian-shortcuts", "usr/bin/meridian-shortcuts"),
     ("meridian-audit-log", "usr/bin/meridian-audit-log"),
+    ("meridian-terminal", "usr/bin/meridian-terminal"),
     ("live-persistence-setup", "usr/sbin/live-persistence-setup"),
     ("meridian-daemon", "usr/bin/meridian-daemon"),
     ("meridian-portal", "usr/bin/meridian-portal"),

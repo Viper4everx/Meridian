@@ -154,7 +154,9 @@ const KNOWN: &[Known] = &[
         &[],
     ),
     known(
-        "foot",
+        // Through Meridian's launcher, which asks IT's policy first
+        // (Milestone 10); foot's own entries are hidden.
+        "meridian-terminal",
         "Terminal",
         Category::Administration,
         AppSymbol::Prompt,
@@ -196,6 +198,7 @@ const HIDDEN_PROGRAMS: &[&str] = &[
     "qt5ct",
     "qt6ct",
     "footclient",
+    "foot",
     "xdg-open",
     "debian-uxterm",
     "debian-xterm",
@@ -544,7 +547,33 @@ fn generated_colour(n: usize) -> (u8, u8, u8) {
 /// Reads every desktop entry on the system and builds the app list.
 pub fn load() -> Vec<App> {
     let (entries, tiles) = installed();
+    let hidden = hidden_by_it();
     build_for(entries, &tiles, is_auditor())
+        .into_iter()
+        .filter(|a| !a.exec.first().is_some_and(|p| hidden.contains(&p.as_str())))
+        .collect()
+}
+
+/// The programs IT has hidden on this organization computer (Terminal,
+/// Appearance Studio). The system service refuses them anyway; this keeps
+/// them out of the drawer and search.
+fn hidden_by_it() -> Vec<&'static str> {
+    use meridian_config::protected::{access, Access, ProtectedApp};
+    let (purpose, _) =
+        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+    // Defaults and IT's policy only, as the system service reads them.
+    let layers = meridian_config::settings::Layers::load(
+        &meridian_config::settings::SettingsDirs::installed(false),
+        purpose,
+    );
+    ProtectedApp::ALL
+        .into_iter()
+        .filter(|app| access(&layers, purpose, *app) == Access::Hidden)
+        .map(|app| match app {
+            ProtectedApp::Terminal => "meridian-terminal",
+            ProtectedApp::AppearanceStudio => "meridian-appearance",
+        })
+        .collect()
 }
 
 type Tiles = BTreeMap<String, (u8, u8, u8)>;
@@ -752,11 +781,17 @@ mod tests {
             vec![
                 ("x.desktop".into(), entry("Mine", "mine", "Office;")),
                 ("x.desktop".into(), entry("System one", "system", "Office;")),
-                ("foot.desktop".into(), entry("Foot", "foot", "System;")),
                 (
-                    "org.codeberg.dnkl.foot.desktop".into(),
-                    entry("Foot", "foot", "System;"),
+                    "meridian-terminal.desktop".into(),
+                    entry("Terminal", "meridian-terminal", "System;"),
                 ),
+                (
+                    "other-terminal.desktop".into(),
+                    entry("Terminal", "meridian-terminal", "System;"),
+                ),
+                // foot's own entry is hidden: Terminal opens through
+                // Meridian's launcher (Milestone 10).
+                ("foot.desktop".into(), entry("Foot", "foot", "System;")),
             ],
             &tiles(),
         );
@@ -788,7 +823,10 @@ mod tests {
     fn categories_follow_the_blueprint_order() {
         let apps = build(
             vec![
-                ("t.desktop".into(), entry("Foot", "foot", "")),
+                (
+                    "t.desktop".into(),
+                    entry("Terminal", "meridian-terminal", ""),
+                ),
                 ("m.desktop".into(), entry("Chat", "chat", "Chat;")),
                 ("o.desktop".into(), entry("Writer", "writer", "Office;")),
             ],

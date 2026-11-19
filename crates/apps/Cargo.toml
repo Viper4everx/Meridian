@@ -11,6 +11,10 @@ name = "meridian-shortcuts"
 path = "src/shortcuts.rs"
 
 [[bin]]
+name = "meridian-terminal"
+path = "src/terminal.rs"
+
+[[bin]]
 name = "meridian-audit-log"
 path = "src/audit_log.rs"
 

@@ -18,3 +18,9 @@ bluetooth_device_classes = ["audio", "mouse", "keyboard", "hearing-aid"]
 [protected_apps]
 terminal = false
 appearance_studio = false
+
+# Hide these apps entirely (not shown, and refused if started another way).
+# Only has an effect in organization mode.
+[hidden_apps]
+terminal = false
+appearance_studio = false

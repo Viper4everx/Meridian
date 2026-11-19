@@ -14,6 +14,7 @@
 mod branding;
 mod color;
 mod error;
+pub mod protected;
 mod purpose;
 pub mod settings;
 pub mod shortcut_settings;

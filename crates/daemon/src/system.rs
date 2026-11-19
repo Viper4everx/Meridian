@@ -38,6 +38,8 @@ pub struct Paths {
     pub purpose_file: PathBuf,
     pub audit_dir: PathBuf,
     pub settings: SettingsDirs,
+    /// The service's own folder (/var/lib/meridian).
+    pub state_dir: PathBuf,
 }
 
 impl Paths {
@@ -46,6 +48,7 @@ impl Paths {
             purpose_file: PathBuf::from(meridian_config::PURPOSE_FILE),
             audit_dir: PathBuf::from(meridian_audit::AUDIT_DIR),
             settings: SettingsDirs::installed(false),
+            state_dir: PathBuf::from("/var/lib/meridian"),
         }
     }
 }
@@ -268,6 +271,44 @@ impl Audit {
             if !state.purpose.is_organization() && !state.has_unsent() {
                 return Ok(());
             }
+        }
+    }
+
+    /// Notices IT changing the protection of Terminal or Appearance Studio
+    /// (policy files are edited by IT, not through this service) and
+    /// records each change. Checks at start and every 30 seconds.
+    pub async fn watch_protection(self) {
+        let file = self.paths.state_dir.join("protected-apps.toml");
+        loop {
+            let purpose = self.state.lock().await.purpose;
+            let layers = Layers::load(&self.paths.settings, purpose);
+            let now = meridian_config::protected::snapshot(&layers, purpose);
+            let before = std::fs::read_to_string(&file)
+                .map(|t| meridian_config::protected::parse_snapshot(&t))
+                .unwrap_or_default();
+            for (app, from, to) in meridian_config::protected::changes(&before, &now) {
+                let sender = Sender {
+                    user: "root".into(),
+                    uid: 0,
+                    source: "meridian-daemon".into(),
+                };
+                let event = Event::SettingChanged {
+                    section: "protected_apps".into(),
+                    key: app,
+                    from,
+                    to,
+                };
+                if let Err(err) = self.add(&sender, event).await {
+                    warn!("protection change not recorded: {err}");
+                }
+            }
+            if now != before {
+                let text = meridian_config::protected::snapshot_text(&now);
+                if let Err(err) = std::fs::write(&file, text) {
+                    warn!("cannot keep the protection settings: {err}");
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(30)).await;
         }
     }
 
@@ -577,6 +618,60 @@ impl Audit {
         Ok(meridian_audit::table::to_csv(&all))
     }
 
+    /// A protected app is about to open (Terminal, Appearance Studio,
+    /// decision D32 / blueprint 7.2-7.3). Refused when IT hides the app;
+    /// asks for the administrator password when IT protects it. Answers
+    /// whether a password was asked. Terminal sessions are recorded either
+    /// way, with that answer.
+    async fn authorize_app(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        app: String,
+    ) -> zbus::fdo::Result<bool> {
+        use meridian_config::protected::{access, Access, ProtectedApp};
+        let which = ProtectedApp::parse(&app)
+            .ok_or_else(|| zbus::fdo::Error::InvalidArgs(format!("not a protected app: {app}")))?;
+        let caller = identify(conn, &header).await?;
+        let purpose = self.state.lock().await.purpose;
+        let layers = Layers::load(&self.paths.settings, purpose);
+        let password = match access(&layers, purpose, which) {
+            Access::Hidden => {
+                return Err(zbus::fdo::Error::AccessDenied(
+                    "your organization has turned this app off".into(),
+                ))
+            }
+            Access::Password => {
+                authorize(conn, &caller, which.polkit_action()).await?;
+                true
+            }
+            Access::Open => false,
+        };
+        if which == ProtectedApp::Terminal {
+            let sender = Sender {
+                user: caller.user.clone(),
+                uid: caller.uid,
+                source: caller.program.clone(),
+            };
+            self.add(
+                &sender,
+                Event::TerminalOpened {
+                    password_required: password,
+                },
+            )
+            .await?;
+        }
+        Ok(password)
+    }
+
+    /// How each protected app may open now: {"terminal": "password", ...}.
+    /// Anyone may ask (the drawer hides hidden apps).
+    async fn protected_apps(&self) -> std::collections::BTreeMap<String, String> {
+        let purpose = self.state.lock().await.purpose;
+        let layers = Layers::load(&self.paths.settings, purpose);
+        meridian_config::protected::snapshot(&layers, purpose)
+    }
+
     /// The auditors (account names). Group membership is public anyway.
     async fn auditors(&self) -> Vec<String> {
         group_members(AUDITORS_GROUP)
@@ -660,6 +755,7 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
         .await?;
     info!("audit service ready");
     tokio::spawn(audit.clone().forget_closed_viewers(connection.clone()));
+    tokio::spawn(audit.clone().watch_protection());
     tokio::spawn(audit.clone().forward_forever());
     tokio::spawn(audit.prune_daily());
     crate::wait_for_stop().await
@@ -689,6 +785,7 @@ mod tests {
         Paths {
             purpose_file,
             audit_dir: dir.join("audit"),
+            state_dir: dir.to_path_buf(),
             settings: SettingsDirs {
                 defaults,
                 policy: dir.join("policy"),
@@ -822,5 +919,36 @@ mod tests {
             .add(&someone(), Event::AppOpened { app: String::new() })
             .await
             .is_err());
+    }
+
+    #[tokio::test]
+    async fn protection_changes_by_it_are_recorded() {
+        let dir = temp("protection");
+        let p = paths(&dir, Purpose::Organization, "127.0.0.1:9");
+        let audit = Audit::start(p.clone());
+        let _ = std::fs::create_dir_all(&p.settings.policy);
+        let policy = p.settings.policy.join("it.toml");
+        let _ = std::fs::write(&policy, "[security.protected_apps]\nterminal = true\n");
+        let watcher = tokio::spawn(audit.clone().watch_protection());
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        watcher.abort();
+        // IT turns Terminal's protection off.
+        let _ = std::fs::write(&policy, "[security.protected_apps]\nterminal = false\n");
+        let watcher = tokio::spawn(audit.clone().watch_protection());
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        watcher.abort();
+        let state = audit.state.lock().await;
+        let records = state
+            .store
+            .as_ref()
+            .and_then(|s| s.recent(10).ok())
+            .unwrap_or_default();
+        assert!(records.iter().any(|r| r.event
+            == Event::SettingChanged {
+                section: "protected_apps".into(),
+                key: "terminal".into(),
+                from: "password".into(),
+                to: "open".into(),
+            }));
     }
 }

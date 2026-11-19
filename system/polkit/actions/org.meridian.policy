@@ -34,4 +34,23 @@
       <allow_active>auth_admin</allow_active>
     </defaults>
   </action>
+  <action id="org.meridian.terminal.open">
+    <description>Open Terminal</description>
+    <message>Your organization requires the administrator password to open Terminal. This is recorded.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.meridian.appearance.unlock">
+    <description>Unlock Appearance Studio</description>
+    <message>Your organization requires the administrator password to change the appearance. This is recorded.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
 </policyconfig>

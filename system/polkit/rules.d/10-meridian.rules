@@ -1,4 +1,4 @@
-// Meridian (decision D32): only auditors may open the audit log.
+// Meridian polkit rules (Milestone 10). First: only auditors may open the audit log (D32).
 //
 // Two rules. The first always asks for a password for this action, and
 // runs before other rules (files are read in name order, and "10-" comes
@@ -10,6 +10,16 @@
 // read the log unless they are auditors too.
 polkit.addRule(function(action, subject) {
     if (action.id == "org.meridian.audit.read") {
+        return polkit.Result.AUTH_ADMIN;
+    }
+    return polkit.Result.NOT_HANDLED;
+});
+
+// The same for the apps IT protects (Terminal, Appearance Studio): when
+// Meridian asks, a password is always required.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.meridian.terminal.open" ||
+        action.id == "org.meridian.appearance.unlock") {
         return polkit.Result.AUTH_ADMIN;
     }
     return polkit.Result.NOT_HANDLED;

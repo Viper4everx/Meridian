@@ -136,6 +136,23 @@ async fn purpose(new: Option<&str>) -> anyhow::Result<i32> {
     Ok(0)
 }
 
+/// Records one Terminal command (blueprint 7.4). Overlong commands are
+/// shortened, so they are still recorded.
+async fn record_command(command: &str) -> anyhow::Result<i32> {
+    let command: String = command
+        .chars()
+        .take(meridian_audit::MAX_FIELD_CHARS)
+        .collect();
+    if command.trim().is_empty() {
+        return Ok(0);
+    }
+    let client = meridian_audit::AuditClient::connect().await?;
+    client
+        .record(&meridian_audit::Event::TerminalCommand { command })
+        .await?;
+    Ok(0)
+}
+
 async fn auditor_cmd(args: &[&str]) -> anyhow::Result<i32> {
     match args {
         ["list"] => {
@@ -241,6 +258,8 @@ async fn run(args: &[&str]) -> anyhow::Result<i32> {
         ["purpose", word] => purpose(Some(word)).await,
         ["settings", rest @ ..] => settings_cmd(rest).await,
         ["auditor", rest @ ..] => auditor_cmd(rest).await,
+        // Used by Terminal's shell settings on organization computers.
+        ["record-command", command] => record_command(command).await,
         _ => {
             eprintln!("{USAGE}");
             Ok(2)

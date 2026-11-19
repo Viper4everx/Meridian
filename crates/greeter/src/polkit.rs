@@ -323,6 +323,37 @@ pub fn choose_identity(candidates: &[u32], me: u32) -> Option<u32> {
     }
 }
 
+/// The people in group `gid`: those listed in /etc/group, and those whose
+/// main group it is (in /etc/passwd). The texts are those two files.
+pub fn group_members(group_file: &str, passwd_file: &str, gid: u32) -> Vec<u32> {
+    let uid_of = |name: &str| {
+        passwd_file.lines().find_map(|line| {
+            let f: Vec<&str> = line.split(':').collect();
+            (f.first() == Some(&name)).then(|| f.get(2)?.parse::<u32>().ok())?
+        })
+    };
+    let mut uids: Vec<u32> = group_file
+        .lines()
+        .filter_map(|line| {
+            let f: Vec<&str> = line.split(':').collect();
+            (f.get(2)?.parse::<u32>().ok()? == gid).then(|| f.get(3).copied().unwrap_or(""))
+        })
+        .flat_map(|members| members.split(',').filter(|m| !m.is_empty()))
+        .filter_map(uid_of)
+        .collect();
+    for line in passwd_file.lines() {
+        let f: Vec<&str> = line.split(':').collect();
+        if f.get(3).and_then(|g| g.parse::<u32>().ok()) == Some(gid) {
+            if let Some(uid) = f.get(2).and_then(|u| u.parse::<u32>().ok()) {
+                if !uids.contains(&uid) {
+                    uids.push(uid);
+                }
+            }
+        }
+    }
+    uids
+}
+
 fn login_for_uid(uid: u32) -> Option<String> {
     let text = std::fs::read_to_string("/etc/passwd").ok()?;
     text.lines().find_map(|line| {
@@ -368,15 +399,31 @@ impl Agent {
         identities: Vec<(String, HashMap<String, OwnedValue>)>,
     ) -> zbus::fdo::Result<()> {
         info!(%action_id, "administrator password requested");
-        let uids: Vec<u32> = identities
-            .iter()
-            .filter(|(kind, _)| kind == "unix-user")
-            .filter_map(|(_, details)| details.get("uid").and_then(|v| u32::try_from(v).ok()))
-            .collect();
+        // polkit names people ("unix-user") or groups ("unix-group", for
+        // example the sudo group); a group stands for its members.
+        let groups = std::fs::read_to_string("/etc/group").unwrap_or_default();
+        let passwd = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
+        let mut uids: Vec<u32> = Vec::new();
+        for (kind, details) in &identities {
+            match kind.as_str() {
+                "unix-user" => {
+                    if let Some(uid) = details.get("uid").and_then(|v| u32::try_from(v).ok()) {
+                        uids.push(uid);
+                    }
+                }
+                "unix-group" => {
+                    if let Some(gid) = details.get("gid").and_then(|v| u32::try_from(v).ok()) {
+                        uids.extend(group_members(&groups, &passwd, gid));
+                    }
+                }
+                _ => {}
+            }
+        }
         let me = rustix_uid();
-        let login = choose_identity(&uids, me)
-            .and_then(login_for_uid)
-            .ok_or_else(|| zbus::fdo::Error::Failed("no administrator account".into()))?;
+        let Some(login) = choose_identity(&uids, me).and_then(login_for_uid) else {
+            warn!(?identities, "nobody here can give this password");
+            return Err(zbus::fdo::Error::Failed("no administrator account".into()));
+        };
 
         let exe = std::env::current_exe().map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
         let mut child = tokio::process::Command::new(exe)
