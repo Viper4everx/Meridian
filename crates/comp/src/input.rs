@@ -755,3 +755,59 @@ impl Meridian {
 fn key_name(sym: Keysym) -> String {
     smithay::input::keyboard::xkb::keysym_get_name(sym).to_ascii_lowercase()
 }
+
+#[cfg(test)]
+mod layout_tests {
+    //! Blueprint 7.1: defaults must not clash with AltGr characters on common
+    //! international layouts. Each default's key must be on the first level
+    //! (no AltGr, no Shift) of US, French AZERTY and German QWERTZ, read
+    //! from the real layout files.
+    use smithay::input::keyboard::xkb;
+
+    fn first_level_keys(layout: &str) -> Vec<String> {
+        let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
+        let keymap = xkb::Keymap::new_from_names(
+            &context,
+            "",
+            "pc105",
+            layout,
+            "",
+            None,
+            xkb::KEYMAP_COMPILE_NO_FLAGS,
+        )
+        .unwrap_or_else(|| panic!("layout {layout} missing (xkb-data)"));
+        let mut names = Vec::new();
+        for code in keymap.min_keycode().raw()..=keymap.max_keycode().raw() {
+            let code = xkb::Keycode::new(code);
+            for sym in keymap.key_get_syms_by_level(code, 0, 0) {
+                names.push(super::key_name(*sym));
+            }
+        }
+        names
+    }
+
+    #[test]
+    fn the_check_can_fail() {
+        // "[" needs AltGr on French and German keyboards, not on US ones.
+        assert!(first_level_keys("us").contains(&"bracketleft".to_string()));
+        assert!(!first_level_keys("fr").contains(&"bracketleft".to_string()));
+        assert!(!first_level_keys("de").contains(&"bracketleft".to_string()));
+    }
+
+    #[test]
+    fn defaults_need_no_altgr_on_us_french_and_german_keyboards() {
+        for layout in ["us", "fr", "de"] {
+            let keys = first_level_keys(layout);
+            for c in meridian_wm::shortcuts::CATALOGUE {
+                let combo: meridian_wm::KeyCombo =
+                    c.default.parse().unwrap_or_else(|e| panic!("{e}"));
+                assert!(
+                    keys.contains(&combo.key),
+                    "{} ({}) needs AltGr or is missing on the {layout} layout",
+                    c.name,
+                    c.default
+                );
+            }
+        }
+    }
+}

@@ -19,6 +19,6 @@ pub use error::WmError;
 pub use geometry::{Point, Rect, Size};
 pub use gesture::{SwipeResult, SwipeTracker};
 pub use layout::{DesktopIndex, Edges, Layout, Placement, WindowId, WindowRecord};
-pub use shortcuts::{Action, KeyCombo, Mods, Shortcuts};
+pub use shortcuts::{Action, KeyCombo, Mods, Opener, Opens, Shortcuts};
 pub use snapping::{DropZone, Side};
 pub use superkey::{SuperEvent, SuperKey};
