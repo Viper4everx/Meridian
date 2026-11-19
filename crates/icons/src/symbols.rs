@@ -75,7 +75,13 @@ impl Symbol {
         all.extend([Symbol::WifiOff, Symbol::Wired]);
         all.extend((0..=3).map(Symbol::Speaker));
         all.push(Symbol::SpeakerMuted);
-        all.extend([Symbol::Mic, Symbol::MicMuted, Symbol::Bluetooth, Symbol::Airplane, Symbol::Padlock]);
+        all.extend([
+            Symbol::Mic,
+            Symbol::MicMuted,
+            Symbol::Bluetooth,
+            Symbol::Airplane,
+            Symbol::Padlock,
+        ]);
         all.extend([
             Symbol::Battery {
                 percent: 15,

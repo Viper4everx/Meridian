@@ -5,8 +5,10 @@
 //! screen; the image build turns the tiles into the "Meridian" icon theme
 //! that other apps use.
 
+pub mod files;
 pub mod symbols;
 pub mod tiles;
 
+pub use files::{file_icon, file_icon_rgba, FileKind};
 pub use symbols::{render_pixmap, render_rgba, write_sheet, Symbol};
 pub use tiles::{tile, tile_rgba, wants_dark_symbol, write_tile_sheet, AppSymbol};
