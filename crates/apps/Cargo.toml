@@ -1,0 +1,29 @@
+[package]
+name = "meridian-apps"
+version = "0.1.0"
+description = "Meridian's own apps. From Milestone 8: Shortcuts."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "meridian-shortcuts"
+path = "src/shortcuts.rs"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+# Same toolkit set-up as meridian-shell (software drawing; see decisions).
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "crisp", "wayland", "image", "tokio"] }
+meridian-config = { path = "../config" }
+meridian-shell = { path = "../shell" }
+meridian-wm = { path = "../wm" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+# Key names for keys like é or ß, the way the compositor names them.
+xkbcommon = { version = "0.8", default-features = false }
+zbus.workspace = true
+
+[lints]
+workspace = true

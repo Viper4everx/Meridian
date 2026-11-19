@@ -24,12 +24,14 @@ pub enum AppSymbol {
     Activity,
     /// Terminal: a prompt `>_`.
     Prompt,
+    /// Shortcuts: a keyboard.
+    Keyboard,
     /// Any app Meridian has no symbol for: a window.
     Fallback,
 }
 
 impl AppSymbol {
-    pub fn all() -> [AppSymbol; 7] {
+    pub fn all() -> [AppSymbol; 8] {
         [
             AppSymbol::Document,
             AppSymbol::Envelope,
@@ -37,6 +39,7 @@ impl AppSymbol {
             AppSymbol::Play,
             AppSymbol::Activity,
             AppSymbol::Prompt,
+            AppSymbol::Keyboard,
             AppSymbol::Fallback,
         ]
     }
@@ -135,6 +138,21 @@ fn draw_symbol(c: &mut Canvas, symbol: AppSymbol) {
                 pb.line_to(5.0, 17.0);
                 pb.move_to(13.0, 17.5);
                 pb.line_to(19.5, 17.5);
+            },
+            1.0,
+        ),
+        AppSymbol::Keyboard => c.stroke_path(
+            |pb| {
+                // A keyboard: the outline, two rows of keys, a space bar.
+                rounded(pb, 2.5, 6.0, 19.0, 12.0, 2.0);
+                for x in [6.0, 9.33, 12.67, 16.0] {
+                    pb.move_to(x - 0.5, 9.5);
+                    pb.line_to(x + 0.5, 9.5);
+                    pb.move_to(x - 0.5, 12.0);
+                    pb.line_to(x + 0.5, 12.0);
+                }
+                pb.move_to(8.0, 15.0);
+                pb.line_to(16.0, 15.0);
             },
             1.0,
         ),

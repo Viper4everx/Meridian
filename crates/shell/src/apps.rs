@@ -118,6 +118,15 @@ const KNOWN: &[Known] = &[
         &[],
     ),
     known(
+        "meridian-shortcuts",
+        "Shortcuts",
+        Category::System,
+        AppSymbol::Keyboard,
+        "shortcuts",
+        &[],
+        &[],
+    ),
+    known(
         "qps",
         "Task Manager",
         Category::System,

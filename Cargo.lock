@@ -2476,6 +2476,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "meridian-apps"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "iced",
+ "meridian-config",
+ "meridian-shell",
+ "meridian-wm",
+ "serde",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "xkbcommon",
+ "zbus",
+]
+
+[[package]]
 name = "meridian-audit"
 version = "0.1.0"
 dependencies = [
@@ -2581,6 +2598,7 @@ dependencies = [
  "iced_layershell",
  "meridian-config",
  "meridian-icons",
+ "meridian-wm",
  "serde",
  "tiny-skia",
  "tokio",

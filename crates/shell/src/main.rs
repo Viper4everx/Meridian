@@ -16,7 +16,6 @@
 //!
 //! See docs/architecture/milestone-4.md.
 
-mod apps;
 mod bar;
 mod desktop_menu;
 mod desktops;
@@ -25,12 +24,11 @@ mod menu;
 mod notice;
 mod open;
 mod pills;
-mod search;
 mod status;
-mod style;
 mod switcher;
 mod switcher_logic;
-mod symbols;
+
+use meridian_shell::{apps, search, style, symbols};
 
 fn main() {
     tracing_subscriber::fmt()

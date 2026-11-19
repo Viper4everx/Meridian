@@ -122,6 +122,7 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-greeter", "usr/bin/meridian-greeter"),
     ("meridian-session", "usr/bin/meridian-session"),
     ("meridian-shell", "usr/bin/meridian-shell"),
+    ("meridian-shortcuts", "usr/bin/meridian-shortcuts"),
     ("live-persistence-setup", "usr/sbin/live-persistence-setup"),
     ("meridian-daemon", "usr/bin/meridian-daemon"),
     ("meridianctl", "usr/bin/meridianctl"),
@@ -137,6 +138,7 @@ pub const PACKAGES: &[&str] = &[
     "meridian-greeter",
     "meridian-session",
     "meridian-shell",
+    "meridian-apps",
     "live-tools",
     "meridian-daemon",
 ];
@@ -263,14 +265,39 @@ pub fn render(
 /// Icon names (from the apps' desktop entries) and the tile each gets.
 /// `None` as the tile key: the neutral fallback colour.
 const THEME_ICONS: &[(&str, meridian_icons::AppSymbol, Option<&str>)] = &[
-    ("qpdfview", meridian_icons::AppSymbol::Document, Some("pdf_reader")),
-    ("brave-browser", meridian_icons::AppSymbol::Globe, Some("brave")),
+    (
+        "qpdfview",
+        meridian_icons::AppSymbol::Document,
+        Some("pdf_reader"),
+    ),
+    (
+        "brave-browser",
+        meridian_icons::AppSymbol::Globe,
+        Some("brave"),
+    ),
     ("vlc", meridian_icons::AppSymbol::Play, Some("vlc")),
-    ("qps", meridian_icons::AppSymbol::Activity, Some("task_manager")),
+    (
+        "qps",
+        meridian_icons::AppSymbol::Activity,
+        Some("task_manager"),
+    ),
+    (
+        "meridian-shortcuts",
+        meridian_icons::AppSymbol::Keyboard,
+        Some("shortcuts"),
+    ),
     ("foot", meridian_icons::AppSymbol::Prompt, Some("terminal")),
     // Meridian's fallback for apps without an icon of their own.
-    ("application-x-executable", meridian_icons::AppSymbol::Fallback, None),
-    ("application-default-icon", meridian_icons::AppSymbol::Fallback, None),
+    (
+        "application-x-executable",
+        meridian_icons::AppSymbol::Fallback,
+        None,
+    ),
+    (
+        "application-default-icon",
+        meridian_icons::AppSymbol::Fallback,
+        None,
+    ),
 ];
 
 /// Sizes of the icon theme, in pixels.
@@ -306,7 +333,9 @@ fn write_icon_theme(dir: &Path, tokens: &Tokens) -> Result<()> {
     );
     index.push_str(&format!("Directories={}\n", directories.join(",")));
     for (sub, px) in directories.iter().zip(THEME_SIZES) {
-        index.push_str(&format!("\n[{sub}]\nSize={px}\nContext=Applications\nType=Fixed\n"));
+        index.push_str(&format!(
+            "\n[{sub}]\nSize={px}\nContext=Applications\nType=Fixed\n"
+        ));
     }
     fs::write(dir.join("index.theme"), index)?;
     Ok(())

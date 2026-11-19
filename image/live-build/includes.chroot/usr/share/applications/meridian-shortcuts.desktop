@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Shortcuts
+Comment=See and change keyboard shortcuts
+Exec=meridian-shortcuts
+Icon=meridian-shortcuts
+Categories=Settings;System;
+Keywords=keyboard;keys;hotkeys;
+OnlyShowIn=Meridian;

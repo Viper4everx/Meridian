@@ -13,6 +13,7 @@ members = [
     "crates/session",
     "crates/shell",
     "crates/icons",
+    "crates/apps",
     "xtask",
 ]
 
