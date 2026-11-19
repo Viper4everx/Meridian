@@ -484,6 +484,18 @@ shell).
   screenshot, the switcher button in full screen) are listed for you at
   the end of `architecture/milestone-9.md`.
 
+## D32. Auditors and theme colours
+
+- **Date:** 2026-11-19
+- **Your answers:** the Audit Log opens only with an **auditor's** own
+  password: IT marks accounts as auditors, and the computer's
+  administrator cannot read the log unless made an auditor too. For the
+  four new themes (Midnight, Forest, Daylight, Sand) I **propose the
+  colours now**, show them as pictures, and we fine-tune them in the visual
+  pass (D29).
+- **My choices, listed for you to check:** see the end of
+  `architecture/milestone-10.md`.
+
 ---
 
 ## Decisions still to come
