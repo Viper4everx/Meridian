@@ -71,6 +71,7 @@ pub struct Scene<'a> {
     pub hover: Option<(meridian_wm::WindowId, Hit)>,
     pub pressed: Option<PressedButton>,
     pub x11_popups: &'a [smithay::xwayland::X11Surface],
+    pub bar_revealed: bool,
 }
 
 impl Meridian {
@@ -98,6 +99,7 @@ impl Meridian {
             hover,
             pressed_button,
             x11_popups,
+            bar_revealed,
             ..
         } = self;
         (
@@ -123,6 +125,7 @@ impl Meridian {
                 hover: *hover,
                 pressed: *pressed_button,
                 x11_popups,
+                bar_revealed: *bar_revealed,
             },
         )
     }
@@ -175,12 +178,14 @@ pub fn output_elements(
         return elements;
     }
 
-    // --- panels above windows
+    // --- panels above windows (a full-screen app covers the top bar
+    // until it is revealed)
+    let full_screen = scene.layout.full_screen_in_front().is_some();
     layer_elements(
         renderer,
         output,
         scale,
-        &[Layer::Overlay, Layer::Top],
+        crate::state::layers_above(full_screen, scene.bar_revealed),
         &mut elements,
     );
 
@@ -211,10 +216,12 @@ pub fn output_elements(
         let Some(m) = scene.windows.iter_mut().find(|m| m.id == record.id) else {
             continue;
         };
+        let full = record.placement == Placement::FullScreen;
         let style = FrameStyle {
             title_bar: scene.mode == SessionMode::Desktop
-                && crate::state::wants_server_side(&m.window),
-            maximized: record.placement == Placement::Maximized,
+                && crate::state::wants_server_side(&m.window)
+                && !full,
+            maximized: full || record.placement == Placement::Maximized,
             rtl: scene.rtl,
             send_to: scene.layout.desktop_count() > 1,
         };
@@ -280,7 +287,7 @@ pub fn output_elements(
         renderer,
         output,
         scale,
-        &[Layer::Bottom, Layer::Background],
+        crate::state::layers_below(full_screen, scene.bar_revealed),
         &mut elements,
     );
     if let Some(wallpaper) = wallpaper_element(scene, output, output_geo.size) {

@@ -558,6 +558,7 @@ impl Meridian {
     pub fn pointer_moved(&mut self, pos: SPoint<f64, Logical>, time: u32) {
         self.note_activity();
         self.pointer_location = pos;
+        self.update_bar_reveal();
         let Some(pointer) = self.seat.get_pointer() else {
             return;
         };
@@ -757,14 +758,33 @@ impl Meridian {
     }
 
     /// A top or overlay panel under the pointer (they sit above windows).
+    /// Blueprint 4.9: over a full-screen app, the top bar comes back when
+    /// the pointer reaches the top edge, and goes again once the pointer
+    /// leaves the bar.
+    pub fn update_bar_reveal(&mut self) {
+        let p = self.pointer_location;
+        let revealed = if self.layout.full_screen_in_front().is_none() {
+            false
+        } else {
+            let screen = self.screen_at(p);
+            let from_top = p.y - f64::from(screen.y);
+            // The bar's height: where the usable area starts.
+            let bar = f64::from(self.area_at(p).y - screen.y).max(1.0);
+            from_top < 1.0 || (self.bar_revealed && from_top < bar)
+        };
+        if revealed != self.bar_revealed {
+            self.bar_revealed = revealed;
+            self.queue_redraw();
+        }
+    }
+
     pub fn upper_layer_under(&self, p: SPoint<f64, Logical>) -> Option<SurfaceAt> {
         use smithay::desktop::{layer_map_for_output, WindowSurfaceType};
-        use smithay::wayland::shell::wlr_layer::Layer;
         let output = self.output_at(p)?;
         let output_geo = self.space.output_geometry(&output)?;
         let layers = layer_map_for_output(&output);
         let local = p - output_geo.loc.to_f64();
-        for kind in [Layer::Overlay, Layer::Top] {
+        for &kind in self.layers_above_windows() {
             if let Some(layer) = layers.layer_under(kind, local) {
                 let geo = layers.layer_geometry(layer)?;
                 if let Some((surface, loc)) =

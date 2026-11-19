@@ -173,6 +173,9 @@ pub struct Meridian {
     pub shortcuts_paused_until: Option<std::time::Instant>,
     pub pointer_location: SPoint<f64, Logical>,
     pub hover: Option<(WindowId, Hit)>,
+    /// A full-screen app is in front and the pointer went to the top edge:
+    /// the top bar shows above it until the pointer leaves the bar.
+    pub bar_revealed: bool,
     pub pressed_button: Option<PressedButton>,
     pub last_title_click: Option<(WindowId, u32, Point)>,
 
@@ -362,6 +365,7 @@ impl Meridian {
             swallowed_keys: HashSet::new(),
             pointer_location: (0.0, 0.0).into(),
             hover: None,
+            bar_revealed: false,
             pressed_button: None,
             last_title_click: None,
             tokens,
@@ -465,6 +469,35 @@ impl Meridian {
         )
     }
 
+    /// The whole screen at a point, top bar included (for full screen).
+    pub fn screen_at(&self, p: SPoint<f64, Logical>) -> Rect {
+        self.output_at(p)
+            .and_then(|o| self.space.output_geometry(&o))
+            .map_or(Rect::new(0, 0, 1280, 800), |g| {
+                Rect::new(g.loc.x, g.loc.y, g.size.w, g.size.h)
+            })
+    }
+
+    /// The whole screen a window is mostly on.
+    pub fn screen_for(&self, id: WindowId) -> Rect {
+        let center = self
+            .layout
+            .get(id)
+            .map(|r| r.frame.center())
+            .unwrap_or_default();
+        self.screen_at((f64::from(center.x), f64::from(center.y)).into())
+    }
+
+    /// The panel layers drawn above the windows, front first. A full-screen
+    /// app in front covers the top bar (and the switcher) unless the bar
+    /// was revealed; pop-up panels (Overlay) always stay in front.
+    pub fn layers_above_windows(&self) -> &'static [Layer] {
+        layers_above(
+            self.layout.full_screen_in_front().is_some(),
+            self.bar_revealed,
+        )
+    }
+
     /// The usable area of the screen a window is mostly on.
     pub fn area_for(&self, id: WindowId) -> Rect {
         let center = self
@@ -476,12 +509,14 @@ impl Meridian {
     }
 
     pub fn style_of(&self, m: &Managed) -> FrameStyle {
-        let maximized = self
-            .layout
-            .get(m.id)
-            .is_some_and(|r| r.placement == Placement::Maximized);
+        let placement = self.layout.get(m.id).map(|r| r.placement);
+        let full_screen = placement == Some(Placement::FullScreen);
+        // Full screen: no title bar and no frame, like maximized.
+        let maximized = full_screen || placement == Some(Placement::Maximized);
         FrameStyle {
-            title_bar: self.mode == SessionMode::Desktop && wants_server_side(&m.window),
+            title_bar: self.mode == SessionMode::Desktop
+                && wants_server_side(&m.window)
+                && !full_screen,
             maximized,
             rtl: self.rtl,
             send_to: self.layout.desktop_count() > 1,
@@ -695,9 +730,29 @@ impl Meridian {
                 Placement::Snapped(Side::Left) => WindowMove::SnappedLeft,
                 Placement::Snapped(Side::Right) => WindowMove::SnappedRight,
                 Placement::Floating => WindowMove::Restored,
+                // Not a move people make: the app asks (a video, a game).
+                Placement::FullScreen => return,
             };
             self.audit.send(Event::WindowMoved { app, how });
         }
+    }
+
+    /// Full screen on or off for a window (the app asked).
+    pub fn set_full_screen(&mut self, id: WindowId, on: bool) {
+        if on {
+            let screen = self.screen_for(id);
+            let _ = self.layout.full_screen(id, screen);
+            // In front, with the keyboard.
+            let _ = self.layout.focus(id);
+        } else {
+            let area = self.area_for(id);
+            let _ = self.layout.leave_full_screen(id, area);
+        }
+        self.apply(id);
+        self.sync_space();
+        self.update_keyboard_focus();
+        self.update_bar_reveal();
+        self.publish_windows();
     }
 
     /// Tells the app its size and state (maximized, focused...) according to
@@ -719,6 +774,7 @@ impl Meridian {
             );
             let _ = x11.configure(rect);
             let _ = x11.set_maximized(record.placement == Placement::Maximized);
+            let _ = x11.set_fullscreen(record.placement == Placement::FullScreen);
             let _ = x11.set_activated(focused);
             if let Some(m) = self.managed_mut(id) {
                 m.requested = Some(size);
@@ -736,6 +792,7 @@ impl Meridian {
         toplevel.with_pending_state(|state| {
             state.size = Some((client.w, client.h).into());
             state.states.unset(xdg_toplevel::State::Maximized);
+            state.states.unset(xdg_toplevel::State::Fullscreen);
             state.states.unset(xdg_toplevel::State::TiledLeft);
             state.states.unset(xdg_toplevel::State::TiledRight);
             state.states.unset(xdg_toplevel::State::TiledTop);
@@ -751,6 +808,9 @@ impl Meridian {
                         Side::Left => xdg_toplevel::State::TiledLeft,
                         Side::Right => xdg_toplevel::State::TiledRight,
                     });
+                }
+                Placement::FullScreen => {
+                    state.states.set(xdg_toplevel::State::Fullscreen);
                 }
                 Placement::Floating => {}
             }
@@ -918,7 +978,8 @@ impl Meridian {
         let output_geo = self.space.output_geometry(&output)?;
         let layers = layer_map_for_output(&output);
         let local = p - output_geo.loc.to_f64();
-        for layer_kind in [Layer::Overlay, Layer::Top] {
+        let full_screen = self.layout.full_screen_in_front().is_some();
+        for &layer_kind in layers_above(full_screen, self.bar_revealed) {
             if let Some(layer) = layers.layer_under(layer_kind, local) {
                 if let Some(geo) = layers.layer_geometry(layer) {
                     if let Some((surface, loc)) =
@@ -945,7 +1006,7 @@ impl Meridian {
                 return Some((surface, (sloc + loc).to_f64()));
             }
         }
-        for layer_kind in [Layer::Bottom, Layer::Background] {
+        for &layer_kind in layers_below(full_screen, self.bar_revealed) {
             if let Some(layer) = layers.layer_under(layer_kind, local) {
                 if let Some(geo) = layers.layer_geometry(layer) {
                     if let Some((surface, loc)) =
@@ -1021,6 +1082,24 @@ pub fn is_rtl_language() -> bool {
         .any(|code| lang == *code || lang.starts_with(&format!("{code}_")))
 }
 
+/// See [`Meridian::layers_above_windows`].
+pub fn layers_above(full_screen_in_front: bool, bar_revealed: bool) -> &'static [Layer] {
+    if full_screen_in_front && !bar_revealed {
+        &[Layer::Overlay]
+    } else {
+        &[Layer::Overlay, Layer::Top]
+    }
+}
+
+/// The panel layers drawn below the windows, front first.
+pub fn layers_below(full_screen_in_front: bool, bar_revealed: bool) -> &'static [Layer] {
+    if full_screen_in_front && !bar_revealed {
+        &[Layer::Top, Layer::Bottom, Layer::Background]
+    } else {
+        &[Layer::Bottom, Layer::Background]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -1036,5 +1115,24 @@ mod tests {
         assert!(!check("fr_FR.UTF-8"));
         // "hr" (Croatian) must not match "he".
         assert!(!check("hr_HR.UTF-8"));
+    }
+
+    #[test]
+    fn a_full_screen_app_covers_the_bar_until_it_is_revealed() {
+        use smithay::wayland::shell::wlr_layer::Layer;
+        assert_eq!(
+            super::layers_above(false, false),
+            &[Layer::Overlay, Layer::Top]
+        );
+        assert_eq!(super::layers_above(true, false), &[Layer::Overlay]);
+        assert_eq!(super::layers_below(true, false)[0], Layer::Top);
+        assert_eq!(
+            super::layers_above(true, true),
+            &[Layer::Overlay, Layer::Top]
+        );
+        assert_eq!(
+            super::layers_below(true, true),
+            &[Layer::Bottom, Layer::Background]
+        );
     }
 }

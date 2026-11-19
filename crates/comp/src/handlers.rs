@@ -301,6 +301,27 @@ impl XdgShellHandler for Meridian {
         }
     }
 
+    /// A video, game or presentation asks for the whole screen.
+    fn fullscreen_request(
+        &mut self,
+        surface: ToplevelSurface,
+        _output: Option<smithay::reexports::wayland_server::protocol::wl_output::WlOutput>,
+    ) {
+        match self.id_for_surface(surface.wl_surface()) {
+            Some(id) => self.set_full_screen(id, true),
+            // Not mapped yet: answer anyway, as the protocol asks.
+            None => {
+                surface.send_configure();
+            }
+        }
+    }
+
+    fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
+        if let Some(id) = self.id_for_surface(surface.wl_surface()) {
+            self.set_full_screen(id, false);
+        }
+    }
+
     fn title_changed(&mut self, _surface: ToplevelSurface) {
         self.queue_redraw();
     }

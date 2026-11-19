@@ -233,6 +233,18 @@ impl XwmHandler for Meridian {
         }
     }
 
+    fn fullscreen_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Some(id) = self.id_for_x11(&window) {
+            self.set_full_screen(id, true);
+        }
+    }
+
+    fn unfullscreen_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Some(id) = self.id_for_x11(&window) {
+            self.set_full_screen(id, false);
+        }
+    }
+
     fn unmaximize_request(&mut self, _xwm: XwmId, window: X11Surface) {
         if let Some(id) = self.id_for_x11(&window) {
             let area = self.area_for(id);

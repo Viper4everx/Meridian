@@ -47,6 +47,9 @@ pub enum Placement {
     Floating,
     Snapped(Side),
     Maximized,
+    /// The whole screen, top bar included, no title bar (a video, a game,
+    /// a presentation). The app asks for it (Milestone 9).
+    FullScreen,
 }
 
 /// One window as the rules see it.
@@ -64,6 +67,8 @@ pub struct WindowRecord {
     /// The window this one belongs to (a dialog's main window). A dialog
     /// always stays above its window, on the same desktop.
     pub parent: Option<WindowId>,
+    /// While full screen: the placement to go back to.
+    pub before_full_screen: Option<Placement>,
 }
 
 /// Which edges a resize moves.
@@ -217,6 +222,7 @@ impl Layout {
             min_size,
             minimized: false,
             parent: None,
+            before_full_screen: None,
         });
         id
     }
@@ -559,6 +565,50 @@ impl Layout {
         Ok(())
     }
 
+    /// The app asked for the whole screen (`screen`: the screen itself,
+    /// not the area left by the top bar).
+    pub fn full_screen(&mut self, id: WindowId, screen: Rect) -> Result<(), WmError> {
+        let w = self.get_mut(id)?;
+        if w.placement == Placement::FullScreen {
+            return Ok(());
+        }
+        if w.placement == Placement::Floating {
+            w.restore = w.frame;
+        }
+        w.before_full_screen = Some(w.placement);
+        w.frame = screen;
+        w.placement = Placement::FullScreen;
+        w.minimized = false;
+        Ok(())
+    }
+
+    /// Back from full screen to what the window was before: floating,
+    /// maximized or snapped (`area`: the screen minus the top bar).
+    pub fn leave_full_screen(&mut self, id: WindowId, area: Rect) -> Result<(), WmError> {
+        let w = self.get_mut(id)?;
+        if w.placement != Placement::FullScreen {
+            return Ok(());
+        }
+        let (placement, frame) = match w.before_full_screen.take() {
+            Some(Placement::Maximized) => (Placement::Maximized, area),
+            Some(Placement::Snapped(side)) if fits(w.min_size, snap_rect(side, area)) => {
+                (Placement::Snapped(side), snap_rect(side, area))
+            }
+            _ => (Placement::Floating, keep_on_screen(w.restore, area)),
+        };
+        w.placement = placement;
+        w.frame = frame;
+        Ok(())
+    }
+
+    /// The full-screen window in front, if the window in front is one.
+    pub fn full_screen_in_front(&self) -> Option<WindowId> {
+        self.visible()
+            .last()
+            .filter(|w| w.placement == Placement::FullScreen)
+            .map(|w| w.id)
+    }
+
     /// Back to the floating rectangle remembered before maximizing/snapping.
     pub fn restore(&mut self, id: WindowId, area: Rect) -> Result<(), WmError> {
         let w = self.get_mut(id)?;
@@ -602,6 +652,8 @@ impl Layout {
                     area
                 }
                 Placement::Floating => keep_on_screen(w.frame, area),
+                // Follows the screen itself; the compositor sees to it.
+                Placement::FullScreen => w.frame,
             };
         }
     }
@@ -1180,5 +1232,44 @@ mod tests {
         let small = Rect::new(0, 32, 1000, 600);
         l.area_changed(small);
         assert_eq!(l.get(a).map(|r| r.placement), Some(Placement::Maximized));
+    }
+
+    #[test]
+    fn full_screen_covers_the_screen_and_goes_back() {
+        let screen = Rect::new(0, 0, 1280, 800);
+        let area = Rect::new(0, 32, 1280, 768);
+        let mut l = Layout::new(1).unwrap_or_else(|_| unreachable!());
+        let a = l.add_window(Size::new(600, 400), Size::new(100, 100), area);
+        let floating = l.get(a).map(|r| r.frame);
+        l.full_screen(a, screen).unwrap_or_default();
+        let r = l.get(a).cloned().unwrap_or_else(|| unreachable!());
+        assert_eq!((r.placement, r.frame), (Placement::FullScreen, screen));
+        assert_eq!(l.full_screen_in_front(), Some(a));
+        // Asking twice changes nothing.
+        l.full_screen(a, screen).unwrap_or_default();
+        l.leave_full_screen(a, area).unwrap_or_default();
+        let r = l.get(a).cloned().unwrap_or_else(|| unreachable!());
+        assert_eq!(
+            (r.placement, Some(r.frame)),
+            (Placement::Floating, floating)
+        );
+        assert_eq!(l.full_screen_in_front(), None);
+
+        // A maximized window goes back to maximized.
+        l.maximize(a, area).unwrap_or_default();
+        l.full_screen(a, screen).unwrap_or_default();
+        l.leave_full_screen(a, area).unwrap_or_default();
+        assert_eq!(l.get(a).map(|r| r.placement), Some(Placement::Maximized));
+    }
+
+    #[test]
+    fn only_the_window_in_front_counts_as_full_screen_in_front() {
+        let screen = Rect::new(0, 0, 1280, 800);
+        let area = Rect::new(0, 32, 1280, 768);
+        let mut l = Layout::new(1).unwrap_or_else(|_| unreachable!());
+        let video = l.add_window(Size::new(600, 400), Size::new(100, 100), area);
+        l.full_screen(video, screen).unwrap_or_default();
+        let _note = l.add_window(Size::new(300, 200), Size::new(100, 100), area);
+        assert_eq!(l.full_screen_in_front(), None);
     }
 }
