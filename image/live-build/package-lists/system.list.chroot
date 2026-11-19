@@ -32,6 +32,10 @@ pipewire
 pipewire-pulse
 wireplumber
 upower
+# Milestone 9: power modes (D30), Bluetooth, screenshots for apps
+power-profiles-daemon
+bluez
+xdg-desktop-portal
 # The apps that ship with Meridian (decision D20). Brave comes from Brave's
 # own repository (archives/brave.*).
 brave-browser

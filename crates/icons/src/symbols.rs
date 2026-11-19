@@ -36,6 +36,10 @@ pub enum Symbol {
     /// The microphone (Sound panel), and muted with a slash.
     Mic,
     MicMuted,
+    /// Wi-Fi panel tiles and secured networks.
+    Bluetooth,
+    Airplane,
+    Padlock,
     Battery {
         percent: u8,
         charging: bool,
@@ -71,7 +75,7 @@ impl Symbol {
         all.extend([Symbol::WifiOff, Symbol::Wired]);
         all.extend((0..=3).map(Symbol::Speaker));
         all.push(Symbol::SpeakerMuted);
-        all.extend([Symbol::Mic, Symbol::MicMuted]);
+        all.extend([Symbol::Mic, Symbol::MicMuted, Symbol::Bluetooth, Symbol::Airplane, Symbol::Padlock]);
         all.extend([
             Symbol::Battery {
                 percent: 15,
@@ -277,6 +281,55 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.line_to(18.0, 16.0);
                 rounded(pb, 3.0, 16.0, 6.0, 5.0, 1.2);
                 rounded(pb, 15.0, 16.0, 6.0, 5.0, 1.2);
+            },
+            1.0,
+        ),
+        Symbol::Bluetooth => c.stroke_path(
+            |pb| {
+                // The rune: a bar with two arrows crossing it.
+                pb.move_to(7.0, 7.5);
+                pb.line_to(16.5, 16.0);
+                pb.line_to(12.0, 20.0);
+                pb.line_to(12.0, 4.0);
+                pb.line_to(16.5, 8.0);
+                pb.line_to(7.0, 16.5);
+            },
+            1.0,
+        ),
+        Symbol::Airplane => c.stroke_path(
+            |pb| {
+                // Seen from above, nose up.
+                pb.move_to(12.0, 3.0);
+                pb.cubic_to(13.1, 3.0, 13.5, 4.2, 13.5, 5.5);
+                pb.line_to(13.5, 10.0);
+                pb.line_to(20.5, 14.0);
+                pb.line_to(20.5, 15.8);
+                pb.line_to(13.5, 13.8);
+                pb.line_to(13.5, 18.0);
+                pb.line_to(16.0, 20.0);
+                pb.line_to(16.0, 21.2);
+                pb.line_to(12.0, 20.2);
+                pb.line_to(8.0, 21.2);
+                pb.line_to(8.0, 20.0);
+                pb.line_to(10.5, 18.0);
+                pb.line_to(10.5, 13.8);
+                pb.line_to(3.5, 15.8);
+                pb.line_to(3.5, 14.0);
+                pb.line_to(10.5, 10.0);
+                pb.line_to(10.5, 5.5);
+                pb.cubic_to(10.5, 4.2, 10.9, 3.0, 12.0, 3.0);
+                pb.close();
+            },
+            1.0,
+        ),
+        Symbol::Padlock => c.stroke_path(
+            |pb| {
+                rounded(pb, 5.5, 10.5, 13.0, 10.0, 2.0);
+                pb.move_to(8.5, 10.5);
+                pb.line_to(8.5, 7.5);
+                pb.cubic_to(8.5, 5.3, 10.0, 3.5, 12.0, 3.5);
+                pb.cubic_to(14.0, 3.5, 15.5, 5.3, 15.5, 7.5);
+                pb.line_to(15.5, 10.5);
             },
             1.0,
         ),

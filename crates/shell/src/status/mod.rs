@@ -4,4 +4,5 @@
 pub mod battery;
 pub mod clock;
 pub mod network;
+pub mod radios;
 pub mod sound;

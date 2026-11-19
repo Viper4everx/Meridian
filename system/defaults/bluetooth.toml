@@ -1,0 +1,5 @@
+# Bluetooth. Installed to /etc/meridian/defaults/bluetooth.toml.
+
+# IT can limit Bluetooth to audio devices (headphones, speakers, hearing
+# aids), mice and keyboards (blueprint 4.10). Off on personal computers.
+limit_kinds = false

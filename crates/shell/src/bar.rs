@@ -195,12 +195,13 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         bar.icon(Symbol::Search),
         bar.icon(Symbol::Camera),
         divider,
-        bar.icon(match bar.net {
-            NetState::Wifi(level) => Symbol::Wifi(level),
-            NetState::Wired => Symbol::Wired,
-            NetState::Offline => Symbol::WifiOff,
-        }),
     ];
+    let net = bar.icon(match bar.net {
+        NetState::Wifi(level) => Symbol::Wifi(level),
+        NetState::Wired => Symbol::Wired,
+        NetState::Offline => Symbol::WifiOff,
+    });
+    status.push(bar_button(look, net, Message::Panel("wifi")));
     if let Some(s) = bar.sound {
         let icon = bar.icon(if s.muted {
             Symbol::SpeakerMuted

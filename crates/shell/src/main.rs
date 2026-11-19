@@ -34,6 +34,7 @@ mod sound_panel;
 mod status;
 mod switcher;
 mod switcher_logic;
+mod wifi_panel;
 
 use meridian_shell::{apps, search, style, symbols};
 
@@ -59,6 +60,7 @@ fn main() {
             match args.get(1).map(String::as_str) {
                 Some("clock") => clock_panel::run(x),
                 Some("sound") => sound_panel::run(x),
+                Some("wifi") => wifi_panel::run_panel(x),
                 _ => Err(anyhow::anyhow!("panel needs clock and an x position")),
             }
         }
