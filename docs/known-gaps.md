@@ -18,6 +18,19 @@ every milestone.
 - **Demo files and conversations** for the live user are not included, because
   they must match the prototype.
 
+## Milestone 9
+
+| Gap | Why | Fixed in |
+| :-- | :-- | :-- |
+| The Clock panel's expand button (full Calendar) is hidden, and the mini calendar shows no events | The Calendar app does not exist yet | 14 |
+| Messages notifications have no panel of their own yet (they are kept out of the Clock panel, as the blueprint says) | Messages is Milestone 12 | 12 |
+| Search finds apps and files; not people or settings | Contacts and the Settings app do not exist yet | 11, 14 |
+| Search lists files, not folders | Folders open in Hub | 11 |
+| The portal answers screenshots only; apps still use their own file dialogs, and screen sharing is not offered | File picking comes with Hub, screen sharing with remote help | 11, 13 |
+| An app that asks for full screen before its window first appears opens in a normal window (F11 afterwards works) | Rare; most apps ask once their window is shown | 15 |
+| Bluetooth limiting (IT setting) hides other devices in the panel but the Bluetooth service itself does not block them | Enforcing it belongs to hardening | 15 |
+| The look is unchanged (Inter, motion, depth, richer highlights approved) | Your answer D29: one visual pass once every feature works | after 14 |
+
 ## Milestone 8
 
 | Gap | Why | Fixed in |
