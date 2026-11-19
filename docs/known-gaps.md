@@ -23,7 +23,7 @@ every milestone.
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
 | Custom shortcuts cannot open a Folder or a Conversation | Hub and Messages do not exist yet (your answer, D28) | 11, 12 |
-| Search, Messages and Take a screenshot are not listed | Hidden until they exist (your answer, D28) | 9, 12 |
+| ~~Search and Take a screenshot are not listed~~ Messages is not listed | Hidden until it exists (your answer, D28); Search and the screenshot tool arrived in Milestone 9 | 12 |
 | The File choice lists files in Documents, Downloads, Pictures, Music and Videos (two folders deep, 400 at most), not a full file chooser | A full chooser comes with Hub | 11 |
 | The Shortcuts window's layout and keyboard tile are mine | The prototype has not arrived | when the prototype arrives |
 | Settings → Keyboard → "Keyboard shortcuts — Open Shortcuts" | The Settings app is Milestone 14 | 14 |

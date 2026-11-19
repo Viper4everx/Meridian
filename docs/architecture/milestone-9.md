@@ -84,6 +84,11 @@ volume (0 to 3 waves, muted).
   "keyboard shortcuts" finds Shortcuts). **People** and **settings** appear
   when Contacts and Settings exist (Milestones 11 and 14).
 - The Search shortcuts become visible in the Shortcuts app (D28).
+- **As built:** `meridian-shell search`. Pressing the shortcut again while
+  the box is open closes it (like Super and the drawer). "Meridian's own
+  tools" are found through the apps' own descriptions: Shortcuts lists
+  "keyboard; keys; hotkeys", so "keyboard" finds it. File names count as
+  words ("tax-return_2025.pdf" is found by "return").
 
 ## Part 6: Screenshot tool
 
@@ -102,6 +107,15 @@ volume (0 to 3 waves, muted).
   with Meridian's backend, `meridian-portal`, a small program): the same
   toolbar appears, so apps never capture the screen silently.
 - Organization computers: recorded in the audit log ("Took a screenshot").
+- **As built:** `meridian-shell screenshot` asks the compositor to
+  `Capture` the screen under the pointer: the compositor draws it into a
+  picture of its own and writes the pixels to a private file. The tool
+  shows that frozen picture, so what you pick is what you saw. Once saved,
+  the compositor's `ScreenshotTaken` copies the PNG to the clipboard and
+  writes the audit event. A full-screen app covers the top bar and the
+  switcher button; reaching the top edge brings both back until the
+  pointer leaves the bar. `meridian-portal` answers apps' screenshot
+  requests by running the same tool and handing the app the saved file.
 
 ## New packages in the ISO
 
@@ -127,3 +141,21 @@ nothing new: PipeWire's own tools are already there.)
 - The Calendar expand button and people/settings in search are hidden until
   those exist.
 - Bluetooth limiting is an IT setting, off on personal computers.
+- **Search:** the box sits centred under the top bar (the shortcut has no
+  icon to line up with). On an equally good match, apps come before files.
+  At most 8 results: up to 5 apps and 6 files. Files only, not folders
+  (folders open in Hub, Milestone 11). The home folder is searched 6
+  folders deep, the first 5,000 entries, so it stays instant.
+- **Screenshot tool:** Area is selected when it opens; the toolbar sits near
+  the bottom of the screen and hides while you drag; the mouse pointer is
+  left out of screenshots; with several screens, the one under the pointer
+  is used. File names use dots in the time (`14.05.33`) because colons are
+  not allowed on Windows, and these files are often shared; a name already
+  taken gets " (2)".
+- **Apps asking for a screenshot** (through the portal): the picture is
+  saved to Downloads, copied and announced like your own, so nothing is
+  taken without you seeing it. Picking a colour from the screen (another
+  portal request) answers "not available".
+- **Full screen:** the switcher button hides with the top bar and comes
+  back with it. Going full screen is not written to the audit log (an app
+  asks for it; the log records moves people make).

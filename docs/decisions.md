@@ -475,6 +475,15 @@ shell).
 - **My choices, listed for you to check:** see the end of
   `architecture/milestone-9.md`.
 
+## D31. Search, screenshots and full screen: my choices to check
+
+- **Date:** 2026-11-19
+- No questions were needed: the blueprint covers these. The smaller
+  choices I made while building them (search ranking and limits, where the
+  screenshot toolbar sits, file names, what happens when an app asks for a
+  screenshot, the switcher button in full screen) are listed for you at
+  the end of `architecture/milestone-9.md`.
+
 ---
 
 ## Decisions still to come
