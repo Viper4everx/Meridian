@@ -292,10 +292,25 @@ impl Meridian {
         let pointer_gestures_state = PointerGesturesState::new::<Self>(&dh);
 
         let mut seat: Seat<Self> = seat_state.new_wl_seat(&dh, "seat0");
-        // Keyboard layout from the system's settings (set by the installer
-        // in /etc/default/keyboard and passed on through XKB_DEFAULT_*).
-        seat.add_keyboard(Default::default(), 400, 30)
-            .map_err(|e| anyhow::anyhow!("keyboard setup failed: {e}"))?;
+        // The keyboard layout people chose (installer, or keyboard-layouts=
+        // when starting the live system), from /etc/default/keyboard. A
+        // layout that does not load falls back to the default (US) rather
+        // than leaving no keyboard.
+        let kb = crate::keyboard::installed();
+        let chosen = smithay::input::keyboard::XkbConfig {
+            model: &kb.model,
+            layout: &kb.layout,
+            variant: &kb.variant,
+            options: (!kb.options.is_empty()).then(|| kb.options.clone()),
+            ..Default::default()
+        };
+        if seat.add_keyboard(chosen, 400, 30).is_err() {
+            tracing::warn!(layout = %kb.layout, "keyboard layout did not load; using the default");
+            seat.add_keyboard(Default::default(), 400, 30)
+                .map_err(|e| anyhow::anyhow!("keyboard setup failed: {e}"))?;
+        } else {
+            tracing::info!(layout = %kb.layout, "keyboard layout");
+        }
         seat.add_pointer();
 
         let socket_name = Self::listen(display, &loop_handle)?;

@@ -20,6 +20,7 @@ mod focus;
 mod grabs;
 mod handlers;
 mod input;
+mod keyboard;
 mod lock;
 mod render;
 mod shaders;

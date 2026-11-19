@@ -40,6 +40,8 @@ const CHIP_W: f32 = 160.0;
 const TILE: u32 = 22;
 /// How long "Saved" stays beside a row.
 const NOTE_TIME: Duration = Duration::from_secs(3);
+/// How long a refusal ("Already used for …") stays.
+const REFUSAL_TIME: Duration = Duration::from_secs(6);
 
 /// The standard keys every app has (blueprint 7.1, "In every app").
 const IN_EVERY_APP: &[(&str, &str)] = &[
@@ -525,7 +527,11 @@ fn update(m: &mut App, message: Message) -> Task<Message> {
             }
             let now = Instant::now();
             m.notes.retain(|_, (note, at)| {
-                matches!(note, Note::Refused(_)) || now.duration_since(*at) < NOTE_TIME
+                let keep = match note {
+                    Note::Saved => NOTE_TIME,
+                    Note::Refused(_) => REFUSAL_TIME,
+                };
+                now.duration_since(*at) < keep
             });
             if m.reset_note
                 .is_some_and(|at| now.duration_since(at) >= NOTE_TIME)
@@ -861,17 +867,35 @@ fn custom_section(m: &App) -> Element<'_, Message> {
             col = col.push(n);
         }
     }
+    let has_rows = !m.custom.is_empty();
     if m.form.is_none() {
+        // The whole row is the button.
         col = col.push(
-            container(small_button(
-                look,
-                "+  Add a shortcut",
-                Some(Message::AddShortcut),
-            ))
-            .padding(iced::Padding::from([4, 2])),
+            button(text("+  Add a shortcut").size(13))
+                .width(Length::Fill)
+                .padding(iced::Padding::from([10, 12]))
+                .style(move |_, status| button::Style {
+                    background: (status == button::Status::Hovered).then_some(Background::Color(
+                        Color {
+                            a: 0.06,
+                            ..look.white
+                        },
+                    )),
+                    text_color: look.text,
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Border::default()
+                    },
+                    ..button::Style::default()
+                })
+                .on_press(Message::AddShortcut),
         );
     }
-    let mut out = column![heading(look, "Custom shortcuts"), card(look, col.into())];
+    let mut out = column![heading(look, "Custom shortcuts")];
+    // No empty box while the form is open and nothing is saved yet.
+    if has_rows || m.form.is_none() {
+        out = out.push(card(look, col.into()));
+    }
     if let Some(form) = &m.form {
         out = out.push(Space::new().height(8)).push(form_view(m, form));
     }
