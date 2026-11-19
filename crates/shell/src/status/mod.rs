@@ -2,6 +2,7 @@
 //! background task that sends the bar a message when something changes.
 
 pub mod battery;
+pub mod busy;
 pub mod clock;
 pub mod network;
 pub mod radios;

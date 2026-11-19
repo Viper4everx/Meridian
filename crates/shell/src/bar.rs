@@ -47,7 +47,6 @@ enum Message {
     Sound(Option<SoundState>),
     Battery(Option<BatteryState>),
     Clock(String),
-    PowerMenu,
     /// Where the pointer is on the bar (panels open under it).
     Pointer(f32),
     /// Open a panel ("clock") under the pointer.
@@ -97,26 +96,6 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
             {
                 Ok(child) => bar.menu = Some(child),
                 Err(err) => tracing::warn!("panel {kind}: {err}"),
-            }
-        }
-        Message::PowerMenu => {
-            // A second click closes the menu again.
-            if let Some(mut child) = bar.menu.take() {
-                if matches!(child.try_wait(), Ok(None)) {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Task::none();
-                }
-            }
-            // Line the menu's edge up with the battery indicator: the clock
-            // (about 7 px per character at 13 px), the gap, the bar's padding.
-            let margin = 10 + bar.clock.chars().count() as u16 * 7 + 14 - 8;
-            match std::process::Command::new("/proc/self/exe")
-                .args(["power-menu", &margin.to_string()])
-                .spawn()
-            {
-                Ok(child) => bar.menu = Some(child),
-                Err(err) => tracing::warn!("power menu: {err}"),
             }
         }
         _ => {}
@@ -246,7 +225,7 @@ fn view(bar: &Bar) -> Element<'_, Message> {
             },
             ..button::Style::default()
         })
-        .on_press(Message::PowerMenu)
+        .on_press(Message::Panel("battery"))
         .into(),
     );
     // The clock opens the Clock panel (notifications and calendar).
@@ -353,6 +332,30 @@ fn battery_feed() -> impl futures_util::Stream<Item = Option<BatteryState>> {
     })
 }
 
+/// Every 20 s: which programs used the most processor time over the last
+/// minute, for the Battery panel (status/busy.rs). Sends nothing to the bar.
+fn busy_feed() -> impl futures_util::Stream<Item = Message> {
+    use crate::status::busy;
+    iced::stream::channel(1, async |_out| {
+        let mut samples: std::collections::VecDeque<busy::Sample> = Default::default();
+        loop {
+            let now = tokio::task::spawn_blocking(busy::sample)
+                .await
+                .unwrap_or_default();
+            samples.push_back(now);
+            while samples.len() > busy::KEEP {
+                samples.pop_front();
+            }
+            if let (Some(old), Some(new), Some(path)) =
+                (samples.front(), samples.back(), busy::file())
+            {
+                let _ = std::fs::write(path, busy::to_text(&busy::busiest(old, new)));
+            }
+            tokio::time::sleep(busy::EVERY).await;
+        }
+    })
+}
+
 fn clock_feed() -> impl futures_util::Stream<Item = String> {
     iced::stream::channel(4, async |mut out| loop {
         let _ = out.try_send(clock::read().await);
@@ -367,6 +370,7 @@ fn subscription(bar: &Bar) -> Subscription<Message> {
         Subscription::run(sound_feed).map(Message::Sound),
         Subscription::run(battery_feed).map(Message::Battery),
         Subscription::run(clock_feed).map(Message::Clock),
+        Subscription::run(busy_feed),
     ];
     // Redraw smoothly only while a pill pulses.
     if bar.pills.clone().animating(Instant::now()) {

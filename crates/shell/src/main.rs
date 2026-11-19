@@ -4,7 +4,6 @@
 //! meridian-shell bar                 the top bar (Milestone 4)
 //! meridian-shell live-notice         the live-mode card with Install
 //! meridian-shell drawer              the All apps drawer (Milestone 5)
-//! meridian-shell power-menu [MARGIN] the battery indicator's menu
 //! meridian-shell desktop-menu X Y    the desktop right-click menu (Milestone 6)
 //! meridian-shell clipboard X Y       the clipboard list (Ctrl+Alt+V)
 //! meridian-shell send-menu X Y ID    Send to desktop, for window ID
@@ -19,13 +18,13 @@
 //! See docs/architecture/milestone-4.md.
 
 mod bar;
+mod battery_panel;
 mod cards;
 mod clock_panel;
 mod dates;
 mod desktop_menu;
 mod desktops;
 mod drawer;
-mod menu;
 mod notice;
 mod open;
 mod panel;
@@ -60,6 +59,7 @@ fn main() {
             match args.get(1).map(String::as_str) {
                 Some("clock") => clock_panel::run(x),
                 Some("sound") => sound_panel::run(x),
+                Some("battery") => battery_panel::run(x),
                 Some("wifi") => wifi_panel::run_panel(x),
                 _ => Err(anyhow::anyhow!("panel needs clock and an x position")),
             }
@@ -83,10 +83,6 @@ fn main() {
                 },
             };
             desktop_menu::run(mode, at)
-        }
-        Some("power-menu") => {
-            let margin = args.get(1).and_then(|m| m.parse().ok()).unwrap_or(8);
-            menu::run(margin)
         }
         Some("icon-sheet") => match args.get(1) {
             Some(path) => meridian_icons::write_sheet(std::path::Path::new(path)),
