@@ -652,7 +652,7 @@ Live mode, UEFI unless noted. Screenshots in `screenshots/milestone-9/`.
 | An app asks for a screenshot through the system portal: Meridian's tool appears; the file is saved; the app is answered with the file (or "cancelled" after Escape) | ✅ after fix 2 | `23` |
 | New packages present: power-profiles-daemon (4 lines from `powerprofilesctl list`), bluez, xdg-desktop-portal | ✅ | |
 | Unit tests: search ranking and file walk, screenshot areas/cropping/names/Downloads folder, file addresses, full screen placement and layer order, notifications, calendar, sound, Wi-Fi, battery parsing | ✅ | |
-| Final ISO in UEFI with Secure Boot (`mokutil`: SecureBoot enabled) | ✅ | |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: SecureBoot enabled); the screenshot tool opens in each | ✅ | |
 
 ### Problems found and fixed during these tests
 

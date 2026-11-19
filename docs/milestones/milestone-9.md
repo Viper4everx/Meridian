@@ -1,7 +1,7 @@
 # Milestone 9 write-up: Top bar panels and tools
 
-Date: 2026-11-19. ISO: `ISO_NAME`, ISO_SIZE.
-SHA-256: `ISO_SHA`.
+Date: 2026-11-19. ISO: `distro-name-20261119-milestone-9-amd64.iso`, 1.2G.
+SHA-256: `b0a0752eb7fe750aab29cc249fd2794c3edc6b383262db172637fb207ed9c339`.
 
 ## What works
 
