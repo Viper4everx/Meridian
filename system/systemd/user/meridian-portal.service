@@ -1,0 +1,12 @@
+# Meridian's portal backend (meridian-portal, Milestone 9): screenshots for
+# apps. Started by D-Bus when xdg-desktop-portal first needs it.
+[Unit]
+Description=Meridian portal backend
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.meridian
+ExecStart=/usr/bin/meridian-portal
+Slice=session.slice

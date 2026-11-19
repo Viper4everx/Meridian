@@ -2581,6 +2581,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "meridian-portal"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
 name = "meridian-session"
 version = "0.1.0"
 dependencies = [

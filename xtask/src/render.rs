@@ -125,6 +125,7 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-shortcuts", "usr/bin/meridian-shortcuts"),
     ("live-persistence-setup", "usr/sbin/live-persistence-setup"),
     ("meridian-daemon", "usr/bin/meridian-daemon"),
+    ("meridian-portal", "usr/bin/meridian-portal"),
     ("meridianctl", "usr/bin/meridianctl"),
     (
         "meridian-mock-logserver",
@@ -141,6 +142,7 @@ pub const PACKAGES: &[&str] = &[
     "meridian-apps",
     "live-tools",
     "meridian-daemon",
+    "meridian-portal",
 ];
 
 /// Where things live inside the repository.
@@ -238,6 +240,12 @@ pub fn render(
     copy_tree(
         &repo.root.join("system/dbus-1"),
         &chroot.join("usr/share/dbus-1"),
+        None,
+    )?;
+    // Which portal backend answers apps' requests (screenshots, Milestone 9).
+    copy_tree(
+        &repo.root.join("system/xdg-desktop-portal"),
+        &chroot.join("usr/share/xdg-desktop-portal"),
         None,
     )?;
     copy_tree(
