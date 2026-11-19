@@ -28,8 +28,10 @@ struct Bar {
     sound: Option<SoundState>,
     battery: Option<BatteryState>,
     clock: String,
-    /// The battery indicator's menu, while open.
+    /// The open panel or the battery indicator's menu.
     menu: Option<std::process::Child>,
+    /// The pointer's place on the bar (panels open under it).
+    pointer_x: f32,
     /// Drawn symbols, kept so each is drawn once.
     icons: RefCell<HashMap<Symbol, image::Handle>>,
 }
@@ -46,6 +48,10 @@ enum Message {
     Battery(Option<BatteryState>),
     Clock(String),
     PowerMenu,
+    /// Where the pointer is on the bar (panels open under it).
+    Pointer(f32),
+    /// Open a panel ("clock") under the pointer.
+    Panel(&'static str),
 }
 
 impl Bar {
@@ -77,6 +83,22 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
         Message::Sound(state) => bar.sound = state,
         Message::Battery(state) => bar.battery = state,
         Message::Clock(now) => bar.clock = now,
+        Message::Pointer(x) => bar.pointer_x = x,
+        Message::Panel(kind) => {
+            if let Some(mut child) = bar.menu.take() {
+                if matches!(child.try_wait(), Ok(None)) {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
+            }
+            match std::process::Command::new("/proc/self/exe")
+                .args(["panel", kind, &format!("{:.0}", bar.pointer_x)])
+                .spawn()
+            {
+                Ok(child) => bar.menu = Some(child),
+                Err(err) => tracing::warn!("panel {kind}: {err}"),
+            }
+        }
         Message::PowerMenu => {
             // A second click closes the menu again.
             if let Some(mut child) = bar.menu.take() {
@@ -199,7 +221,26 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         .on_press(Message::PowerMenu)
         .into(),
     );
-    status.push(label(bar.clock.clone(), look));
+    // The clock opens the Clock panel (notifications and calendar).
+    status.push(
+        button(label(bar.clock.clone(), look))
+            .padding(iced::Padding::from([3, 6]))
+            .style(move |_, s| button::Style {
+                background: matches!(s, button::Status::Hovered | button::Status::Pressed)
+                    .then_some(iced::Background::Color(Color {
+                        a: 0.14,
+                        ..look.white
+                    })),
+                text_color: look.white,
+                border: iced::Border {
+                    radius: 6.0.into(),
+                    ..iced::Border::default()
+                },
+                ..button::Style::default()
+            })
+            .on_press(Message::Panel("clock"))
+            .into(),
+    );
     if bar.rtl {
         status.reverse();
     }
@@ -216,12 +257,17 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     } else {
         row![left, filler, right]
     };
-    container(content.align_y(Alignment::Center).height(Length::Fill))
-        .padding(iced::Padding::from([0, 10]))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .style(look.bar())
-        .into()
+    // The whole bar notes where the pointer is, so a panel can open right
+    // under the icon that was clicked.
+    iced::widget::mouse_area(
+        container(content.align_y(Alignment::Center).height(Length::Fill))
+            .padding(iced::Padding::from([0, 10]))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .style(look.bar()),
+    )
+    .on_move(|p| Message::Pointer(p.x))
+    .into()
 }
 
 // ----------------------------------------------------------- status feeds
@@ -313,6 +359,7 @@ pub fn run() -> anyhow::Result<()> {
             battery: None,
             clock: String::new(),
             menu: None,
+            pointer_x: 0.0,
             icons: RefCell::new(HashMap::new()),
         },
         || "meridian-top-bar".to_owned(),

@@ -1,0 +1,10 @@
+# Notification cards (meridian-shell cards, Milestone 9). Started by the
+# notifications service when there is a card to show; ends by itself.
+[Unit]
+Description=Meridian notification cards
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/meridian-shell cards
+Slice=session.slice

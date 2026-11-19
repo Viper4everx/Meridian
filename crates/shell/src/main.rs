@@ -10,6 +10,8 @@
 //! meridian-shell send-menu X Y ID    Send to desktop, for window ID
 //! meridian-shell switcher            the floating window switcher (Milestone 7)
 //! meridian-shell open KIND TARGET    what a custom shortcut opens (app, file, web)
+//! meridian-shell panel KIND X        a top bar panel under the click at X (Milestone 9)
+//! meridian-shell cards               notification cards (started by the notifications service)
 //! meridian-shell icon-sheet FILE     writes every symbol at 16/24/32/48 px,
 //!                                    on dark and light, to a PNG (for checks)
 //! ```
@@ -17,12 +19,16 @@
 //! See docs/architecture/milestone-4.md.
 
 mod bar;
+mod cards;
+mod clock_panel;
+mod dates;
 mod desktop_menu;
 mod desktops;
 mod drawer;
 mod menu;
 mod notice;
 mod open;
+mod panel;
 mod pills;
 mod status;
 mod switcher;
@@ -43,6 +49,17 @@ fn main() {
         Some("live-notice") => notice::run(),
         Some("drawer") => drawer::run(),
         Some("switcher") => switcher::run(),
+        Some("cards") => cards::run(),
+        Some("panel") => {
+            let x = args
+                .get(2)
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(0.0);
+            match args.get(1).map(String::as_str) {
+                Some("clock") => clock_panel::run(x),
+                _ => Err(anyhow::anyhow!("panel needs clock and an x position")),
+            }
+        }
         Some("open") => match (args.get(1), args.get(2)) {
             (Some(kind), Some(target)) => open::run(kind, target),
             _ => Err(anyhow::anyhow!("open needs a kind and a target")),
