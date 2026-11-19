@@ -465,6 +465,16 @@ shell).
 - Until then new screens use the existing look, so they all change together.
 - The prototype file is still welcome whenever it is available.
 
+## D30. Battery panel: power modes and busiest apps
+
+- **Date:** 2026-11-19
+- **Your answers:** add `power-profiles-daemon` to the ISO for the Saver,
+  Balanced and Performance tiles. "Apps using most power" shows the apps
+  using the most processor time over the last minute, labelled "Using the
+  most power" (Linux cannot measure power per app precisely).
+- **My choices, listed for you to check:** see the end of
+  `architecture/milestone-9.md`.
+
 ---
 
 ## Decisions still to come
