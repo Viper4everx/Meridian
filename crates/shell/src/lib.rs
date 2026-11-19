@@ -2,6 +2,7 @@
 //! the app catalogue, typo-tolerant search, the colours and the symbols.
 
 pub mod apps;
+pub mod folders;
 pub mod search;
 pub mod style;
 pub mod symbols;

@@ -127,6 +127,24 @@ const KNOWN: &[Known] = &[
         &[],
     ),
     known(
+        "meridian-audit-log",
+        "Audit Log",
+        Category::System,
+        AppSymbol::Shield,
+        "audit_log",
+        &[],
+        &[],
+    ),
+    known(
+        "meridian-appearance",
+        "Appearance Studio",
+        Category::System,
+        AppSymbol::Palette,
+        "appearance",
+        &[],
+        &[],
+    ),
+    known(
         "qps",
         "Task Manager",
         Category::System,
@@ -214,6 +232,8 @@ pub struct Entry {
     pub is_application: bool,
     pub only_show_in: Vec<String>,
     pub not_show_in: Vec<String>,
+    /// `X-Meridian-Auditors-Only=true`: the Audit Log (Milestone 10).
+    pub auditors_only: bool,
 }
 
 fn list(value: &str) -> Vec<String> {
@@ -254,6 +274,7 @@ pub fn parse_entry(text: &str) -> Entry {
             "Terminal" => entry.terminal = value == "true",
             "OnlyShowIn" => entry.only_show_in = list(value),
             "NotShowIn" => entry.not_show_in = list(value),
+            "X-Meridian-Auditors-Only" => entry.auditors_only = value == "true",
             _ => {}
         }
     }
@@ -393,6 +414,16 @@ fn exec_parts(exec: &str) -> Vec<String> {
 /// Builds the app list from entries (id, parsed entry). `tiles` maps
 /// catalogue tile keys to colours (from the design tokens).
 pub fn build(entries: Vec<(String, Entry)>, tiles: &BTreeMap<String, (u8, u8, u8)>) -> Vec<App> {
+    build_for(entries, tiles, false)
+}
+
+/// [`build`], for someone who may or may not be an auditor: apps marked
+/// for auditors only (the Audit Log) are listed for auditors only.
+pub fn build_for(
+    entries: Vec<(String, Entry)>,
+    tiles: &BTreeMap<String, (u8, u8, u8)>,
+    auditor: bool,
+) -> Vec<App> {
     let mut seen_ids = HashSet::new();
     let mut seen_known = HashSet::new();
     let mut apps = Vec::new();
@@ -409,6 +440,9 @@ pub fn build(entries: Vec<(String, Entry)>, tiles: &BTreeMap<String, (u8, u8, u8
             continue;
         }
         if entry.not_show_in.iter().any(|d| d == "Meridian") {
+            continue;
+        }
+        if entry.auditors_only && !auditor {
             continue;
         }
         let exec = parse_exec(&entry.exec);
@@ -509,6 +543,14 @@ fn generated_colour(n: usize) -> (u8, u8, u8) {
 
 /// Reads every desktop entry on the system and builds the app list.
 pub fn load() -> Vec<App> {
+    let (entries, tiles) = installed();
+    build_for(entries, &tiles, is_auditor())
+}
+
+type Tiles = BTreeMap<String, (u8, u8, u8)>;
+
+/// Every desktop entry on the system, and the tile colours.
+fn installed() -> (Vec<(String, Entry)>, Tiles) {
     let tokens = meridian_config::Tokens::installed_or_built_in();
     let tiles: BTreeMap<String, (u8, u8, u8)> = tokens
         .tiles
@@ -523,7 +565,41 @@ pub fn load() -> Vec<App> {
         .into_iter()
         .filter_map(|(id, path)| Some((id, parse_entry(&std::fs::read_to_string(path).ok()?))))
         .collect();
-    build(entries, &tiles)
+    (entries, tiles)
+}
+
+/// Every app, auditors-only ones included: for showing the tile of a
+/// window that is already open (the window switcher), never for listing.
+pub fn load_all() -> Vec<App> {
+    let (entries, tiles) = installed();
+    build_for(entries, &tiles, true)
+}
+
+/// An auditor on an organization computer (decision D32)? The group is
+/// the one IT manages with `meridianctl auditor add NAME`.
+pub fn is_auditor() -> bool {
+    let (purpose, _) =
+        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+    if !purpose.is_organization() {
+        return false;
+    }
+    let Ok(me) = std::env::var("USER") else {
+        return false;
+    };
+    std::fs::read_to_string("/etc/group")
+        .ok()
+        .and_then(|text| {
+            text.lines()
+                .find(|l| l.starts_with("meridian-auditors:"))
+                .map(|l| {
+                    l.rsplit(':')
+                        .next()
+                        .unwrap_or("")
+                        .split(',')
+                        .any(|m| m == me)
+                })
+        })
+        .unwrap_or(false)
 }
 
 #[cfg(test)]
@@ -728,5 +804,27 @@ mod tests {
             ]
         );
         assert_eq!(category_for(&["Utility".to_string()]), Category::System);
+    }
+
+    #[test]
+    fn the_audit_log_is_listed_for_auditors_only() {
+        let mut log = entry("Audit Log", "meridian-audit-log", "System;");
+        log.auditors_only = true;
+        let names = |auditor| {
+            build_for(
+                vec![("meridian-audit-log.desktop".into(), log.clone())],
+                &tiles(),
+                auditor,
+            )
+            .into_iter()
+            .map(|a| a.name)
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(names(true), vec!["Audit Log".to_string()]);
+        assert!(names(false).is_empty());
+        let parsed = parse_entry(
+            "[Desktop Entry]\nType=Application\nName=A\nExec=a\nX-Meridian-Auditors-Only=true\n",
+        );
+        assert!(parsed.auditors_only);
     }
 }

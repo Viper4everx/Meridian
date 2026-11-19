@@ -1,0 +1,23 @@
+// Meridian (decision D32): only auditors may open the audit log.
+//
+// Two rules. The first always asks for a password for this action, and
+// runs before other rules (files are read in name order, and "10-" comes
+// early), so no broader rule (the live system's "allow everything", say)
+// can let anyone in without one. The second says whose password counts
+// as "administrator" for this action: an auditor's, a member of the
+// meridian-auditors group, which IT manages with
+// `meridianctl auditor add NAME`. The computer's own administrators cannot
+// read the log unless they are auditors too.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.meridian.audit.read") {
+        return polkit.Result.AUTH_ADMIN;
+    }
+    return polkit.Result.NOT_HANDLED;
+});
+
+polkit.addAdminRule(function(action, subject) {
+    if (action.id == "org.meridian.audit.read") {
+        return ["unix-group:meridian-auditors"];
+    }
+    return null;
+});

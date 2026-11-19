@@ -22,7 +22,7 @@ use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
 use iced_layershell::to_layer_message;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::Mutex;
-use tracing::info;
+use tracing::{info, warn};
 use zbus::zvariant::{OwnedValue, Value};
 
 use crate::style::Palette;
@@ -95,6 +95,7 @@ struct Dialog {
     palette: Palette,
     login: String,
     name: String,
+    title: String,
     message: String,
     cookie: Arc<String>,
     password: String,
@@ -123,6 +124,10 @@ pub fn dialog(args: &[String]) -> anyhow::Result<()> {
     };
     let login = value("--user");
     let message = value("--message");
+    let title = match value("--title") {
+        t if t.is_empty() => "Administrator password needed".to_string(),
+        t => t,
+    };
     let mut cookie = String::new();
     std::io::stdin().read_line(&mut cookie)?;
     let cookie = Arc::new(cookie.trim().to_owned());
@@ -141,6 +146,7 @@ pub fn dialog(args: &[String]) -> anyhow::Result<()> {
                     palette: Palette::load(),
                     login: login.clone(),
                     name: name.clone(),
+                    title: title.clone(),
                     message: message.clone(),
                     cookie: cookie.clone(),
                     password: String::new(),
@@ -278,7 +284,7 @@ fn view(state: &Dialog) -> Element<'_, Message> {
     .spacing(10);
 
     let mut card = column![
-        text("Administrator password needed").size(20).color(p.text),
+        text(&state.title).size(20).color(p.text),
         text(&state.message).size(14).color(p.text_2),
         Space::new().height(6),
         text(format!("Password for {}", state.name))
@@ -325,6 +331,16 @@ fn login_for_uid(uid: u32) -> Option<String> {
     })
 }
 
+/// The prompt's title: opening the audit log asks for an auditor's
+/// password (decision D32), everything else for an administrator's.
+pub fn title_for(action_id: &str) -> &'static str {
+    if action_id == "org.meridian.audit.read" {
+        "Auditor password needed"
+    } else {
+        "Administrator password needed"
+    }
+}
+
 /// Notes in the audit log that an administrator password was accepted.
 async fn record_admin_access(action: &str) {
     let event = meridian_audit::Event::AdminAccess {
@@ -365,6 +381,7 @@ impl Agent {
         let exe = std::env::current_exe().map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
         let mut child = tokio::process::Command::new(exe)
             .args(["polkit-dialog", "--user", &login, "--message", &message])
+            .args(["--title", title_for(&action_id)])
             .stdin(Stdio::piped())
             .spawn()
             .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
@@ -380,7 +397,13 @@ impl Agent {
             Ok(s) if s.success() => {
                 // Recorded on organization computers (the audit service
                 // decides). The password itself never leaves the dialog.
-                record_admin_access(&action_id).await;
+                // Someone else's password (an auditor's, say): say whose.
+                let own = login_for_uid(me).unwrap_or_default();
+                if own == login {
+                    record_admin_access(&action_id).await;
+                } else {
+                    record_admin_access(&format!("{action_id}, password of {login}")).await;
+                }
                 Ok(())
             }
             _ => Err(zbus::fdo::Error::Failed("cancelled".into())),
@@ -441,6 +464,24 @@ async fn own_session(connection: &zbus::Connection) -> anyhow::Result<String> {
     Ok(id)
 }
 
+/// Tells polkit this program answers password requests for `session`.
+async fn register(connection: &zbus::Connection, session: &str) -> zbus::Result<()> {
+    let mut subject_details: HashMap<&str, Value<'_>> = HashMap::new();
+    subject_details.insert("session-id", Value::from(session));
+    let subject = ("unix-session", subject_details);
+    let locale = std::env::var("LANG").unwrap_or_else(|_| "en_US.UTF-8".into());
+    connection
+        .call_method(
+            Some("org.freedesktop.PolicyKit1"),
+            "/org/freedesktop/PolicyKit1/Authority",
+            Some("org.freedesktop.PolicyKit1.Authority"),
+            "RegisterAuthenticationAgent",
+            &(subject, locale, AGENT_PATH),
+        )
+        .await?;
+    Ok(())
+}
+
 /// `meridian-greeter polkit`: registers with polkit and waits.
 pub fn agent() -> anyhow::Result<()> {
     let runtime = tokio::runtime::Runtime::new()?;
@@ -460,20 +501,23 @@ pub fn agent() -> anyhow::Result<()> {
         // services, this one and the apps, in a background session of their
         // own, so the sign-in's XDG_SESSION_ID would be refused.)
         let session = own_session(&connection).await?;
-        let mut subject_details: HashMap<&str, Value<'_>> = HashMap::new();
-        subject_details.insert("session-id", Value::from(session.as_str()));
-        let subject = ("unix-session", subject_details);
-        let locale = std::env::var("LANG").unwrap_or_else(|_| "en_US.UTF-8".into());
-        connection
-            .call_method(
-                Some("org.freedesktop.PolicyKit1"),
-                "/org/freedesktop/PolicyKit1/Authority",
-                Some("org.freedesktop.PolicyKit1.Authority"),
-                "RegisterAuthenticationAgent",
-                &(subject, locale, AGENT_PATH),
-            )
-            .await?;
+        register(&connection, &session).await?;
         info!(%session, "password prompt ready");
+        // polkit can be restarted (a security update, say). The new one
+        // knows no prompts, so register again each time it comes back;
+        // otherwise every password request would simply be refused.
+        use futures_util::StreamExt;
+        let dbus = zbus::fdo::DBusProxy::new(&connection).await?;
+        let mut changes = dbus.receive_name_owner_changed().await?;
+        while let Some(change) = changes.next().await {
+            let Ok(args) = change.args() else { continue };
+            if args.name().as_str() == "org.freedesktop.PolicyKit1" && args.new_owner().is_some() {
+                match register(&connection, &session).await {
+                    Ok(()) => info!("polkit restarted: password prompt registered again"),
+                    Err(err) => warn!("polkit restarted, could not register again: {err}"),
+                }
+            }
+        }
         // Serve requests until the session ends.
         std::future::pending::<()>().await;
         #[allow(unreachable_code)]
@@ -500,5 +544,13 @@ mod tests {
         assert_eq!(choose_identity(&[0, 1000, 1001], 1000), Some(1000));
         assert_eq!(choose_identity(&[1001, 1002], 1000), Some(1001));
         assert_eq!(choose_identity(&[], 1000), None);
+        assert_eq!(
+            title_for("org.meridian.audit.read"),
+            "Auditor password needed"
+        );
+        assert_eq!(
+            title_for("org.freedesktop.policykit.exec"),
+            "Administrator password needed"
+        );
     }
 }

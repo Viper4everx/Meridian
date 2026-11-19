@@ -18,7 +18,12 @@ use tracing::{info, warn};
 use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
 
-use crate::caller::{authorize, identify, ACTION_CHANGE_PURPOSE, ACTION_READ_LOG};
+use crate::caller::{
+    authorize, identify, ACTION_CHANGE_PURPOSE, ACTION_MANAGE_AUDITORS, ACTION_READ_LOG,
+};
+
+/// The group IT puts auditors in (decision D32).
+pub const AUDITORS_GROUP: &str = "meridian-auditors";
 
 /// How often the forwarder retries an unreachable server.
 const RETRY: Duration = Duration::from_secs(30);
@@ -99,6 +104,9 @@ pub struct Audit {
     paths: Paths,
     /// Wakes the forwarder when a record was added.
     added: Arc<Notify>,
+    /// Audit Log windows an auditor unlocked (their D-Bus connection
+    /// names). Each is forgotten when the window closes.
+    viewers: Arc<Mutex<std::collections::HashSet<String>>>,
 }
 
 /// The daemon's own identity in records it writes itself.
@@ -143,6 +151,30 @@ impl Audit {
             })),
             paths,
             added: Arc::new(Notify::new()),
+            viewers: Arc::new(Mutex::new(std::collections::HashSet::new())),
+        }
+    }
+
+    /// Is this connection an unlocked Audit Log window?
+    async fn is_viewer(&self, bus_name: &str) -> bool {
+        self.viewers.lock().await.contains(bus_name)
+    }
+
+    /// Forgets unlocked windows once they close (their connection goes).
+    pub async fn forget_closed_viewers(self, conn: zbus::Connection) {
+        use futures_util::StreamExt;
+        let Ok(dbus) = zbus::fdo::DBusProxy::new(&conn).await else {
+            return;
+        };
+        let Ok(mut changes) = dbus.receive_name_owner_changed().await else {
+            return;
+        };
+        while let Some(change) = changes.next().await {
+            if let Ok(args) = change.args() {
+                if args.new_owner().is_none() {
+                    self.viewers.lock().await.remove(args.name().as_str());
+                }
+            }
         }
     }
 
@@ -263,6 +295,44 @@ impl Audit {
             tokio::time::sleep(Duration::from_secs(24 * 3600)).await;
         }
     }
+}
+
+/// Runs an account command (groupadd, gpasswd) as a separate systemd job,
+/// outside this service's sandbox, and waits for it. True if it worked.
+async fn outside_sandbox(command: &[&str]) -> std::io::Result<bool> {
+    let status = tokio::process::Command::new("systemd-run")
+        .args([
+            "--wait",
+            "--quiet",
+            "--collect",
+            "--service-type=oneshot",
+            "--",
+        ])
+        .args(command)
+        .status()
+        .await?;
+    Ok(status.success())
+}
+
+/// The members of a group, from /etc/group.
+pub fn group_members(group: &str) -> Vec<String> {
+    std::fs::read_to_string("/etc/group")
+        .ok()
+        .and_then(|text| {
+            text.lines().find_map(|line| {
+                let mut fields = line.split(':');
+                (fields.next()? == group).then(|| {
+                    fields
+                        .nth(2)
+                        .unwrap_or("")
+                        .split(',')
+                        .filter(|n| !n.is_empty())
+                        .map(String::from)
+                        .collect()
+                })
+            })
+        })
+        .unwrap_or_default()
 }
 
 fn open_store(paths: &Paths) -> Option<Store> {
@@ -412,7 +482,10 @@ impl Audit {
         #[zbus(connection)] conn: &zbus::Connection,
     ) -> zbus::fdo::Result<String> {
         let caller = identify(conn, &header).await?;
-        authorize(conn, &caller, ACTION_READ_LOG).await?;
+        // An unlocked Audit Log window does not ask again.
+        if !self.is_viewer(&caller.bus_name).await {
+            authorize(conn, &caller, ACTION_READ_LOG).await?;
+        }
         let integrity = {
             let state = self.state.lock().await;
             match state.store.as_ref() {
@@ -428,6 +501,134 @@ impl Audit {
         )
         .await?;
         serde_json::to_string(&integrity).map_err(failed)
+    }
+
+    /// The Audit Log app opens: an auditor's password (polkit asks for one
+    /// of the auditors, decision D32). Opening is recorded before anything
+    /// is shown. The window stays unlocked until it closes.
+    async fn open(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+    ) -> zbus::fdo::Result<()> {
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_READ_LOG).await?;
+        self.add(&daemon_sender(&caller.user, caller.uid), Event::LogViewed)
+            .await?;
+        self.viewers.lock().await.insert(caller.bus_name);
+        Ok(())
+    }
+
+    /// Records for an unlocked window, newest first, as JSON: the newest
+    /// `max` when `after` is 0, otherwise those after record `after`.
+    async fn records(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        after: u64,
+        max: u32,
+    ) -> zbus::fdo::Result<String> {
+        let caller = identify(conn, &header).await?;
+        if !self.is_viewer(&caller.bus_name).await {
+            return Err(zbus::fdo::Error::AccessDenied(
+                "unlock the audit log first".into(),
+            ));
+        }
+        let state = self.state.lock().await;
+        let Some(store) = state.store.as_ref() else {
+            return Ok("[]".to_string());
+        };
+        let mut records = if after == 0 {
+            store.recent(max.min(MAX_RECENT) as usize).map_err(failed)?
+        } else {
+            let mut newer = store.records_after(after).map_err(failed)?;
+            newer.reverse();
+            newer.truncate(max.min(MAX_RECENT) as usize);
+            newer
+        };
+        records.sort_by_key(|r| std::cmp::Reverse(r.seq));
+        serde_json::to_string(&records).map_err(failed)
+    }
+
+    /// The whole log as CSV for an unlocked window, which saves it as
+    /// `file` in Downloads. The export is recorded.
+    async fn export_csv(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        file: String,
+    ) -> zbus::fdo::Result<String> {
+        let caller = identify(conn, &header).await?;
+        if !self.is_viewer(&caller.bus_name).await {
+            return Err(zbus::fdo::Error::AccessDenied(
+                "unlock the audit log first".into(),
+            ));
+        }
+        self.add(
+            &daemon_sender(&caller.user, caller.uid),
+            Event::LogExported { file },
+        )
+        .await?;
+        let state = self.state.lock().await;
+        let Some(store) = state.store.as_ref() else {
+            return Ok(meridian_audit::table::to_csv(&[]));
+        };
+        let all = store.records_after(0).map_err(failed)?;
+        Ok(meridian_audit::table::to_csv(&all))
+    }
+
+    /// The auditors (account names). Group membership is public anyway.
+    async fn auditors(&self) -> Vec<String> {
+        group_members(AUDITORS_GROUP)
+    }
+
+    /// IT makes an account an auditor, or stops it being one
+    /// (administrator password). Recorded.
+    async fn set_auditor(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        user: String,
+        auditor: bool,
+    ) -> zbus::fdo::Result<()> {
+        let valid = !user.is_empty()
+            && user.len() <= 32
+            && user
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            && !user.starts_with('-');
+        if !valid {
+            return Err(zbus::fdo::Error::InvalidArgs(format!(
+                "not an account name: {user}"
+            )));
+        }
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_MANAGE_AUDITORS).await?;
+        // This service is sandboxed (it may not write /etc/group), so the
+        // group change runs as its own short systemd job.
+        let _ = outside_sandbox(&["groupadd", "--system", "--force", AUDITORS_GROUP]).await;
+        let changed = outside_sandbox(&[
+            "gpasswd",
+            if auditor { "--add" } else { "--delete" },
+            &user,
+            AUDITORS_GROUP,
+        ])
+        .await
+        .map_err(failed)?;
+        if !changed {
+            return Err(failed(format!(
+                "could not change {user} (is it an account on this computer?)"
+            )));
+        }
+        self.add(
+            &daemon_sender(&caller.user, caller.uid),
+            Event::AuditorChanged {
+                user,
+                added: auditor,
+            },
+        )
+        .await?;
+        Ok(())
     }
 
     /// Purpose, record count, server and backlog. No record contents, so
@@ -452,12 +653,13 @@ impl Audit {
 /// Runs the system service until stopped.
 pub async fn run(paths: Paths) -> anyhow::Result<()> {
     let audit = Audit::start(paths);
-    let _connection = zbus::connection::Builder::system()?
+    let connection = zbus::connection::Builder::system()?
         .name(meridian_audit::client::BUS_NAME)?
         .serve_at(meridian_audit::client::AUDIT_PATH, audit.clone())?
         .build()
         .await?;
     info!("audit service ready");
+    tokio::spawn(audit.clone().forget_closed_viewers(connection.clone()));
     tokio::spawn(audit.clone().forward_forever());
     tokio::spawn(audit.prune_daily());
     crate::wait_for_stop().await

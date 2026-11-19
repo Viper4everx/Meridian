@@ -10,15 +10,21 @@ rust-version.workspace = true
 name = "meridian-shortcuts"
 path = "src/shortcuts.rs"
 
+[[bin]]
+name = "meridian-audit-log"
+path = "src/audit_log.rs"
+
 [dependencies]
 anyhow.workspace = true
 serde.workspace = true
 # Same toolkit set-up as meridian-shell (software drawing; see decisions).
 iced = { version = "0.14", default-features = false, features = ["tiny-skia", "crisp", "wayland", "image", "tokio"] }
+meridian-audit = { path = "../audit" }
 meridian-config = { path = "../config" }
 meridian-shell = { path = "../shell" }
 meridian-wm = { path = "../wm" }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 # Key names for keys like é or ß, the way the compositor names them.

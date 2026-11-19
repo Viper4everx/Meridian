@@ -123,6 +123,7 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-session", "usr/bin/meridian-session"),
     ("meridian-shell", "usr/bin/meridian-shell"),
     ("meridian-shortcuts", "usr/bin/meridian-shortcuts"),
+    ("meridian-audit-log", "usr/bin/meridian-audit-log"),
     ("live-persistence-setup", "usr/sbin/live-persistence-setup"),
     ("meridian-daemon", "usr/bin/meridian-daemon"),
     ("meridian-portal", "usr/bin/meridian-portal"),
@@ -253,6 +254,12 @@ pub fn render(
         &chroot.join("usr/share/polkit-1/actions"),
         None,
     )?;
+    // Who counts as "administrator" for which action (auditors, D32).
+    copy_tree(
+        &repo.root.join("system/polkit/rules.d"),
+        &chroot.join("usr/share/polkit-1/rules.d"),
+        None,
+    )?;
 
     // 5. The programs, compiled for Debian.
     if let Some(dir) = programs {
@@ -293,6 +300,16 @@ const THEME_ICONS: &[(&str, meridian_icons::AppSymbol, Option<&str>)] = &[
         "meridian-shortcuts",
         meridian_icons::AppSymbol::Keyboard,
         Some("shortcuts"),
+    ),
+    (
+        "meridian-audit-log",
+        meridian_icons::AppSymbol::Shield,
+        Some("audit_log"),
+    ),
+    (
+        "meridian-appearance",
+        meridian_icons::AppSymbol::Palette,
+        Some("appearance"),
     ),
     ("foot", meridian_icons::AppSymbol::Prompt, Some("terminal")),
     // Meridian's fallback for apps without an icon of their own.

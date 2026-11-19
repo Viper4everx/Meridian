@@ -2481,10 +2481,12 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "iced",
+ "meridian-audit",
  "meridian-config",
  "meridian-shell",
  "meridian-wm",
  "serde",
+ "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -2541,6 +2543,7 @@ name = "meridian-daemon"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "futures-util",
  "meridian-audit",
  "meridian-config",
  "serde",
@@ -2557,6 +2560,7 @@ name = "meridian-greeter"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "futures-util",
  "greetd_ipc",
  "iced",
  "iced_layershell",

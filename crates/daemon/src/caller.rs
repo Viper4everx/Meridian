@@ -72,6 +72,7 @@ pub async fn identify(conn: &zbus::Connection, header: &Header<'_>) -> zbus::fdo
 /// polkit actions this daemon checks (see system/polkit/org.meridian.policy).
 pub const ACTION_READ_LOG: &str = "org.meridian.audit.read";
 pub const ACTION_CHANGE_PURPOSE: &str = "org.meridian.purpose.change";
+pub const ACTION_MANAGE_AUDITORS: &str = "org.meridian.auditors.manage";
 
 /// Asks polkit whether the caller may do `action`. polkit shows the
 /// administrator password prompt if needed, and this waits for the answer.

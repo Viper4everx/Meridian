@@ -25,7 +25,8 @@ const USAGE: &str = "usage:
   meridianctl settings list
   meridianctl settings get SECTION KEY
   meridianctl settings set SECTION KEY VALUE
-  meridianctl settings reset SECTION KEY";
+  meridianctl settings reset SECTION KEY
+  meridianctl auditor list | add NAME | remove NAME";
 
 async fn audit(
     method: &str,
@@ -135,6 +136,33 @@ async fn purpose(new: Option<&str>) -> anyhow::Result<i32> {
     Ok(0)
 }
 
+async fn auditor_cmd(args: &[&str]) -> anyhow::Result<i32> {
+    match args {
+        ["list"] => {
+            let reply = audit("Auditors", &()).await?;
+            let names: Vec<String> = reply.body().deserialize()?;
+            if names.is_empty() {
+                println!("No auditors yet: nobody can open the audit log.");
+            } else {
+                println!("Auditors: {}", names.join(", "));
+            }
+        }
+        ["add", name] => {
+            audit("SetAuditor", &(name, true)).await?;
+            println!("{name} is now an auditor (from their next sign-in).");
+        }
+        ["remove", name] => {
+            audit("SetAuditor", &(name, false)).await?;
+            println!("{name} is no longer an auditor.");
+        }
+        _ => {
+            eprintln!("usage: meridianctl auditor list | add NAME | remove NAME");
+            return Ok(2);
+        }
+    }
+    Ok(0)
+}
+
 async fn settings_cmd(args: &[&str]) -> anyhow::Result<i32> {
     match args {
         ["list"] => {
@@ -212,6 +240,7 @@ async fn run(args: &[&str]) -> anyhow::Result<i32> {
         ["purpose"] => purpose(None).await,
         ["purpose", word] => purpose(Some(word)).await,
         ["settings", rest @ ..] => settings_cmd(rest).await,
+        ["auditor", rest @ ..] => auditor_cmd(rest).await,
         _ => {
             eprintln!("{USAGE}");
             Ok(2)

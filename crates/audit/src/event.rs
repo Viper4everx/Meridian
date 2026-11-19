@@ -133,6 +133,16 @@ pub enum Event {
     Screenshot {
         area: String,
     },
+    /// A Terminal window was opened (Milestone 10), and whether the
+    /// administrator password was asked first.
+    TerminalOpened {
+        password_required: bool,
+    },
+    /// IT made an account an auditor, or stopped it being one.
+    AuditorChanged {
+        user: String,
+        added: bool,
+    },
     LogExported {
         file: String,
     },
@@ -217,7 +227,8 @@ impl Event {
             FileShared { .. } => Category::Sharing,
             MessageSent { .. } => Category::Messages,
             ClipboardCopied { .. } => Category::Clipboard,
-            TerminalCommand { .. } => Category::Terminal,
+            TerminalCommand { .. } | TerminalOpened { .. } => Category::Terminal,
+            AuditorChanged { .. } => Category::Admin,
             AppearanceChanged { .. } => Category::Appearance,
             RemoteHelp { .. } => Category::RemoteHelp,
             Screenshot { .. } => Category::Screenshots,
@@ -244,7 +255,9 @@ impl Event {
             | Unlocked
             | DesktopSwitched { .. }
             | LogViewed
+            | TerminalOpened { .. }
             | PurposeChanged { .. } => vec![],
+            AuditorChanged { user, .. } => vec![("user", user)],
             AppOpened { app } | AppClosed { app } | WindowMoved { app, .. } => vec![("app", app)],
             AdminAccess { action } => vec![("action", action)],
             SettingChanged {
@@ -380,6 +393,150 @@ impl Event {
             RemoteHelp { stage } => format!("Remote help: {stage}"),
             Screenshot { area } => format!("Took a screenshot ({area})"),
             LogExported { file } => format!("Exported the audit log to {file}"),
+            TerminalOpened { password_required } => {
+                if *password_required {
+                    "Opened Terminal (password required)".into()
+                } else {
+                    "Opened Terminal".into()
+                }
+            }
+            AuditorChanged { user, added } => {
+                if *added {
+                    format!("Made {user} an auditor")
+                } else {
+                    format!("{user} is no longer an auditor")
+                }
+            }
+        }
+    }
+
+    /// The Audit Log app's Action and Details columns: what happened, in a
+    /// few words, and the particulars.
+    pub fn action_and_details(&self) -> (String, String) {
+        use Event::*;
+        let a = |s: &str| s.to_string();
+        match self {
+            SignedIn => (a("Signed in"), String::new()),
+            SignedOut => (a("Signed out"), String::new()),
+            Locked => (a("Locked the screen"), String::new()),
+            Unlocked => (a("Unlocked the screen"), String::new()),
+            AppOpened { app } => (a("Opened an app"), app.clone()),
+            AppClosed { app } => (a("Closed an app"), app.clone()),
+            DesktopSwitched { to } => (a("Switched desktop"), format!("Desktop {to}")),
+            WindowMoved { app, how } => {
+                let how = match how {
+                    WindowMove::Moved => "moved".to_string(),
+                    WindowMove::Resized => "resized".to_string(),
+                    WindowMove::SnappedLeft => "snapped left".to_string(),
+                    WindowMove::SnappedRight => "snapped right".to_string(),
+                    WindowMove::Maximized => "maximized".to_string(),
+                    WindowMove::Restored => "restored".to_string(),
+                    WindowMove::SentToDesktop { desktop } => format!("sent to desktop {desktop}"),
+                };
+                (a("Moved a window"), format!("{app}, {how}"))
+            }
+            AdminAccess { action } => (a("Administrator password accepted"), action.clone()),
+            SettingChanged {
+                section,
+                key,
+                from,
+                to,
+            } => (
+                a("Changed a setting"),
+                format!("{section}.{key}: {from} \u{2192} {to}"),
+            ),
+            PurposeChanged { from, to } => (
+                a("Changed the computer's purpose"),
+                format!("{from} \u{2192} {to}"),
+            ),
+            LogViewed => (a("Viewed the audit log"), String::new()),
+            IntegrityChecked { result } => (a("Checked the audit log"), result.clone()),
+            FileCreated { path } => (a("Created a file"), path.clone()),
+            FileRenamed { from, to } => (a("Renamed a file"), format!("{from} \u{2192} {to}")),
+            FileTrashed { path } => (a("Moved a file to the Trash"), path.clone()),
+            FileDeleted { path } => (a("Deleted a file permanently"), path.clone()),
+            FileShared {
+                path,
+                recipient,
+                label,
+                access,
+            } => (
+                a("Shared a file"),
+                format!("{path} with {recipient} ({label}, {access})"),
+            ),
+            MessageSent { conversation } => (a("Sent a message"), conversation.clone()),
+            ClipboardCopied {
+                content_type,
+                source_app,
+            } => (a("Copied"), format!("{content_type} from {source_app}")),
+            ShortcutChanged { action, from, to } => (
+                a("Changed a shortcut"),
+                format!("{action}: {from} \u{2192} {to}"),
+            ),
+            TerminalCommand { command } => (a("Ran a command"), command.clone()),
+            TerminalOpened { password_required } => (
+                a("Opened Terminal"),
+                if *password_required {
+                    a("password required")
+                } else {
+                    a("no password required")
+                },
+            ),
+            AppearanceChanged { what, from, to } => (
+                a("Changed the appearance"),
+                format!("{what}: {from} \u{2192} {to}"),
+            ),
+            RemoteHelp { stage } => (a("Remote help"), stage.clone()),
+            Screenshot { area } => (a("Took a screenshot"), area.clone()),
+            AuditorChanged { user, added } => (
+                if *added {
+                    a("Made an auditor")
+                } else {
+                    a("Removed an auditor")
+                },
+                user.clone(),
+            ),
+            LogExported { file } => (a("Exported the audit log"), file.clone()),
+        }
+    }
+}
+
+impl Category {
+    /// Every category, in the order of the filter chips.
+    pub const ALL: [Category; 14] = [
+        Category::Session,
+        Category::Apps,
+        Category::Files,
+        Category::Sharing,
+        Category::Messages,
+        Category::Clipboard,
+        Category::Desktop,
+        Category::Settings,
+        Category::Appearance,
+        Category::Terminal,
+        Category::Screenshots,
+        Category::RemoteHelp,
+        Category::Admin,
+        Category::Audit,
+    ];
+
+    /// The name people see.
+    pub fn label(self) -> &'static str {
+        match self {
+            Category::Session => "Session",
+            Category::Apps => "Apps",
+            Category::Desktop => "Desktop",
+            Category::Files => "Files",
+            Category::Sharing => "Sharing",
+            Category::Messages => "Messages",
+            Category::Clipboard => "Clipboard",
+            Category::Settings => "Settings",
+            Category::Admin => "Admin",
+            Category::Terminal => "Terminal",
+            Category::Appearance => "Appearance",
+            Category::RemoteHelp => "Remote help",
+            Category::Screenshots => "Screenshots",
+            Category::Audit => "Audit",
         }
     }
 }

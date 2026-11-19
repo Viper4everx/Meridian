@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Audit Log
+Comment=See what happened on this computer (auditors only)
+Exec=meridian-audit-log
+Icon=meridian-audit-log
+Categories=System;Security;
+Keywords=audit;log;records;history;security;
+OnlyShowIn=Meridian;
+X-Meridian-Auditors-Only=true

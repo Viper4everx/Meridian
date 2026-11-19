@@ -537,7 +537,7 @@ fn open(m: &mut Switcher, by_keyboard: bool) -> Task<Message> {
         m.icon_rgb = icon;
         m.button_image = Some(button_picture(button, icon));
     }
-    m.apps = apps::load();
+    m.apps = apps::load_all();
     m.tiles.borrow_mut().clear();
     m.open = true;
     m.nav = if by_keyboard {
@@ -1341,7 +1341,7 @@ pub fn run() -> anyhow::Result<()> {
                     nothing: false,
                     timer: 0,
                     scroll: 0.0,
-                    apps: apps::load(),
+                    apps: apps::load_all(),
                     tiles: RefCell::new(HashMap::new()),
                     symbols: RefCell::new(HashMap::new()),
                 },

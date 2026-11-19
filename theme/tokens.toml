@@ -19,6 +19,7 @@ text_3 = "#9C9FA6"      # hints and labels; must keep 4.5:1 contrast
 accent = "#8F86FF"      # selections, focused window outline, switches
 green = "#4CC38A"       # healthy status only
 red = "#F07067"         # errors, destructive actions
+amber = "#E8A33D"       # administrator actions in the Audit Log
 
 # Borders are white at these opacities (0.0 to 1.0).
 line_opacity = 0.09
@@ -63,6 +64,7 @@ shortcuts = "#5A7CA0"
 settings = "#7D8796"
 terminal = "#334155"
 audit_log = "#1E3A5F"
+appearance = "#9B4DCA"
 pdf_reader = "#B4235A"
 task_manager = "#4D7C0F"
 

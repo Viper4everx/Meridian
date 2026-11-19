@@ -45,6 +45,8 @@ pub struct Palette {
     pub accent: Color,
     pub green: Color,
     pub red: Color,
+    /// Administrator actions in the Audit Log (blueprint 7.4).
+    pub amber: Color,
     pub line_opacity: f64,
     pub line_strong_opacity: f64,
 }
@@ -155,6 +157,7 @@ impl Tokens {
                 accent: c(0x8F, 0x86, 0xFF),
                 green: c(0x4C, 0xC3, 0x8A),
                 red: c(0xF0, 0x70, 0x67),
+                amber: c(0xE8, 0xA3, 0x3D),
                 line_opacity: 0.09,
                 line_strong_opacity: 0.18,
             },

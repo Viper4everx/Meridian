@@ -109,27 +109,6 @@ pub fn file_name(secs: u64, offset: i64) -> String {
     )
 }
 
-/// The Downloads folder: from `~/.config/user-dirs.dirs` (the standard
-/// place, which also holds its name in the person's language), or
-/// `~/Downloads`.
-pub fn downloads_dir(home: &Path, user_dirs: &str) -> PathBuf {
-    for line in user_dirs.lines() {
-        let Some(value) = line.trim().strip_prefix("XDG_DOWNLOAD_DIR=") else {
-            continue;
-        };
-        let value = value.trim().trim_matches('"');
-        let path = match value.strip_prefix("$HOME") {
-            Some(rest) => home.join(rest.trim_start_matches('/')),
-            None => PathBuf::from(value),
-        };
-        // "$HOME/" alone means "no Downloads folder"; use the usual one.
-        if path.is_absolute() && path != home {
-            return path;
-        }
-    }
-    home.join("Downloads")
-}
-
 /// A name not yet taken in `dir`: "Screenshot … (2).png" if needed.
 pub fn unique_path(dir: &Path, name: &str, exists: impl Fn(&Path) -> bool) -> PathBuf {
     let first = dir.join(name);
@@ -296,7 +275,7 @@ fn save(rgba: &[u8], width: u32, height: u32) -> anyhow::Result<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME").ok_or_else(|| anyhow::anyhow!("no home"))?);
     let user_dirs =
         std::fs::read_to_string(home.join(".config/user-dirs.dirs")).unwrap_or_default();
-    let dir = downloads_dir(&home, &user_dirs);
+    let dir = meridian_shell::folders::downloads_dir(&home, &user_dirs);
     std::fs::create_dir_all(&dir)?;
     let name = file_name(crate::dates::now_secs(), crate::dates::local_offset());
     let path = unique_path(&dir, &name, |p| p.exists());
@@ -760,22 +739,6 @@ mod tests {
         let secs = 1_795_093_533;
         assert_eq!(file_name(secs, 3600), "Screenshot 2026-11-19 14.05.33.png");
         assert_eq!(file_name(secs, 0), "Screenshot 2026-11-19 13.05.33.png");
-    }
-
-    #[test]
-    fn the_downloads_folder_follows_the_standard_file() {
-        let home = Path::new("/home/a");
-        let fr = "# comment\nXDG_DESKTOP_DIR=\"$HOME/Bureau\"\nXDG_DOWNLOAD_DIR=\"$HOME/Téléchargements\"\n";
-        assert_eq!(downloads_dir(home, fr), home.join("Téléchargements"));
-        assert_eq!(downloads_dir(home, ""), home.join("Downloads"));
-        assert_eq!(
-            downloads_dir(home, "XDG_DOWNLOAD_DIR=\"$HOME/\""),
-            home.join("Downloads")
-        );
-        assert_eq!(
-            downloads_dir(home, "XDG_DOWNLOAD_DIR=\"/data/dl\""),
-            PathBuf::from("/data/dl")
-        );
     }
 
     #[test]

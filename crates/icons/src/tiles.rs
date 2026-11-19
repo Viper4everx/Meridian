@@ -26,12 +26,16 @@ pub enum AppSymbol {
     Prompt,
     /// Shortcuts: a keyboard.
     Keyboard,
+    /// Audit Log: a shield with a tick.
+    Shield,
+    /// Appearance Studio: a paint palette.
+    Palette,
     /// Any app Meridian has no symbol for: a window.
     Fallback,
 }
 
 impl AppSymbol {
-    pub fn all() -> [AppSymbol; 8] {
+    pub fn all() -> [AppSymbol; 10] {
         [
             AppSymbol::Document,
             AppSymbol::Envelope,
@@ -40,6 +44,8 @@ impl AppSymbol {
             AppSymbol::Activity,
             AppSymbol::Prompt,
             AppSymbol::Keyboard,
+            AppSymbol::Shield,
+            AppSymbol::Palette,
             AppSymbol::Fallback,
         ]
     }
@@ -153,6 +159,41 @@ fn draw_symbol(c: &mut Canvas, symbol: AppSymbol) {
                 }
                 pb.move_to(8.0, 15.0);
                 pb.line_to(16.0, 15.0);
+            },
+            1.0,
+        ),
+        AppSymbol::Shield => c.stroke_path(
+            |pb| {
+                pb.move_to(12.0, 3.0);
+                pb.line_to(19.0, 5.8);
+                pb.line_to(19.0, 11.0);
+                pb.quad_to(19.0, 17.6, 12.0, 21.0);
+                pb.quad_to(5.0, 17.6, 5.0, 11.0);
+                pb.line_to(5.0, 5.8);
+                pb.close();
+                pb.move_to(8.8, 12.0);
+                pb.line_to(11.1, 14.3);
+                pb.line_to(15.4, 9.8);
+            },
+            1.0,
+        ),
+        AppSymbol::Palette => c.stroke_path(
+            |pb| {
+                // The board, with a notch for the thumb at the bottom right.
+                pb.move_to(12.0, 3.0);
+                pb.quad_to(21.0, 3.0, 21.0, 11.0);
+                pb.quad_to(21.0, 15.0, 17.5, 15.0);
+                pb.line_to(15.5, 15.0);
+                pb.quad_to(13.5, 15.0, 13.5, 17.0);
+                pb.quad_to(13.5, 21.0, 11.0, 21.0);
+                pb.quad_to(3.0, 21.0, 3.0, 12.0);
+                pb.quad_to(3.0, 3.0, 12.0, 3.0);
+                pb.close();
+                // Paint.
+                circle(pb, 8.0, 10.0, 1.3);
+                circle(pb, 11.5, 7.0, 1.3);
+                circle(pb, 15.5, 8.5, 1.3);
+                circle(pb, 8.0, 14.5, 1.3);
             },
             1.0,
         ),

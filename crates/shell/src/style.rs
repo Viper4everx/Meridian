@@ -25,6 +25,9 @@ pub struct Look {
     pub text: Color,
     pub text_2: Color,
     pub accent: Color,
+    pub green: Color,
+    pub red: Color,
+    pub amber: Color,
     pub line: Color,
     pub radius: f32,
 }
@@ -47,6 +50,9 @@ impl Look {
             text: color(p.text),
             text_2: color(p.text_2),
             accent: color(p.accent),
+            green: color(p.green),
+            red: color(p.red),
+            amber: color(p.amber),
             line: Color {
                 a: p.line_strong_opacity as f32,
                 ..Color::WHITE
