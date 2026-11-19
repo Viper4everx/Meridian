@@ -438,6 +438,17 @@ shell).
   desktop" now only shows when the last window closes while the switcher
   is open (blueprint 4.7). The button can still be dragged.
 
+## D28. Shortcuts app before Search, Messages, the screenshot tool and Hub
+
+- **Date:** 2026-11-19
+- **Your answers:** shortcuts for Search, Messages and Take a screenshot are
+  hidden until those features exist (their keys stay reserved). Custom
+  shortcuts open an App, a File or a Web page for now; Folder and
+  Conversation are added with Hub (11) and Messages (12).
+- **Following D21:** "Open the app menu" (Ctrl+Alt+A) is not listed.
+- **My choices, listed for you to check:** see the end of
+  `architecture/milestone-8.md`.
+
 ---
 
 ## Decisions still to come
