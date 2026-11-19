@@ -124,6 +124,32 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
     Task::none()
 }
 
+/// A status icon that opens its panel; a soft highlight on hover.
+fn bar_button<'a>(
+    look: Look,
+    content: Element<'a, Message>,
+    press: Message,
+) -> Element<'a, Message> {
+    button(content)
+        .padding(iced::Padding::from([3, 5]))
+        .style(move |_, s| button::Style {
+            background: matches!(s, button::Status::Hovered | button::Status::Pressed).then_some(
+                iced::Background::Color(Color {
+                    a: 0.14,
+                    ..look.white
+                }),
+            ),
+            text_color: look.white,
+            border: iced::Border {
+                radius: 6.0.into(),
+                ..iced::Border::default()
+            },
+            ..button::Style::default()
+        })
+        .on_press(press)
+        .into()
+}
+
 fn label(content: String, look: Look) -> Element<'static, Message> {
     text(content).size(13).color(look.white).into()
 }
@@ -176,11 +202,12 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         }),
     ];
     if let Some(s) = bar.sound {
-        status.push(bar.icon(if s.muted {
+        let icon = bar.icon(if s.muted {
             Symbol::SpeakerMuted
         } else {
             Symbol::Speaker(s.level)
-        }));
+        });
+        status.push(bar_button(look, icon, Message::Panel("sound")));
     }
     // The battery indicator, always present: it opens the power menu
     // (decision D21). Without a battery it shows a plug.

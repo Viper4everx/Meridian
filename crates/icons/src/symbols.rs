@@ -33,6 +33,9 @@ pub enum Symbol {
     /// Volume, 0 to 3 waves.
     Speaker(u8),
     SpeakerMuted,
+    /// The microphone (Sound panel), and muted with a slash.
+    Mic,
+    MicMuted,
     Battery {
         percent: u8,
         charging: bool,
@@ -68,6 +71,7 @@ impl Symbol {
         all.extend([Symbol::WifiOff, Symbol::Wired]);
         all.extend((0..=3).map(Symbol::Speaker));
         all.push(Symbol::SpeakerMuted);
+        all.extend([Symbol::Mic, Symbol::MicMuted]);
         all.extend([
             Symbol::Battery {
                 percent: 15,
@@ -276,6 +280,31 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
             },
             1.0,
         ),
+        Symbol::Mic | Symbol::MicMuted => {
+            c.stroke_path(
+                |pb| {
+                    // The capsule, its stand and base.
+                    rounded(pb, 9.0, 3.5, 6.0, 10.5, 3.0);
+                    pb.move_to(5.5, 11.0);
+                    pb.cubic_to(5.5, 14.8, 8.4, 17.5, 12.0, 17.5);
+                    pb.cubic_to(15.6, 17.5, 18.5, 14.8, 18.5, 11.0);
+                    pb.move_to(12.0, 17.5);
+                    pb.line_to(12.0, 20.5);
+                    pb.move_to(9.0, 20.5);
+                    pb.line_to(15.0, 20.5);
+                },
+                1.0,
+            );
+            if symbol == Symbol::MicMuted {
+                c.stroke_path(
+                    |pb| {
+                        pb.move_to(4.0, 4.0);
+                        pb.line_to(20.0, 20.0);
+                    },
+                    1.0,
+                );
+            }
+        }
         Symbol::Speaker(_) | Symbol::SpeakerMuted => {
             c.stroke_path(
                 |pb| {

@@ -43,8 +43,9 @@ motion, depth, richer highlights) comes once all features work.
 ## Part 2: Sound panel
 
 Volume slider, mute, output device list, microphone level meter, microphone
-mute, input device list. Through PipeWire's PulseAudio-compatible service
-(`pactl`, `parec` from pulseaudio-utils). The bar's speaker icon follows the
+mute, input device list. Through PipeWire's own tools, already in the ISO:
+`wpctl` (devices, volume, mute) and `pw-record` (the meter reads the
+microphone's level while the panel is open; nothing is kept). The bar's speaker icon follows the
 volume (0 to 3 waves, muted).
 
 ## Part 3: Wi-Fi panel
@@ -104,9 +105,9 @@ volume (0 to 3 waves, muted).
 
 ## New packages in the ISO
 
-`power-profiles-daemon` (D30), `bluez` (Bluetooth), `pulseaudio-utils`
-(sound control through PipeWire), `xdg-desktop-portal` (screenshots for
-apps). All standard Debian, none from GNOME.
+`power-profiles-daemon` (D30), `bluez` (Bluetooth), `xdg-desktop-portal`
+(screenshots for apps). All standard Debian, none from GNOME. (Sound needs
+nothing new: PipeWire's own tools are already there.)
 
 ## Pure logic, tested
 

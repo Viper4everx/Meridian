@@ -30,6 +30,7 @@ mod notice;
 mod open;
 mod panel;
 mod pills;
+mod sound_panel;
 mod status;
 mod switcher;
 mod switcher_logic;
@@ -57,6 +58,7 @@ fn main() {
                 .unwrap_or(0.0);
             match args.get(1).map(String::as_str) {
                 Some("clock") => clock_panel::run(x),
+                Some("sound") => sound_panel::run(x),
                 _ => Err(anyhow::anyhow!("panel needs clock and an x position")),
             }
         }
