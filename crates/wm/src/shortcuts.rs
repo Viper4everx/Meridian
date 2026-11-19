@@ -57,7 +57,7 @@ impl Action {
     /// exists its keys are left to the app (nothing is taken away for no
     /// visible benefit) and the Shortcuts app does not list it (D28).
     pub fn available(self) -> bool {
-        !matches!(self, Action::Search | Action::Messages | Action::Screenshot)
+        !matches!(self, Action::Messages | Action::Screenshot)
     }
 }
 
@@ -736,7 +736,7 @@ mod tests {
 
     #[test]
     fn later_features_are_hidden_but_reserved() {
-        assert!(!Action::Search.available());
+        assert!(Action::Search.available());
         assert!(!Action::Screenshot.available());
         assert!(Action::WindowSwitcher.available());
         let shown: Vec<&str> = CATALOGUE
@@ -744,7 +744,8 @@ mod tests {
             .filter(|c| c.shown())
             .map(|c| c.id)
             .collect();
-        assert!(!shown.contains(&"search") && !shown.contains(&"messages"));
+        // Search arrived in Milestone 9; Messages is still to come.
+        assert!(shown.contains(&"search") && !shown.contains(&"messages"));
         assert!(shown.contains(&"all_apps") && shown.contains(&"lock"));
         let s = Shortcuts::defaults();
         assert_eq!(

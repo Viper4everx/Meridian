@@ -51,9 +51,21 @@ enum Message {
     Pointer(f32),
     /// Open a panel ("clock") under the pointer.
     Panel(&'static str),
+    /// The magnifier: universal search.
+    Search,
 }
 
 impl Bar {
+    /// Closes the panel this bar opened, if it is still open.
+    fn close_menu(&mut self) {
+        if let Some(mut child) = self.menu.take() {
+            if matches!(child.try_wait(), Ok(None)) {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+
     fn icon(&self, symbol: Symbol) -> Element<'_, Message> {
         let handle = self
             .icons
@@ -84,18 +96,23 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
         Message::Clock(now) => bar.clock = now,
         Message::Pointer(x) => bar.pointer_x = x,
         Message::Panel(kind) => {
-            if let Some(mut child) = bar.menu.take() {
-                if matches!(child.try_wait(), Ok(None)) {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                }
-            }
+            bar.close_menu();
             match std::process::Command::new("/proc/self/exe")
                 .args(["panel", kind, &format!("{:.0}", bar.pointer_x)])
                 .spawn()
             {
                 Ok(child) => bar.menu = Some(child),
                 Err(err) => tracing::warn!("panel {kind}: {err}"),
+            }
+        }
+        Message::Search => {
+            bar.close_menu();
+            match std::process::Command::new("/proc/self/exe")
+                .arg("search")
+                .spawn()
+            {
+                Ok(child) => bar.menu = Some(child),
+                Err(err) => tracing::warn!("search: {err}"),
             }
         }
         _ => {}
@@ -171,7 +188,7 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     // Right group, in reading order for left-to-right languages.
     let mut status: Vec<Element<'_, Message>> = vec![
         bar.icon(Symbol::Messages),
-        bar.icon(Symbol::Search),
+        bar_button(look, bar.icon(Symbol::Search), Message::Search),
         bar.icon(Symbol::Camera),
         divider,
     ];

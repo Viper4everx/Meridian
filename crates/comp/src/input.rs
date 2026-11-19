@@ -350,6 +350,13 @@ impl Meridian {
             }
             Action::Clipboard => self.open_clipboard_menu(),
             Action::AllApps => self.open_all_apps(),
+            // Universal search (Milestone 9). Starting it again while it is
+            // open closes it; the program itself sees to that.
+            Action::Search => {
+                if !self.lock.is_locked() && self.mode == SessionMode::Desktop {
+                    let _ = crate::spawn::spawn(self, "meridian-shell", &["search"]);
+                }
+            }
             Action::Open(n) => {
                 if let Some(opener) = self.shortcuts.opener(n).cloned() {
                     crate::shortcuts::open(self, &opener);
