@@ -9,6 +9,8 @@
 //! See `docs/architecture/milestone-3.md`.
 
 mod caller;
+mod notifications;
+mod notify_bus;
 mod system;
 mod user;
 

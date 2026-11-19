@@ -1,0 +1,5 @@
+# Notifications. Installed to /etc/meridian/defaults/notifications.toml.
+
+# Do not disturb: notifications are kept but no cards pop up (critical ones,
+# like a battery about to run out, still do). The Clock panel's pill.
+do_not_disturb = false

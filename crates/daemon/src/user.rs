@@ -217,12 +217,14 @@ impl Settings {
 /// Runs the settings service until the session ends.
 pub async fn run() -> anyhow::Result<()> {
     let settings = Settings::installed()?;
-    let _connection = zbus::connection::Builder::session()?
+    let connection = zbus::connection::Builder::session()?
         .name(meridian_audit::client::SETTINGS_BUS_NAME)?
         .serve_at(meridian_audit::client::SETTINGS_PATH, settings)?
         .build()
         .await?;
     info!("settings service ready");
+    // Notifications live in the same service (blueprint, meridian-daemon).
+    crate::notify_bus::serve(&connection).await?;
     crate::wait_for_stop().await
 }
 
