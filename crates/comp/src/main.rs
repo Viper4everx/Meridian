@@ -23,6 +23,7 @@ mod input;
 mod lock;
 mod render;
 mod shaders;
+mod shortcuts;
 mod sleep;
 mod spawn;
 mod state;

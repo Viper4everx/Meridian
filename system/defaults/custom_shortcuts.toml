@@ -1,0 +1,8 @@
+# The person's own shortcuts (blueprint 7.1, "Custom shortcuts"). Installed to
+# /etc/meridian/defaults/custom_shortcuts.toml. The Shortcuts app adds to this
+# list in the person's own settings; nobody needs to edit it by hand.
+#
+# Each entry opens one thing, never a command:
+#   { name = "Open VLC", opens = "app", target = "vlc.desktop", keys = "Ctrl+Alt+P" }
+#   opens: "app" (a desktop entry), "file" (a full path) or "web" (http/https)
+list = []

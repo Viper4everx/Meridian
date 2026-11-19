@@ -15,6 +15,7 @@ iced = { version = "0.14", default-features = false, features = ["tiny-skia", "c
 iced_layershell = "0.19"
 meridian-config = { path = "../config" }
 meridian-icons = { path = "../icons" }
+meridian-wm = { path = "../wm" }
 tiny-skia.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "time"] }
 tracing.workspace = true

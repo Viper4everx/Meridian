@@ -9,6 +9,7 @@
 //! meridian-shell clipboard X Y       the clipboard list (Ctrl+Alt+V)
 //! meridian-shell send-menu X Y ID    Send to desktop, for window ID
 //! meridian-shell switcher            the floating window switcher (Milestone 7)
+//! meridian-shell open KIND TARGET    what a custom shortcut opens (app, file, web)
 //! meridian-shell icon-sheet FILE     writes every symbol at 16/24/32/48 px,
 //!                                    on dark and light, to a PNG (for checks)
 //! ```
@@ -22,6 +23,7 @@ mod desktops;
 mod drawer;
 mod menu;
 mod notice;
+mod open;
 mod pills;
 mod search;
 mod status;
@@ -43,6 +45,10 @@ fn main() {
         Some("live-notice") => notice::run(),
         Some("drawer") => drawer::run(),
         Some("switcher") => switcher::run(),
+        Some("open") => match (args.get(1), args.get(2)) {
+            (Some(kind), Some(target)) => open::run(kind, target),
+            _ => Err(anyhow::anyhow!("open needs a kind and a target")),
+        },
         Some(menu @ ("desktop-menu" | "clipboard" | "send-menu")) => {
             let num = |i: usize| {
                 args.get(i)

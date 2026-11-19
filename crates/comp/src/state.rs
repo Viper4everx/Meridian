@@ -167,6 +167,10 @@ pub struct Meridian {
     pub shortcuts: Shortcuts,
     /// Keys whose press was a shortcut: their release is not sent to apps.
     pub swallowed_keys: HashSet<u32>,
+    /// The Shortcuts app is recording a combination: system shortcuts are
+    /// off until then (at most 12 seconds, so a crashed app cannot leave
+    /// them off).
+    pub shortcuts_paused_until: Option<std::time::Instant>,
     pub pointer_location: SPoint<f64, Logical>,
     pub hover: Option<(WindowId, Hit)>,
     pub pressed_button: Option<PressedButton>,
@@ -334,7 +338,12 @@ impl Meridian {
             unmapped: Vec::new(),
             superkey: SuperKey::new(),
             swipe: SwipeTracker::new(),
-            shortcuts: Shortcuts::defaults(),
+            shortcuts: if mode == SessionMode::Desktop {
+                crate::shortcuts::load()
+            } else {
+                Shortcuts::defaults()
+            },
+            shortcuts_paused_until: None,
             swallowed_keys: HashSet::new(),
             pointer_location: (0.0, 0.0).into(),
             hover: None,

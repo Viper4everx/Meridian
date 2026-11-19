@@ -25,8 +25,9 @@ use std::path::{Path, PathBuf};
 
 use crate::Purpose;
 
-/// Sections people cannot set: they configure the system itself.
-pub const SYSTEM_ONLY_SECTIONS: &[&str] = &["audit"];
+/// Sections people cannot set: they configure the system itself (only the
+/// system defaults and IT policy may).
+pub const SYSTEM_ONLY_SECTIONS: &[&str] = &["audit", "it_shortcuts"];
 
 /// Keys where IT sets a maximum rather than a fixed value. For these, 0
 /// means "never" (for example never lock), which counts as above any limit.

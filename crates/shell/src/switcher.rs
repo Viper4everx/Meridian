@@ -564,9 +564,7 @@ fn close(m: &mut Switcher) -> Task<Message> {
 fn fold_later(m: &Switcher) -> Task<Message> {
     let token = m.timer;
     let wait = if m.nothing { NOTHING_TIME } else { LABEL_TIME };
-    Task::perform(tokio::time::sleep(wait), move |()| {
-        Message::Timer(token)
-    })
+    Task::perform(tokio::time::sleep(wait), move |()| Message::Timer(token))
 }
 
 fn act_on(m: &mut Switcher, outcome: Outcome) -> Task<Message> {
@@ -708,7 +706,9 @@ fn update(m: &mut Switcher, message: Message) -> Task<Message> {
                 m.cursor = Pt::new(m.press_origin.x + p.x, m.press_origin.y + p.y);
             }
             if let Pointer::Pressed { start, grab, .. } = m.pointer {
-                let moved = (m.cursor.x - start.x).abs().max((m.cursor.y - start.y).abs());
+                let moved = (m.cursor.x - start.x)
+                    .abs()
+                    .max((m.cursor.y - start.y).abs());
                 if moved > DRAG_START {
                     m.pointer = Pointer::Dragging { grab };
                     m.open = false;
@@ -1423,7 +1423,10 @@ mod tests {
             app_for(&pdf, "qpdfview.local.qpdfview").map(|a| a.name.as_str()),
             Some("PDF Reader")
         );
-        assert_eq!(app_for(&pdf, "local.qpdfview").map(|a| a.name.as_str()), Some("PDF Reader"));
+        assert_eq!(
+            app_for(&pdf, "local.qpdfview").map(|a| a.name.as_str()),
+            Some("PDF Reader")
+        );
         assert!(app_for(&apps, "").is_none());
     }
 }

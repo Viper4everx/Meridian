@@ -1,0 +1,10 @@
+# Shortcuts set by IT (blueprint 7.1, "Set by IT"). Installed to
+# /etc/meridian/defaults/it_shortcuts.toml. Used on organization computers only,
+# shown as Managed in the Shortcuts app. People cannot change these; IT sets
+# them in a policy file, for example:
+#
+#   [it_shortcuts]
+#   list = [
+#     { name = "Open the intranet", opens = "web", target = "https://intranet.example.org", keys = "Ctrl+Alt+I" },
+#   ]
+list = []

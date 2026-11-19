@@ -265,6 +265,14 @@ impl Meridian {
         }
         self.superkey.other_input();
 
+        // The Shortcuts app is recording: the keys go to it.
+        if self
+            .shortcuts_paused_until
+            .is_some_and(|until| std::time::Instant::now() < until)
+        {
+            return FilterResult::Forward;
+        }
+
         let combo = KeyCombo {
             mods: Mods {
                 ctrl: mods.ctrl,
@@ -342,6 +350,11 @@ impl Meridian {
             }
             Action::Clipboard => self.open_clipboard_menu(),
             Action::AllApps => self.open_all_apps(),
+            Action::Open(n) => {
+                if let Some(opener) = self.shortcuts.opener(n).cloned() {
+                    crate::shortcuts::open(self, &opener);
+                }
+            }
             // The switcher (meridian-shell switcher) is always running; it
             // opens when told.
             Action::WindowSwitcher => self

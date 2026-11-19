@@ -16,6 +16,7 @@ mod color;
 mod error;
 mod purpose;
 pub mod settings;
+pub mod shortcut_settings;
 mod tokens;
 
 pub use branding::Branding;

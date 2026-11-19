@@ -131,6 +131,10 @@ pub enum Request {
     CloseWindow(u64),
     ToggleMaximize(u64),
     Cycle(i32),
+    /// The Shortcuts app records a combination (true) or is done (false).
+    PauseShortcuts(bool),
+    /// The settings service changed a shortcut setting.
+    ReloadShortcuts,
 }
 
 struct Desktops {
@@ -281,6 +285,12 @@ impl Desktops {
         self.ask(Request::Cycle(step))
     }
 
+    /// While the Shortcuts app records a combination, system shortcuts are
+    /// off (at most 12 seconds; `false` turns them back on at once).
+    fn pause_shortcuts(&self, on: bool) -> zbus::fdo::Result<()> {
+        self.ask(Request::PauseShortcuts(on))
+    }
+
     #[zbus(signal)]
     async fn windows_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
@@ -315,6 +325,8 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 }
                 Request::ToggleMaximize(window) => state.toggle_maximize_window(window),
                 Request::Cycle(step) => state.cycle_windows(step),
+                Request::PauseShortcuts(on) => state.pause_shortcuts(on),
+                Request::ReloadShortcuts => state.reload_shortcuts(),
             }
         }
     });
@@ -342,6 +354,7 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 Err(err) => return warn!("desktops service: {err}"),
             };
             let result: zbus::Result<()> = runtime.block_on(async move {
+                let requests_for_settings = requests.clone();
                 let object = Desktops {
                     shared: Arc::clone(&shared),
                     requests,
@@ -352,6 +365,9 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                     .build()
                     .await?;
                 info!("desktops service ready");
+                // Shortcut settings changed (the Shortcuts app saved
+                // something): rebuild the table.
+                tokio::spawn(watch_settings(connection.clone(), requests_for_settings));
                 let iface = connection
                     .object_server()
                     .interface::<_, Desktops>(PATH)
@@ -403,6 +419,30 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
         });
     if let Err(err) = started {
         warn!("desktops service: {err}");
+    }
+}
+
+/// Listens for the settings service's `Changed(section, key)` signal and
+/// asks for the shortcut table to be rebuilt when a shortcut section changed.
+async fn watch_settings(connection: zbus::Connection, requests: channel::Sender<Request>) {
+    use futures_util::StreamExt;
+    let rule = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface("org.meridian.Settings1")
+        .and_then(|b| b.member("Changed"))
+        .map(|b| b.build());
+    let Ok(rule) = rule else { return };
+    let Ok(mut signals) = zbus::MessageStream::for_match_rule(rule, &connection, Some(16)).await
+    else {
+        return warn!("shortcuts will not reload after changes");
+    };
+    while let Some(Ok(message)) = signals.next().await {
+        let Ok((section, _key)) = message.body().deserialize::<(String, String)>() else {
+            continue;
+        };
+        if crate::shortcuts::SECTIONS.contains(&section.as_str()) {
+            let _ = requests.send(Request::ReloadShortcuts);
+        }
     }
 }
 
