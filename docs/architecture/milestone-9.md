@@ -29,9 +29,9 @@ motion, depth, richer highlights) comes once all features work.
   appear once Calendar exists.
 - **Notifications service** (the standard `org.freedesktop.Notifications`
   that apps use) runs in `meridian-daemon --user`, the place the blueprint
-  gives it. A new notification shows briefly as a small card under the top
-  bar (bottom-right like the live notice would cover windows' content);
-  **Do not disturb** stops the cards but keeps the notifications.
+  gives it. A new notification shows for a few seconds as a small card
+  under the top bar on the right; **Do not disturb** stops the cards but
+  keeps the notifications.
 - **Blueprint filter:** the Clock panel lists **calendar and system
   notifications only, never messages.** "System" = Meridian itself and
   system services (battery low, updates, network). App notifications (for
