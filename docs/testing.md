@@ -567,3 +567,57 @@ Live mode, ThinkPad
 
 Anything else that looked wrong:
 ```
+
+## Milestone 8: Shortcuts app
+
+ISO: `distro-name-20261119-milestone-8-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-8.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-19)
+
+Live mode, UEFI unless noted. Screenshots in `screenshots/milestone-8/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Shortcuts is in the drawer under System, keyboard tile | ✅ | `12` |
+| Sections: Your shortcuts, Custom shortcuts, Fixed, In every app; Search, Messages and Take a screenshot hidden (D28) | ✅ | `01` |
+| Click a chip, press Ctrl+Alt+Y: saved at once, "Saved" shows, Reset becomes active | ✅ | `02` |
+| The new keys work at once (Ctrl+Alt+Y opens all apps, Ctrl+Alt+D no longer does) | ✅ | |
+| Refused: "Already used for Open the window switcher", "Ctrl+C is copy in every app", "Shortcuts need Ctrl or Alt", "Already used for Take a screenshot, which arrives later"; the old keys stay | ✅ | `03` |
+| Recording ends cleanly: after 10 seconds, on Escape, on a click elsewhere | ✅ | |
+| While recording, Ctrl+Alt+Right is recorded instead of switching desktops (refused: "Already used for Next desktop", desktop stays 1) | ✅ | `13` |
+| Add a shortcut: App → VLC, keys Ctrl+Alt+P, named "Open VLC" automatically | ✅ | `04`, `05` |
+| Ctrl+Alt+P opens VLC | ✅ | `06` |
+| French AZERTY (`keyboard-layouts=fr`): typing gives "azerty"; Ctrl+Alt+W, Ctrl+Alt+D, Ctrl+Alt+Right work; AltGr+0/3/E give @ # € | ✅ after fix 1 | `07` |
+| German QWERTZ: typing gives "qwertz"; AltGr+Q/E/8 give @ € [; Ctrl+Alt+W, Ctrl+Alt+D work | ✅ after fix 1 | `08` |
+| Organization computer with an IT policy: the switcher's shortcut shows Managed (no chip, no Reset); "Set by IT: Open the intranet, Ctrl+Alt+I, Managed" | ✅ | `09`, `10` |
+| Search filters every section ("intranet") | ✅ | `10` |
+| Organization computer: the change is recorded ("Changed shortcuts.all_apps from Ctrl+Alt+D to Ctrl+Alt+Y"); changing a Managed shortcut is refused | ✅ | `11` |
+| Unit tests: clashes, protected keys, recorder, custom targets, default keys on us/fr/de layouts (no AltGr) | ✅ | |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled), Shortcuts opens | ✅ | |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | Every session used the US keyboard layout, whatever was chosen (since Milestone 2) | The compositor now reads the chosen layout (/etc/default/keyboard) |
+| 2 | Refusal messages stayed until the window closed | They fade after 6 seconds |
+| 3 | "Add a shortcut" was clickable only on its words; an empty box showed while adding | The whole row is the button; no empty box |
+
+### Not tested yet
+
+- Custom shortcuts that open a File or a Web page (tested with unit tests;
+  App tested on screen).
+- Changing a shortcut from an X11 app having the focus (VLC) while typing.
+
+### 2 to 4. Your hardware checklist
+
+```
+Live mode, ThinkPad
+  Open Shortcuts (Super, type "short"):
+  Change "Open all apps" to Ctrl+Alt+Y; press Ctrl+Alt+Y: the drawer opens:
+  Try Ctrl+C: it is refused with a reason:
+  Add a shortcut: App > Brave > keys > Save; press them: Brave opens:
+  Reset all shortcuts at the bottom:
+
+Anything else that looked wrong:
+```

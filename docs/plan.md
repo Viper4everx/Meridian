@@ -1,6 +1,6 @@
 # Build plan
 
-Status: **in progress.** Milestones 1 to 7 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). Milestone 8 (Shortcuts app) is next.
+Status: **in progress.** Milestones 1 to 8 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). Milestone 9 (top bar panels and tools) is next.
 Written 2026-11-17 from the blueprint only.
 
 > **Important limitation.** The prototype (`test-desktop.html`) did not arrive
