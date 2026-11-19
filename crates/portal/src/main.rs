@@ -105,6 +105,32 @@ impl Screenshot {
     }
 }
 
+/// "Allow this app to …?" questions. xdg-desktop-portal offers screenshots
+/// to apps only when the backend also answers these. Meridian has no such
+/// prompt (the blueprint does not describe one), so the answer is always
+/// "not allowed": nothing is ever granted without the person. Apps asking
+/// for a screenshot in the usual way never reach this; they get the
+/// screenshot tool, where the person chooses.
+struct Access;
+
+#[zbus::interface(name = "org.freedesktop.impl.portal.Access")]
+impl Access {
+    #[allow(clippy::too_many_arguments)]
+    async fn access_dialog(
+        &self,
+        _handle: ObjectPath<'_>,
+        app_id: String,
+        _parent_window: String,
+        _title: String,
+        _subtitle: String,
+        _body: String,
+        _options: HashMap<String, OwnedValue>,
+    ) -> (u32, HashMap<String, OwnedValue>) {
+        tracing::info!(app = %app_id, "access question answered: not allowed");
+        (CANCELLED, HashMap::new())
+    }
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -116,6 +142,7 @@ async fn main() -> anyhow::Result<()> {
     let _connection = zbus::connection::Builder::session()?
         .name(BUS_NAME)?
         .serve_at(PATH, Screenshot)?
+        .serve_at(PATH, Access)?
         .build()
         .await?;
     tracing::info!("portal ready");

@@ -116,6 +116,10 @@ volume (0 to 3 waves, muted).
   switcher button; reaching the top edge brings both back until the
   pointer leaves the bar. `meridian-portal` answers apps' screenshot
   requests by running the same tool and handing the app the saved file.
+  It also answers xdg-desktop-portal's "Allow this app to …?" questions
+  (the system portal offers screenshots only with such a backend) and
+  always answers "not allowed": nothing is granted without the person.
+  Apps asking for a screenshot the usual way get the tool instead.
 
 ## New packages in the ISO
 
