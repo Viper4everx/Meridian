@@ -496,6 +496,26 @@ shell).
 - **My choices, listed for you to check:** see the end of
   `architecture/milestone-10.md`.
 
+## D33. Appearance Studio: more themes and your own look
+
+- **Date:** 2026-11-19
+- **Your answers:** the four proposed themes are approved (Midnight,
+  Forest, Daylight, Sand); the top bar stays dark in light themes. **Added
+  at your request** (beyond the blueprint):
+  - Themes **Black** (solid, for OLED screens), **Glass** (dark,
+    see-through) and **Frost** (light, see-through).
+  - **Your own colours** from a colour wheel (a Custom theme).
+  - A **transparency** slider for menus, panels and Meridian's own
+    windows. Other apps (Brave, VLC) stay solid so pages and videos stay
+    readable.
+  - **Text colour** and **font**: Inter, Noto Sans, Atkinson
+    Hyperlegible, DejaVu Sans.
+  - **Top bar designs:** Full width (today), Floating, Solid, and Islands
+    (separate pills) in three shapes: rounded, rectangular and
+    parallelogram.
+- **My choices, listed for you to check:** see the end of
+  `architecture/milestone-10.md`.
+
 ---
 
 ## Decisions still to come

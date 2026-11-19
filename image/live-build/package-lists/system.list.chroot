@@ -116,3 +116,9 @@ grub-efi-amd64-bin
 grub-efi-amd64-signed
 shim-signed
 mokutil
+
+# Fonts people can choose in Appearance Studio (Milestone 10, decision D33).
+# DejaVu Sans is already installed.
+fonts-inter-variable
+fonts-noto-ui-core
+fonts-atkinson-hyperlegible

@@ -1,0 +1,437 @@
+//! The look people choose in Appearance Studio (blueprint 7.2, Milestone 10,
+//! decisions D32 and D33), resolved into the colours and styles every
+//! Meridian program draws with.
+//!
+//! The settings live in section `appearance` (defaults in
+//! `/etc/meridian/defaults/appearance.toml`, the person's choices, and IT's
+//! policy on organization computers):
+//!
+//! | key               | values                                              |
+//! | :---------------- | :-------------------------------------------------- |
+//! | theme             | graphite, midnight, forest, daylight, sand, black,  |
+//! |                   | glass, frost, custom                                |
+//! | accent            | auto (the theme's) or a colour like "#8F86FF"       |
+//! | title_bar         | auto (the window surface) or a colour               |
+//! | window_highlight  | auto (the accent) or a colour                       |
+//! | text_color        | auto (the theme's) or a colour                      |
+//! | custom_background | the Custom theme's colour                           |
+//! | transparency      | auto (the theme's) or 0 to 60 (percent see-through) |
+//! | font              | dejavu, inter, noto, atkinson                       |
+//! | top_bar           | full, floating, solid, islands                      |
+//! | island_shape      | rounded, rectangle, parallelogram                   |
+//! | icon_pack         | standard, outline, monochrome, or custom:NAME       |
+//!
+//! Anything unreadable or unknown falls back to the default, so a bad value
+//! can never leave the screen unusable.
+
+use crate::{Color, Tokens};
+
+/// The most see-through anything may be (percent).
+pub const MAX_TRANSPARENCY: u8 = 60;
+
+/// The themes, in the order Appearance Studio shows them.
+pub const THEMES: [(&str, &str); 9] = [
+    ("graphite", "Graphite"),
+    ("midnight", "Midnight"),
+    ("forest", "Forest"),
+    ("daylight", "Daylight"),
+    ("sand", "Sand"),
+    ("black", "Black"),
+    ("glass", "Glass"),
+    ("frost", "Frost"),
+    ("custom", "Custom"),
+];
+
+/// The fonts people may choose (D33): key, name shown, font family.
+pub const FONTS: [(&str, &str, &str); 4] = [
+    ("dejavu", "DejaVu Sans", "DejaVu Sans"),
+    ("inter", "Inter", "Inter Variable"),
+    ("noto", "Noto Sans", "Noto Sans UI"),
+    ("atkinson", "Atkinson Hyperlegible", "Atkinson Hyperlegible"),
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TopBarStyle {
+    /// Across the whole top edge, see-through (today's).
+    Full,
+    /// The same bar with a gap all round and rounded corners.
+    Floating,
+    /// Full width, not see-through.
+    Solid,
+    /// The desktop pills and the status icons in two separate islands.
+    Islands,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IslandShape {
+    Rounded,
+    Rectangle,
+    Parallelogram,
+}
+
+/// Every colour of one resolved look.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Colors {
+    pub bar: Color,
+    pub surface: Color,
+    pub surface_2: Color,
+    pub surface_3: Color,
+    pub text: Color,
+    pub text_2: Color,
+    pub text_3: Color,
+    pub accent: Color,
+    pub green: Color,
+    pub red: Color,
+    pub amber: Color,
+    /// Borders are this colour at `line_opacity` / `line_strong_opacity`.
+    pub line: Color,
+    pub line_opacity: f64,
+    pub line_strong_opacity: f64,
+    /// Title bars, and the text on them (dark or white by itself).
+    pub title_bar: Color,
+    pub title_text: Color,
+    /// The focused window's outline.
+    pub highlight: Color,
+    /// Text on the accent colour (a selected button).
+    pub on_accent: Color,
+}
+
+/// The whole resolved look.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Appearance {
+    pub theme: String,
+    pub colors: Colors,
+    pub light: bool,
+    /// How solid menus, panels and Meridian's windows are (0.4 to 1.0).
+    pub panel_opacity: f64,
+    /// The font family to draw with.
+    pub font_family: &'static str,
+    pub font: &'static str,
+    pub top_bar: TopBarStyle,
+    pub island_shape: IslandShape,
+    pub icon_pack: String,
+}
+
+/// A colour setting: `auto` or anything unreadable gives `None`.
+pub fn color_setting(value: Option<&str>) -> Option<Color> {
+    value.filter(|v| *v != "auto").and_then(|v| v.parse().ok())
+}
+
+fn mix(a: Color, b: Color, amount: f64) -> Color {
+    let [r, g, b] = a.mix(b, amount);
+    let c = |v: f64| v.round().clamp(0.0, 255.0) as u8;
+    Color::new(c(r), c(g), c(b))
+}
+
+/// Dark or white text, whichever reads better on `background`.
+pub fn readable_on(background: Color) -> Color {
+    let dark = Color::new(0x1B, 0x1C, 0x1F);
+    let white = Color::new(0xFF, 0xFF, 0xFF);
+    if dark.contrast(background) >= white.contrast(background) {
+        dark
+    } else {
+        white
+    }
+}
+
+/// Is this a light background (dark text reads better)?
+pub fn is_light(background: Color) -> bool {
+    readable_on(background) != Color::new(0xFF, 0xFF, 0xFF)
+}
+
+/// The Custom theme: everything follows from one background colour.
+pub fn custom_colors(tokens: &Tokens, background: Color) -> Colors {
+    let light = is_light(background);
+    // Start from the matching built-in theme for text and status colours.
+    let base = tokens.palette(if light { "daylight" } else { "graphite" });
+    let toward = if light {
+        Color::new(0, 0, 0)
+    } else {
+        Color::new(0xFF, 0xFF, 0xFF)
+    };
+    let away = if light {
+        Color::new(0xFF, 0xFF, 0xFF)
+    } else {
+        Color::new(0, 0, 0)
+    };
+    // Some colours (a mid grey) cannot carry readable text of any colour:
+    // the background is moved a little lighter or darker until it can.
+    let mut surface = background;
+    for _ in 0..20 {
+        if readable_on(surface).contrast(surface) >= 4.8 {
+            break;
+        }
+        surface = mix(surface, away, 0.06);
+    }
+    let text = readable_on(surface);
+    let mut c = from_palette(base);
+    c.surface = surface;
+    c.surface_2 = mix(surface, away, 0.25);
+    c.surface_3 = mix(surface, toward, 0.10);
+    c.bar = mix(surface, if light { toward } else { away }, 0.35);
+    c.text = text;
+    c.text_2 = mix(text, surface, 0.25);
+    c.text_3 = mix(text, surface, 0.40);
+    c.line = toward;
+    c
+}
+
+fn from_palette(p: &crate::Palette) -> Colors {
+    Colors {
+        bar: p.bar,
+        surface: p.surface,
+        surface_2: p.surface_2,
+        surface_3: p.surface_3,
+        text: p.text,
+        text_2: p.text_2,
+        text_3: p.text_3,
+        accent: p.accent,
+        green: p.green,
+        red: p.red,
+        amber: p.amber,
+        line: p.line.unwrap_or(Color::new(0xFF, 0xFF, 0xFF)),
+        line_opacity: p.line_opacity,
+        line_strong_opacity: p.line_strong_opacity,
+        title_bar: p.surface_2,
+        title_text: p.text,
+        highlight: p.accent,
+        on_accent: readable_on(p.accent),
+    }
+}
+
+/// Resolves the settings (`get(key)` answers the setting's text, or the
+/// number as text) against the design tokens.
+pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appearance {
+    let theme = get("theme")
+        .filter(|t| THEMES.iter().any(|(k, _)| k == t))
+        .unwrap_or_else(|| "graphite".to_string());
+    let mut colors = if theme == "custom" {
+        let background =
+            color_setting(get("custom_background").as_deref()).unwrap_or(tokens.dark.surface);
+        custom_colors(tokens, background)
+    } else {
+        from_palette(tokens.palette(&theme))
+    };
+    let light = is_light(colors.surface);
+
+    if let Some(accent) = color_setting(get("accent").as_deref()) {
+        colors.accent = accent;
+    }
+    colors.on_accent = readable_on(colors.accent);
+    if let Some(text) = color_setting(get("text_color").as_deref()) {
+        colors.text = text;
+        colors.text_2 = mix(text, colors.surface, 0.22);
+        colors.text_3 = mix(text, colors.surface, 0.38);
+    }
+    colors.title_bar = color_setting(get("title_bar").as_deref()).unwrap_or(colors.surface_2);
+    colors.title_text = readable_on(colors.title_bar);
+    colors.highlight = color_setting(get("window_highlight").as_deref()).unwrap_or(colors.accent);
+
+    let theme_opacity = if theme == "custom" {
+        1.0
+    } else {
+        tokens.palette(&theme).panel_opacity.unwrap_or(1.0)
+    };
+    let panel_opacity = match get("transparency")
+        .filter(|t| t != "auto")
+        .and_then(|t| t.parse::<f64>().ok())
+    {
+        Some(percent) => 1.0 - percent.clamp(0.0, f64::from(MAX_TRANSPARENCY)) / 100.0,
+        None => theme_opacity,
+    };
+
+    let font_key = get("font").unwrap_or_default();
+    let (font, _, font_family) = FONTS
+        .iter()
+        .copied()
+        .find(|(k, _, _)| *k == font_key)
+        .unwrap_or(FONTS[0]);
+
+    let top_bar = match get("top_bar").as_deref() {
+        Some("floating") => TopBarStyle::Floating,
+        Some("solid") => TopBarStyle::Solid,
+        Some("islands") => TopBarStyle::Islands,
+        _ => TopBarStyle::Full,
+    };
+    let island_shape = match get("island_shape").as_deref() {
+        Some("rectangle") => IslandShape::Rectangle,
+        Some("parallelogram") => IslandShape::Parallelogram,
+        _ => IslandShape::Rounded,
+    };
+    let icon_pack = get("icon_pack")
+        .filter(|p| {
+            matches!(p.as_str(), "standard" | "outline" | "monochrome")
+                || p.strip_prefix("custom:").is_some_and(valid_pack_name)
+        })
+        .unwrap_or_else(|| "standard".to_string());
+
+    Appearance {
+        theme,
+        colors,
+        light,
+        panel_opacity,
+        font_family,
+        font,
+        top_bar,
+        island_shape,
+        icon_pack,
+    }
+}
+
+/// A custom icon pack's name: letters, digits, spaces, - and _, at most 40.
+pub fn valid_pack_name(name: &str) -> bool {
+    !name.trim().is_empty()
+        && name.chars().count() <= 40
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+}
+
+/// How readable text of colour `text` is on the look's surfaces: the
+/// lowest contrast. Below 4.5 Appearance Studio warns "Hard to read".
+pub fn text_contrast(colors: &Colors) -> f64 {
+    [colors.surface, colors.surface_2]
+        .into_iter()
+        .map(|bg| colors.text.contrast(bg))
+        .fold(f64::INFINITY, f64::min)
+}
+
+impl Appearance {
+    /// The look on this computer: defaults, the person's choices and IT's
+    /// policy (`user`: include the person's own settings).
+    pub fn load(user: bool) -> Self {
+        let (purpose, _) = crate::read_purpose(std::path::Path::new(crate::PURPOSE_FILE));
+        let layers =
+            crate::settings::Layers::load(&crate::settings::SettingsDirs::installed(user), purpose);
+        let tokens = Tokens::installed_or_built_in();
+        resolve(&tokens, |key| {
+            layers.get("appearance", key).map(|e| match e.value {
+                toml::Value::String(s) => s,
+                other => other.to_string(),
+            })
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn with(pairs: &[(&str, &str)]) -> Appearance {
+        let map: HashMap<String, String> = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+            .collect();
+        resolve(&Tokens::built_in(), |k| map.get(k).cloned())
+    }
+
+    #[test]
+    fn defaults_are_graphite() {
+        let a = with(&[]);
+        let t = Tokens::built_in();
+        assert_eq!(a.theme, "graphite");
+        assert_eq!(a.colors.surface, t.dark.surface);
+        assert_eq!(a.colors.highlight, t.dark.accent);
+        assert_eq!(a.panel_opacity, 1.0);
+        assert_eq!(a.top_bar, TopBarStyle::Full);
+        assert_eq!(a.font_family, "DejaVu Sans");
+        assert!(!a.light);
+    }
+
+    #[test]
+    fn every_theme_exists_and_reads_well() {
+        let t = Tokens::built_in();
+        for (key, _) in THEMES {
+            if key == "custom" {
+                continue;
+            }
+            let a = with(&[("theme", key)]);
+            assert_eq!(a.theme, key);
+            assert!(text_contrast(&a.colors) >= 4.5, "{key}");
+            if key != "graphite" {
+                assert!(t.themes.contains_key(key), "{key} missing");
+            }
+        }
+        assert!(with(&[("theme", "daylight")]).light);
+        assert!(with(&[("theme", "glass")]).panel_opacity < 1.0);
+        // Unknown themes fall back.
+        assert_eq!(with(&[("theme", "neon")]).theme, "graphite");
+    }
+
+    #[test]
+    fn custom_colours_stay_readable() {
+        for bg in [
+            "#123456", "#F5E6C8", "#7A1F3D", "#FFFFFF", "#000000", "#808080",
+        ] {
+            let a = with(&[("theme", "custom"), ("custom_background", bg)]);
+            assert!(text_contrast(&a.colors) >= 4.5, "{bg}");
+        }
+        assert!(with(&[("theme", "custom"), ("custom_background", "#F5E6C8")]).light);
+    }
+
+    #[test]
+    fn colour_choices_and_automatic_title_text() {
+        let a = with(&[
+            ("accent", "#FFD400"),
+            ("title_bar", "#FFFFFF"),
+            ("window_highlight", "#00AA55"),
+        ]);
+        assert_eq!(
+            Some(a.colors.accent),
+            "#FFD400".parse::<Color>().ok()
+        );
+        // A yellow button gets dark text; a white title bar dark text.
+        assert!(is_light(a.colors.accent) && a.colors.on_accent.luminance() < 0.1);
+        assert!(a.colors.title_text.luminance() < 0.1);
+        assert_eq!(
+            Some(a.colors.highlight),
+            "#00AA55".parse::<Color>().ok()
+        );
+        // "auto" and nonsense mean automatic.
+        let b = with(&[("accent", "auto"), ("title_bar", "purple-ish")]);
+        assert_eq!(b, with(&[]));
+    }
+
+    #[test]
+    fn transparency_is_limited() {
+        assert_eq!(with(&[("transparency", "25")]).panel_opacity, 0.75);
+        assert_eq!(with(&[("transparency", "95")]).panel_opacity, 0.4);
+        assert_eq!(with(&[("transparency", "-5")]).panel_opacity, 1.0);
+        // "auto": the theme's own.
+        let glass = with(&[("theme", "glass"), ("transparency", "auto")]);
+        assert!(glass.panel_opacity < 1.0);
+    }
+
+    #[test]
+    fn fonts_bars_and_packs() {
+        assert_eq!(
+            with(&[("font", "atkinson")]).font_family,
+            "Atkinson Hyperlegible"
+        );
+        assert_eq!(with(&[("font", "comic")]).font, "dejavu");
+        let a = with(&[("top_bar", "islands"), ("island_shape", "parallelogram")]);
+        assert_eq!(
+            (a.top_bar, a.island_shape),
+            (TopBarStyle::Islands, IslandShape::Parallelogram)
+        );
+        assert_eq!(
+            with(&[("icon_pack", "custom:My icons")]).icon_pack,
+            "custom:My icons"
+        );
+        assert_eq!(
+            with(&[("icon_pack", "custom:../../etc")]).icon_pack,
+            "standard"
+        );
+    }
+
+    #[test]
+    fn chosen_text_colour_is_used_and_measured() {
+        let a = with(&[("text_color", "#3A3A3A")]);
+        assert_eq!(
+            Some(a.colors.text),
+            "#3A3A3A".parse::<Color>().ok()
+        );
+        assert!(text_contrast(&a.colors) < 4.5);
+    }
+}

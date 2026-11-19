@@ -20,7 +20,11 @@ const MIN_TEXT_CONTRAST: f64 = 4.5;
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Tokens {
+    /// Graphite, the default theme.
     pub dark: Palette,
+    /// Appearance Studio's other themes, by name (Milestone 10).
+    #[serde(default)]
+    pub themes: BTreeMap<String, Palette>,
     pub wallpaper: Wallpaper,
     pub top_bar: TopBar,
     pub window: WindowStyle,
@@ -49,6 +53,12 @@ pub struct Palette {
     pub amber: Color,
     pub line_opacity: f64,
     pub line_strong_opacity: f64,
+    /// The colour borders are drawn in; white when not given.
+    #[serde(default)]
+    pub line: Option<Color>,
+    /// How solid menus and panels are by default; solid when not given.
+    #[serde(default)]
+    pub panel_opacity: Option<f64>,
 }
 
 /// The wallpaper's two greys.
@@ -160,7 +170,10 @@ impl Tokens {
                 amber: c(0xE8, 0xA3, 0x3D),
                 line_opacity: 0.09,
                 line_strong_opacity: 0.18,
+                line: None,
+                panel_opacity: None,
             },
+            themes: BTreeMap::new(),
             wallpaper: Wallpaper {
                 center: c(0x62, 0x66, 0x6D),
                 edge: c(0x4E, 0x52, 0x58),
@@ -192,9 +205,18 @@ impl Tokens {
         }
     }
 
+    /// A theme's palette by name ("graphite" is [`Tokens::dark`]). Unknown
+    /// names give Graphite.
+    pub fn palette(&self, name: &str) -> &Palette {
+        self.themes.get(name).unwrap_or(&self.dark)
+    }
+
     /// Checks the design rules that a file can break without being bad TOML.
     pub fn validate(&self) -> Result<(), ConfigError> {
         self.dark.validate()?;
+        for palette in self.themes.values() {
+            palette.validate()?;
+        }
         if !(0.0..=1.0).contains(&self.top_bar.background_opacity) {
             return Err(ConfigError::BadOpacity("top_bar.background_opacity"));
         }
@@ -207,6 +229,7 @@ impl Palette {
         for (name, value) in [
             ("line_opacity", self.line_opacity),
             ("line_strong_opacity", self.line_strong_opacity),
+            ("panel_opacity", self.panel_opacity.unwrap_or(1.0)),
         ] {
             if !(0.0..=1.0).contains(&value) {
                 return Err(ConfigError::BadOpacity(name));

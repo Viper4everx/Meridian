@@ -11,6 +11,7 @@
 //! other crates can write `meridian_config::Color` instead of the longer
 //! `meridian_config::color::Color`.
 
+pub mod appearance;
 mod branding;
 mod color;
 mod error;
