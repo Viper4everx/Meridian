@@ -135,7 +135,16 @@ pub enum Request {
     PauseShortcuts(bool),
     /// The settings service changed a shortcut setting.
     ReloadShortcuts,
+    /// The screenshot tool wants the screen under the pointer.
+    Capture(CaptureReply),
+    /// The screenshot tool saved a picture (path, what was taken).
+    ScreenshotTaken(String, String),
 }
+
+/// Where the main loop sends the captured screen. Shared, so `Request` can
+/// still be copied; only the first answer is sent.
+pub type CaptureReply =
+    Arc<Mutex<Option<tokio::sync::oneshot::Sender<Result<crate::screenshot::Captured, String>>>>>;
 
 struct Desktops {
     shared: Arc<Mutex<Shared>>,
@@ -291,6 +300,34 @@ impl Desktops {
         self.ask(Request::PauseShortcuts(on))
     }
 
+    /// For the screenshot tool: freezes the screen under the pointer.
+    /// Answers the pixel file (RGBA), its width and height in pixels, the
+    /// screen's scale, and the windows on it (x, y, width, height in
+    /// points, front first).
+    async fn capture(
+        &self,
+    ) -> zbus::fdo::Result<(String, u32, u32, f64, Vec<(i32, i32, i32, i32)>)> {
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        self.ask(Request::Capture(Arc::new(Mutex::new(Some(sender)))))?;
+        let captured = receiver
+            .await
+            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?
+            .map_err(zbus::fdo::Error::Failed)?;
+        Ok((
+            captured.file,
+            captured.width,
+            captured.height,
+            captured.scale,
+            captured.windows,
+        ))
+    }
+
+    /// The screenshot tool saved `path` ("area", "window" or "full
+    /// screen"): it goes on the clipboard and into the audit log.
+    fn screenshot_taken(&self, path: String, area: String) -> zbus::fdo::Result<()> {
+        self.ask(Request::ScreenshotTaken(path, area))
+    }
+
     #[zbus(signal)]
     async fn windows_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
@@ -327,6 +364,13 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 Request::Cycle(step) => state.cycle_windows(step),
                 Request::PauseShortcuts(on) => state.pause_shortcuts(on),
                 Request::ReloadShortcuts => state.reload_shortcuts(),
+                Request::Capture(reply) => {
+                    let captured = state.capture_screen();
+                    if let Some(sender) = reply.lock().ok().and_then(|mut r| r.take()) {
+                        let _ = sender.send(captured);
+                    }
+                }
+                Request::ScreenshotTaken(path, area) => state.screenshot_taken(&path, &area),
             }
         }
     });

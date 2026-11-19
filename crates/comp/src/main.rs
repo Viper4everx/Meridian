@@ -23,6 +23,7 @@ mod input;
 mod keyboard;
 mod lock;
 mod render;
+mod screenshot;
 mod shaders;
 mod shortcuts;
 mod sleep;

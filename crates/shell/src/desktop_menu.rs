@@ -55,6 +55,8 @@ enum Item {
     Edit,
     ShowDesktop,
     Arrange,
+    /// Starts the screenshot tool (Milestone 9).
+    Screenshot,
     Clipboard,
     Desktop(u8),
 }
@@ -133,14 +135,15 @@ impl Menu {
             return Vec::new();
         };
         match self.mode {
-            // Your order of 2026-11-18: Applications, then Hub. Take a
-            // screenshot (Milestone 9) takes its place once it exists.
+            // Blueprint 4.6, with your order of 2026-11-18: Applications,
+            // then Hub.
             Mode::Desktop => vec![
                 Item::Applications,
                 Item::Hub,
                 Item::Edit,
                 Item::ShowDesktop,
                 Item::Arrange,
+                Item::Screenshot,
                 Item::Clipboard,
             ],
             Mode::Clipboard => Vec::new(),
@@ -183,6 +186,7 @@ impl Menu {
             Item::ShowDesktop if shown => "Show windows".into(),
             Item::ShowDesktop => "Show desktop".into(),
             Item::Arrange => "Arrange windows".into(),
+            Item::Screenshot => "Take a screenshot".into(),
             Item::Clipboard => "Clipboard".into(),
             Item::Desktop(d) => format!("Desktop {d}"),
         }
@@ -206,6 +210,7 @@ impl Menu {
             Item::Hub => Some(Symbol::Folder),
             Item::ShowDesktop => Some(Symbol::Screen),
             Item::Arrange => Some(Symbol::Arrange),
+            Item::Screenshot => Some(Symbol::Camera),
             Item::Clipboard => Some(Symbol::History),
             Item::Edit | Item::Desktop(_) => None,
         }
@@ -279,6 +284,17 @@ impl Menu {
             }
             Item::Arrange => {
                 Task::perform(desktops::call("ArrangeWindows", ()), |()| Message::Done)
+            }
+            Item::Screenshot => {
+                // The tool waits for this menu to be gone before it
+                // freezes the screen.
+                if let Err(err) = std::process::Command::new("/proc/self/exe")
+                    .args(["screenshot", "--after-menu"])
+                    .spawn()
+                {
+                    tracing::warn!("screenshot: {err}");
+                }
+                iced::exit()
             }
             Item::Clipboard => {
                 self.sub_open = true;

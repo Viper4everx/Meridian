@@ -565,6 +565,9 @@ impl SelectionHandler for Meridian {
             crate::clipboard::Offer::Text(text) => {
                 crate::clipboard::write_in_background(text.clone(), fd);
             }
+            crate::clipboard::Offer::Image(bytes) => {
+                crate::clipboard::write_bytes_in_background(bytes.clone(), fd);
+            }
             crate::clipboard::Offer::X11 => {
                 if let Some(xwm) = self.xwm.as_mut() {
                     if let Err(err) =

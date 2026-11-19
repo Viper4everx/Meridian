@@ -693,7 +693,12 @@ mod tests {
 
         let names = |v: Vec<PathBuf>| -> Vec<String> {
             v.iter()
-                .map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned())
+                .map(|p| {
+                    p.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned()
+                })
                 .collect()
         };
         // Closest to home first; nothing hidden.

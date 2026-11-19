@@ -11,6 +11,7 @@
 //! meridian-shell open KIND TARGET    what a custom shortcut opens (app, file, web)
 //! meridian-shell panel KIND X        a top bar panel under the click at X (Milestone 9)
 //! meridian-shell search              universal search under the bar (Ctrl+Space)
+//! meridian-shell screenshot          the screenshot tool (Ctrl+Shift+S, the camera icon)
 //! meridian-shell cards               notification cards (started by the notifications service)
 //! meridian-shell icon-sheet FILE     writes every symbol at 16/24/32/48 px,
 //!                                    on dark and light, to a PNG (for checks)
@@ -30,6 +31,7 @@ mod notice;
 mod open;
 mod panel;
 mod pills;
+mod screenshot;
 mod search_panel;
 mod sound_panel;
 mod status;
@@ -54,6 +56,9 @@ fn main() {
         Some("switcher") => switcher::run(),
         Some("cards") => cards::run(),
         Some("search") => search_panel::run(),
+        Some("screenshot") => {
+            screenshot::run(args.get(1).map(String::as_str) == Some("--after-menu"))
+        }
         Some("panel") => {
             let x = args
                 .get(2)

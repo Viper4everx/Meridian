@@ -53,6 +53,8 @@ enum Message {
     Panel(&'static str),
     /// The magnifier: universal search.
     Search,
+    /// The camera: the screenshot tool.
+    Screenshot,
 }
 
 impl Bar {
@@ -103,6 +105,16 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
             {
                 Ok(child) => bar.menu = Some(child),
                 Err(err) => tracing::warn!("panel {kind}: {err}"),
+            }
+        }
+        Message::Screenshot => {
+            // A panel left open would be in the picture.
+            bar.close_menu();
+            if let Err(err) = std::process::Command::new("/proc/self/exe")
+                .arg("screenshot")
+                .spawn()
+            {
+                tracing::warn!("screenshot: {err}");
             }
         }
         Message::Search => {
@@ -189,7 +201,7 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     let mut status: Vec<Element<'_, Message>> = vec![
         bar.icon(Symbol::Messages),
         bar_button(look, bar.icon(Symbol::Search), Message::Search),
-        bar.icon(Symbol::Camera),
+        bar_button(look, bar.icon(Symbol::Camera), Message::Screenshot),
         divider,
     ];
     let net = bar.icon(match bar.net {

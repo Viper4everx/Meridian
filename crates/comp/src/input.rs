@@ -350,6 +350,13 @@ impl Meridian {
             }
             Action::Clipboard => self.open_clipboard_menu(),
             Action::AllApps => self.open_all_apps(),
+            // The screenshot tool (Milestone 9): works over full-screen
+            // apps too, since the compositor takes the picture.
+            Action::Screenshot => {
+                if !self.lock.is_locked() && self.mode == SessionMode::Desktop {
+                    let _ = crate::spawn::spawn(self, "meridian-shell", &["screenshot"]);
+                }
+            }
             // Universal search (Milestone 9). Starting it again while it is
             // open closes it; the program itself sees to that.
             Action::Search => {

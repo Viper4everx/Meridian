@@ -94,7 +94,12 @@ pub enum Offer {
     Text(Arc<str>),
     /// A copy made in an X11 app, passed on to Wayland apps.
     X11,
+    /// A screenshot (PNG), copied by the screenshot tool.
+    Image(Arc<[u8]>),
 }
+
+/// The kind of content a screenshot is offered as.
+pub const IMAGE_TYPE: &str = "image/png";
 
 /// Starts the reader side: copied text read on background threads arrives
 /// here and is added to the history.
@@ -130,6 +135,14 @@ pub fn read_in_background(reader: std::io::PipeReader, source: String, to: chann
         if let Ok(text) = String::from_utf8(bytes) {
             let _ = to.send(Item { text, source });
         }
+    });
+}
+
+/// Writes a picture into a pipe for an app pasting it, on its own thread.
+pub fn write_bytes_in_background(bytes: Arc<[u8]>, fd: OwnedFd) {
+    std::thread::spawn(move || {
+        let mut file = std::fs::File::from(fd);
+        let _ = file.write_all(&bytes);
     });
 }
 

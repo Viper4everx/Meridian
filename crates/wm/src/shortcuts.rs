@@ -57,7 +57,7 @@ impl Action {
     /// exists its keys are left to the app (nothing is taken away for no
     /// visible benefit) and the Shortcuts app does not list it (D28).
     pub fn available(self) -> bool {
-        !matches!(self, Action::Messages | Action::Screenshot)
+        !matches!(self, Action::Messages)
     }
 }
 
@@ -737,21 +737,24 @@ mod tests {
     #[test]
     fn later_features_are_hidden_but_reserved() {
         assert!(Action::Search.available());
-        assert!(!Action::Screenshot.available());
+        assert!(Action::Screenshot.available());
+        assert!(!Action::Messages.available());
         assert!(Action::WindowSwitcher.available());
         let shown: Vec<&str> = CATALOGUE
             .iter()
             .filter(|c| c.shown())
             .map(|c| c.id)
             .collect();
-        // Search arrived in Milestone 9; Messages is still to come.
-        assert!(shown.contains(&"search") && !shown.contains(&"messages"));
+        // Search and Screenshot arrived in Milestone 9; Messages is still
+        // to come.
+        assert!(shown.contains(&"search") && shown.contains(&"screenshot"));
+        assert!(!shown.contains(&"messages"));
         assert!(shown.contains(&"all_apps") && shown.contains(&"lock"));
         let s = Shortcuts::defaults();
         assert_eq!(
-            s.check(&combo("Ctrl+Shift+S"), &Slot::Custom(0)),
+            s.check(&combo("Ctrl+Alt+M"), &Slot::Custom(0)),
             Err(Refusal::UsedBy {
-                name: "Take a screenshot".into(),
+                name: "Open Messages".into(),
                 later: true
             })
         );
