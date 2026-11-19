@@ -257,6 +257,12 @@ pause, end, and summary.
 **Tests:** session state machine, 60-second auto-decline, logging of every
 transition.
 
+### Visual pass (D29), after Milestone 14
+
+Inter font, smooth motion, depth on panels, richer highlights, applied to
+every screen at once; then the light theme and the missing shadows and blur
+from the known gaps.
+
 ### 14. Calculator, Calendar, and Settings
 
 **You will see:** the three remaining apps of ours, including Settings →

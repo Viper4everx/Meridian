@@ -449,6 +449,22 @@ shell).
 - **My choices, listed for you to check:** see the end of
   `architecture/milestone-8.md`.
 
+## D29. A visual pass at the end
+
+- **Date:** 2026-11-19
+- **Your answers:** the desktop looks too plain. Approved upgrades, to be
+  done **in one visual pass once all features work** (your wording: "work on
+  the visuals at the end when all the functions work"):
+  1. **Inter** as the interface font (instead of DejaVu Sans);
+  2. **smooth motion**: short fades and slides (about 0.15 s) for menus,
+     panels and the drawer, off when reduced motion is chosen;
+  3. **depth on panels**: slight top-to-bottom shading and a faint accent
+     glow at the top edge;
+  4. **richer highlights**: accent-tinted hover and selection, a gentle
+     accent glow on hovered buttons.
+- Until then new screens use the existing look, so they all change together.
+- The prototype file is still welcome whenever it is available.
+
 ---
 
 ## Decisions still to come
