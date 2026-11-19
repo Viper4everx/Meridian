@@ -621,3 +621,65 @@ Live mode, ThinkPad
 
 Anything else that looked wrong:
 ```
+
+## Milestone 9: Top bar panels and tools
+
+ISO: `distro-name-20261119-milestone-9-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-9.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-19)
+
+Live mode, UEFI unless noted. Screenshots in `screenshots/milestone-9/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| A notification from an app shows as a card under the top bar, then fades | ✅ | `01` |
+| Clock panel: system notifications on the left, mini calendar on the right, Clear all, ✕ per notification | ✅ | `02` |
+| Do not disturb: no cards for app notifications; urgent ones still show | ✅ | `03` |
+| Nothing to show: the panel shrinks to the calendar | ✅ | `04` |
+| Sound panel: volume slider, mute, devices, microphone meter; speaker icon follows the volume | ✅ | `05`, `06` |
+| Wi-Fi panel (simulated Wi-Fi): network list with signal and padlock; join with a password; a wrong password is said clearly and leaves nothing saved | ✅ | `07` to `09` |
+| Airplane mode turns Wi-Fi off and puts back exactly what was on | ✅ | `10` |
+| Battery panel: power mode tiles, "Using the most power", Restart and Shut down in live mode | ✅ | `11` |
+| Search from the magnifier: "holday" (typo) finds both holiday files with their folders; hidden files are not listed | ✅ | `12` |
+| Search: "keyboard" finds Shortcuts; Enter opens it | ✅ | `13` |
+| Ctrl+Space opens search (final ISO) | ✅ | `22` |
+| Screenshot, Area: drag a box, saved at exactly the dragged size, notification "Screenshot saved" | ✅ after fix 1 | `14`, `17` |
+| Screenshot, Window: the window under the pointer is picked, saved at the window's size | ✅ | `15` |
+| Screenshot from the desktop menu ("Take a screenshot", between Arrange windows and Clipboard), Full screen: 1280×800, the menu is not in the picture | ✅ | `16` |
+| The screenshot is on the clipboard: pasted into a page in Brave | ✅ | `18` |
+| Full screen: Brave's F11 fills the screen; top edge brings back the bar and switcher button; they go when the pointer leaves the bar; F11 puts the window back exactly | ✅ | `19`, `20` |
+| Ctrl+Shift+S over a full-screen app; Escape cancels it without leaving full screen | ✅ | `21` |
+| An app asks for a screenshot through the system portal: Meridian's tool appears; the file is saved; the app is answered with the file (or "cancelled" after Escape) | ✅ after fix 2 | `23` |
+| New packages present: power-profiles-daemon (4 lines from `powerprofilesctl list`), bluez, xdg-desktop-portal | ✅ | |
+| Unit tests: search ranking and file walk, screenshot areas/cropping/names/Downloads folder, file addresses, full screen placement and layer order, notifications, calendar, sound, Wi-Fi, battery parsing | ✅ | |
+| Final ISO in UEFI with Secure Boot (`mokutil`: SecureBoot enabled) | ✅ | |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | When the computer was busy, an Area drag started in the wrong place | Each mouse event is read in order with its own position |
+| 2 | The system portal did not offer screenshots to apps | It needs the backend to answer "Allow this app…?" questions too; Meridian's always answers "not allowed" |
+| 3 | (earlier parts) The Wi-Fi password box was not focused; failed attempts left saved networks behind | Fixed in part 3 |
+
+### Not tested yet
+
+- Full screen in an X11 app (VLC): no video file in the test machine.
+- Bluetooth and a real battery: the test machine has neither.
+- "Took a screenshot" in the audit log of an organization computer (the
+  event and its wording are covered by unit tests).
+
+### 2 to 4. Your hardware checklist
+
+```
+Live mode, ThinkPad
+  Click the clock: notifications and calendar show:
+  Click the speaker: move the volume; speak: the microphone meter moves:
+  Click the network icon: your Wi-Fi is listed; turn Bluetooth on: devices appear:
+  Click the battery: percentage and time left look right; try Saver:
+  Press Ctrl+Space, type "brave", Enter: Brave opens:
+  Press Ctrl+Shift+S, drag a box: "Screenshot saved"; the file is in Downloads:
+  In Brave press F11; move the mouse to the top edge: the bar shows; F11 again:
+
+Anything else that looked wrong:
+```
