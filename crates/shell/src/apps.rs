@@ -57,6 +57,10 @@ pub struct App {
     pub aliases: Vec<String>,
     pub category: Category,
     pub tile: Tile,
+    /// The tile's name in the design tokens (`pdf_reader`), or for apps
+    /// Meridian does not know, the desktop id without `.desktop`. Uploaded
+    /// icon packs name their pictures by it.
+    pub tile_key: String,
     /// Program and arguments, ready to start.
     pub exec: Vec<String>,
 }
@@ -492,6 +496,7 @@ pub fn build_for(
                     rgb,
                     dark_symbol: false,
                 },
+                tile_key: known.tile.to_string(),
                 exec,
             });
         } else {
@@ -505,6 +510,7 @@ pub fn build_for(
     let mut colours = EXTRA_COLOURS.iter().copied().filter(|c| !used.contains(c));
     for (n, (id, entry, exec, aliases)) in unknown.into_iter().enumerate() {
         let rgb = colours.next().unwrap_or_else(|| generated_colour(n));
+        let tile_key = id.trim_end_matches(".desktop").to_string();
         apps.push(App {
             id,
             name: entry.name.clone(),
@@ -515,6 +521,7 @@ pub fn build_for(
                 rgb,
                 dark_symbol: false,
             },
+            tile_key,
             exec,
         });
     }

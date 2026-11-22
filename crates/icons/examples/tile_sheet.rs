@@ -8,7 +8,13 @@ fn main() {
         eprintln!("usage: tile_sheet FILE");
         std::process::exit(2);
     };
-    let sizes = [24u32, 32, 48];
+    let sizes = [32u32, 48, 48, 48];
+    let packs = [
+        meridian_icons::Pack::Standard,
+        meridian_icons::Pack::Standard,
+        meridian_icons::Pack::Outline,
+        meridian_icons::Pack::Monochrome,
+    ];
     let symbols = AppSymbol::all();
     let cell = 64u32;
     let (w, h) = (cell * symbols.len() as u32, cell * sizes.len() as u32);
@@ -18,12 +24,8 @@ fn main() {
     sheet.fill(tiny_skia::Color::from_rgba8(0x2C, 0x2E, 0x33, 255));
     for (i, symbol) in symbols.iter().enumerate() {
         for (j, px) in sizes.iter().enumerate() {
-            let Some(rgba) = meridian_icons::tile_rgba(*symbol, (0x9B, 0x4D, 0xCA), false, *px)
-            else {
-                continue;
-            };
-            let Some(tile) = tiny_skia::IntSize::from_wh(*px, *px)
-                .and_then(|s| tiny_skia::Pixmap::from_vec(rgba, s))
+            let Some(tile) =
+                meridian_icons::tile_in(packs[j], *symbol, (0x9B, 0x4D, 0xCA), false, *px)
             else {
                 continue;
             };

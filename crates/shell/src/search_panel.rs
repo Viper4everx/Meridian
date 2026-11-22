@@ -513,12 +513,7 @@ pub fn run() -> anyhow::Result<()> {
             let tiles = apps
                 .iter()
                 .enumerate()
-                .map(|(i, a)| {
-                    (
-                        i,
-                        symbols::tile(a.tile.symbol, a.tile.rgb, a.tile.dark_symbol, ICON_PX),
-                    )
-                })
+                .map(|(i, a)| (i, symbols::app_tile(a, ICON_PX)))
                 .collect();
             let file_icons = FileKind::all()
                 .into_iter()
@@ -598,6 +593,7 @@ mod tests {
                 rgb: (1, 2, 3),
                 dark_symbol: false,
             },
+            tile_key: String::new(),
             exec: vec![name.to_lowercase()],
         }
     }

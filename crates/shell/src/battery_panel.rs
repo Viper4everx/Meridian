@@ -111,7 +111,7 @@ fn busiest_apps(catalogue: &[App]) -> Vec<(App, image::Handle)> {
             if out.iter().any(|(a, _)| a.id == app.id) {
                 continue;
             }
-            let tile = symbols::tile(app.tile.symbol, app.tile.rgb, app.tile.dark_symbol, 22);
+            let tile = symbols::app_tile(app, 22);
             out.push((app.clone(), tile));
         }
     }
@@ -387,6 +387,7 @@ mod tests {
                 rgb: (1, 2, 3),
                 dark_symbol: false,
             },
+            tile_key: String::new(),
             exec: Vec::new(),
         }
     }

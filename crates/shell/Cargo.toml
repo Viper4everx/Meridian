@@ -7,6 +7,9 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# Reads uploaded SVG icons safely (pure Rust; no scripts, no network,
+# no text or fonts needed). Milestone 10.
+resvg = { version = "0.45", default-features = false }
 anyhow.workspace = true
 serde.workspace = true
 futures-util = { version = "0.3", default-features = false }

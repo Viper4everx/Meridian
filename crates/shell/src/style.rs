@@ -55,6 +55,7 @@ impl Look {
         let tokens = Tokens::installed_or_built_in();
         let a = meridian_config::appearance::Appearance::load(true);
         let c = a.colors;
+        crate::symbols::set_pack(&a.icon_pack);
         let opacity = a.panel_opacity as f32;
         let see_through = |col: Color| Color { a: opacity, ..col };
         Self {

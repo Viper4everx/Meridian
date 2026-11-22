@@ -208,9 +208,46 @@ fn draw_symbol(c: &mut Canvas, symbol: AppSymbol) {
     }
 }
 
+/// The built-in icon packs (blueprint 7.2, Milestone 10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Pack {
+    /// Solid coloured tiles with white symbols (the default).
+    Standard,
+    /// A coloured outline and coloured symbol on a see-through tile.
+    Outline,
+    /// Grey tiles with white symbols.
+    Monochrome,
+}
+
+impl Pack {
+    pub fn parse(name: &str) -> Self {
+        match name {
+            "outline" => Pack::Outline,
+            "monochrome" => Pack::Monochrome,
+            _ => Pack::Standard,
+        }
+    }
+}
+
 /// Draws a tile `px` pixels square. `dark_symbol`: a dark symbol instead of
 /// a white one (Notes' yellow tile).
 pub fn tile(symbol: AppSymbol, rgb: (u8, u8, u8), dark_symbol: bool, px: u32) -> Option<Pixmap> {
+    tile_in(Pack::Standard, symbol, rgb, dark_symbol, px)
+}
+
+/// A tile in one of the built-in packs.
+pub fn tile_in(
+    pack: Pack,
+    symbol: AppSymbol,
+    rgb: (u8, u8, u8),
+    dark_symbol: bool,
+    px: u32,
+) -> Option<Pixmap> {
+    // Monochrome: every app the same grey; the symbol says which it is.
+    let (rgb, dark_symbol) = match pack {
+        Pack::Monochrome => ((0x5F, 0x64, 0x6E), false),
+        _ => (rgb, dark_symbol),
+    };
     let mut pixmap = Pixmap::new(px, px)?;
     let size = px as f32;
     let radius = size * 0.22;
@@ -224,16 +261,51 @@ pub fn tile(symbol: AppSymbol, rgb: (u8, u8, u8), dark_symbol: bool, px: u32) ->
     let mut pb = PathBuilder::new();
     rounded(&mut pb, 0.0, 0.0, size, size, radius);
     let square = pb.finish()?;
-    pixmap.fill_path(
-        &square,
-        &paint,
-        tiny_skia::FillRule::Winding,
-        Transform::identity(),
-        None,
-    );
+    if pack == Pack::Outline {
+        // A see-through tile: a faint wash and a coloured outline.
+        paint.set_color_rgba8(rgb.0, rgb.1, rgb.2, 36);
+        pixmap.fill_path(
+            &square,
+            &paint,
+            tiny_skia::FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
+        let inset = (size / 24.0).max(1.0);
+        let mut pb = PathBuilder::new();
+        rounded(
+            &mut pb,
+            inset / 2.0,
+            inset / 2.0,
+            size - inset,
+            size - inset,
+            radius - inset / 2.0,
+        );
+        if let Some(edge) = pb.finish() {
+            paint.set_color_rgba8(rgb.0, rgb.1, rgb.2, 255);
+            pixmap.stroke_path(
+                &edge,
+                &paint,
+                &Stroke {
+                    width: inset,
+                    ..Stroke::default()
+                },
+                Transform::identity(),
+                None,
+            );
+        }
+    } else {
+        pixmap.fill_path(
+            &square,
+            &paint,
+            tiny_skia::FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
+    }
 
     // The faint light edge, just inside.
-    if px >= 24 {
+    if px >= 24 && pack != Pack::Outline {
         let inset = 0.75;
         let mut pb = PathBuilder::new();
         rounded(
@@ -262,7 +334,16 @@ pub fn tile(symbol: AppSymbol, rgb: (u8, u8, u8), dark_symbol: bool, px: u32) ->
     // The symbol: the 24-unit grid fills 60 % of the tile, centred.
     let scale = size * 0.6 / 24.0;
     let offset = size * 0.2;
-    let ink = if dark_symbol { DARK } else { (255, 255, 255) };
+    let ink = match pack {
+        // The outline pack's symbol takes the app's colour, lightened a
+        // little so it reads on dark and light backgrounds alike.
+        Pack::Outline => {
+            let up = |c: u8| (u16::from(c) + (255 - u16::from(c)) / 4) as u8;
+            (up(rgb.0), up(rgb.1), up(rgb.2))
+        }
+        _ if dark_symbol => DARK,
+        _ => (255, 255, 255),
+    };
     let mut canvas = Canvas {
         pixmap,
         transform: Transform::from_row(scale, 0.0, 0.0, scale, offset, offset),
@@ -281,7 +362,18 @@ pub fn tile_rgba(
     dark_symbol: bool,
     px: u32,
 ) -> Option<Vec<u8>> {
-    let pixmap = tile(symbol, rgb, dark_symbol, px)?;
+    tile_rgba_in(Pack::Standard, symbol, rgb, dark_symbol, px)
+}
+
+/// [`tile_rgba`] in one of the built-in packs.
+pub fn tile_rgba_in(
+    pack: Pack,
+    symbol: AppSymbol,
+    rgb: (u8, u8, u8),
+    dark_symbol: bool,
+    px: u32,
+) -> Option<Vec<u8>> {
+    let pixmap = tile_in(pack, symbol, rgb, dark_symbol, px)?;
     Some(
         pixmap
             .pixels()

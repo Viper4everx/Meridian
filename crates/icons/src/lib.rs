@@ -11,4 +11,6 @@ pub mod tiles;
 
 pub use files::{file_icon, file_icon_rgba, FileKind};
 pub use symbols::{render_pixmap, render_rgba, write_sheet, Symbol};
-pub use tiles::{tile, tile_rgba, wants_dark_symbol, write_tile_sheet, AppSymbol};
+pub use tiles::{
+    tile, tile_in, tile_rgba, tile_rgba_in, wants_dark_symbol, write_tile_sheet, AppSymbol, Pack,
+};

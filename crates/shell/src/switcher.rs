@@ -390,16 +390,14 @@ impl Switcher {
         self.tiles
             .borrow_mut()
             .entry((app.to_string(), px))
-            .or_insert_with(|| {
-                let (symbol, rgb, dark) = match app_for(&self.apps, app) {
-                    Some(a) => (a.tile.symbol, a.tile.rgb, a.tile.dark_symbol),
-                    None => (
-                        meridian_icons::AppSymbol::Fallback,
-                        (0x6B, 0x72, 0x80),
-                        false,
-                    ),
-                };
-                symbols::tile(symbol, rgb, dark, px)
+            .or_insert_with(|| match app_for(&self.apps, app) {
+                Some(a) => symbols::app_tile(a, px),
+                None => symbols::tile(
+                    meridian_icons::AppSymbol::Fallback,
+                    (0x6B, 0x72, 0x80),
+                    false,
+                    px,
+                ),
             })
             .clone()
     }
@@ -1409,6 +1407,7 @@ mod tests {
                 rgb: (1, 2, 3),
                 dark_symbol: false,
             },
+            tile_key: String::new(),
             exec: Vec::new(),
         }
     }

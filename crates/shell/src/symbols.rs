@@ -21,3 +21,20 @@ pub fn tile(
         .unwrap_or_else(|| vec![0; (px * px * 4) as usize]);
     iced::widget::image::Handle::from_rgba(px, px, pixels)
 }
+
+/// The icon pack in use (Appearance Studio); set when the look loads.
+static PACK: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+
+/// Remembers which icon pack to draw app tiles in.
+pub fn set_pack(pack: &str) {
+    if let Ok(mut p) = PACK.write() {
+        *p = pack.to_string();
+    }
+}
+
+/// An app's tile in the icon pack in use.
+pub fn app_tile(app: &crate::apps::App, px: u32) -> iced::widget::image::Handle {
+    let pack = PACK.read().map(|p| p.clone()).unwrap_or_default();
+    let pixels = crate::icon_packs::tile_rgba(&pack, app, px);
+    iced::widget::image::Handle::from_rgba(px, px, pixels)
+}

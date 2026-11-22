@@ -396,12 +396,7 @@ impl App {
             return Some(h.clone());
         }
         let app = self.catalogue.iter().find(|a| a.id == id)?;
-        let h = meridian_shell::symbols::tile(
-            app.tile.symbol,
-            app.tile.rgb,
-            app.tile.dark_symbol,
-            TILE,
-        );
+        let h = meridian_shell::symbols::app_tile(app, TILE);
         self.tiles.insert(id.to_string(), h.clone());
         Some(h)
     }

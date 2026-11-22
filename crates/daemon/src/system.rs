@@ -110,7 +110,13 @@ pub struct Audit {
     /// Audit Log windows an auditor unlocked (their D-Bus connection
     /// names). Each is forgotten when the window closes.
     viewers: Arc<Mutex<std::collections::HashSet<String>>>,
+    /// People who unlocked Appearance Studio with the administrator
+    /// password, and when (it relocks after `APPEARANCE_UNLOCK`).
+    appearance_unlocked: Arc<Mutex<std::collections::HashMap<u32, std::time::Instant>>>,
 }
+
+/// How long Appearance Studio stays unlocked without the Lock button.
+const APPEARANCE_UNLOCK: Duration = Duration::from_secs(30 * 60);
 
 /// The daemon's own identity in records it writes itself.
 fn daemon_sender(caller_user: &str, uid: u32) -> Sender {
@@ -155,6 +161,7 @@ impl Audit {
             paths,
             added: Arc::new(Notify::new()),
             viewers: Arc::new(Mutex::new(std::collections::HashSet::new())),
+            appearance_unlocked: Arc::new(Mutex::new(std::collections::HashMap::new())),
         }
     }
 
@@ -643,6 +650,12 @@ impl Audit {
             }
             Access::Password => {
                 authorize(conn, &caller, which.polkit_action()).await?;
+                if which == ProtectedApp::AppearanceStudio {
+                    self.appearance_unlocked
+                        .lock()
+                        .await
+                        .insert(caller.uid, std::time::Instant::now());
+                }
                 true
             }
             Access::Open => false,
@@ -662,6 +675,51 @@ impl Audit {
             .await?;
         }
         Ok(password)
+    }
+
+    /// May the caller change the look now? "open", "unlocked" (password
+    /// given in the last 30 minutes), "locked" or "hidden". The settings
+    /// service asks before saving an appearance change.
+    async fn appearance_access(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+    ) -> zbus::fdo::Result<String> {
+        use meridian_config::protected::{access, Access, ProtectedApp};
+        let caller = identify(conn, &header).await?;
+        let purpose = self.state.lock().await.purpose;
+        let layers = Layers::load(&self.paths.settings, purpose);
+        Ok(
+            match access(&layers, purpose, ProtectedApp::AppearanceStudio) {
+                Access::Open => "open",
+                Access::Hidden => "hidden",
+                Access::Password => {
+                    let unlocked = self
+                        .appearance_unlocked
+                        .lock()
+                        .await
+                        .get(&caller.uid)
+                        .is_some_and(|t| t.elapsed() < APPEARANCE_UNLOCK);
+                    if unlocked {
+                        "unlocked"
+                    } else {
+                        "locked"
+                    }
+                }
+            }
+            .to_string(),
+        )
+    }
+
+    /// Appearance Studio's Lock button.
+    async fn lock_appearance(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+    ) -> zbus::fdo::Result<()> {
+        let caller = identify(conn, &header).await?;
+        self.appearance_unlocked.lock().await.remove(&caller.uid);
+        Ok(())
     }
 
     /// How each protected app may open now: {"terminal": "password", ...}.

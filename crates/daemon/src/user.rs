@@ -134,6 +134,7 @@ impl Settings {
     ) -> zbus::fdo::Result<()> {
         let value = parse_value(&value).map_err(zbus::fdo::Error::InvalidArgs)?;
         let (layers, purpose) = self.layers();
+        appearance_allowed(&section, purpose).await?;
         layers
             .check_change(&section, &key, &value)
             .map_err(|e| zbus::fdo::Error::AccessDenied(e.to_string()))?;
@@ -150,16 +151,8 @@ impl Settings {
         let after = value_text(&value);
         info!(%section, %key, "setting changed");
         if before != after {
-            self.record(
-                purpose,
-                Event::SettingChanged {
-                    section: section.clone(),
-                    key: key.clone(),
-                    from: before,
-                    to: after,
-                },
-            )
-            .await;
+            self.record(purpose, change_event(&section, &key, before, after))
+                .await;
         }
         Self::changed(&emitter, &section, &key).await?;
         Ok(())
@@ -173,6 +166,7 @@ impl Settings {
         key: String,
     ) -> zbus::fdo::Result<()> {
         let (layers, purpose) = self.layers();
+        appearance_allowed(&section, purpose).await?;
         if meridian_config::settings::SYSTEM_ONLY_SECTIONS.contains(&section.as_str()) {
             return Err(zbus::fdo::Error::AccessDenied(format!(
                 "\"{section}\" settings belong to the system and cannot be changed here"
@@ -194,16 +188,8 @@ impl Settings {
             .map(|e| value_text(&e.value))
             .unwrap_or_default();
         if before != after {
-            self.record(
-                purpose,
-                Event::SettingChanged {
-                    section: section.clone(),
-                    key: key.clone(),
-                    from: before,
-                    to: after,
-                },
-            )
-            .await;
+            self.record(purpose, change_event(&section, &key, before, after))
+                .await;
         }
         Self::changed(&emitter, &section, &key).await?;
         Ok(())
@@ -228,6 +214,60 @@ pub async fn run() -> anyhow::Result<()> {
     crate::wait_for_stop().await
 }
 
+/// The audit event for a change: appearance changes are "Changed the
+/// appearance" (blueprint 7.2), everything else a setting change.
+pub fn change_event(section: &str, key: &str, from: String, to: String) -> Event {
+    if section == "appearance" {
+        Event::AppearanceChanged {
+            what: key.replace('_', " "),
+            from,
+            to,
+        }
+    } else {
+        Event::SettingChanged {
+            section: section.to_string(),
+            key: key.to_string(),
+            from,
+            to,
+        }
+    }
+}
+
+/// When IT protects Appearance Studio (organization computers), the look
+/// may only change while an administrator has unlocked it; when IT hides
+/// it, not at all. The system service knows (it asked for the password).
+async fn appearance_allowed(section: &str, purpose: Purpose) -> zbus::fdo::Result<()> {
+    if section != "appearance" || !purpose.is_organization() {
+        return Ok(());
+    }
+    let answer: zbus::Result<String> = async {
+        let conn = zbus::Connection::system().await?;
+        let reply = conn
+            .call_method(
+                Some(meridian_audit::client::BUS_NAME),
+                meridian_audit::client::AUDIT_PATH,
+                Some(meridian_audit::client::AUDIT_INTERFACE),
+                "AppearanceAccess",
+                &(),
+            )
+            .await?;
+        reply.body().deserialize()
+    }
+    .await;
+    match answer.as_deref() {
+        Ok("open" | "unlocked") => Ok(()),
+        Ok("hidden") => Err(zbus::fdo::Error::AccessDenied(
+            "your organization has turned appearance changes off".into(),
+        )),
+        Ok(_) => Err(zbus::fdo::Error::AccessDenied(
+            "Appearance Studio is locked: unlock it with the administrator password".into(),
+        )),
+        Err(err) => Err(zbus::fdo::Error::AccessDenied(format!(
+            "the security service did not answer ({err})"
+        ))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,5 +282,21 @@ mod tests {
         );
         assert!(parse_value("dark").is_err());
         assert_eq!(value_text(&toml::Value::String("dark".into())), "\"dark\"");
+    }
+
+    #[test]
+    fn appearance_changes_are_recorded_as_such() {
+        assert_eq!(
+            super::change_event("appearance", "title_bar", "auto".into(), "#FFFFFF".into()),
+            Event::AppearanceChanged {
+                what: "title bar".into(),
+                from: "auto".into(),
+                to: "#FFFFFF".into()
+            }
+        );
+        assert!(matches!(
+            super::change_event("desktops", "count", "3".into(), "4".into()),
+            Event::SettingChanged { .. }
+        ));
     }
 }

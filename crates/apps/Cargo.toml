@@ -19,6 +19,8 @@ name = "meridian-audit-log"
 path = "src/audit_log.rs"
 
 [dependencies]
+tiny-skia.workspace = true
+meridian-icons = { path = "../icons" }
 anyhow.workspace = true
 serde.workspace = true
 # Same toolkit set-up as meridian-shell (software drawing; see decisions).

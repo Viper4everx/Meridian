@@ -57,6 +57,7 @@ mod tests {
                 rgb: (1, 2, 3),
                 dark_symbol: false,
             },
+            tile_key: String::new(),
             exec: exec.iter().map(|s| (*s).to_string()).collect(),
         }
     }

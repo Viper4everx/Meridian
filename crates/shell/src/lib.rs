@@ -4,6 +4,7 @@
 pub mod apps;
 pub mod bar_style;
 pub mod folders;
+pub mod icon_packs;
 pub mod search;
 pub mod style;
 pub mod symbols;

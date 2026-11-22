@@ -535,12 +535,7 @@ pub fn run() -> anyhow::Result<()> {
             let tiles = apps
                 .iter()
                 .enumerate()
-                .map(|(i, a)| {
-                    (
-                        i,
-                        symbols::tile(a.tile.symbol, a.tile.rgb, a.tile.dark_symbol, TILE_PX),
-                    )
-                })
+                .map(|(i, a)| (i, symbols::app_tile(a, TILE_PX)))
                 .collect();
             (
                 Drawer {
