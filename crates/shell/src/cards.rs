@@ -145,10 +145,8 @@ fn card(look: Look, r: &NoteRow) -> Element<'_, Message> {
     )
     .padding(4)
     .style(move |_, status| button::Style {
-        background: (status == button::Status::Hovered).then_some(Background::Color(Color {
-            a: 0.1,
-            ..look.white
-        })),
+        background: (status == button::Status::Hovered)
+            .then_some(Background::Color(Color { a: 0.1, ..look.ink })),
         border: Border {
             radius: 5.0.into(),
             ..Border::default()
@@ -220,7 +218,7 @@ pub fn run() -> anyhow::Result<()> {
     let rtl = crate::style::is_rtl();
     // Right-to-left languages: on the left, mirroring the bar.
     let side = if rtl { Anchor::Left } else { Anchor::Right };
-    let margin = (look.bar_height as i32 + 8, 8, 0, 8);
+    let margin = (look.bar_bottom as i32 + 8, 8, 0, 8);
     iced_layershell::application(
         move || {
             (
@@ -254,6 +252,7 @@ pub fn run() -> anyhow::Result<()> {
             start_mode: StartMode::Active,
             ..LayerShellSettings::default()
         },
+        default_font: crate::style::font(),
         ..Settings::default()
     })
     .run()

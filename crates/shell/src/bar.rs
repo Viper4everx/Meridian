@@ -34,6 +34,8 @@ struct Bar {
     pointer_x: f32,
     /// Drawn symbols, kept so each is drawn once.
     icons: RefCell<HashMap<Symbol, image::Handle>>,
+    /// The slanted ends of parallelogram islands (left, right).
+    ends: RefCell<HashMap<bool, image::Handle>>,
 }
 
 #[to_layer_message]
@@ -53,6 +55,8 @@ enum Message {
     Panel(&'static str),
     /// The magnifier: universal search.
     Search,
+    /// Appearance Studio changed the look: redraw in it.
+    Restyle,
     /// The camera: the screenshot tool.
     Screenshot,
 }
@@ -92,6 +96,17 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
             return Task::perform(desktops::switch(desktop), |()| Message::Switched)
         }
         Message::Switched | Message::Tick => {}
+        Message::Restyle => {
+            bar.look = Look::load();
+            bar.ends.borrow_mut().clear();
+            let style = bar.look.top_bar;
+            return Task::batch([
+                Task::done(Message::MarginChange(crate::bar_style::margins(style))),
+                Task::done(Message::ExclusiveZoneChange(
+                    crate::bar_style::exclusive_zone(style, bar.look.bar_height),
+                )),
+            ]);
+        }
         Message::Net(state) => bar.net = state,
         Message::Sound(state) => bar.sound = state,
         Message::Battery(state) => bar.battery = state,
@@ -288,22 +303,93 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         .spacing(14)
         .align_y(Alignment::Center);
     let filler = Space::new().width(Length::Fill);
-    let content = if bar.rtl {
-        row![right, filler, left]
+    use meridian_config::appearance::{IslandShape, TopBarStyle};
+    let body: Element<'_, Message> = if look.top_bar == TopBarStyle::Islands {
+        // Two separate islands on a see-through bar.
+        let (first, second) = if bar.rtl {
+            (bar.island(right.into()), bar.island(left.into()))
+        } else {
+            (bar.island(left.into()), bar.island(right.into()))
+        };
+        row![first, filler, second]
+            .align_y(Alignment::Center)
+            .height(Length::Fill)
+            .into()
     } else {
-        row![left, filler, right]
-    };
-    // The whole bar notes where the pointer is, so a panel can open right
-    // under the icon that was clicked.
-    iced::widget::mouse_area(
+        let content = if bar.rtl {
+            row![right, filler, left]
+        } else {
+            row![left, filler, right]
+        };
+        let radius = crate::bar_style::radius(look.top_bar, IslandShape::Rounded);
         container(content.align_y(Alignment::Center).height(Length::Fill))
             .padding(iced::Padding::from([0, 10]))
             .width(Length::Fill)
             .height(Length::Fill)
-            .style(look.bar()),
-    )
-    .on_move(|p| Message::Pointer(p.x))
-    .into()
+            .style(move |t: &Theme| container::Style {
+                border: iced::Border {
+                    radius: radius.into(),
+                    ..iced::Border::default()
+                },
+                ..look.bar()(t)
+            })
+            .into()
+    };
+    // The whole bar notes where the pointer is, so a panel can open right
+    // under the icon that was clicked.
+    iced::widget::mouse_area(body)
+        .on_move(|p| Message::Pointer(p.x))
+        .into()
+}
+
+impl Bar {
+    /// One island of the Islands design, in the chosen shape.
+    fn island<'a>(&'a self, content: Element<'a, Message>) -> Element<'a, Message> {
+        use meridian_config::appearance::{IslandShape, TopBarStyle};
+        let look = self.look;
+        let shape = look.island_shape;
+        let radius = crate::bar_style::radius(TopBarStyle::Islands, shape);
+        let pad = if shape == IslandShape::Parallelogram {
+            4
+        } else {
+            12
+        };
+        let body = container(content)
+            .padding(iced::Padding::from([0, pad]))
+            .height(Length::Fill)
+            .align_y(Alignment::Center)
+            .style(move |t: &Theme| container::Style {
+                border: iced::Border {
+                    radius: radius.into(),
+                    ..iced::Border::default()
+                },
+                ..look.bar()(t)
+            });
+        if shape != IslandShape::Parallelogram {
+            return body.into();
+        }
+        let end = |left: bool| {
+            let handle = self
+                .ends
+                .borrow_mut()
+                .entry(left)
+                .or_insert_with(|| {
+                    let c = look.bar_background;
+                    let rgb = (
+                        (c.r * 255.0).round() as u8,
+                        (c.g * 255.0).round() as u8,
+                        (c.b * 255.0).round() as u8,
+                    );
+                    let px = crate::bar_style::slanted_end(left, look.bar_height, rgb, c.a);
+                    image::Handle::from_rgba(crate::bar_style::SKEW, look.bar_height, px)
+                })
+                .clone();
+            image(handle)
+                .width(crate::bar_style::SKEW as f32)
+                .height(look.bar_height as f32)
+        };
+        row![end(true), body, end(false)].into()
+    }
 }
 
 // ----------------------------------------------------------- status feeds
@@ -400,6 +486,7 @@ fn subscription(bar: &Bar) -> Subscription<Message> {
         Subscription::run(battery_feed).map(Message::Battery),
         Subscription::run(clock_feed).map(Message::Clock),
         Subscription::run(busy_feed),
+        Subscription::run(crate::style::appearance_changes).map(|()| Message::Restyle),
     ];
     // Redraw smoothly only while a pill pulses.
     if bar.pills.clone().animating(Instant::now()) {
@@ -422,6 +509,7 @@ pub fn run() -> anyhow::Result<()> {
             menu: None,
             pointer_x: 0.0,
             icons: RefCell::new(HashMap::new()),
+            ends: RefCell::new(HashMap::new()),
         },
         || "meridian-top-bar".to_owned(),
         update,
@@ -438,12 +526,14 @@ pub fn run() -> anyhow::Result<()> {
         layer_settings: LayerShellSettings {
             anchor: Anchor::Top | Anchor::Left | Anchor::Right,
             layer: Layer::Top,
-            exclusive_zone: look.bar_height as i32,
+            exclusive_zone: crate::bar_style::exclusive_zone(look.top_bar, look.bar_height),
             size: Some((0, look.bar_height)),
+            margin: crate::bar_style::margins(look.top_bar),
             keyboard_interactivity: KeyboardInteractivity::None,
             start_mode: StartMode::Active,
             ..LayerShellSettings::default()
         },
+        default_font: crate::style::font(),
         ..Settings::default()
     })
     .run()

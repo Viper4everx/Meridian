@@ -15,49 +15,82 @@ pub const SYMBOL_PX: u32 = 18;
 pub struct Look {
     pub bar_height: u32,
     pub bar_background: Color,
-    /// Text on the bar, and on the current pill's background.
+    /// Text and symbols on the top bar (the bar stays dark in every theme,
+    /// decision D33), and the current pill's background.
     pub white: Color,
-    /// Text on the current (white) pill.
+    /// The background of Meridian's own app windows (see-through as set).
     pub dark: Color,
+    /// Text on the current (white) pill.
+    pub pill_text: Color,
     pub surface: Color,
     pub surface_2: Color,
     pub surface_3: Color,
     pub text: Color,
     pub text_2: Color,
     pub accent: Color,
+    /// Text on the accent colour (a selected button or chip).
+    pub on_accent: Color,
     pub green: Color,
     pub red: Color,
     pub amber: Color,
     pub line: Color,
+    /// The colour hover highlights are made of: white on dark themes,
+    /// black on light ones (use with a small alpha).
+    pub ink: Color,
     pub radius: f32,
+    /// How solid menus, panels and windows are (Appearance Studio).
+    pub opacity: f32,
+    pub light: bool,
+    /// The chosen font.
+    pub font: iced::Font,
+    pub top_bar: meridian_config::appearance::TopBarStyle,
+    pub island_shape: meridian_config::appearance::IslandShape,
+    /// Where the top bar ends (panels open below it).
+    pub bar_bottom: f32,
 }
 
 impl Look {
+    /// The look chosen in Appearance Studio (decisions D32, D33).
     pub fn load() -> Self {
         let tokens = Tokens::installed_or_built_in();
-        let p = &tokens.dark;
+        let a = meridian_config::appearance::Appearance::load(true);
+        let c = a.colors;
+        let opacity = a.panel_opacity as f32;
+        let see_through = |col: Color| Color { a: opacity, ..col };
         Self {
             bar_height: tokens.top_bar.height_px,
             bar_background: Color {
-                a: tokens.top_bar.background_opacity as f32,
+                a: match a.top_bar {
+                    meridian_config::appearance::TopBarStyle::Solid => 1.0,
+                    _ => tokens.top_bar.background_opacity as f32,
+                },
                 ..color(tokens.top_bar.background)
             },
             white: Color::WHITE,
-            dark: color(p.bar),
-            surface: color(p.surface),
-            surface_2: color(p.surface_2),
-            surface_3: color(p.surface_3),
-            text: color(p.text),
-            text_2: color(p.text_2),
-            accent: color(p.accent),
-            green: color(p.green),
-            red: color(p.red),
-            amber: color(p.amber),
+            dark: see_through(color(c.bar)),
+            pill_text: color(tokens.dark.bar),
+            surface: see_through(color(c.surface)),
+            surface_2: see_through(color(c.surface_2)),
+            surface_3: color(c.surface_3),
+            text: color(c.text),
+            text_2: color(c.text_2),
+            accent: color(c.accent),
+            on_accent: color(c.on_accent),
+            green: color(c.green),
+            red: color(c.red),
+            amber: color(c.amber),
             line: Color {
-                a: p.line_strong_opacity as f32,
-                ..Color::WHITE
+                a: c.line_strong_opacity as f32,
+                ..color(c.line)
             },
+            ink: color(c.line),
             radius: tokens.menu.radius_px as f32,
+            opacity,
+            light: a.light,
+            font: iced::Font::with_name(a.font_family),
+            top_bar: a.top_bar,
+            island_shape: a.island_shape,
+            bar_bottom: crate::bar_style::bottom(a.top_bar, tokens.top_bar.height_px),
         }
     }
 
@@ -77,7 +110,7 @@ impl Look {
     ) -> impl Fn(&Theme, button::Status) -> button::Style {
         move |_, status| {
             let (background, text) = if current {
-                (self.white, self.dark)
+                (self.white, self.pill_text)
             } else {
                 let base = match status {
                     button::Status::Hovered | button::Status::Pressed => 0.24,
@@ -137,7 +170,7 @@ impl Look {
                 },
                 _ => self.accent,
             })),
-            text_color: self.dark,
+            text_color: self.on_accent,
             border: Border {
                 radius: 6.0.into(),
                 ..Border::default()
@@ -161,6 +194,39 @@ impl Look {
             ..button::Style::default()
         }
     }
+}
+
+/// Tells when the look changes (Appearance Studio saved something), so
+/// long-running parts (the top bar, the switcher) can redraw in it.
+pub fn appearance_changes() -> impl futures_util::Stream<Item = ()> {
+    iced::stream::channel(4, async |mut out| {
+        use futures_util::StreamExt;
+        let Ok(conn) = zbus::Connection::session().await else {
+            return;
+        };
+        let rule = zbus::MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .interface("org.meridian.Settings1")
+            .and_then(|b| b.member("Changed"))
+            .map(|b| b.build());
+        let Ok(rule) = rule else { return };
+        let Ok(mut signals) = zbus::MessageStream::for_match_rule(rule, &conn, Some(16)).await
+        else {
+            return;
+        };
+        while let Some(Ok(message)) = signals.next().await {
+            if let Ok((section, _key)) = message.body().deserialize::<(String, String)>() {
+                if section == "appearance" {
+                    let _ = out.try_send(());
+                }
+            }
+        }
+    })
+}
+
+/// The font chosen in Appearance Studio (decision D33).
+pub fn font() -> iced::Font {
+    iced::Font::with_name(meridian_config::appearance::Appearance::load(true).font_family)
 }
 
 /// Right-to-left languages mirror the bar.

@@ -244,7 +244,7 @@ fn row_style(look: Look, highlighted: bool) -> impl Fn(&Theme, button::Status) -
     move |_, _| button::Style {
         background: highlighted.then_some(Background::Color(Color {
             a: 0.08,
-            ..look.white
+            ..look.ink
         })),
         text_color: look.text,
         border: Border {
@@ -470,7 +470,7 @@ fn view(d: &Drawer) -> Element<'_, Message> {
                         )
                         .then_some(Background::Color(Color {
                             a: 0.08,
-                            ..look.white
+                            ..look.ink
                         })),
                         text_color: look.text,
                         ..button::Style::default()
@@ -580,6 +580,7 @@ pub fn run() -> anyhow::Result<()> {
             start_mode: StartMode::Active,
             ..LayerShellSettings::default()
         },
+        default_font: crate::style::font(),
         ..Settings::default()
     })
     .run()

@@ -192,7 +192,7 @@ fn small_button<'a>(
             background: matches!(status, button::Status::Hovered | button::Status::Pressed)
                 .then_some(Background::Color(Color {
                     a: 0.08,
-                    ..look.white
+                    ..look.ink
                 })),
             text_color: look.text_2,
             border: Border {
@@ -355,7 +355,7 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
             .map(|(day, in_month)| {
                 let today = *day == c.today;
                 let color = if today {
-                    look.dark
+                    look.on_accent
                 } else if *in_month {
                     look.text
                 } else {

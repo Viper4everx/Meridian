@@ -60,7 +60,7 @@ pub fn layer<'a, M: Clone + 'a>(
             .height(Length::Fill),
     )
     .on_press(close);
-    let y = look.bar_height as f32 + GAP;
+    let y = look.bar_bottom + GAP;
     stack![
         background,
         pin(mouse_area(panel).on_press(nothing)).position(Point::new(x, y))
@@ -81,6 +81,7 @@ pub fn settings() -> Settings {
             start_mode: StartMode::Active,
             ..LayerShellSettings::default()
         },
+        default_font: crate::style::font(),
         ..Settings::default()
     }
 }

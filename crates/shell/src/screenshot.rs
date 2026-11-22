@@ -408,12 +408,12 @@ fn view(s: &Shot) -> Element<'_, Message> {
                     } else if hover {
                         Some(Background::Color(Color {
                             a: 0.08,
-                            ..look.white
+                            ..look.ink
                         }))
                     } else {
                         None
                     },
-                    text_color: if on { look.dark } else { look.text },
+                    text_color: if on { look.on_accent } else { look.text },
                     border: Border {
                         radius: 6.0.into(),
                         ..Border::default()
@@ -429,7 +429,7 @@ fn view(s: &Shot) -> Element<'_, Message> {
             background: matches!(status, button::Status::Hovered | button::Status::Pressed)
                 .then_some(Background::Color(Color {
                     a: 0.08,
-                    ..look.white
+                    ..look.ink
                 })),
             text_color: look.text_2,
             border: Border {

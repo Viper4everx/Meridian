@@ -189,7 +189,7 @@ fn device_row<'a>(look: Look, d: &Device, press: Message) -> Element<'a, Message
     .style(move |_, status| button::Style {
         background: (on || status == button::Status::Hovered).then_some(Background::Color(Color {
             a: 0.08,
-            ..look.white
+            ..look.ink
         })),
         text_color: if on { look.text } else { look.text_2 },
         border: Border {

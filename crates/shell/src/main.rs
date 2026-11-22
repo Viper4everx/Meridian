@@ -39,7 +39,7 @@ mod switcher;
 mod switcher_logic;
 mod wifi_panel;
 
-use meridian_shell::{apps, search, style, symbols};
+use meridian_shell::{apps, bar_style, search, style, symbols};
 
 fn main() {
     tracing_subscriber::fmt()

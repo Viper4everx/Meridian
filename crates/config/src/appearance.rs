@@ -377,17 +377,11 @@ mod tests {
             ("title_bar", "#FFFFFF"),
             ("window_highlight", "#00AA55"),
         ]);
-        assert_eq!(
-            Some(a.colors.accent),
-            "#FFD400".parse::<Color>().ok()
-        );
+        assert_eq!(Some(a.colors.accent), "#FFD400".parse::<Color>().ok());
         // A yellow button gets dark text; a white title bar dark text.
         assert!(is_light(a.colors.accent) && a.colors.on_accent.luminance() < 0.1);
         assert!(a.colors.title_text.luminance() < 0.1);
-        assert_eq!(
-            Some(a.colors.highlight),
-            "#00AA55".parse::<Color>().ok()
-        );
+        assert_eq!(Some(a.colors.highlight), "#00AA55".parse::<Color>().ok());
         // "auto" and nonsense mean automatic.
         let b = with(&[("accent", "auto"), ("title_bar", "purple-ish")]);
         assert_eq!(b, with(&[]));
@@ -428,10 +422,7 @@ mod tests {
     #[test]
     fn chosen_text_colour_is_used_and_measured() {
         let a = with(&[("text_color", "#3A3A3A")]);
-        assert_eq!(
-            Some(a.colors.text),
-            "#3A3A3A".parse::<Color>().ok()
-        );
+        assert_eq!(Some(a.colors.text), "#3A3A3A".parse::<Color>().ok());
         assert!(text_contrast(&a.colors) < 4.5);
     }
 }

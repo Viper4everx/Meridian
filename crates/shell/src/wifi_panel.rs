@@ -477,7 +477,7 @@ fn list_row<'a>(
             background: (on || status == button::Status::Hovered).then_some(Background::Color(
                 Color {
                     a: 0.08,
-                    ..look.white
+                    ..look.ink
                 },
             )),
             text_color: look.text,

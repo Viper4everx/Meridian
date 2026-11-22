@@ -464,7 +464,7 @@ fn row_button<'a>(
         .style(move |_, _| button::Style {
             background: (on && enabled).then_some(Background::Color(Color {
                 a: 0.08,
-                ..look.white
+                ..look.ink
             })),
             text_color: if enabled { look.text } else { look.text_2 },
             border: Border {
@@ -541,7 +541,7 @@ fn main_menu(m: &Menu) -> Element<'_, Message> {
                                         || (enabled && status == button::Status::Hovered))
                                         .then_some(Background::Color(Color {
                                             a: 0.08,
-                                            ..look.white
+                                            ..look.ink
                                         })),
                                     border: Border {
                                         radius: 5.0.into(),
@@ -799,6 +799,7 @@ pub fn run(mode: Mode, at: Point) -> anyhow::Result<()> {
             start_mode: StartMode::Active,
             ..LayerShellSettings::default()
         },
+        default_font: crate::style::font(),
         ..Settings::default()
     })
     .run()

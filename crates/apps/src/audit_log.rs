@@ -332,7 +332,7 @@ fn chip<'a>(look: Look, label: &'a str, on: bool, press: Message) -> Element<'a,
                 } else {
                     look.surface_2
                 })),
-                text_color: if on { look.dark } else { look.text },
+                text_color: if on { look.on_accent } else { look.text },
                 border: Border {
                     radius: 12.0.into(),
                     ..Border::default()
@@ -438,7 +438,7 @@ fn table(a: &App) -> Element<'_, Message> {
             move |_: &Theme| container::Style {
                 background: Some(Background::Color(Color {
                     a: 0.06,
-                    ..look.white
+                    ..look.ink
                 })),
                 ..container::Style::default()
             },
@@ -627,6 +627,7 @@ fn main() -> iced::Result {
     )
     .title(|_: &App| "Audit Log".to_string())
     .theme(|_: &App| Theme::Dark)
+    .default_font(look.font)
     .subscription(subscription)
     .window(iced::window::Settings {
         size: iced::Size::new(1040.0, 700.0),

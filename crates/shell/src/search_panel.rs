@@ -383,7 +383,7 @@ fn view(s: &Search) -> Element<'_, Message> {
     )
     .on_press(Message::Close);
     let placed = column![
-        Space::new().height(look.bar_height as f32 + crate::panel::GAP),
+        Space::new().height(look.bar_bottom + crate::panel::GAP),
         container(mouse_area(card).on_press(Message::Nothing))
             .width(Length::Fill)
             .align_x(Alignment::Center),
@@ -457,7 +457,7 @@ fn result_row(s: &Search, p: usize, hit: Hit) -> Element<'_, Message> {
             .style(move |_, _| button::Style {
                 background: highlighted.then_some(Background::Color(Color {
                     a: 0.08,
-                    ..look.white
+                    ..look.ink
                 })),
                 text_color: look.text,
                 border: Border {

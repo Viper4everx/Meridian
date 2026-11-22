@@ -740,7 +740,7 @@ fn small_button<'a>(look: Look, label: &'a str, press: Option<Message>) -> Eleme
             background: (enabled && status == button::Status::Hovered).then_some(
                 Background::Color(Color {
                     a: 0.08,
-                    ..look.white
+                    ..look.ink
                 }),
             ),
             text_color: if enabled {
@@ -878,7 +878,7 @@ fn custom_section(m: &App) -> Element<'_, Message> {
                     background: (status == button::Status::Hovered).then_some(Background::Color(
                         Color {
                             a: 0.06,
-                            ..look.white
+                            ..look.ink
                         },
                     )),
                     text_color: look.text,
@@ -947,7 +947,7 @@ fn pick_row<'a>(
                 } else {
                     Color {
                         a: 0.06,
-                        ..look.white
+                        ..look.ink
                     }
                 },
             )),
@@ -1127,7 +1127,7 @@ fn form_view<'a>(m: &'a App, form: &'a Form) -> Element<'a, Message> {
                     } else {
                         look.surface_3
                     })),
-                    text_color: if ready { look.dark } else { look.text_2 },
+                    text_color: if ready { look.on_accent } else { look.text_2 },
                     border: Border {
                         radius: 6.0.into(),
                         ..Border::default()
@@ -1324,6 +1324,7 @@ fn main() -> iced::Result {
     )
     .title(|_: &App| "Shortcuts".to_string())
     .theme(|_: &App| Theme::Dark)
+    .default_font(look.font)
     .subscription(subscription)
     .exit_on_close_request(false)
     .window(iced::window::Settings {

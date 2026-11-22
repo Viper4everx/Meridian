@@ -122,6 +122,7 @@ pub fn run() -> anyhow::Result<()> {
             start_mode: StartMode::Active,
             ..LayerShellSettings::default()
         },
+        default_font: crate::style::font(),
         ..Settings::default()
     })
     .run()
