@@ -292,9 +292,13 @@ fn view(s: &Search) -> Element<'_, Message> {
     };
 
     // The box.
-    let icon = image(symbols::handle(Symbol::Search, 18, (0xB5, 0xB8, 0xBE)))
-        .width(18)
-        .height(18);
+    let icon = image(symbols::handle(
+        Symbol::Search,
+        18,
+        crate::style::rgb(look.text_2),
+    ))
+    .width(18)
+    .height(18);
     let input = text_input("Search apps and files", &s.query)
         .id(SEARCH_ID)
         .on_input(Message::Query)

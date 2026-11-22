@@ -408,7 +408,9 @@ fn frame_element(
             premultiplied(palette.accent, 1.0)
         } else {
             premultiplied(
-                meridian_config::Color::new(255, 255, 255),
+                palette
+                    .line
+                    .unwrap_or(meridian_config::Color::new(255, 255, 255)),
                 palette.line_strong_opacity as f32,
             )
         },

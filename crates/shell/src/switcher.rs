@@ -132,6 +132,8 @@ struct Switcher {
 #[to_layer_message]
 #[derive(Debug, Clone)]
 enum Message {
+    /// Appearance Studio changed the look.
+    Restyle,
     Resized(Size),
     Desktop(u8),
     Windows(Vec<WindowInfo>, Vec<u8>),
@@ -614,6 +616,17 @@ fn act_on(m: &mut Switcher, outcome: Outcome) -> Task<Message> {
 
 fn update(m: &mut Switcher, message: Message) -> Task<Message> {
     match message {
+        Message::Restyle => {
+            m.look = Look::load();
+            m.accent = rgb_of(m.look.accent);
+            let (style, button, icon) = read_settings(m.accent);
+            m.style = style;
+            m.button_rgb = button;
+            m.icon_rgb = icon;
+            m.button_image = Some(button_picture(button, icon));
+            m.tiles.borrow_mut().clear();
+            return Task::none();
+        }
         Message::Resized(size) => {
             if m.shape == Shape::Full && size.width > SURFACE * 2.0 {
                 m.full_ready = true;
@@ -1305,7 +1318,11 @@ fn subscription(_: &Switcher) -> Subscription<Message> {
             _ => None,
         }
     });
-    Subscription::batch([keys, Subscription::run(compositor_events)])
+    Subscription::batch([
+        keys,
+        Subscription::run(compositor_events),
+        Subscription::run(crate::style::appearance_changes).map(|()| Message::Restyle),
+    ])
 }
 
 pub fn run() -> anyhow::Result<()> {

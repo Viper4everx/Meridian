@@ -158,11 +158,7 @@ fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
 fn level_bar<'a>(look: Look, percent: u8) -> Element<'a, Message> {
     let filled = u16::from(percent.clamp(1, 99));
     // Low battery shows red (blueprint: red for warnings).
-    let color = if percent <= 15 {
-        Color::from_rgb8(0xF0, 0x70, 0x67)
-    } else {
-        look.accent
-    };
+    let color = if percent <= 15 { look.red } else { look.accent };
     let lit = container(Space::new())
         .width(Length::FillPortion(filled))
         .height(8)
@@ -255,7 +251,7 @@ fn view(p: &BatteryPanel) -> Element<'_, Message> {
                         charging: d.state == 1 || d.state == 4
                     },
                     24,
-                    (0xFA, 0xFA, 0xFB)
+                    crate::style::rgb(look.text)
                 ))
                 .width(24)
                 .height(24),

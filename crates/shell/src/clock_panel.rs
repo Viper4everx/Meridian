@@ -248,10 +248,14 @@ fn note_view<'a>(c: &'a Clock, n: &'a NoteRow) -> Element<'a, Message> {
             .color(look.text_2),
         small_button(
             look,
-            iced::widget::image(symbols::handle(Symbol::Close, 12, (0xC9, 0xCB, 0xD0)))
-                .width(12)
-                .height(12)
-                .into(),
+            iced::widget::image(symbols::handle(
+                Symbol::Close,
+                12,
+                crate::style::rgb(look.text_2)
+            ))
+            .width(12)
+            .height(12)
+            .into(),
             Message::Dismiss(*id),
         ),
     ]
@@ -310,7 +314,7 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
     let arrow = |symbol: Symbol, step: i32| {
         small_button(
             look,
-            iced::widget::image(symbols::handle(symbol, 16, (0xFA, 0xFA, 0xFB)))
+            iced::widget::image(symbols::handle(symbol, 16, crate::style::rgb(look.text)))
                 .width(16)
                 .height(16)
                 .into(),

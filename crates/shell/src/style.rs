@@ -224,6 +224,12 @@ pub fn appearance_changes() -> impl futures_util::Stream<Item = ()> {
     })
 }
 
+/// An iced colour as the (r, g, b) the symbol drawing takes.
+pub fn rgb(c: Color) -> (u8, u8, u8) {
+    let v = |x: f32| (x * 255.0).round().clamp(0.0, 255.0) as u8;
+    (v(c.r), v(c.g), v(c.b))
+}
+
 /// The font chosen in Appearance Studio (decision D33).
 pub fn font() -> iced::Font {
     iced::Font::with_name(meridian_config::appearance::Appearance::load(true).font_family)

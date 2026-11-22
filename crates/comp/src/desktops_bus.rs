@@ -135,6 +135,8 @@ pub enum Request {
     PauseShortcuts(bool),
     /// The settings service changed a shortcut setting.
     ReloadShortcuts,
+    /// Appearance Studio changed the look (Milestone 10).
+    Restyle,
     /// The screenshot tool wants the screen under the pointer.
     Capture(CaptureReply),
     /// The screenshot tool saved a picture (path, what was taken).
@@ -364,6 +366,7 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 Request::Cycle(step) => state.cycle_windows(step),
                 Request::PauseShortcuts(on) => state.pause_shortcuts(on),
                 Request::ReloadShortcuts => state.reload_shortcuts(),
+                Request::Restyle => state.restyle(),
                 Request::Capture(reply) => {
                     let captured = state.capture_screen();
                     if let Some(sender) = reply.lock().ok().and_then(|mut r| r.take()) {
@@ -486,6 +489,9 @@ async fn watch_settings(connection: zbus::Connection, requests: channel::Sender<
         };
         if crate::shortcuts::SECTIONS.contains(&section.as_str()) {
             let _ = requests.send(Request::ReloadShortcuts);
+        }
+        if section == "appearance" {
+            let _ = requests.send(Request::Restyle);
         }
     }
 }

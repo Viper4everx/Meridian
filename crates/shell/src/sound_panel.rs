@@ -144,7 +144,7 @@ fn slider_style(look: Look) -> impl Fn(&Theme, slider::Status) -> slider::Style 
 
 fn icon_button<'a>(look: Look, symbol: Symbol, on: bool, press: Message) -> Element<'a, Message> {
     button(
-        image(symbols::handle(symbol, 20, (0xFA, 0xFA, 0xFB)))
+        image(symbols::handle(symbol, 20, crate::style::rgb(look.text)))
             .width(20)
             .height(20),
     )

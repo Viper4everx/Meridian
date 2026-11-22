@@ -422,7 +422,7 @@ fn tile<'a>(
 ) -> Element<'a, Message> {
     let enabled = press.is_some();
     let content = column![
-        image(symbols::handle(symbol, 20, (0xFA, 0xFA, 0xFB)))
+        image(symbols::handle(symbol, 20, crate::style::rgb(look.text)))
             .width(20)
             .height(20),
         text(label).size(13),
@@ -602,7 +602,7 @@ fn view(p: &WifiPanel) -> Element<'_, Message> {
                 image(symbols::handle(
                     Symbol::Wifi(n.bars()),
                     16,
-                    (0xFA, 0xFA, 0xFB)
+                    crate::style::rgb(look.text)
                 ))
                 .width(16)
                 .height(16),
@@ -618,9 +618,13 @@ fn view(p: &WifiPanel) -> Element<'_, Message> {
             }
             if n.secured {
                 parts = parts.push(
-                    image(symbols::handle(Symbol::Padlock, 14, (0xC9, 0xCB, 0xD0)))
-                        .width(14)
-                        .height(14),
+                    image(symbols::handle(
+                        Symbol::Padlock,
+                        14,
+                        crate::style::rgb(look.text_2),
+                    ))
+                    .width(14)
+                    .height(14),
                 );
             }
             list = list.push(list_row(

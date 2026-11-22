@@ -346,9 +346,13 @@ fn view(d: &Drawer) -> Element<'_, Message> {
         );
     }
 
-    let search_icon = image(symbols::handle(Symbol::Search, 18, (0xB5, 0xB8, 0xBE)))
-        .width(18)
-        .height(18);
+    let search_icon = image(symbols::handle(
+        Symbol::Search,
+        18,
+        crate::style::rgb(look.text_2),
+    ))
+    .width(18)
+    .height(18);
     let input = text_input("Search apps", &d.query)
         .id(SEARCH_ID)
         .on_input(Message::Query)

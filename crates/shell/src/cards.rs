@@ -139,9 +139,13 @@ fn card(look: Look, r: &NoteRow) -> Element<'_, Message> {
         ..iced::Font::DEFAULT
     };
     let close = button(
-        image(symbols::handle(Symbol::Close, 12, (0xC9, 0xCB, 0xD0)))
-            .width(12)
-            .height(12),
+        image(symbols::handle(
+            Symbol::Close,
+            12,
+            crate::style::rgb(look.text_2),
+        ))
+        .width(12)
+        .height(12),
     )
     .padding(4)
     .style(move |_, status| button::Style {

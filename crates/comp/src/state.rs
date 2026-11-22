@@ -317,7 +317,7 @@ impl Meridian {
         seat.add_pointer();
 
         let socket_name = Self::listen(display, &loop_handle)?;
-        let tokens = Tokens::installed_or_built_in();
+        let tokens = crate::state::themed_tokens(true);
         let rtl = is_rtl_language();
         let live_session = std::fs::read_to_string("/proc/cmdline")
             .map(|c| c.split_whitespace().any(|w| w == "boot=live"))
@@ -737,6 +737,16 @@ impl Meridian {
         }
     }
 
+    /// Appearance Studio changed the look: redraw every frame in it.
+    pub fn restyle(&mut self) {
+        self.tokens = themed_tokens(true);
+        for m in &mut self.windows {
+            m.title_buffer = None;
+            m.frame_element = None;
+        }
+        self.queue_redraw();
+    }
+
     /// Full screen on or off for a window (the app asked).
     pub fn set_full_screen(&mut self, id: WindowId, on: bool) {
         if on {
@@ -1080,6 +1090,32 @@ pub fn is_rtl_language() -> bool {
     ["ar", "he", "fa", "ur", "yi", "ps", "dv", "ckb"]
         .iter()
         .any(|code| lang == *code || lang.starts_with(&format!("{code}_")))
+}
+
+/// The design tokens with the window colours from Appearance Studio
+/// (Milestone 10): the title bar colour and its automatic text, the window
+/// highlight, and the theme's borders. `user`: include the person's own
+/// choices (the compositor runs as the signed-in person).
+pub fn themed_tokens(user: bool) -> Tokens {
+    let mut tokens = Tokens::installed_or_built_in();
+    let a = meridian_config::appearance::Appearance::load(user);
+    let c = a.colors;
+    let mix = |from: meridian_config::Color, to: meridian_config::Color, amount: f64| {
+        let [r, g, b] = from.mix(to, amount);
+        let v = |x: f64| x.round().clamp(0.0, 255.0) as u8;
+        meridian_config::Color::new(v(r), v(g), v(b))
+    };
+    let p = &mut tokens.dark;
+    // The frame is filled with this colour under the title bar.
+    p.surface = c.title_bar;
+    p.text = c.title_text;
+    p.text_2 = mix(c.title_text, c.title_bar, 0.12);
+    p.text_3 = mix(c.title_text, c.title_bar, 0.45);
+    p.accent = c.highlight;
+    p.red = c.red;
+    p.line = Some(c.line);
+    p.line_strong_opacity = c.line_strong_opacity;
+    tokens
 }
 
 /// See [`Meridian::layers_above_windows`].
