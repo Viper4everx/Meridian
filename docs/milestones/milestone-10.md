@@ -74,7 +74,8 @@ SHA-256: `32c32ad68e1c047985757443e9fdbeb6e3a4f7f7f27e8c01de625fee0d7e4643`.
   the same; anyone who had Solid gets exactly that.
 - **Parallelogram islands reshaped to your picture**: steep slants (24
   pixels across the bar's height), and the outer sides of the first and
-  last islands are upright, flush with the screen's sides.
+  last islands are upright, flush with the screen's sides. Neighbouring
+  islands sit close, with an even 10-pixel slanted gap (your request).
 - **Glowing outline** switch for the island designs: coloured edges like
   your picture. Neon alternates cyan and purple; other themes use their
   accent colour.

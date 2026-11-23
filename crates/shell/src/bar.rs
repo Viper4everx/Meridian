@@ -34,9 +34,11 @@ struct Bar {
     pointer_x: f32,
     /// Drawn symbols, kept so each is drawn once.
     icons: RefCell<HashMap<Symbol, image::Handle>>,
-    /// The end pieces of parallelogram islands, by (left end, upright,
-    /// colour: 0 plain, 1 accent edge, 2 second accent edge).
-    ends: RefCell<HashMap<(bool, bool, usize), image::Handle>>,
+    /// The end and joint pieces of parallelogram islands, by (kind: 0/1
+    /// slanted left/right end, 2/3 upright left/right end, 4 joint; colour
+    /// of the island, and of the next one for joints: 0 plain, 1 accent
+    /// edge, 2 second accent edge).
+    ends: RefCell<HashMap<(u8, usize, usize), image::Handle>>,
 }
 
 #[to_layer_message]
@@ -173,6 +175,9 @@ fn bar_button<'a>(
         .on_press(press)
         .into()
 }
+
+/// The gap between neighbouring islands, in pixels.
+const ISLAND_GAP: u32 = 4;
 
 /// Items in a row, in reading order (reversed for right-to-left).
 fn group(rtl: bool, mut items: Vec<Element<'_, Message>>, spacing: u32) -> Row<'_, Message> {
@@ -316,28 +321,22 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         // upright (parallelograms only; your picture).
         let (rtl, ltr) = (bar.rtl, !bar.rtl);
         let mut right = vec![
-            bar.island(group(tools, 14).into(), 1, false, false),
-            bar.island(group(status, 14).into(), 2, false, false),
-            bar.island(group(vec![clock], 0).into(), 3, rtl, ltr),
-        ];
-        let mut row_items = vec![
-            bar.island(group(pills, 4).into(), 0, ltr, rtl),
-            filler.into(),
+            (group(tools, 14).into(), 1),
+            (group(status, 14).into(), 2),
+            (group(vec![clock], 0).into(), 3),
         ];
         if bar.rtl {
             right.reverse();
-            let mut all = right;
-            all.push(Space::new().width(Length::Fill).into());
-            all.push(row_items.remove(0));
-            row_items = all;
-        } else {
-            row_items.push(
-                Row::with_children(right)
-                    .spacing(10)
-                    .align_y(Alignment::Center)
-                    .into(),
-            );
         }
+        // The three islands close together, like your picture (your
+        // request).
+        let right = bar.islands(right, rtl, ltr);
+        let pills = bar.islands(vec![(group(pills, 4).into(), 0)], ltr, rtl);
+        let row_items: Vec<Element<'_, Message>> = if bar.rtl {
+            vec![right, filler.into(), pills]
+        } else {
+            vec![pills, filler.into(), right]
+        };
         Row::with_children(row_items)
             .align_y(Alignment::Center)
             .height(Length::Fill)
@@ -375,48 +374,112 @@ fn view(bar: &Bar) -> Element<'_, Message> {
 }
 
 impl Bar {
-    /// One island of the Islands designs, in the chosen shape. `index`
-    /// counts the islands; outlined islands alternate the theme's two
-    /// accents with it. `straight_left` / `straight_right`: that side is
-    /// upright instead of slanted (the bar's outer ends).
-    fn island<'a>(
-        &'a self,
-        content: Element<'a, Message>,
-        index: usize,
-        straight_left: bool,
-        straight_right: bool,
-    ) -> Element<'a, Message> {
-        use crate::bar_style::{OUTLINE, SKEW, STRAIGHT};
-        use meridian_config::appearance::{IslandShape, TopBarStyle};
+    /// The outline colour of island number `index` (None: no outline).
+    /// Outlined islands alternate the theme's two accents.
+    fn island_edge(&self, index: usize) -> Option<Color> {
         let look = self.look;
-        let shape = look.island_shape;
-        let radius = crate::bar_style::radius(TopBarStyle::Islands, shape);
-        let edge = look.island_outline.then_some(if index.is_multiple_of(2) {
+        look.island_outline.then_some(if index.is_multiple_of(2) {
             look.accent
         } else {
             look.accent_2
-        });
-        let slanted = shape == IslandShape::Parallelogram;
-        let pad = if slanted { 4 } else { 12 };
+        })
+    }
+
+    /// A row of islands, side by side, in the chosen shape: `items` are each
+    /// island's contents and number. `straight_left` / `straight_right`: the
+    /// row's outer side is upright instead of slanted (the bar's ends,
+    /// parallelograms only, like your picture).
+    fn islands<'a>(
+        &'a self,
+        items: Vec<(Element<'a, Message>, usize)>,
+        straight_left: bool,
+        straight_right: bool,
+    ) -> Element<'a, Message> {
+        use crate::bar_style::{Side, JOINT_GAP, OUTLINE, SKEW, STRAIGHT};
+        use meridian_config::appearance::{IslandShape, TopBarStyle};
+        let look = self.look;
+        let shape = look.island_shape;
         let fill = look.bar_background;
-        let inner = container(content)
-            .padding(iced::Padding::from([0, pad]))
-            .height(Length::Fill)
-            .align_y(Alignment::Center);
-        if !slanted {
-            return inner
-                .style(move |t: &Theme| container::Style {
-                    border: iced::Border {
-                        radius: radius.into(),
-                        color: edge.unwrap_or(Color::TRANSPARENT),
-                        width: if edge.is_some() { OUTLINE } else { 0.0 },
-                    },
-                    ..look.bar()(t)
+        if shape != IslandShape::Parallelogram {
+            let radius = crate::bar_style::radius(TopBarStyle::Islands, shape);
+            let boxes: Vec<Element<'a, Message>> = items
+                .into_iter()
+                .map(|(content, index)| {
+                    let edge = self.island_edge(index);
+                    container(content)
+                        .padding(iced::Padding::from([0, 12]))
+                        .height(Length::Fill)
+                        .align_y(Alignment::Center)
+                        .style(move |t: &Theme| container::Style {
+                            border: iced::Border {
+                                radius: radius.into(),
+                                color: edge.unwrap_or(Color::TRANSPARENT),
+                                width: if edge.is_some() { OUTLINE } else { 0.0 },
+                            },
+                            ..look.bar()(t)
+                        })
+                        .into()
                 })
+                .collect();
+            return Row::with_children(boxes)
+                .spacing(ISLAND_GAP)
+                .align_y(Alignment::Center)
                 .into();
         }
-        // A parallelogram: the middle, with its top and bottom edges, and
-        // two slanted end pictures.
+
+        // Parallelograms: an end piece, each island's middle, a shared
+        // slanted joint between neighbours, and an end piece.
+        let rgb = |c: Color| {
+            (
+                (c.r * 255.0).round() as u8,
+                (c.g * 255.0).round() as u8,
+                (c.b * 255.0).round() as u8,
+            )
+        };
+        let colour_key = |index: usize| {
+            if look.island_outline {
+                1 + index % 2
+            } else {
+                0
+            }
+        };
+        let h = look.bar_height;
+        let picture = |key: (u8, usize, usize), width: u32, draw: &dyn Fn() -> Vec<u8>| {
+            let handle = self
+                .ends
+                .borrow_mut()
+                .entry(key)
+                .or_insert_with(|| image::Handle::from_rgba(width, h, draw()))
+                .clone();
+            Element::from(image(handle).width(width as f32).height(h as f32))
+        };
+        let end = |left: bool, straight: bool, index: usize| {
+            let edge = self.island_edge(index);
+            let kind = match (left, straight) {
+                (true, false) => 0,
+                (false, false) => 1,
+                (true, true) => 2,
+                (false, true) => 3,
+            };
+            let width = if straight { STRAIGHT } else { SKEW };
+            picture((kind, colour_key(index), 0), width, &|| match (straight, edge) {
+                (true, _) => crate::bar_style::straight_end(left, h, rgb(fill), fill.a, edge.map(rgb)),
+                (false, Some(c)) => {
+                    crate::bar_style::slanted_end_outlined(left, h, rgb(fill), fill.a, rgb(c))
+                }
+                (false, None) => crate::bar_style::slanted_end(left, h, rgb(fill), fill.a),
+            })
+        };
+        let joint = |a: usize, b: usize| {
+            let side = |index: usize| Side {
+                fill: rgb(fill),
+                alpha: fill.a,
+                edge: self.island_edge(index).map(rgb),
+            };
+            picture((4, colour_key(a), colour_key(b)), SKEW + JOINT_GAP, &|| {
+                crate::bar_style::slanted_joint(h, side(a), side(b))
+            })
+        };
         let line = |c: Color| {
             container(Space::new())
                 .width(Length::Fill)
@@ -426,66 +489,48 @@ impl Bar {
                     ..container::Style::default()
                 })
         };
-        let body: Element<'a, Message> = match edge {
-            // The lines are laid over the island (a stack takes its size
-            // from its first layer), so they never make it wider.
-            Some(c) => container(iced::widget::stack![
-                crate::snap::snap(inner.height(Length::Fill)),
-                iced::widget::Column::with_children(vec![
-                    line(c).into(),
-                    Space::new().height(Length::Fill).into(),
-                    line(c).into(),
+        let middle = |content: Element<'a, Message>, index: usize| -> Element<'a, Message> {
+            let inner = container(content)
+                .padding(iced::Padding::from([0, 4]))
+                .height(Length::Fill)
+                .align_y(Alignment::Center);
+            let body: Element<'a, Message> = match self.island_edge(index) {
+                // The lines are laid over the island (a stack takes its size
+                // from its first layer), so they never make it wider.
+                Some(c) => container(iced::widget::stack![
+                    crate::snap::snap(inner),
+                    iced::widget::Column::with_children(vec![
+                        line(c).into(),
+                        Space::new().height(Length::Fill).into(),
+                        line(c).into(),
+                    ])
+                    .height(Length::Fill),
                 ])
-                .height(Length::Fill),
-            ])
                 .height(Length::Fill)
                 .style(move |_: &Theme| container::Style {
                     background: Some(iced::Background::Color(fill)),
                     ..container::Style::default()
                 })
                 .into(),
-            None => inner.style(move |t: &Theme| look.bar()(t)).into(),
+                None => inner.style(move |t: &Theme| look.bar()(t)).into(),
+            };
+            // A whole number of pixels wide, so the pieces meet without a
+            // seam.
+            crate::snap::snap(body).into()
         };
-        let rgb = |c: Color| {
-            (
-                (c.r * 255.0).round() as u8,
-                (c.g * 255.0).round() as u8,
-                (c.b * 255.0).round() as u8,
-            )
+        let indices: Vec<usize> = items.iter().map(|(_, i)| *i).collect();
+        let (Some(&first), Some(&last)) = (indices.first(), indices.last()) else {
+            return Space::new().into();
         };
-        let colour_key = if edge.is_some() { 1 + index % 2 } else { 0 };
-        let end = |left: bool| {
-            let straight = if left { straight_left } else { straight_right };
-            let width = if straight { STRAIGHT } else { SKEW };
-            let handle = self
-                .ends
-                .borrow_mut()
-                .entry((left, straight, colour_key))
-                .or_insert_with(|| {
-                    let h = look.bar_height;
-                    let px = match (straight, edge) {
-                        (true, _) => {
-                            crate::bar_style::straight_end(left, h, rgb(fill), fill.a, edge.map(rgb))
-                        }
-                        (false, Some(c)) => crate::bar_style::slanted_end_outlined(
-                            left,
-                            h,
-                            rgb(fill),
-                            fill.a,
-                            rgb(c),
-                        ),
-                        (false, None) => crate::bar_style::slanted_end(left, h, rgb(fill), fill.a),
-                    };
-                    image::Handle::from_rgba(width, h, px)
-                })
-                .clone();
-            image(handle)
-                .width(width as f32)
-                .height(look.bar_height as f32)
-        };
-        // The middle a whole number of pixels wide, so the pieces meet
-        // without a seam.
-        row![end(true), crate::snap::snap(body), end(false)].into()
+        let mut pieces = vec![end(true, straight_left, first)];
+        for (n, (content, index)) in items.into_iter().enumerate() {
+            if n > 0 {
+                pieces.push(joint(indices[n - 1], index));
+            }
+            pieces.push(middle(content, index));
+        }
+        pieces.push(end(false, straight_right, last));
+        Row::with_children(pieces).align_y(Alignment::Center).into()
     }
 }
 

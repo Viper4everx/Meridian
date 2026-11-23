@@ -12,6 +12,9 @@ pub const MARGIN_SIDE: i32 = 8;
 /// How far a parallelogram's sides lean (pixels across the bar's height):
 /// steep, like your picture (about 30 pixels over 40).
 pub const SKEW: u32 = 24;
+/// The gap between neighbouring parallelogram islands, measured across the
+/// bar (your request: close together, like your picture).
+pub const JOINT_GAP: u32 = 10;
 /// Width of the straight end pieces: the outer sides of the first and last
 /// islands are upright, flush with the screen's sides (your picture).
 pub const STRAIGHT: u32 = 3;
@@ -135,6 +138,76 @@ pub fn slanted_end_outlined(
     out
 }
 
+/// One side of a [`slanted_joint`]: the island's fill, its opacity, and its
+/// outline colour if it has one.
+#[derive(Debug, Clone, Copy)]
+pub struct Side {
+    pub fill: (u8, u8, u8),
+    pub alpha: f32,
+    pub edge: Option<(u8, u8, u8)>,
+}
+
+/// The piece between two neighbouring parallelogram islands,
+/// `SKEW + JOINT_GAP` wide: the end of the island on the left, an even
+/// slanted gap, and the start of the island on the right. Drawn as one
+/// piece so the islands can sit close (two separate end pieces side by side
+/// left a gap as wide as the slant).
+pub fn slanted_joint(height: u32, left: Side, right: Side) -> Vec<u8> {
+    let w = SKEW + JOINT_GAP;
+    let h = height as f32;
+    let gap = JOINT_GAP as f32;
+    let slope = (1.0 + (SKEW as f32 / h).powi(2)).sqrt();
+    let mut out = Vec::with_capacity((w * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..w {
+            // Coverage of each island's fill and outline in this pixel.
+            let mut cover = [[0u32; 2]; 2]; // [side][fill, line]
+            for sy in 0..4 {
+                for sx in 0..4 {
+                    let px = x as f32 + (sx as f32 + 0.5) / 4.0;
+                    let py = y as f32 + (sy as f32 + 0.5) / 4.0;
+                    // The left island's slanted side, leaning like "/".
+                    let slant = SKEW as f32 * (1.0 - py / h);
+                    let (side, d) = if px <= slant {
+                        (0, slant - px)
+                    } else if px >= slant + gap {
+                        (1, px - slant - gap)
+                    } else {
+                        continue;
+                    };
+                    let has_edge = [left.edge, right.edge][side].is_some();
+                    let on_line =
+                        has_edge && (d / slope < OUTLINE || py < OUTLINE || py > h - OUTLINE);
+                    cover[side][usize::from(on_line)] += 1;
+                }
+            }
+            let (mut r, mut g, mut b, mut a) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            for (i, s) in [left, right].iter().enumerate() {
+                let fill_a = s.alpha * cover[i][0] as f32 / 16.0;
+                let line_a = cover[i][1] as f32 / 16.0;
+                let e = s.edge.unwrap_or(s.fill);
+                for (weight, c) in [(fill_a, s.fill), (line_a, e)] {
+                    r += f32::from(c.0) * weight;
+                    g += f32::from(c.1) * weight;
+                    b += f32::from(c.2) * weight;
+                    a += weight;
+                }
+            }
+            if a <= 0.0 {
+                out.extend_from_slice(&[0, 0, 0, 0]);
+            } else {
+                out.extend_from_slice(&[
+                    (r / a).round() as u8,
+                    (g / a).round() as u8,
+                    (b / a).round() as u8,
+                    (a.min(1.0) * 255.0).round() as u8,
+                ]);
+            }
+        }
+    }
+    out
+}
+
 /// The upright end of the first or last parallelogram island, `STRAIGHT`
 /// wide: the fill, and with `edge` the outline down its outer side and
 /// along the top and bottom.
@@ -194,6 +267,42 @@ mod tests {
         assert!(radius(TopBarStyle::Islands, IslandShape::Rounded) > 10.0);
         assert!(radius(TopBarStyle::Islands, IslandShape::Rectangle) < 4.0);
         assert_eq!(radius(TopBarStyle::Full, IslandShape::Rounded), 0.0);
+    }
+
+    #[test]
+    fn joints_leave_an_even_slanted_gap() {
+        let h = 32;
+        let w = SKEW + JOINT_GAP;
+        let side = |edge| Side {
+            fill: (10, 10, 10),
+            alpha: 1.0,
+            edge,
+        };
+        let px = slanted_joint(h, side(None), side(None));
+        assert_eq!(px.len(), (w * h * 4) as usize);
+        let alpha = |x: u32, y: u32| px[((y * w + x) * 4 + 3) as usize];
+        for y in [2, 16, 29] {
+            let empty = (0..w).filter(|&x| alpha(x, y) == 0).count() as u32;
+            // The gap is the same width on every row.
+            assert!(
+                (JOINT_GAP - 2..=JOINT_GAP).contains(&empty),
+                "row {y}: {empty}"
+            );
+        }
+        // Top left is the left island, bottom right the right one; the
+        // gap runs diagonally between them.
+        assert_eq!(alpha(0, 0), 255);
+        assert_eq!(alpha(w - 1, h - 1), 255);
+        // With outlines: each side's own colour along its slant.
+        let cyan = Some((0, 255, 255));
+        let purple = Some((177, 92, 255));
+        let px = slanted_joint(h, side(cyan), side(purple));
+        let rgb = |x: u32, y: u32| {
+            let i = ((y * w + x) * 4) as usize;
+            (px[i], px[i + 1], px[i + 2])
+        };
+        assert_eq!(rgb(0, 0), (0, 255, 255));
+        assert_eq!(rgb(w - 1, h - 1), (177, 92, 255));
     }
 
     #[test]
