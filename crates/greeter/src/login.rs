@@ -318,7 +318,9 @@ fn view(state: &Login) -> Element<'_, Message> {
     ]
     .width(Length::Fill)
     .height(Length::Fill);
-    crate::style::backdrop(p, 0.0, content.into())
+    // The selected person's own wallpaper.
+    let who = state.selected.as_ref().map(|u| u.login.as_str());
+    crate::style::backdrop(p, crate::style::wallpaper(who, 0.0), content.into())
 }
 
 #[cfg(test)]

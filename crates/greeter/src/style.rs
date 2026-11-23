@@ -143,56 +143,112 @@ pub fn focus_password<T>() -> iced::Task<T> {
     iced::widget::operation::focus(PASSWORD_FIELD)
 }
 
-/// Where the wallpaper picture is installed (generated from the tokens when
-/// the image is built).
-const WALLPAPER: &str = "/usr/share/os-branding/wallpaper.png";
+/// The plain grey wallpaper (generated from the tokens when the image is
+/// built), for people who chose it or whose choice cannot be shown.
+const GREY: &str = "/usr/share/os-branding/wallpaper.png";
 
-/// Reads the wallpaper and darkens it by `dim` (0.0 keeps it as is). Done
+/// A person's user id, from /etc/passwd.
+fn uid_of(login: &str) -> Option<u32> {
+    std::fs::read_to_string("/etc/passwd")
+        .ok()?
+        .lines()
+        .find_map(|line| {
+            let mut f = line.split(':');
+            (f.next()? == login).then(|| f.nth(1)?.parse().ok())?
+        })
+}
+
+/// The signed-in person (the lock screen and password prompt run as them).
+pub fn current_login() -> Option<String> {
+    let uid = std::fs::metadata("/proc/self").ok().map(|m| {
+        use std::os::unix::fs::MetadataExt;
+        m.uid()
+    })?;
+    std::fs::read_to_string("/etc/passwd")
+        .ok()?
+        .lines()
+        .find_map(|line| {
+            let f: Vec<&str> = line.split(':').collect();
+            (f.get(2)?.parse::<u32>().ok()? == uid).then(|| f[0].to_string())
+        })
+}
+
+/// The picture file for a person: their chosen wallpaper (decision D34,
+/// shown on these screens at your request), or the grey.
+fn wallpaper_file(login: Option<&str>) -> std::path::PathBuf {
+    let (w, h) = meridian_config::login_wallpaper::largest_screen();
+    login
+        .and_then(uid_of)
+        .and_then(|uid| {
+            meridian_config::login_wallpaper::picture_for(
+                std::path::Path::new(meridian_config::login_wallpaper::LOGIN_DIR),
+                uid,
+                w,
+                h,
+            )
+        })
+        .unwrap_or_else(|| std::path::PathBuf::from(GREY))
+}
+
+/// Reads a picture and darkens it by `dim` (0.0 keeps it as is). Done
 /// once, in memory, instead of drawing a dark layer on top: iced's software
 /// renderer drew such a layer over the dialog on the first frame.
-fn load_wallpaper(dim: f32) -> Option<iced::widget::image::Handle> {
-    let file = std::fs::File::open(WALLPAPER).ok()?;
-    let mut decoder = png::Decoder::new(std::io::BufReader::new(file));
-    decoder.set_transformations(png::Transformations::EXPAND);
-    let mut reader = decoder.read_info().ok()?;
-    let mut pixels = vec![0; reader.output_buffer_size()];
-    let info = reader.next_frame(&mut pixels).ok()?;
-    pixels.truncate(info.buffer_size());
-    if info.color_type != png::ColorType::Rgba {
+fn load_wallpaper(path: &std::path::Path, dim: f32) -> Option<iced::widget::image::Handle> {
+    let (w, h) = image::image_dimensions(path).ok()?;
+    if w == 0 || h == 0 || w > 8192 || h > 8192 {
         return None;
     }
+    let mut pixels = image::open(path).ok()?.to_rgba8();
     let keep = (1.0 - dim).clamp(0.0, 1.0);
-    for pixel in pixels.chunks_exact_mut(4) {
-        for channel in &mut pixel[..3] {
-            *channel = (f32::from(*channel) * keep).round() as u8;
+    if keep < 1.0 {
+        for pixel in pixels.chunks_exact_mut(4) {
+            for channel in &mut pixel[..3] {
+                *channel = (f32::from(*channel) * keep).round() as u8;
+            }
         }
     }
     Some(iced::widget::image::Handle::from_rgba(
-        info.width,
-        info.height,
-        pixels,
+        w,
+        h,
+        pixels.into_raw(),
     ))
 }
 
-/// The wallpaper filling the whole screen, optionally darkened, behind
-/// `content`.
+/// The wallpaper for `login` (None: nobody chosen yet), darkened by `dim`.
+/// Each picture is read once and kept.
+pub fn wallpaper(login: Option<&str>, dim: f32) -> Option<iced::widget::image::Handle> {
+    // Remembered per person and dimming (these screens redraw often; each
+    // screen is a short-lived program, so a new choice is seen next time).
+    type Cache =
+        std::collections::HashMap<(Option<String>, u32), Option<iced::widget::image::Handle>>;
+    static CACHE: std::sync::Mutex<Option<Cache>> = std::sync::Mutex::new(None);
+    let key = (login.map(String::from), (dim * 100.0) as u32);
+    let mut cache = CACHE.lock().ok()?;
+    let cache = cache.get_or_insert_with(Default::default);
+    if let Some(found) = cache.get(&key) {
+        return found.clone();
+    }
+    let loaded = load_wallpaper(&wallpaper_file(login), dim)
+        .or_else(|| load_wallpaper(std::path::Path::new(GREY), dim));
+    cache.insert(key, loaded.clone());
+    loaded
+}
+
+/// `picture` filling the whole screen behind `content` (a plain colour if
+/// there is none).
 ///
 /// These screens draw it themselves rather than letting the compositor's
 /// wallpaper show through: software drawing produces opaque pictures, and an
 /// opaque backdrop also hides open windows while a password is typed.
 pub fn backdrop<'a, M: 'a>(
     palette: Palette,
-    dim: f32,
+    picture: Option<iced::widget::image::Handle>,
     content: iced::Element<'a, M>,
 ) -> iced::Element<'a, M> {
     use iced::widget::{container, image, stack};
     use iced::{ContentFit, Length};
-    // Loaded once per program and kept (Rust concept: `OnceLock` runs the
-    // loading code the first time and hands out the same result after).
-    static PICTURE: std::sync::OnceLock<Option<iced::widget::image::Handle>> =
-        std::sync::OnceLock::new();
-    let picture: iced::Element<'a, M> = match PICTURE.get_or_init(|| load_wallpaper(dim)) {
-        Some(handle) => image(handle.clone())
+    let picture: iced::Element<'a, M> = match picture {
+        Some(handle) => image(handle)
             .content_fit(ContentFit::Cover)
             .width(Length::Fill)
             .height(Length::Fill)

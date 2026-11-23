@@ -155,6 +155,9 @@ impl Settings {
                 .await;
         }
         Self::changed(&emitter, &section, &key).await?;
+        if section == "appearance" && key == "wallpaper" {
+            tokio::spawn(publish_login_wallpaper());
+        }
         Ok(())
     }
 
@@ -192,6 +195,9 @@ impl Settings {
                 .await;
         }
         Self::changed(&emitter, &section, &key).await?;
+        if section == "appearance" && key == "wallpaper" {
+            tokio::spawn(publish_login_wallpaper());
+        }
         Ok(())
     }
 
@@ -209,9 +215,83 @@ pub async fn run() -> anyhow::Result<()> {
         .build()
         .await?;
     info!("settings service ready");
+    // The sign-in and lock screens show this person's wallpaper.
+    tokio::spawn(publish_login_wallpaper());
     // Notifications live in the same service (blueprint, meridian-daemon).
     crate::notify_bus::serve(&connection).await?;
     crate::wait_for_stop().await
+}
+
+/// Sends this person's wallpaper choice to the system service, for the
+/// sign-in and lock screens. A picture of their own is scaled to at most
+/// 3840×2160 and sent as a JPEG (the system service cannot read home
+/// folders). Problems are only logged: the screens then show the grey.
+pub async fn publish_login_wallpaper() {
+    use meridian_config::appearance::{Appearance, Wallpaper};
+    let wallpaper = Appearance::load(true).wallpaper;
+    let (choice, picture) = match &wallpaper {
+        Wallpaper::Own(path) => {
+            let path = path.clone();
+            let jpeg = tokio::task::spawn_blocking(move || own_picture_jpeg(&path))
+                .await
+                .ok()
+                .flatten();
+            match jpeg {
+                Some(bytes) => ("own".to_string(), bytes),
+                None => {
+                    warn!("own wallpaper could not be read; the sign-in screen shows the default");
+                    (
+                        meridian_config::appearance::DEFAULT_WALLPAPER.to_string(),
+                        Vec::new(),
+                    )
+                }
+            }
+        }
+        other => (other.setting(), Vec::new()),
+    };
+    let result = async {
+        let conn = zbus::Connection::system().await?;
+        conn.call_method(
+            Some(meridian_audit::client::BUS_NAME),
+            meridian_audit::client::AUDIT_PATH,
+            Some(meridian_audit::client::AUDIT_INTERFACE),
+            "SetLoginWallpaper",
+            &(choice.as_str(), picture),
+        )
+        .await
+    }
+    .await;
+    if let Err(err) = result {
+        warn!("sign-in screen wallpaper not updated: {err}");
+    }
+}
+
+/// A person's own picture, scaled to fit 3840×2160 (never enlarged), as JPEG.
+fn own_picture_jpeg(path: &std::path::Path) -> Option<Vec<u8>> {
+    use meridian_config::login_wallpaper::{MAX_PICTURE, MAX_SIDE};
+    let (w, h) = image::image_dimensions(path).ok()?;
+    if w == 0 || h == 0 || w > 16_384 || h > 16_384 {
+        return None;
+    }
+    let mut picture = image::open(path).ok()?;
+    if w > MAX_SIDE || h > MAX_SIDE * 9 / 16 {
+        picture = picture.resize(
+            MAX_SIDE,
+            MAX_SIDE * 9 / 16,
+            image::imageops::FilterType::Triangle,
+        );
+    }
+    let rgb = picture.to_rgb8();
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88)
+        .encode(
+            &rgb,
+            rgb.width(),
+            rgb.height(),
+            image::ExtendedColorType::Rgb8,
+        )
+        .ok()?;
+    (out.len() <= MAX_PICTURE).then_some(out)
 }
 
 /// The audit event for a change: appearance changes are "Changed the

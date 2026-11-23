@@ -15,6 +15,7 @@ pub mod appearance;
 mod branding;
 mod color;
 mod error;
+pub mod login_wallpaper;
 pub mod protected;
 mod purpose;
 pub mod settings;

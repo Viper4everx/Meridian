@@ -301,7 +301,12 @@ fn view(state: &Dialog) -> Element<'_, Message> {
         .center_x(Length::Fill)
         .center_y(Length::Fill);
     // A dimmed wallpaper hides the open windows while the password is typed.
-    crate::style::backdrop(p, 0.45, content.into())
+    let me = crate::style::current_login();
+    crate::style::backdrop(
+        p,
+        crate::style::wallpaper(me.as_deref(), 0.45),
+        content.into(),
+    )
 }
 
 // ------------------------------------------------------------ the agent

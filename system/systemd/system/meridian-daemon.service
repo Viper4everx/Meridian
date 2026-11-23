@@ -9,9 +9,11 @@ Type=dbus
 BusName=org.meridian.Daemon
 ExecStart=/usr/bin/meridian-daemon system
 Restart=on-failure
-# /var/lib/meridian, readable by root only. The log lives in its audit/ folder.
+# /var/lib/meridian: people may only pass through it. The log lives in its
+# audit/ folder (root only); login/ holds each person's wallpaper choice for
+# the sign-in and lock screens (readable by everyone).
 StateDirectory=meridian
-StateDirectoryMode=0700
+StateDirectoryMode=0711
 # Limit what the service can touch: only its own folder and the purpose file.
 ProtectSystem=strict
 ReadWritePaths=/etc/meridian

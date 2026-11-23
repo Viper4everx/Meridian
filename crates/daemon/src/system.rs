@@ -730,6 +730,45 @@ impl Audit {
         meridian_config::protected::snapshot(&layers, purpose)
     }
 
+    /// A person's wallpaper choice, for the sign-in and lock screens (see
+    /// meridian_config::login_wallpaper). `picture`: for "own", the
+    /// person's picture as a JPEG; empty otherwise. Only for the caller.
+    async fn set_login_wallpaper(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        choice: String,
+        picture: Vec<u8>,
+    ) -> zbus::fdo::Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        meridian_config::login_wallpaper::check(&choice, &picture)
+            .map_err(zbus::fdo::Error::InvalidArgs)?;
+        let caller = identify(conn, &header).await?;
+        let dir = self.paths.state_dir.join("login");
+        std::fs::create_dir_all(&dir).map_err(failed)?;
+        // Everyone may read these (the sign-in screen); only this service
+        // writes them. The parent folder only lets people pass through.
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755));
+        let _ = std::fs::set_permissions(
+            &self.paths.state_dir,
+            std::fs::Permissions::from_mode(0o711),
+        );
+        let (choice_file, picture_file) = meridian_config::login_wallpaper::files(&dir, caller.uid);
+        let write = |path: &std::path::Path, bytes: &[u8]| -> std::io::Result<()> {
+            let tmp = path.with_extension("new");
+            std::fs::write(&tmp, bytes)?;
+            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644))?;
+            std::fs::rename(tmp, path)
+        };
+        if choice == "own" {
+            write(&picture_file, &picture).map_err(failed)?;
+        } else {
+            let _ = std::fs::remove_file(&picture_file);
+        }
+        write(&choice_file, choice.as_bytes()).map_err(failed)?;
+        Ok(())
+    }
+
     /// The auditors (account names). Group membership is public anyway.
     async fn auditors(&self) -> Vec<String> {
         group_members(AUDITORS_GROUP)

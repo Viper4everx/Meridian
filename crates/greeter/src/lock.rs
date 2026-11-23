@@ -183,5 +183,10 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
     )
     .center_x(Length::Fill)
     .center_y(Length::Fill);
-    crate::style::backdrop(p, 0.0, content.into())
+    let me = crate::style::current_login();
+    crate::style::backdrop(
+        p,
+        crate::style::wallpaper(me.as_deref(), 0.0),
+        content.into(),
+    )
 }
