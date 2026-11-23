@@ -155,8 +155,12 @@ impl Settings {
                 .await;
         }
         Self::changed(&emitter, &section, &key).await?;
-        if section == "appearance" && key == "wallpaper" {
-            tokio::spawn(publish_login_wallpaper());
+        if section == "appearance" {
+            if key == "wallpaper" {
+                tokio::spawn(publish_login_wallpaper());
+            } else {
+                tokio::spawn(publish_login_colors());
+            }
         }
         Ok(())
     }
@@ -195,8 +199,12 @@ impl Settings {
                 .await;
         }
         Self::changed(&emitter, &section, &key).await?;
-        if section == "appearance" && key == "wallpaper" {
-            tokio::spawn(publish_login_wallpaper());
+        if section == "appearance" {
+            if key == "wallpaper" {
+                tokio::spawn(publish_login_wallpaper());
+            } else {
+                tokio::spawn(publish_login_colors());
+            }
         }
         Ok(())
     }
@@ -217,6 +225,7 @@ pub async fn run() -> anyhow::Result<()> {
     info!("settings service ready");
     // The sign-in and lock screens show this person's wallpaper.
     tokio::spawn(publish_login_wallpaper());
+    tokio::spawn(publish_login_colors());
     // Notifications live in the same service (blueprint, meridian-daemon).
     crate::notify_bus::serve(&connection).await?;
     crate::wait_for_stop().await
@@ -263,6 +272,30 @@ pub async fn publish_login_wallpaper() {
     .await;
     if let Err(err) = result {
         warn!("sign-in screen wallpaper not updated: {err}");
+    }
+}
+
+/// Sends this person's theme colours to the system service, so the
+/// sign-in, lock and password screens follow their theme. Problems are only
+/// logged: the screens then use the default theme.
+pub async fn publish_login_colors() {
+    use meridian_config::login_wallpaper::LoginColors;
+    let look = meridian_config::appearance::Appearance::load(true);
+    let line = LoginColors::from_look(&look.colors).to_line();
+    let result = async {
+        let conn = zbus::Connection::system().await?;
+        conn.call_method(
+            Some(meridian_audit::client::BUS_NAME),
+            meridian_audit::client::AUDIT_PATH,
+            Some(meridian_audit::client::AUDIT_INTERFACE),
+            "SetLoginColors",
+            &(line.as_str(),),
+        )
+        .await
+    }
+    .await;
+    if let Err(err) = result {
+        warn!("sign-in screen colours not updated: {err}");
     }
 }
 

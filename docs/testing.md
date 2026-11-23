@@ -718,6 +718,7 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | Navy and wallpapers (D34), rebuilt ISO: Navy with silver title bars; Tide on the desktop in BIOS, UEFI and Secure Boot; the Wallpaper section; Aurora chosen and shown at once | ✅ | `32` to `35` |
 | Sign-in and lock screens show the person's chosen wallpaper (your request): Ridges chosen, then the lock screen and, after the session was force-closed, the sign-in screen both show Ridges with Navy cards; signing in again works | ✅ after fix below | `36`, `37` |
 | Sign-in screen without a box: account chooser lists Amina and Admin; wrong password shows a message without moving the fields; signing in works. Title bars show a 2-pixel line above the contents | ✅ | `38` to `40` |
+| Forest theme chosen: lock screen and sign-in screen use Forest colours on Ridges; top bar switch Off makes the bar solid at once, On makes it see-through again | ✅ after fix below | `41` to `44` |
 
 ### Problems found and fixed during these tests
 
@@ -731,6 +732,7 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | 6 | The colour wheel only followed the pointer; clicking did nothing | Click or drag picks; unavailable buttons look faded |
 | 7 | The first ISO had no Latin Noto Sans (the small Noto package has other scripts only) | fonts-noto-core (about 42 MB installed) |
 | 8 | After a session was force-closed, signing in again failed ("a Meridian session is already running"): the old desktop kept running | Sign-in now stops a desktop left over from a session that no longer exists |
+| 9 | The sign-in screen showed Tide although Ridges was chosen: the wallpaper and colour files were saved through the same temporary file at the same moment | Each file now has its own temporary name |
 
 ### Not tested yet
 

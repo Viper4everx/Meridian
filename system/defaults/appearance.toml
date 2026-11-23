@@ -36,6 +36,10 @@ font = "dejavu"
 top_bar = "full"
 island_shape = "rounded"
 
+# on or off: whether the top bar lets the wallpaper show through (the
+# solid design never does).
+top_bar_see_through = "on"
+
 # standard, outline, monochrome, or custom:NAME (an uploaded pack).
 icon_pack = "standard"
 

@@ -9,12 +9,17 @@
 //! * `UID.jpg`: for `own`, the person's picture, already scaled to at most
 //!   3840×2160 by their own session.
 //!
+//! * `UID.colors`: the person's theme colours (your request after D34: these
+//!   screens follow the chosen theme too), as one line of colours, see
+//!   [`LoginColors`].
+//!
 //! The person's settings service sends the choice whenever it changes and
 //! at each sign-in.
 
 use std::path::{Path, PathBuf};
 
 use crate::appearance::Wallpaper;
+use crate::Color;
 
 pub const LOGIN_DIR: &str = "/var/lib/meridian/login";
 /// Largest picture kept for the sign-in screen.
@@ -67,6 +72,100 @@ pub fn picture_for(dir: &Path, uid: u32, width: i32, height: i32) -> Option<Path
     }
 }
 
+/// The colours of a person's theme that the sign-in, lock and password
+/// screens draw with.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LoginColors {
+    pub surface: Color,
+    pub surface_2: Color,
+    pub surface_3: Color,
+    pub text: Color,
+    pub text_2: Color,
+    pub text_3: Color,
+    pub accent: Color,
+    pub on_accent: Color,
+    pub red: Color,
+    pub line: Color,
+}
+
+impl LoginColors {
+    /// The colours of a resolved look (all of the person's choices).
+    pub fn from_look(c: &crate::appearance::Colors) -> Self {
+        Self {
+            surface: c.surface,
+            surface_2: c.surface_2,
+            surface_3: c.surface_3,
+            text: c.text,
+            text_2: c.text_2,
+            text_3: c.text_3,
+            accent: c.accent,
+            on_accent: c.on_accent,
+            red: c.red,
+            line: c.line,
+        }
+    }
+
+    fn all(&self) -> [Color; 10] {
+        [
+            self.surface,
+            self.surface_2,
+            self.surface_3,
+            self.text,
+            self.text_2,
+            self.text_3,
+            self.accent,
+            self.on_accent,
+            self.red,
+            self.line,
+        ]
+    }
+
+    /// One line: ten colours like `#0F1B33`, separated by spaces.
+    pub fn to_line(&self) -> String {
+        self.all().map(|c| c.hex()).join(" ")
+    }
+
+    /// Reads [`Self::to_line`]'s text. None if it is anything else.
+    pub fn parse(line: &str) -> Option<Self> {
+        let colors: Vec<Color> = line
+            .split_whitespace()
+            .map(|word| {
+                (word.len() == 7 && word.starts_with('#'))
+                    .then(|| word.parse().ok())
+                    .flatten()
+            })
+            .collect::<Option<_>>()?;
+        let [surface, surface_2, surface_3, text, text_2, text_3, accent, on_accent, red, line] =
+            colors.try_into().ok()?;
+        Some(Self {
+            surface,
+            surface_2,
+            surface_3,
+            text,
+            text_2,
+            text_3,
+            accent,
+            on_accent,
+            red,
+            line,
+        })
+    }
+}
+
+/// The colours file for a person.
+pub fn colors_file(dir: &Path, uid: u32) -> PathBuf {
+    dir.join(format!("{uid}.colors"))
+}
+
+/// A person's theme colours; None: not recorded yet (the default theme).
+pub fn colors_for(dir: &Path, uid: u32) -> Option<LoginColors> {
+    let text = std::fs::read_to_string(colors_file(dir, uid)).ok()?;
+    if text.len() > 200 {
+        return None;
+    }
+    LoginColors::parse(text.trim())
+}
+
 /// The largest screen connected, from the graphics driver's list of modes
 /// (the sign-in screen starts before it knows its own size).
 pub fn largest_screen() -> (i32, i32) {
@@ -105,6 +204,21 @@ mod tests {
         assert!(check("own", &vec![0xFF; MAX_PICTURE + 1]).is_err());
         assert!(check("/etc/passwd", &[]).is_err());
         assert!(check("../../x", &[]).is_err());
+    }
+
+    #[test]
+    fn theme_colours_go_through_a_file() {
+        let tokens = crate::Tokens::installed_or_built_in();
+        let look = crate::appearance::resolve(&tokens, |key| {
+            (key == "theme").then(|| "daylight".to_string())
+        });
+        let colors = LoginColors::from_look(&look.colors);
+        let line = colors.to_line();
+        assert_eq!(LoginColors::parse(&line), Some(colors));
+        assert_eq!(LoginColors::parse("#000000 #FFFFFF"), None);
+        assert_eq!(LoginColors::parse(&format!("{line} #000000")), None);
+        assert_eq!(LoginColors::parse(&line.replace('#', "")), None);
+        assert_eq!(LoginColors::parse("../etc/passwd"), None);
     }
 
     #[test]

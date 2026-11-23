@@ -143,7 +143,7 @@ pub fn dialog(args: &[String]) -> anyhow::Result<()> {
         move || {
             (
                 Dialog {
-                    palette: Palette::load(),
+                    palette: Palette::for_login(crate::style::current_login().as_deref()),
                     login: login.clone(),
                     name: name.clone(),
                     title: title.clone(),

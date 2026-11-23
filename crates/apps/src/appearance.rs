@@ -1104,6 +1104,34 @@ fn bar_section(a: &App) -> Element<'_, Message> {
         }
         col = col.push(shapes);
     }
+    // See-through on or off (your request after D34). Solid is always solid.
+    let solid = current == "solid";
+    let can_see = a.can_change() && !a.managed("top_bar_see_through") && !solid;
+    let on = a.appearance.top_bar_see_through && !solid;
+    let mut see = Row::new().spacing(10).align_y(Alignment::Center);
+    see = see.push(
+        column![
+            text("See-through top bar").size(14).color(look.text),
+            text(if solid {
+                "The Solid design is never see-through."
+            } else {
+                "The wallpaper shows faintly through the bar."
+            })
+            .size(12)
+            .color(look.text_2),
+        ]
+        .spacing(2)
+        .width(Length::Fill),
+    );
+    for (key, name) in [("on", "On"), ("off", "Off")] {
+        see = see.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            on == (key == "on"),
+            can_see.then(|| Message::Set("top_bar_see_through", key.to_string())),
+        ));
+    }
+    col = col.push(see);
     card(look, col.into())
 }
 

@@ -755,7 +755,10 @@ impl Audit {
         );
         let (choice_file, picture_file) = meridian_config::login_wallpaper::files(&dir, caller.uid);
         let write = |path: &std::path::Path, bytes: &[u8]| -> std::io::Result<()> {
-            let tmp = path.with_extension("new");
+            // Each file has its own temporary name ("1000.jpg.new"): the
+            // colours are often written at the same moment (found in VM
+            // testing, when both shared "1000.new").
+            let tmp = new_name(path);
             std::fs::write(&tmp, bytes)?;
             std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644))?;
             std::fs::rename(tmp, path)
@@ -766,6 +769,35 @@ impl Audit {
             let _ = std::fs::remove_file(&picture_file);
         }
         write(&choice_file, choice.as_bytes()).map_err(failed)?;
+        Ok(())
+    }
+
+    /// A person's theme colours, for the sign-in, lock and password screens
+    /// (meridian_config::login_wallpaper::LoginColors). Only for the caller.
+    async fn set_login_colors(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        colors: String,
+    ) -> zbus::fdo::Result<()> {
+        use meridian_config::login_wallpaper::{colors_file, LoginColors};
+        use std::os::unix::fs::PermissionsExt;
+        let colors = LoginColors::parse(&colors)
+            .ok_or_else(|| zbus::fdo::Error::InvalidArgs("not a list of colours".into()))?;
+        let caller = identify(conn, &header).await?;
+        let dir = self.paths.state_dir.join("login");
+        std::fs::create_dir_all(&dir).map_err(failed)?;
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755));
+        let _ = std::fs::set_permissions(
+            &self.paths.state_dir,
+            std::fs::Permissions::from_mode(0o711),
+        );
+        let path = colors_file(&dir, caller.uid);
+        let tmp = new_name(&path);
+        // Written from the checked colours, never the caller's own text.
+        std::fs::write(&tmp, colors.to_line() + "\n").map_err(failed)?;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644)).map_err(failed)?;
+        std::fs::rename(tmp, path).map_err(failed)?;
         Ok(())
     }
 
@@ -858,8 +890,27 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
     crate::wait_for_stop().await
 }
 
+
+/// The temporary name a file is written under before it replaces `path`:
+/// the whole name plus ".new", so no two files share one.
+fn new_name(path: &std::path::Path) -> std::path::PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".new");
+    std::path::PathBuf::from(name)
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn files_written_together_never_share_a_temporary_name() {
+        use std::path::Path;
+        let a = super::new_name(Path::new("/var/lib/meridian/login/1000.wallpaper"));
+        let b = super::new_name(Path::new("/var/lib/meridian/login/1000.colors"));
+        let c = super::new_name(Path::new("/var/lib/meridian/login/1000.jpg"));
+        assert!(a != b && b != c && a != c);
+        assert!(a.ends_with("1000.wallpaper.new"));
+    }
     use super::*;
 
     fn temp(name: &str) -> PathBuf {

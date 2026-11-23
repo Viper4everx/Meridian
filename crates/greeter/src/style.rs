@@ -19,7 +19,11 @@ pub struct Palette {
     pub text_3: Color,
     pub accent: Color,
     pub red: Color,
+    /// Text on the accent colour.
+    pub on_accent: Color,
     pub line: Color,
+    /// The theme's border colour, fully solid (used faintly).
+    pub ink: Color,
     pub radius: f32,
 }
 
@@ -28,23 +32,49 @@ fn color(c: meridian_config::Color) -> Color {
 }
 
 impl Palette {
+    /// The default theme (Navy, decision D34): before anyone is chosen, or
+    /// for someone whose colours are not recorded yet.
     pub fn load() -> Self {
         let tokens = Tokens::installed_or_built_in();
-        // Before anyone signs in, the default theme (Navy, decision D34).
-        let p = tokens.palette(meridian_config::appearance::DEFAULT_THEME);
+        let look = meridian_config::appearance::resolve(&tokens, |_| None);
+        Self::from_colors(
+            meridian_config::login_wallpaper::LoginColors::from_look(&look.colors),
+            &tokens,
+        )
+    }
+
+    /// The colours of `login`'s chosen theme (your request after D34), as
+    /// recorded by the system service; the default theme otherwise.
+    pub fn for_login(login: Option<&str>) -> Self {
+        let recorded = login.and_then(uid_of).and_then(|uid| {
+            meridian_config::login_wallpaper::colors_for(
+                std::path::Path::new(meridian_config::login_wallpaper::LOGIN_DIR),
+                uid,
+            )
+        });
+        match recorded {
+            Some(colors) => Self::from_colors(colors, &Tokens::installed_or_built_in()),
+            None => Self::load(),
+        }
+    }
+
+    fn from_colors(c: meridian_config::login_wallpaper::LoginColors, tokens: &Tokens) -> Self {
+        let ink = color(c.line);
         Self {
-            surface: color(p.surface),
-            surface_2: color(p.surface_2),
-            surface_3: color(p.surface_3),
-            text: color(p.text),
-            text_2: color(p.text_2),
-            text_3: color(p.text_3),
-            accent: color(p.accent),
-            red: color(p.red),
+            surface: color(c.surface),
+            surface_2: color(c.surface_2),
+            surface_3: color(c.surface_3),
+            text: color(c.text),
+            text_2: color(c.text_2),
+            text_3: color(c.text_3),
+            accent: color(c.accent),
+            red: color(c.red),
+            on_accent: color(c.on_accent),
             line: Color {
-                a: p.line_strong_opacity as f32,
-                ..Color::WHITE
+                a: tokens.dark.line_strong_opacity as f32,
+                ..ink
             },
+            ink,
             radius: tokens.menu.radius_px as f32,
         }
     }
@@ -102,8 +132,7 @@ impl Palette {
                 text_color: if status == button::Status::Disabled {
                     self.text_3
                 } else {
-                    // Dark text on the light accent keeps contrast high.
-                    Color::from_rgb8(0x1C, 0x1D, 0x20)
+                    self.on_accent
                 },
                 border: Border {
                     radius: 6.0.into(),
@@ -151,7 +180,7 @@ impl Palette {
     }
 
     fn soft_line(self) -> Color {
-        Color { a: 0.22, ..Color::WHITE }
+        Color { a: 0.28, ..self.ink }
     }
 
     /// The account chooser.
@@ -237,7 +266,7 @@ impl Palette {
             text_color: if status == button::Status::Disabled {
                 self.text_3
             } else {
-                Color::from_rgb8(0x1C, 0x1D, 0x20)
+                self.on_accent
             },
             border: Border {
                 radius: 999.0.into(),

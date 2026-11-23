@@ -155,7 +155,7 @@ fn boot() -> (Login, Task<Message>) {
     let selected = users.first().cloned();
     (
         Login {
-            palette: Palette::load(),
+            palette: Palette::for_login(selected.as_ref().map(|u| u.login.as_str())),
             users,
             selected,
             password: String::new(),
@@ -169,6 +169,8 @@ fn boot() -> (Login, Task<Message>) {
 fn update(state: &mut Login, message: Message) -> Task<Message> {
     match message {
         Message::Choose(user) => {
+            // Each person's own theme colours (and wallpaper).
+            state.palette = Palette::for_login(Some(&user.login));
             state.selected = Some(user);
             state.error = None;
             Task::none()

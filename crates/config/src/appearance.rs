@@ -19,6 +19,8 @@
 //! | font              | dejavu, inter, noto, atkinson                       |
 //! | top_bar           | full, floating, solid, islands                      |
 //! | island_shape      | rounded, rectangle, parallelogram                   |
+//! | top_bar_see_through | on (the default) or off: whether the top bar lets |
+//! |                   | the wallpaper show through (your request after D34)  |
 //! | icon_pack         | standard, outline, monochrome, or custom:NAME       |
 //!
 //! Anything unreadable or unknown falls back to the default, so a bad value
@@ -188,6 +190,9 @@ pub struct Appearance {
     pub font: &'static str,
     pub top_bar: TopBarStyle,
     pub island_shape: IslandShape,
+    /// Whether the top bar lets the wallpaper show through (the Solid
+    /// design never does).
+    pub top_bar_see_through: bool,
     pub icon_pack: String,
     pub wallpaper: Wallpaper,
 }
@@ -340,6 +345,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         Some("parallelogram") => IslandShape::Parallelogram,
         _ => IslandShape::Rounded,
     };
+    let top_bar_see_through = get("top_bar_see_through").as_deref() != Some("off");
     let icon_pack = get("icon_pack")
         .filter(|p| {
             matches!(p.as_str(), "standard" | "outline" | "monochrome")
@@ -359,6 +365,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         font,
         top_bar,
         island_shape,
+        top_bar_see_through,
         icon_pack,
     }
 }
@@ -483,6 +490,13 @@ mod tests {
         // "auto" and nonsense mean automatic.
         let b = with(&[("accent", "auto"), ("title_bar", "purple-ish")]);
         assert_eq!(b, with(&[]));
+    }
+
+    #[test]
+    fn top_bar_see_through_is_on_unless_turned_off() {
+        assert!(with(&[]).top_bar_see_through);
+        assert!(with(&[("top_bar_see_through", "on")]).top_bar_see_through);
+        assert!(!with(&[("top_bar_see_through", "off")]).top_bar_see_through);
     }
 
     #[test]

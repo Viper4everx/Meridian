@@ -55,6 +55,15 @@ SHA-256: `32c32ad68e1c047985757443e9fdbeb6e3a4f7f7f27e8c01de625fee0d7e4643`.
   and a password field with a round arrow to sign in, floating on the
   wallpaper. Enter also signs in. The lock screen and the password prompt
   keep their card for now.
+- **Sign-in, lock and password screens follow each person's theme**
+  (your request): their colours, not only their wallpaper. Choosing another
+  account on the sign-in screen switches to that person's look. Someone who
+  has not signed in yet gets Navy.
+- **See-through top bar: On / Off** in Appearance Studio, under Top bar
+  (your request). On is the default (as before); the Solid design is
+  always solid.
+- Fixed: the wallpaper and colour files for the sign-in screen could
+  overwrite each other when saved at the same moment.
 
 ## Your answers this milestone
 

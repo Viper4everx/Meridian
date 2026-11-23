@@ -65,7 +65,7 @@ fn boot() -> (Lock, Task<Message>) {
     let (now, today) = clock();
     (
         Lock {
-            palette: Palette::load(),
+            palette: Palette::for_login(crate::style::current_login().as_deref()),
             user: users::current(),
             password: String::new(),
             error: None,
@@ -167,8 +167,10 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
     }
 
     let clock = column![
-        text(&state.now).size(64).color(p.text),
-        text(&state.today).size(18).color(p.text_2),
+        // On the wallpaper itself, so always white (a light theme's dark
+        // text would be lost on most pictures).
+        text(&state.now).size(64).color(Color::WHITE),
+        text(&state.today).size(18).color(Color { a: 0.85, ..Color::WHITE }),
     ]
     .align_x(Alignment::Center)
     .spacing(4);
