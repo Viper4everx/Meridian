@@ -1,7 +1,7 @@
 # Milestone 10 write-up: Audit Log, protected apps, Appearance Studio
 
 Date: 2026-11-23. ISO: `distro-name-20261123-milestone-10-amd64.iso`, 1.2G.
-SHA-256: `c6da29ae9e78e32bd1fcf77865a37fbbe04fad299ad1fc293c9c5a2ff365e031`.
+SHA-256: `32c32ad68e1c047985757443e9fdbeb6e3a4f7f7f27e8c01de625fee0d7e4643`.
 
 ## What works
 
@@ -35,6 +35,14 @@ SHA-256: `c6da29ae9e78e32bd1fcf77865a37fbbe04fad299ad1fc293c9c5a2ff365e031`.
   - Everything applies at once across the desktop; other apps (Brave, VLC)
     follow the next time they open. Every change is recorded on
     organization computers.
+
+## Added after the milestone (your request, D34)
+
+- **Navy** is the default theme: deep navy with silver title bars (any
+  title bar colour can still be chosen; Graphite stays available).
+- **Wallpapers** drawn for Meridian at 1920×1080 and 3840×2160: **Tide**
+  (the default), Ridges, Aurora and Bloom, plus the plain grey and "Use my
+  own picture" in Appearance Studio. Larger screens get the 4K copy.
 
 ## Your answers this milestone
 

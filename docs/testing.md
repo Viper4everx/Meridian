@@ -715,6 +715,8 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | Unit tests: audit table and CSV, protection rules and change detection, themes and contrast, Custom theme readability, transparency limits, bar shapes, icon pack matching and SVG safety, colour wheel, other apps' colour files | ✅ | |
 | Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); all four fonts installed (`fc-match`); Studio drawn in Atkinson Hyperlegible and Noto Sans | ✅ after fix 7 | `26`, `27` |
 
+| Navy and wallpapers (D34), rebuilt ISO: Navy with silver title bars; Tide on the desktop in BIOS, UEFI and Secure Boot; the Wallpaper section; Aurora chosen and shown at once | ✅ | `32` to `35` |
+
 ### Problems found and fixed during these tests
 
 | # | Problem | Fixed by |

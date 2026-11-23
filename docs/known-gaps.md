@@ -29,6 +29,8 @@ every milestone.
 | Terminal commands are recorded through Meridian's shell settings; a person can turn that off inside their own Terminal session | Locking it down is hardening work | 15 |
 | Uploaded icon packs are chosen by typing a folder path | The file chooser comes with Hub | 11 |
 | The Audit Log shows the newest 5,000 records at once (all are kept, checked and exported) | Keeps the window fast; paging older records can come later | — |
+| The sign-in and lock screens keep the plain grey, not the chosen wallpaper | They run before the person's own settings are known | after 14 |
+| "Use my own picture" takes a typed path | The file chooser comes with Hub | 11 |
 | The Custom theme sets only colours, not shapes or sizes | Shapes belong to the visual pass | after 14 |
 
 ## Milestone 9
