@@ -1,6 +1,7 @@
 //! The parts of meridian-shell that Meridian's own apps share (Milestone 8):
 //! the app catalogue, typo-tolerant search, the colours and the symbols.
 
+pub mod app_themes;
 pub mod apps;
 pub mod bar_style;
 pub mod folders;
