@@ -1,0 +1,59 @@
+# Milestone 10 write-up: Audit Log, protected apps, Appearance Studio
+
+Date: 2026-11-23. ISO: `ISO_NAME`, ISO_SIZE.
+SHA-256: `ISO_SHA`.
+
+## What works
+
+- **Audit Log** (organization computers, auditors only): every record
+  newest first, updating live; category chips and search; administrator
+  actions in amber, permanent deletions in red; **Verify integrity** says
+  whether anything was changed; **Export** to a spreadsheet file in
+  Downloads. Opening, checking and exporting are all recorded.
+- **Auditors are separate people** (your answer, D32): IT makes someone an
+  auditor with `meridianctl auditor add NAME`. Only an auditor's own
+  password opens the log; the computer's administrator cannot.
+- **Protected Terminal** (organization computers): IT chooses open,
+  administrator password, or hidden. Every Terminal session is recorded,
+  with whether a password was asked, and so is every command.
+- **Protected Appearance Studio**: "Administrator access needed" with
+  Unlock; a Lock button. The settings service itself refuses look changes
+  while it is locked. IT can hide it entirely.
+- IT's changes to that protection are recorded.
+- **Appearance Studio**:
+  - **Themes:** Graphite, Midnight, Forest, Daylight, Sand, Black, Glass,
+    Frost, and Custom (one colour of your choice; the rest follows).
+  - **Window colorway:** accent, title bar (its text turns dark or white by
+    itself), window highlight and text colour, each from a **colour
+    wheel**, with Reset to Automatic.
+  - **Transparency:** menus, panels and Meridian's windows, 0 to 60 %.
+  - **Fonts:** DejaVu Sans, Inter, Noto Sans, Atkinson Hyperlegible.
+  - **Top bar:** Full width, Floating, Solid, Islands (rounded,
+    rectangular, parallelogram).
+  - **Icon packs:** Standard, Outline, Monochrome, and your own uploaded
+    pictures, checked for safety, with a report of what matched.
+  - Everything applies at once across the desktop; other apps (Brave, VLC)
+    follow the next time they open. Every change is recorded on
+    organization computers.
+
+## Your answers this milestone
+
+- D32: auditors are separate people; I proposed the four new theme
+  colours (you approved them).
+- D33: also Black, Glass and Frost themes, your own colours from a wheel,
+  transparency, text colour and font choice, and top bar designs with
+  island shapes. The top bar stays dark in light themes.
+
+## Please check (my choices)
+
+Listed at the end of `architecture/milestone-10.md`: the Audit Log only in
+auditors' drawers, unlocking for 30 minutes, the 60 % transparency limit,
+the Custom theme's readability adjustment, and others.
+
+## What does not exist yet
+
+See `docs/known-gaps.md`, Milestone 10.
+
+## Waiting for your answer
+
+Still open: the prototype file and the questions in `docs/open-questions.md`.

@@ -113,3 +113,28 @@ forwarding to the organization's own log server, and the
 - Terminal commands are recorded when Enter is pressed, from Meridian's
   own shell settings for Terminal; someone who deliberately switches them
   off inside Terminal is noticed at hardening (Milestone 15).
+
+### Added while building (your answers D33 and my choices)
+
+- Eight themes plus **Custom**: everything follows from one background
+  colour you pick on the wheel; if no text colour can be read on it (a
+  mid grey), the background is nudged slightly lighter or darker.
+- **Your own colours** use a colour wheel (click or drag) with a
+  brightness slider and a box for a hex code; a chosen text colour that is
+  hard to read is shown with a warning, but allowed.
+- **Transparency** goes from 0 to 60 %; more would make text hard to read.
+- **Top bar designs** change at once, no restart. The bar stays dark in
+  every theme (your answer). Panels open under wherever the bar ends.
+- **Unlocking Appearance Studio** lasts 30 minutes or until Lock. The
+  settings service itself refuses look changes while it is locked, so the
+  protection cannot be bypassed with another program.
+- **Other apps** (Brave, VLC, the PDF Reader…) get the new colours and
+  icon pack the next time they open; open windows keep theirs until then.
+  Terminal's own text area keeps its dark colours.
+- **Icon packs** made from your pictures are redrawn into fresh copies and
+  kept in your home folder; Delete removes them and goes back to Standard
+  if the pack was in use.
+- Auditors are added and removed by IT with `meridianctl auditor add NAME`
+  (Settings → Account comes in Milestone 14). The prompt says "Auditor
+  password needed" and names the auditor; the record says whose password
+  was used.

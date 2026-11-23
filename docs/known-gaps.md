@@ -18,6 +18,19 @@ every milestone.
 - **Demo files and conversations** for the live user are not included, because
   they must match the prototype.
 
+## Milestone 10
+
+| Gap | Why | Fixed in |
+| :-- | :-- | :-- |
+| Auditors are managed with `meridianctl auditor` only | Settings → Account is Milestone 14 | 14 |
+| Theme colours are my proposal (approved), not the prototype's | The prototype has not arrived; fine-tuned in the visual pass (D29) | after 14 |
+| Other apps pick up a new theme or icon pack only when they next open | GTK and Qt apps read their colours at start | — |
+| Terminal's own text area stays dark in light themes | foot's colours are its own; theming it is part of the visual pass | after 14 |
+| Terminal commands are recorded through Meridian's shell settings; a person can turn that off inside their own Terminal session | Locking it down is hardening work | 15 |
+| Uploaded icon packs are chosen by typing a folder path | The file chooser comes with Hub | 11 |
+| The Audit Log shows the newest 5,000 records at once (all are kept, checked and exported) | Keeps the window fast; paging older records can come later | — |
+| The Custom theme sets only colours, not shapes or sizes | Shapes belong to the visual pass | after 14 |
+
 ## Milestone 9
 
 | Gap | Why | Fixed in |

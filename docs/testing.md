@@ -683,3 +683,65 @@ Live mode, ThinkPad
 
 Anything else that looked wrong:
 ```
+
+## Milestone 10: Audit Log, protected apps, Appearance Studio
+
+ISO: `distro-name-ISO_DATE-milestone-10-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-10.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-19 to 2026-11-23)
+
+Live mode, UEFI unless noted; an organization computer for the Audit Log and protection tests. Screenshots in `screenshots/milestone-10/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Nobody is an auditor: the Audit Log stays locked | ✅ after fix 1 | `01` |
+| `meridianctl auditor add lee`: the prompt says "Auditor password needed" and asks for lee's password; a wrong one is refused | ✅ after fixes 2, 3 | `02` |
+| The Audit Log: newest first, live, categories, admin rows amber | ✅ | `03` |
+| Verify integrity: "intact (17 records)"; after editing a record on disk: "altered at record 1" | ✅ | `04` |
+| Export: "Audit log 2026-11-19.csv" in Downloads, with numbers and hashes; the export is recorded | ✅ | `04` |
+| Admin filter chip | ✅ | `05` |
+| Terminal not protected: opens directly; each command recorded ("Ran: …") | ✅ | `06` |
+| Terminal protected: administrator password asked; Cancel → "Terminal did not open"; password → opens; session recorded "password required" | ✅ after fix 4 | `07`, `08` |
+| Terminal hidden: gone from the drawer and search; refused when started; IT's change recorded ("from password to hidden") | ✅ | `09`, `10` |
+| Theme proposal shown to you and approved (D33) | ✅ | `11` |
+| Top bar: Islands (parallelogram, rounded, rectangle), Floating, Solid, Full, changing live | ✅ | `12`, `13` |
+| Daylight and Forest themes with a custom title bar colour (text turns dark/white by itself) and highlight | ✅ after fix 5 | `14`, `15` |
+| Appearance Studio: theme cards; Sand applies everywhere at once (windows, panels, switcher) | ✅ | `16`, `17` |
+| Colour wheel: click picks a colour; "Use this color" applies it everywhere | ✅ after fix 6 | `18`, `19` |
+| Icon pack upload: brave.svg and vlc.png matched; spreadsheets.png "no app has this name"; terminal.svg refused (event handler) | ✅ | `20` |
+| The custom icons appear in the drawer | ✅ | `21` |
+| Appearance Studio protected: "Administrator access needed"; a direct settings change is refused too; Unlock → password → changes work; Lock locks again | ✅ | `22` to `24` |
+| Recorded: protection change, administrator unlock, "Changed theme from sand to forest" | ✅ | `25` |
+| Unit tests: audit table and CSV, protection rules and change detection, themes and contrast, Custom theme readability, transparency limits, bar shapes, icon pack matching and SVG safety, colour wheel, other apps' colour files | ✅ | |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot | RESULT_FINAL | |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | The live system's "allow everything" polkit rule let anyone read the log | Meridian's rule runs first and always asks for a password for it |
+| 2 | `meridianctl auditor add` did nothing: the service may not write /etc/group | The change runs as its own short system job |
+| 3 | After polkit restarted, every password request was refused silently | The prompt registers again when polkit comes back |
+| 4 | Password requests naming a group (sudo) failed silently | Groups are expanded to their members |
+| 5 | The month arrows and other symbols were invisible on light themes | Symbols use the theme's text colours |
+| 6 | The colour wheel only followed the pointer; clicking did nothing | Click or drag picks; unavailable buttons look faded |
+
+### Not tested yet
+
+- A real auditor workflow with the central log server on another machine.
+- Atkinson Hyperlegible, Inter and Noto Sans on screen (they arrive with this ISO; tested in the final ISO checks below if listed).
+
+### 2 to 4. Your hardware checklist
+
+```
+Live mode, ThinkPad
+  Open Appearance Studio (Super, type "appearance"):
+  Try Midnight, then Daylight: everything changes at once:
+  Accent color > pick a colour on the wheel > Use this color:
+  Top bar > Islands > Parallelogram:
+  Font > Atkinson Hyperlegible: the text changes:
+  See-through slider to 30%: menus and panels show the wallpaper:
+  Back to Graphite, Full width, DejaVu Sans when done:
+
+Anything else that looked wrong:
+```
