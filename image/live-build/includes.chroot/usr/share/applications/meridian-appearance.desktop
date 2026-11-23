@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Appearance Studio
+Comment=Themes, colors, fonts, top bar and icons
+Exec=meridian-appearance
+Icon=meridian-appearance
+Categories=Settings;DesktopSettings;
+Keywords=theme;colour;color;dark;light;font;wallpaper;icons;transparency;top bar;
+OnlyShowIn=Meridian;

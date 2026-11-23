@@ -626,7 +626,11 @@ fn main() -> iced::Result {
         view,
     )
     .title(|_: &App| "Audit Log".to_string())
-    .theme(|_: &App| Theme::Dark)
+    .theme(move |_: &App| look.theme())
+    .style(|_: &App, t: &Theme| iced::theme::Style {
+        background_color: Color::TRANSPARENT,
+        text_color: t.palette().text,
+    })
     .default_font(look.font)
     .subscription(subscription)
     .window(iced::window::Settings {

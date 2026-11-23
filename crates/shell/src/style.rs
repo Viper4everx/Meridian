@@ -95,6 +95,25 @@ impl Look {
         }
     }
 
+    /// The toolkit's own colours (text boxes, sliders) for this look, so
+    /// they read well on light themes too.
+    pub fn theme(self) -> Theme {
+        Theme::custom(
+            "Meridian",
+            iced::theme::Palette {
+                background: Color {
+                    a: 1.0,
+                    ..self.surface
+                },
+                text: self.text,
+                primary: self.accent,
+                success: self.green,
+                warning: self.amber,
+                danger: self.red,
+            },
+        )
+    }
+
     pub fn bar(self) -> impl Fn(&Theme) -> container::Style {
         move |_| container::Style {
             background: Some(Background::Color(self.bar_background)),

@@ -1,0 +1,1339 @@
+//! Appearance Studio (blueprint 7.2, Milestone 10, decisions D32 and D33):
+//! themes, colours (with a colour wheel), transparency, fonts, top bar
+//! designs and icon packs. See docs/architecture/milestone-10.md.
+//!
+//! Choices are saved through the settings service, which applies IT's
+//! locks, records each change on organization computers and tells the
+//! desktop to redraw. When IT protects this app it opens to
+//! "Administrator access needed"; the settings service itself refuses
+//! changes until an administrator unlocks it.
+
+use std::collections::HashMap;
+
+use iced::widget::{
+    button, column, container, image, mouse_area, row, scrollable, slider, text, text_input,
+    Column, Row, Space,
+};
+use iced::{
+    Alignment, Background, Border, Color, Element, Font, Length, Point, Subscription, Task, Theme,
+};
+use meridian_config::appearance::{self, Appearance, FONTS, THEMES};
+use meridian_config::settings::{Layers, SettingsDirs};
+use meridian_shell::apps::App as CatalogueApp;
+use meridian_shell::icon_packs::{self, Report};
+use meridian_shell::style::Look;
+
+const SETTINGS_NAME: &str = "org.meridian.Settings";
+const SETTINGS_PATH: &str = "/org/meridian/Settings";
+const SETTINGS_IFACE: &str = "org.meridian.Settings1";
+const CONTENT_W: f32 = 760.0;
+const WHEEL_PX: u32 = 180;
+
+// ------------------------------------------------------------ colours
+
+/// Hue (0..360), saturation and value (0..1) to a colour.
+pub fn hsv_to_rgb(h: f32, s: f32, v: f32) -> (u8, u8, u8) {
+    let h = h.rem_euclid(360.0) / 60.0;
+    let c = v * s;
+    let x = c * (1.0 - (h % 2.0 - 1.0).abs());
+    let (r, g, b) = match h as u32 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    let m = v - c;
+    let to = |u: f32| ((u + m) * 255.0).round().clamp(0.0, 255.0) as u8;
+    (to(r), to(g), to(b))
+}
+
+/// A colour to hue, saturation and value.
+pub fn rgb_to_hsv((r, g, b): (u8, u8, u8)) -> (f32, f32, f32) {
+    let (r, g, b) = (
+        f32::from(r) / 255.0,
+        f32::from(g) / 255.0,
+        f32::from(b) / 255.0,
+    );
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let d = max - min;
+    let h = if d == 0.0 {
+        0.0
+    } else if max == r {
+        60.0 * ((g - b) / d).rem_euclid(6.0)
+    } else if max == g {
+        60.0 * ((b - r) / d + 2.0)
+    } else {
+        60.0 * ((r - g) / d + 4.0)
+    };
+    let s = if max == 0.0 { 0.0 } else { d / max };
+    (h, s, max)
+}
+
+/// The point on a wheel `size` pixels across: hue by angle, saturation by
+/// distance from the centre. None outside the wheel.
+pub fn wheel_pick(x: f32, y: f32, size: f32) -> Option<(f32, f32)> {
+    let r = size / 2.0;
+    let (dx, dy) = (x - r, y - r);
+    let dist = (dx * dx + dy * dy).sqrt();
+    if dist > r {
+        return None;
+    }
+    let hue = dy.atan2(dx).to_degrees().rem_euclid(360.0);
+    Some((hue, (dist / r).min(1.0)))
+}
+
+/// Where a hue and saturation sit on the wheel (the marker).
+pub fn wheel_spot(h: f32, s: f32, size: f32) -> (f32, f32) {
+    let r = size / 2.0;
+    let a = h.to_radians();
+    (r + a.cos() * s * r, r + a.sin() * s * r)
+}
+
+/// The wheel's picture at brightness `v`, as RGBA.
+pub fn wheel_pixels(size: u32, v: f32) -> Vec<u8> {
+    let mut out = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            match wheel_pick(x as f32 + 0.5, y as f32 + 0.5, size as f32) {
+                Some((h, s)) => {
+                    let (r, g, b) = hsv_to_rgb(h, s, v);
+                    out.extend_from_slice(&[r, g, b, 255]);
+                }
+                None => out.extend_from_slice(&[0, 0, 0, 0]),
+            }
+        }
+    }
+    out
+}
+
+/// "#a1b2c3" or "A1B2C3" to a colour.
+pub fn parse_hex(text: &str) -> Option<(u8, u8, u8)> {
+    let t = text.trim().trim_start_matches('#');
+    if t.len() != 6 || !t.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let v = |i: usize| u8::from_str_radix(&t[i..i + 2], 16).ok();
+    Some((v(0)?, v(2)?, v(4)?))
+}
+
+fn hex((r, g, b): (u8, u8, u8)) -> String {
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+
+fn iced(c: meridian_config::Color) -> Color {
+    Color::from_rgb8(c.r, c.g, c.b)
+}
+
+// ------------------------------------------------------------ the window
+
+/// The colour settings, with the name shown.
+const COLOR_KEYS: [(&str, &str); 4] = [
+    ("accent", "Accent color"),
+    ("title_bar", "Title bar color"),
+    ("window_highlight", "Window highlight color"),
+    ("text_color", "Text color"),
+];
+
+#[derive(Debug, Clone, PartialEq)]
+enum Access {
+    Checking,
+    Open,
+    Locked(Option<String>),
+    Unlocked,
+    Hidden,
+}
+
+#[derive(Debug, Clone)]
+struct Editor {
+    key: &'static str,
+    h: f32,
+    s: f32,
+    v: f32,
+    hex: String,
+    wheel: image::Handle,
+}
+
+impl Editor {
+    fn new(key: &'static str, rgb: (u8, u8, u8)) -> Self {
+        let (h, s, v) = rgb_to_hsv(rgb);
+        Editor {
+            key,
+            h,
+            s,
+            v,
+            hex: hex(rgb),
+            wheel: image::Handle::from_rgba(WHEEL_PX, WHEEL_PX, wheel_pixels(WHEEL_PX, v)),
+        }
+    }
+
+    fn rgb(&self) -> (u8, u8, u8) {
+        hsv_to_rgb(self.h, self.s, self.v)
+    }
+}
+
+struct App {
+    look: Look,
+    rtl: bool,
+    access: Access,
+    organization: bool,
+    appearance: Appearance,
+    layers: Layers,
+    apps: Vec<CatalogueApp>,
+    editing: Option<Editor>,
+    transparency: f32,
+    pack_folder: String,
+    pack_name: String,
+    report: Option<Result<Report, String>>,
+    note: Option<(String, bool)>,
+    previews: HashMap<String, Vec<image::Handle>>,
+}
+
+#[derive(Debug, Clone)]
+enum Message {
+    Access(String),
+    Unlock,
+    Unlocked(Result<(), String>),
+    Lock,
+    Set(&'static str, String),
+    Reset(&'static str),
+    Saved(Result<(), String>),
+    Changed,
+    Edit(&'static str),
+    WheelAt(Point),
+    Brightness(f32),
+    Hex(String),
+    UseColor,
+    CancelEdit,
+    Transparency(f32),
+    TransparencyDone,
+    PackFolder(String),
+    PackName(String),
+    MakePack,
+    PackMade(Result<Report, String>),
+    DeletePack(String),
+    Nothing,
+}
+
+async fn settings_call<B>(method: &'static str, body: B) -> Result<(), String>
+where
+    B: serde::Serialize + zbus::zvariant::DynamicType + Send + Sync,
+{
+    let conn = zbus::Connection::session()
+        .await
+        .map_err(|e| e.to_string())?;
+    conn.call_method(
+        Some(SETTINGS_NAME),
+        SETTINGS_PATH,
+        Some(SETTINGS_IFACE),
+        method,
+        &body,
+    )
+    .await
+    .map(|_| ())
+    .map_err(|e| match e {
+        zbus::Error::MethodError(_, Some(detail), _) => detail,
+        other => other.to_string(),
+    })
+}
+
+async fn system_call<B>(method: &'static str, body: B) -> Result<zbus::Message, String>
+where
+    B: serde::Serialize + zbus::zvariant::DynamicType + Send + Sync,
+{
+    let conn = zbus::Connection::system()
+        .await
+        .map_err(|e| e.to_string())?;
+    conn.call_method(
+        Some(meridian_audit::client::BUS_NAME),
+        meridian_audit::client::AUDIT_PATH,
+        Some(meridian_audit::client::AUDIT_INTERFACE),
+        method,
+        &body,
+    )
+    .await
+    .map_err(|e| match e {
+        zbus::Error::MethodError(_, Some(detail), _) => detail,
+        other => other.to_string(),
+    })
+}
+
+/// "open", "locked", "unlocked" or "hidden" (personal computers: open).
+async fn check_access() -> String {
+    match system_call("AppearanceAccess", ()).await {
+        Ok(reply) => reply.body().deserialize().unwrap_or_else(|_| "open".into()),
+        Err(_) => "open".into(),
+    }
+}
+
+impl App {
+    fn reload(&mut self) {
+        self.look = Look::load();
+        self.appearance = Appearance::load(true);
+        let (purpose, _) =
+            meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+        self.organization = purpose.is_organization();
+        self.layers = Layers::load(&SettingsDirs::installed(true), purpose);
+        self.transparency = ((1.0 - self.appearance.panel_opacity) * 100.0) as f32;
+        self.previews.clear();
+    }
+
+    fn value(&self, key: &str) -> String {
+        self.layers
+            .get("appearance", key)
+            .map(|e| match e.value {
+                toml::Value::String(s) => s,
+                other => other.to_string(),
+            })
+            .unwrap_or_default()
+    }
+
+    /// IT fixed this setting.
+    fn managed(&self, key: &str) -> bool {
+        self.layers.get("appearance", key).is_some_and(|e| e.locked)
+    }
+
+    /// Changes are possible now.
+    fn can_change(&self) -> bool {
+        matches!(self.access, Access::Open | Access::Unlocked)
+    }
+
+    fn preview(&mut self, pack: &str) -> Vec<image::Handle> {
+        if let Some(p) = self.previews.get(pack) {
+            return p.clone();
+        }
+        let tiles: Vec<image::Handle> = self
+            .apps
+            .iter()
+            .take(6)
+            .map(|a| image::Handle::from_rgba(28, 28, icon_packs::tile_rgba(pack, a, 28)))
+            .collect();
+        self.previews.insert(pack.to_string(), tiles.clone());
+        tiles
+    }
+}
+
+fn save(key: &'static str, value: String) -> Task<Message> {
+    // Settings take TOML values: text is quoted.
+    let toml = format!("\"{}\"", value.replace(['\\', '"'], ""));
+    Task::perform(
+        async move { settings_call("Set", ("appearance", key, toml.as_str())).await },
+        Message::Saved,
+    )
+}
+
+fn update(a: &mut App, message: Message) -> Task<Message> {
+    match message {
+        Message::Access(answer) => {
+            a.access = match answer.as_str() {
+                "locked" => Access::Locked(None),
+                "unlocked" => Access::Unlocked,
+                "hidden" => Access::Hidden,
+                _ => Access::Open,
+            };
+        }
+        Message::Unlock => {
+            return Task::perform(
+                async {
+                    system_call("AuthorizeApp", ("appearance_studio",))
+                        .await
+                        .map(|_| ())
+                },
+                Message::Unlocked,
+            );
+        }
+        Message::Unlocked(Ok(())) => return Task::perform(check_access(), Message::Access),
+        Message::Unlocked(Err(e)) => {
+            a.access = Access::Locked(Some(if e.contains("turned") {
+                e
+            } else {
+                "The administrator password was not given.".into()
+            }));
+        }
+        Message::Lock => {
+            a.editing = None;
+            return Task::perform(
+                async {
+                    let _ = system_call("LockAppearance", ()).await;
+                    check_access().await
+                },
+                Message::Access,
+            );
+        }
+        Message::Set(key, value) => {
+            if a.can_change() {
+                return save(key, value);
+            }
+        }
+        Message::Reset(key) => {
+            if a.can_change() {
+                return Task::perform(
+                    async move { settings_call("Reset", ("appearance", key)).await },
+                    Message::Saved,
+                );
+            }
+        }
+        Message::Saved(Ok(())) => {
+            a.note = None;
+            a.reload();
+            let look = a.appearance.clone();
+            let apps = a.apps.clone();
+            // Other apps' colour files, in the background.
+            return Task::perform(
+                async move {
+                    let _ = tokio::task::spawn_blocking(move || {
+                        meridian_shell::app_themes::apply(&look, &apps)
+                    })
+                    .await;
+                },
+                |()| Message::Nothing,
+            );
+        }
+        Message::Saved(Err(e)) => {
+            a.note = Some((e, false));
+            if a.organization {
+                return Task::perform(check_access(), Message::Access);
+            }
+        }
+        Message::Changed => a.reload(),
+        Message::Edit(key) => {
+            let current = match key {
+                "accent" => a.appearance.colors.accent,
+                "title_bar" => a.appearance.colors.title_bar,
+                "window_highlight" => a.appearance.colors.highlight,
+                "text_color" => a.appearance.colors.text,
+                _ => a.appearance.colors.surface,
+            };
+            a.editing = Some(Editor::new(key, (current.r, current.g, current.b)));
+        }
+        Message::WheelAt(p) => {
+            if let Some(e) = a.editing.as_mut() {
+                if let Some((h, s)) = wheel_pick(p.x, p.y, WHEEL_PX as f32) {
+                    e.h = h;
+                    e.s = s;
+                    e.hex = hex(e.rgb());
+                }
+            }
+        }
+        Message::Brightness(v) => {
+            if let Some(e) = a.editing.as_mut() {
+                e.v = v;
+                e.hex = hex(e.rgb());
+                e.wheel = image::Handle::from_rgba(WHEEL_PX, WHEEL_PX, wheel_pixels(WHEEL_PX, v));
+            }
+        }
+        Message::Hex(t) => {
+            if let Some(e) = a.editing.as_mut() {
+                if let Some(rgb) = parse_hex(&t) {
+                    let (h, s, v) = rgb_to_hsv(rgb);
+                    if (v - e.v).abs() > f32::EPSILON {
+                        e.wheel =
+                            image::Handle::from_rgba(WHEEL_PX, WHEEL_PX, wheel_pixels(WHEEL_PX, v));
+                    }
+                    (e.h, e.s, e.v) = (h, s, v);
+                }
+                e.hex = t;
+            }
+        }
+        Message::UseColor => {
+            if let Some(e) = a.editing.take() {
+                let value = hex(e.rgb());
+                if e.key == "custom_background" {
+                    return Task::batch([
+                        save("custom_background", value),
+                        save("theme", "custom".into()),
+                    ]);
+                }
+                return save(e.key, value);
+            }
+        }
+        Message::CancelEdit => a.editing = None,
+        Message::Transparency(v) => a.transparency = v,
+        Message::TransparencyDone => {
+            return save("transparency", format!("{}", a.transparency.round() as u8));
+        }
+        Message::PackFolder(t) => a.pack_folder = t,
+        Message::PackName(t) => a.pack_name = t,
+        Message::MakePack => {
+            if !a.can_change() {
+                return Task::none();
+            }
+            let folder = std::path::PathBuf::from(a.pack_folder.trim());
+            let name = a.pack_name.trim().to_string();
+            let apps = a.apps.clone();
+            return Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || icon_packs::import(&folder, &name, &apps))
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()))
+                },
+                Message::PackMade,
+            );
+        }
+        Message::PackMade(result) => {
+            let use_it = result.is_ok().then(|| a.pack_name.trim().to_string());
+            a.report = Some(result);
+            a.previews.clear();
+            if let Some(name) = use_it {
+                return save("icon_pack", format!("custom:{name}"));
+            }
+        }
+        Message::DeletePack(name) => {
+            if !a.can_change() {
+                return Task::none();
+            }
+            let in_use = a.appearance.icon_pack == format!("custom:{name}");
+            if let Err(e) = icon_packs::delete(&name) {
+                a.note = Some((e, false));
+            }
+            a.previews.clear();
+            if in_use {
+                return save("icon_pack", "standard".into());
+            }
+        }
+        Message::Nothing => {}
+    }
+    Task::none()
+}
+
+// ------------------------------------------------------------ drawing
+
+fn bold() -> Font {
+    Font {
+        weight: iced::font::Weight::Bold,
+        ..Font::DEFAULT
+    }
+}
+
+fn heading<'a>(look: Look, label: &'a str) -> Element<'a, Message> {
+    container(text(label).size(15).font(bold()).color(look.text))
+        .padding(iced::Padding::from([18, 0]).bottom(8))
+        .into()
+}
+
+fn card<'a>(look: Look, content: Element<'a, Message>) -> Element<'a, Message> {
+    container(content)
+        .padding(14)
+        .width(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface)),
+            border: Border {
+                color: look.line,
+                width: 1.0,
+                radius: look.radius.into(),
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// A choice: highlighted with the accent when chosen.
+fn choice<'a>(
+    look: Look,
+    content: Element<'a, Message>,
+    chosen: bool,
+    press: Option<Message>,
+) -> Element<'a, Message> {
+    button(content)
+        .padding(6)
+        .style(move |_, status| {
+            let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+            button::Style {
+                background: hover.then_some(Background::Color(Color {
+                    a: 0.06,
+                    ..look.ink
+                })),
+                text_color: look.text,
+                border: Border {
+                    color: if chosen {
+                        look.accent
+                    } else {
+                        Color::TRANSPARENT
+                    },
+                    width: 2.0,
+                    radius: (look.radius + 2.0).into(),
+                },
+                ..button::Style::default()
+            }
+        })
+        .on_press_maybe(press)
+        .into()
+}
+
+fn small_button<'a>(look: Look, label: &'a str, press: Option<Message>) -> Element<'a, Message> {
+    button(text(label).size(13))
+        .padding(iced::Padding::from([6, 12]))
+        .style(look.secondary())
+        .on_press_maybe(press)
+        .into()
+}
+
+fn swatch<'a>(c: Color, w: f32, h: f32) -> Element<'a, Message> {
+    container(Space::new())
+        .width(w)
+        .height(h)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(c)),
+            border: Border {
+                color: Color {
+                    a: 0.25,
+                    ..Color::BLACK
+                },
+                width: 1.0,
+                radius: 4.0.into(),
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// A theme card: a little window in the theme's colours.
+fn theme_card<'a>(a: &App, key: &'static str, name: &'static str) -> Element<'a, Message> {
+    let look = a.look;
+    let tokens = meridian_config::Tokens::installed_or_built_in();
+    let colors = if key == "custom" {
+        let bg = appearance::color_setting(Some(&a.value("custom_background")))
+            .unwrap_or(tokens.dark.surface);
+        appearance::custom_colors(&tokens, bg)
+    } else {
+        appearance::resolve(&tokens, |k| (k == "theme").then(|| key.to_string())).colors
+    };
+    let see_through = matches!(key, "glass" | "frost");
+    let alpha = if see_through { 0.8 } else { 1.0 };
+    let surface = Color {
+        a: alpha,
+        ..iced(colors.surface)
+    };
+    let mini = container(column![
+        container(Space::new())
+            .height(10)
+            .width(Length::Fill)
+            .style(move |_: &Theme| {
+                container::Style {
+                    background: Some(Background::Color(iced(colors.title_bar))),
+                    ..container::Style::default()
+                }
+            }),
+        container(
+            column![
+                text("Aa").size(13).font(bold()).color(iced(colors.text)),
+                text("Text").size(9).color(iced(colors.text_2)),
+                swatch(iced(colors.accent), 30.0, 8.0),
+            ]
+            .spacing(3)
+        )
+        .padding(6),
+    ])
+    .width(112)
+    .height(70)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(surface)),
+        border: Border {
+            color: iced(colors.accent),
+            width: 1.0,
+            radius: 6.0.into(),
+        },
+        ..container::Style::default()
+    });
+    // The wallpaper grey behind, so see-through themes show it.
+    let backdrop = container(mini)
+        .padding(6)
+        .style(|_: &Theme| container::Style {
+            background: Some(Background::Color(Color::from_rgb8(0x5A, 0x5E, 0x65))),
+            border: Border {
+                radius: 8.0.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        });
+    let content = column![backdrop, text(name).size(13).color(look.text)]
+        .spacing(6)
+        .align_x(Alignment::Center);
+    let press = if !a.can_change() || a.managed("theme") {
+        None
+    } else if key == "custom" {
+        Some(Message::Edit("custom_background"))
+    } else {
+        Some(Message::Set("theme", key.to_string()))
+    };
+    choice(look, content.into(), a.appearance.theme == key, press)
+}
+
+fn wheel_editor(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let Some(e) = a.editing.as_ref() else {
+        return Space::new().into();
+    };
+    let (x, y) = wheel_spot(e.h, e.s, WHEEL_PX as f32);
+    let marker = container(Space::new())
+        .width(12)
+        .height(12)
+        .style(|_: &Theme| container::Style {
+            border: Border {
+                color: Color::WHITE,
+                width: 2.0,
+                radius: 6.0.into(),
+            },
+            ..container::Style::default()
+        });
+    let wheel = mouse_area(iced::widget::stack![
+        image(e.wheel.clone())
+            .width(WHEEL_PX as f32)
+            .height(WHEEL_PX as f32),
+        iced::widget::pin(marker).position(Point::new(x - 6.0, y - 6.0)),
+    ])
+    .on_move(Message::WheelAt)
+    .interaction(iced::mouse::Interaction::Crosshair);
+    let (r, g, b) = e.rgb();
+    let title = COLOR_KEYS
+        .iter()
+        .find(|(k, _)| *k == e.key)
+        .map(|(_, n)| *n)
+        .unwrap_or("Custom theme color");
+    let readable = if e.key == "text_color" {
+        let surface = a.appearance.colors.surface;
+        let ratio = meridian_config::Color::new(r, g, b).contrast(surface);
+        (ratio < 4.5).then(|| format!("Hard to read on this theme (contrast {ratio:.1}:1)"))
+    } else {
+        None
+    };
+    let mut side = column![
+        text(title).size(14).font(bold()).color(look.text),
+        text("Move over the wheel to choose; the slider sets the brightness.")
+            .size(12)
+            .color(look.text_2),
+        swatch(Color::from_rgb8(r, g, b), 120.0, 36.0),
+        row![
+            text("Brightness").size(12).color(look.text_2),
+            slider(0.05..=1.0, e.v, Message::Brightness)
+                .step(0.01_f32)
+                .width(160),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+        text_input("#8F86FF", &e.hex)
+            .on_input(Message::Hex)
+            .width(120)
+            .size(13),
+    ]
+    .spacing(10);
+    if let Some(w) = readable {
+        side = side.push(text(w).size(12).color(look.amber));
+    }
+    side = side.push(
+        row![
+            button(text("Use this color").size(13))
+                .padding(iced::Padding::from([6, 12]))
+                .style(look.primary())
+                .on_press(Message::UseColor),
+            small_button(look, "Cancel", Some(Message::CancelEdit)),
+        ]
+        .spacing(8),
+    );
+    // Clicking the wheel picks the spot under the pointer; moving over it
+    // already follows the pointer, so a click simply keeps the choice.
+    card(look, row![wheel, side].spacing(20).into())
+}
+
+fn colors_section(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let mut col = Column::new().spacing(10);
+    for (key, label) in COLOR_KEYS {
+        let raw = a.value(key);
+        let auto = raw == "auto" || raw.is_empty();
+        let current = match key {
+            "accent" => a.appearance.colors.accent,
+            "title_bar" => a.appearance.colors.title_bar,
+            "window_highlight" => a.appearance.colors.highlight,
+            _ => a.appearance.colors.text,
+        };
+        let managed = a.managed(key);
+        let state = if managed {
+            "Managed".to_string()
+        } else if auto {
+            "Automatic".to_string()
+        } else {
+            current.hex()
+        };
+        let can = a.can_change() && !managed;
+        let mut parts: Vec<Element<'_, Message>> = vec![
+            text(label)
+                .size(14)
+                .color(look.text)
+                .width(Length::Fill)
+                .into(),
+            text(state).size(12).color(look.text_2).into(),
+            button(swatch(iced(current), 44.0, 22.0))
+                .padding(0)
+                .style(|_, _| button::Style::default())
+                .on_press_maybe(can.then_some(Message::Edit(key)))
+                .into(),
+            small_button(
+                look,
+                "Reset to Automatic",
+                (can && !auto).then_some(Message::Reset(key)),
+            ),
+        ];
+        if a.rtl {
+            parts.reverse();
+        }
+        col = col.push(
+            Row::with_children(parts)
+                .spacing(12)
+                .align_y(Alignment::Center),
+        );
+    }
+    if appearance::text_contrast(&a.appearance.colors) < 4.5 {
+        col = col.push(
+            text("The text color is hard to read on this theme.")
+                .size(12)
+                .color(look.amber),
+        );
+    }
+    card(look, col.into())
+}
+
+fn transparency_section(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let can = a.can_change() && !a.managed("transparency");
+    let percent = a.transparency.round() as u8;
+    let slider: Element<'_, Message> = if can {
+        slider(
+            0.0..=f32::from(appearance::MAX_TRANSPARENCY),
+            a.transparency,
+            Message::Transparency,
+        )
+        .step(1.0_f32)
+        .on_release(Message::TransparencyDone)
+        .into()
+    } else {
+        text("Managed").size(12).color(look.text_2).into()
+    };
+    let auto = a.value("transparency") == "auto";
+    card(
+        look,
+        column![
+            row![
+                text("See-through")
+                    .size(14)
+                    .color(look.text)
+                    .width(Length::Fill),
+                text(if auto {
+                    format!("{percent}% (the theme's own)")
+                } else {
+                    format!("{percent}%")
+                })
+                .size(12)
+                .color(look.text_2),
+                small_button(
+                    look,
+                    "Use the theme's own",
+                    (can && !auto).then_some(Message::Reset("transparency"))
+                ),
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center),
+            slider,
+            text("Menus, panels and Meridian's own windows. Other apps stay solid.")
+                .size(12)
+                .color(look.text_2),
+        ]
+        .spacing(10)
+        .into(),
+    )
+}
+
+fn fonts_section(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let can = a.can_change() && !a.managed("font");
+    let mut grid = Row::new().spacing(10);
+    for (key, name, family) in FONTS {
+        let content = column![
+            text("Aa")
+                .size(26)
+                .font(Font::with_name(family))
+                .color(look.text),
+            text(name)
+                .size(13)
+                .font(Font::with_name(family))
+                .color(look.text),
+            text("The quick brown fox")
+                .size(11)
+                .font(Font::with_name(family))
+                .color(look.text_2),
+        ]
+        .spacing(4)
+        .width(150);
+        grid = grid.push(choice(
+            look,
+            content.into(),
+            a.appearance.font == key,
+            can.then(|| Message::Set("font", key.to_string())),
+        ));
+    }
+    card(look, grid.wrap().into())
+}
+
+/// A small drawing of a top bar design.
+fn bar_preview<'a>(design: &str, shape: &str, look: Look) -> Element<'a, Message> {
+    let dark = Color::from_rgba8(0x0A, 0x0B, 0x10, 0.75);
+    let solid = Color::from_rgb8(0x1C, 0x1D, 0x20);
+    let block = |w: Length, r: f32, c: Color| {
+        container(Space::new())
+            .width(w)
+            .height(14)
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(c)),
+                border: Border {
+                    radius: r.into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            })
+    };
+    let bar: Element<'_, Message> = match design {
+        "floating" => container(block(Length::Fill, 6.0, dark)).padding(4).into(),
+        "solid" => block(Length::Fill, 0.0, solid).into(),
+        "islands" => {
+            let r = match shape {
+                "rectangle" => 1.0,
+                "parallelogram" => 0.0,
+                _ => 7.0,
+            };
+            container(row![
+                block(Length::Fixed(36.0), r, dark),
+                Space::new().width(Length::Fill),
+                block(Length::Fixed(70.0), r, dark)
+            ])
+            .padding(4)
+            .into()
+        }
+        _ => block(Length::Fill, 0.0, dark).into(),
+    };
+    container(column![bar, Space::new().height(Length::Fill)])
+        .width(150)
+        .height(56)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(Color::from_rgb8(0x5A, 0x5E, 0x65))),
+            border: Border {
+                color: look.line,
+                width: 1.0,
+                radius: 6.0.into(),
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+fn bar_section(a: &App) -> Element<'_, Message> {
+    use meridian_config::appearance::{IslandShape, TopBarStyle};
+    let look = a.look;
+    let can = a.can_change() && !a.managed("top_bar");
+    let current = match a.appearance.top_bar {
+        TopBarStyle::Full => "full",
+        TopBarStyle::Floating => "floating",
+        TopBarStyle::Solid => "solid",
+        TopBarStyle::Islands => "islands",
+    };
+    let shape = match a.appearance.island_shape {
+        IslandShape::Rounded => "rounded",
+        IslandShape::Rectangle => "rectangle",
+        IslandShape::Parallelogram => "parallelogram",
+    };
+    let mut designs = Row::new().spacing(10);
+    for (key, name) in [
+        ("full", "Full width"),
+        ("floating", "Floating"),
+        ("solid", "Solid"),
+        ("islands", "Islands"),
+    ] {
+        designs = designs.push(choice(
+            look,
+            column![
+                bar_preview(key, shape, look),
+                text(name).size(13).color(look.text)
+            ]
+            .spacing(6)
+            .into(),
+            current == key,
+            can.then(|| Message::Set("top_bar", key.to_string())),
+        ));
+    }
+    let mut col = column![designs.wrap()].spacing(12);
+    if current == "islands" {
+        let can_shape = a.can_change() && !a.managed("island_shape");
+        let mut shapes = Row::new().spacing(10).align_y(Alignment::Center);
+        shapes = shapes.push(text("Island shape").size(13).color(look.text_2));
+        for (key, name) in [
+            ("rounded", "Rounded"),
+            ("rectangle", "Rectangular"),
+            ("parallelogram", "Parallelogram"),
+        ] {
+            shapes = shapes.push(choice(
+                look,
+                text(name).size(13).color(look.text).into(),
+                shape == key,
+                can_shape.then(|| Message::Set("island_shape", key.to_string())),
+            ));
+        }
+        col = col.push(shapes);
+    }
+    card(look, col.into())
+}
+
+fn packs_section(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let can = a.can_change() && !a.managed("icon_pack");
+    let mut list = Column::new().spacing(8);
+    let mut packs: Vec<(String, String, bool)> = vec![
+        ("standard".into(), "Standard tiles".into(), false),
+        ("outline".into(), "Outline".into(), false),
+        ("monochrome".into(), "Monochrome".into(), false),
+    ];
+    for name in icon_packs::list() {
+        packs.push((format!("custom:{name}"), name, true));
+    }
+    for (key, name, custom) in packs {
+        let tiles = a.previews.get(&key).cloned().unwrap_or_default();
+        let mut strip = Row::new().spacing(6);
+        for t in tiles {
+            strip = strip.push(image(t).width(28).height(28));
+        }
+        let in_use = a.appearance.icon_pack == key;
+        let mut parts: Vec<Element<'_, Message>> = vec![
+            text(name.clone())
+                .size(14)
+                .color(look.text)
+                .width(180)
+                .into(),
+            strip.width(Length::Fill).into(),
+        ];
+        if in_use {
+            parts.push(text("In use").size(12).color(look.accent).into());
+        } else {
+            parts.push(small_button(
+                look,
+                "Use",
+                can.then(|| Message::Set("icon_pack", key.clone())),
+            ));
+        }
+        if custom {
+            parts.push(small_button(
+                look,
+                "Delete",
+                can.then(|| Message::DeletePack(name.clone())),
+            ));
+        }
+        if a.rtl {
+            parts.reverse();
+        }
+        list = list.push(
+            Row::with_children(parts)
+                .spacing(12)
+                .align_y(Alignment::Center),
+        );
+    }
+    // Upload your own.
+    let ready = can && !a.pack_folder.trim().is_empty() && !a.pack_name.trim().is_empty();
+    list = list.push(
+        container(
+            column![
+                text("Upload your own")
+                    .size(14)
+                    .font(bold())
+                    .color(look.text),
+                text(
+                    "A folder of PNG or SVG pictures named after the apps they replace, \
+                      like brave.png or pdf-reader.svg. Apps without a picture keep the \
+                      standard tile."
+                )
+                .size(12)
+                .color(look.text_2),
+                row![
+                    text_input("Folder", &a.pack_folder)
+                        .on_input(Message::PackFolder)
+                        .size(13),
+                    text_input("Pack name", &a.pack_name)
+                        .on_input(Message::PackName)
+                        .size(13)
+                        .width(180),
+                    button(text("Make pack").size(13))
+                        .padding(iced::Padding::from([6, 12]))
+                        .style(look.primary())
+                        .on_press_maybe(ready.then_some(Message::MakePack)),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+            ]
+            .spacing(8),
+        )
+        .padding(iced::Padding::ZERO.top(10)),
+    );
+    match &a.report {
+        Some(Ok(report)) => {
+            let mut r = Column::new().spacing(2);
+            r = r.push(
+                text(format!(
+                    "{} matched, {} skipped",
+                    report.matched.len(),
+                    report.skipped.len()
+                ))
+                .size(13)
+                .color(look.green),
+            );
+            for (file, app) in &report.matched {
+                r = r.push(
+                    text(format!("\u{2713} {file} \u{2192} {app}"))
+                        .size(12)
+                        .color(look.text_2),
+                );
+            }
+            for (file, why) in &report.skipped {
+                r = r.push(
+                    text(format!("\u{2715} {file}: {why}"))
+                        .size(12)
+                        .color(look.amber),
+                );
+            }
+            list = list.push(r);
+        }
+        Some(Err(e)) => list = list.push(text(e.clone()).size(12).color(look.red)),
+        None => {}
+    }
+    card(look, list.into())
+}
+
+fn locked_view(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let (title, body, unlock) = match &a.access {
+        Access::Hidden => (
+            "Appearance Studio is turned off",
+            "Your organization has turned appearance changes off on this computer.".to_string(),
+            false,
+        ),
+        Access::Locked(why) => (
+            "Administrator access needed",
+            why.clone().unwrap_or_else(|| {
+                "Your organization requires the administrator password to change the \
+                 appearance. Changes are recorded."
+                    .into()
+            }),
+            true,
+        ),
+        _ => ("Appearance Studio", "Checking…".to_string(), false),
+    };
+    let mut col = column![
+        text(title).size(20).font(bold()).color(look.text),
+        text(body).size(14).color(look.text_2),
+    ]
+    .spacing(10)
+    .max_width(460)
+    .align_x(Alignment::Center);
+    if unlock {
+        col = col.push(
+            button(text("Unlock").size(14))
+                .padding(iced::Padding::from([8, 18]))
+                .style(look.primary())
+                .on_press(Message::Unlock),
+        );
+    }
+    container(col).center(Length::Fill).into()
+}
+
+fn view(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let body: Element<'_, Message> = match a.access {
+        Access::Open | Access::Unlocked => {
+            let mut top: Vec<Element<'_, Message>> = vec![
+                text("Appearance Studio")
+                    .size(22)
+                    .font(bold())
+                    .color(look.text)
+                    .into(),
+                Space::new().width(Length::Fill).into(),
+            ];
+            if a.access == Access::Unlocked {
+                top.push(small_button(look, "Lock", Some(Message::Lock)));
+            }
+            if a.rtl {
+                top.reverse();
+            }
+            let mut page = Column::new()
+                .push(Row::with_children(top).align_y(Alignment::Center))
+                .spacing(0);
+            if let Some((n, good)) = &a.note {
+                page = page.push(text(n.clone()).size(13).color(if *good {
+                    look.green
+                } else {
+                    look.red
+                }));
+            }
+            let mut themes = Row::new().spacing(8);
+            for (key, name) in THEMES {
+                themes = themes.push(theme_card(a, key, name));
+            }
+            page = page
+                .push(heading(look, "Theme"))
+                .push(card(look, themes.wrap().into()))
+                .push(heading(look, "Window colorway"))
+                .push(colors_section(a));
+            if a.editing.is_some() {
+                page = page.push(Space::new().height(10)).push(wheel_editor(a));
+            }
+            page = page
+                .push(heading(look, "Transparency"))
+                .push(transparency_section(a))
+                .push(heading(look, "Font"))
+                .push(fonts_section(a))
+                .push(heading(look, "Top bar"))
+                .push(bar_section(a))
+                .push(heading(look, "Icon packs"))
+                .push(packs_section(a))
+                .push(Space::new().height(24));
+            scrollable(
+                container(page.max_width(CONTENT_W))
+                    .center_x(Length::Fill)
+                    .padding(20),
+            )
+            .height(Length::Fill)
+            .into()
+        }
+        _ => locked_view(a),
+    };
+    container(body)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.dark)),
+            text_color: Some(look.text),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+fn subscription(_: &App) -> Subscription<Message> {
+    Subscription::run(meridian_shell::style::appearance_changes).map(|()| Message::Changed)
+}
+
+fn main() -> iced::Result {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
+    let look = Look::load();
+    iced::application(
+        move || {
+            let apps = meridian_shell::apps::load();
+            let home = std::env::var("HOME").unwrap_or_default();
+            let (purpose, _) =
+                meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+            let mut app = App {
+                look,
+                rtl: meridian_shell::style::is_rtl(),
+                access: Access::Checking,
+                organization: purpose.is_organization(),
+                appearance: Appearance::load(true),
+                layers: Layers::load(&SettingsDirs::installed(true), purpose),
+                apps,
+                editing: None,
+                transparency: 0.0,
+                pack_folder: format!("{home}/Pictures"),
+                pack_name: String::new(),
+                report: None,
+                note: None,
+                previews: HashMap::new(),
+            };
+            app.reload();
+            (app, Task::perform(check_access(), Message::Access))
+        },
+        update_with_previews,
+        view,
+    )
+    .title(|_: &App| "Appearance Studio".to_string())
+    .theme(|a: &App| a.look.theme())
+    .style(|_: &App, t: &Theme| iced::theme::Style {
+        background_color: Color::TRANSPARENT,
+        text_color: t.palette().text,
+    })
+    .default_font(look.font)
+    .subscription(subscription)
+    .window(iced::window::Settings {
+        size: iced::Size::new(860.0, 760.0),
+        // Never smaller than its content needs.
+        min_size: Some(iced::Size::new(640.0, 480.0)),
+        platform_specific: iced::window::settings::PlatformSpecific {
+            application_id: "meridian-appearance".into(),
+            ..Default::default()
+        },
+        ..iced::window::Settings::default()
+    })
+    .run()
+}
+
+/// [`update`], then makes sure every pack's preview tiles are drawn (the
+/// view can only read them).
+fn update_with_previews(a: &mut App, message: Message) -> Task<Message> {
+    let task = update(a, message);
+    let mut keys = vec![
+        "standard".to_string(),
+        "outline".into(),
+        "monochrome".into(),
+    ];
+    keys.extend(
+        icon_packs::list()
+            .into_iter()
+            .map(|n| format!("custom:{n}")),
+    );
+    for k in keys {
+        a.preview(&k);
+    }
+    task
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colours_survive_the_round_trip() {
+        for rgb in [
+            (0x8F, 0x86, 0xFF),
+            (255, 0, 0),
+            (0, 0, 0),
+            (255, 255, 255),
+            (18, 52, 86),
+        ] {
+            let (h, s, v) = rgb_to_hsv(rgb);
+            assert_eq!(hsv_to_rgb(h, s, v), rgb);
+        }
+    }
+
+    #[test]
+    fn the_wheel_maps_angle_to_hue_and_distance_to_saturation() {
+        // Right of centre: red, fully saturated at the edge.
+        let (h, s) = wheel_pick(179.0, 90.0, 180.0).unwrap_or_default();
+        assert!(h < 1.0 && s > 0.98);
+        // The centre: no colour (white at full brightness).
+        let (_, s) = wheel_pick(90.0, 90.0, 180.0).unwrap_or((0.0, 1.0));
+        assert!(s < 0.01);
+        // Outside the circle: nothing.
+        assert!(wheel_pick(0.0, 0.0, 180.0).is_none());
+        // The marker goes back where the pick came from.
+        let (x, y) = wheel_spot(120.0, 0.5, 180.0);
+        let (h, s) = wheel_pick(x, y, 180.0).unwrap_or_default();
+        assert!((h - 120.0).abs() < 0.5 && (s - 0.5).abs() < 0.01);
+        assert_eq!(wheel_pixels(20, 1.0).len(), 20 * 20 * 4);
+    }
+
+    #[test]
+    fn hex_entry() {
+        assert_eq!(parse_hex("#8f86ff"), Some((0x8F, 0x86, 0xFF)));
+        assert_eq!(parse_hex(" 00AA55 "), Some((0, 0xAA, 0x55)));
+        assert_eq!(parse_hex("#12345"), None);
+        assert_eq!(parse_hex("purple"), None);
+    }
+}
