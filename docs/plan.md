@@ -1,6 +1,6 @@
 # Build plan
 
-Status: **in progress.** Milestones 1 to 10 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). Milestone 11 (Hub) is next; the visual pass (D29) comes once every feature works.
+Status: **in progress.** Milestones 1 to 10 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). Milestone 11 (Hub) is being built; the visual pass (D29) comes once every feature works.
 Written 2026-11-17 from the blueprint only.
 
 > **Important limitation.** The prototype (`test-desktop.html`) did not arrive

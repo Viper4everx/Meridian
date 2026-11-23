@@ -529,6 +529,25 @@ shell).
 - **Differs from the blueprint**, which calls for the plain grey wallpaper
   and Graphite by default; changed at your request.
 
+## D35. Hub, Shared Drives and Storage Devices
+
+- **Date:** 2026-11-23
+- **Your answers:** Hub is a **normal window** (move, resize, snap), still
+  part of the desktop and not listed as an app. **Image Viewer is our own,
+  in Rust.** Hub provides **Meridian's own Open and Save windows** for apps.
+  The sidebar is **Home** (Documents, Gallery, Music, Downloads), **Shared
+  Drives** (Google Drive, Box, Dropbox, NAS), **Storage Devices** (USB
+  sticks, memory cards, portable drives, MP3 players) and **Trash**. NAS
+  drives connect **for real** (SMB and NFS; adds `cifs-utils` and
+  `nfs-common`); Google Drive, Box and Dropbox connect later. Storage
+  devices appear when plugged in, with Eject, and follow IT's USB rule on
+  organization computers (uses udisks2).
+- **Differs from the blueprint:** its sidebar had "Your files", "Shared
+  Drives" with "Shared with me" and "Official templates", and "Cloud
+  drives"; at your request those two organization folders are left out,
+  cloud services join Shared Drives (with Dropbox added), and Music, NAS
+  drives and Storage Devices are added.
+
 ---
 
 ## Decisions still to come
@@ -536,5 +555,5 @@ shell).
 | Decision | When |
 | :-- | :-- |
 | PDF Reader, Task Manager, Terminal, Mail choices (none GNOME-specific) | Milestone 5 |
-| Notes, Contacts, Image Viewer: existing or built in Rust | Milestones 5 and 11 |
+| Notes, Contacts: existing or built in Rust | Milestone 5 (Image Viewer: ours, D35) |
 | Remote help: RustDesk or our own | Milestone 13 |
