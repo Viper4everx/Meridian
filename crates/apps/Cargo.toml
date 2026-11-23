@@ -24,6 +24,7 @@ path = "src/audit_log.rs"
 
 [dependencies]
 tiny-skia.workspace = true
+image.workspace = true
 meridian-icons = { path = "../icons" }
 anyhow.workspace = true
 serde.workspace = true

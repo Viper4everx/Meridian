@@ -203,6 +203,10 @@ struct App {
     report: Option<Result<Report, String>>,
     note: Option<(String, bool)>,
     previews: HashMap<String, Vec<image::Handle>>,
+    /// Wallpaper previews, by setting value.
+    walls: HashMap<String, image::Handle>,
+    /// The "use my own picture" box.
+    own_picture: String,
 }
 
 #[derive(Debug, Clone)]
@@ -230,6 +234,8 @@ enum Message {
     MakePack,
     PackMade(Result<Report, String>),
     DeletePack(String),
+    OwnPicture(String),
+    UseOwnPicture,
     Nothing,
 }
 
@@ -519,9 +525,37 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 return save("icon_pack", "standard".into());
             }
         }
+        Message::OwnPicture(t) => a.own_picture = t,
+        Message::UseOwnPicture => {
+            let path = a.own_picture.trim().to_string();
+            match check_picture(&path) {
+                Ok(()) => return save("wallpaper", path),
+                Err(e) => a.note = Some((e, false)),
+            }
+        }
         Message::Nothing => {}
     }
     Task::none()
+}
+
+/// A person's own wallpaper: a PNG or JPEG file, given by its full path,
+/// that can be read.
+fn check_picture(path: &str) -> Result<(), String> {
+    use meridian_config::appearance::Wallpaper;
+    if !matches!(Wallpaper::parse(path), Wallpaper::Own(_)) {
+        return Err("Give the full path of a PNG or JPEG picture.".into());
+    }
+    ::image::image_dimensions(path)
+        .map(|_| ())
+        .map_err(|_| "That picture could not be read.".to_string())
+}
+
+/// A small preview of a picture file, as an image the window can show.
+fn preview_of(path: &std::path::Path) -> Option<image::Handle> {
+    let picture = ::image::open(path).ok()?;
+    let small = picture.resize_to_fill(160, 90, ::image::imageops::FilterType::Triangle);
+    let rgba = small.to_rgba8();
+    Some(image::Handle::from_rgba(160, 90, rgba.into_raw()))
 }
 
 // ------------------------------------------------------------ drawing
@@ -954,6 +988,69 @@ fn bar_preview<'a>(design: &str, shape: &str, look: Look) -> Element<'a, Message
         .into()
 }
 
+fn wallpaper_section(a: &App) -> Element<'_, Message> {
+    use meridian_config::appearance::{Wallpaper, WALLPAPERS};
+    let look = a.look;
+    let can = a.can_change() && !a.managed("wallpaper");
+    let current = a.appearance.wallpaper.setting();
+    let card_for = |key: String, name: String| -> Element<'_, Message> {
+        let picture: Element<'_, Message> = match a.walls.get(&key) {
+            Some(h) => image(h.clone()).width(160).height(90).into(),
+            // The grey, or a picture not drawn yet.
+            None => container(Space::new())
+                .width(160)
+                .height(90)
+                .style(|_: &Theme| container::Style {
+                    background: Some(Background::Color(Color::from_rgb8(0x5A, 0x5E, 0x65))),
+                    ..container::Style::default()
+                })
+                .into(),
+        };
+        choice(
+            look,
+            column![picture, text(name).size(13).color(look.text)]
+                .spacing(6)
+                .into(),
+            current == key,
+            can.then(|| Message::Set("wallpaper", key.clone())),
+        )
+    };
+    let mut row_ = Row::new().spacing(8);
+    for (key, name) in WALLPAPERS {
+        row_ = row_.push(card_for(key.to_string(), name.to_string()));
+    }
+    row_ = row_.push(card_for("grey".into(), "Plain grey".into()));
+    if let Wallpaper::Own(p) = &a.appearance.wallpaper {
+        let name = p
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        row_ = row_.push(card_for(current.clone(), name));
+    }
+    let own = row![
+        text_input("/home/you/Pictures/photo.jpg", &a.own_picture)
+            .on_input(Message::OwnPicture)
+            .size(13),
+        button(text("Use my own picture").size(13))
+            .padding(iced::Padding::from([6, 12]))
+            .style(look.primary())
+            .on_press_maybe(
+                (can && !a.own_picture.trim().is_empty()).then_some(Message::UseOwnPicture)
+            ),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+    let mut col = column![row_.wrap(), own].spacing(12);
+    if a.managed("wallpaper") {
+        col = col.push(
+            text("Managed by your organization")
+                .size(12)
+                .color(look.text_2),
+        );
+    }
+    card(look, col.into())
+}
+
 fn bar_section(a: &App) -> Element<'_, Message> {
     use meridian_config::appearance::{IslandShape, TopBarStyle};
     let look = a.look;
@@ -1214,6 +1311,8 @@ fn view(a: &App) -> Element<'_, Message> {
                 .push(transparency_section(a))
                 .push(heading(look, "Font"))
                 .push(fonts_section(a))
+                .push(heading(look, "Wallpaper"))
+                .push(wallpaper_section(a))
                 .push(heading(look, "Top bar"))
                 .push(bar_section(a))
                 .push(heading(look, "Icon packs"))
@@ -1273,6 +1372,8 @@ fn main() -> iced::Result {
                 report: None,
                 note: None,
                 previews: HashMap::new(),
+                walls: HashMap::new(),
+                own_picture: String::new(),
             };
             app.reload();
             (app, Task::perform(check_access(), Message::Access))
@@ -1317,6 +1418,26 @@ fn update_with_previews(a: &mut App, message: Message) -> Task<Message> {
     );
     for k in keys {
         a.preview(&k);
+    }
+    // Wallpaper previews: Meridian's (drawn small by the image build) and
+    // the person's own picture.
+    use meridian_config::appearance::{Wallpaper, WALLPAPERS, WALLPAPER_DIR};
+    for (key, _) in WALLPAPERS {
+        if !a.walls.contains_key(key) {
+            let path = std::path::PathBuf::from(format!("{WALLPAPER_DIR}/{key}-thumb.jpg"));
+            if let Some(h) = preview_of(&path) {
+                a.walls.insert(key.to_string(), h);
+            }
+        }
+    }
+    if let Wallpaper::Own(p) = &a.appearance.wallpaper {
+        if let std::collections::hash_map::Entry::Vacant(slot) =
+            a.walls.entry(a.appearance.wallpaper.setting())
+        {
+            if let Some(h) = preview_of(p) {
+                slot.insert(h);
+            }
+        }
     }
     task
 }
