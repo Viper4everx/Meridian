@@ -105,7 +105,6 @@ fn sign_in_with_greetd(login: String, password: String) -> Result<(), SignInErro
 
 struct Login {
     palette: Palette,
-    os_name: String,
     users: Vec<User>,
     selected: Option<User>,
     password: String,
@@ -157,7 +156,6 @@ fn boot() -> (Login, Task<Message>) {
     (
         Login {
             palette: Palette::load(),
-            os_name: os_name(),
             users,
             selected,
             password: String::new(),
@@ -166,20 +164,6 @@ fn boot() -> (Login, Task<Message>) {
         },
         crate::style::focus_password(),
     )
-}
-
-/// The operating system's name, from /etc/os-release (set from
-/// image/branding.toml when the image is built).
-pub fn os_name() -> String {
-    std::fs::read_to_string("/etc/os-release")
-        .ok()
-        .and_then(|text| {
-            text.lines().find_map(|line| {
-                line.strip_prefix("PRETTY_NAME=")
-                    .map(|v| v.trim_matches('"').to_owned())
-            })
-        })
-        .unwrap_or_default()
 }
 
 fn update(state: &mut Login, message: Message) -> Task<Message> {
@@ -244,72 +228,86 @@ fn update(state: &mut Login, message: Message) -> Task<Message> {
 
 fn view(state: &Login) -> Element<'_, Message> {
     let p = state.palette;
-    let mut card = column![
-        text(&state.os_name).size(15).color(p.text_3),
-        text("Sign in").size(26).color(p.text),
-    ]
-    .spacing(6);
+    // Your request: no box, just the account and the password, floating
+    // on the person's wallpaper.
+    const WIDTH: f32 = 340.0;
+    const NOTE_H: f32 = 32.0;
 
-    if state.users.len() > 1 {
-        card = card.push(
-            pick_list(state.users.clone(), state.selected.clone(), Message::Choose)
-                .width(Length::Fill)
-                .padding(10),
-        );
-    } else if let Some(user) = &state.selected {
-        card = card
-            .push(Space::new().height(8))
-            .push(text(&user.name).size(18).color(p.text_2));
-    }
+    let account = pick_list(state.users.clone(), state.selected.clone(), Message::Choose)
+        .placeholder("Choose an account")
+        .width(Length::Fill)
+        .padding([13, 16])
+        .text_size(16)
+        .style(p.account())
+        .menu_style(p.account_menu());
 
     let mut password = text_input("Password", &state.password)
         .id(crate::style::PASSWORD_FIELD)
         .secure(true)
-        .padding(12)
+        .padding([13, 16])
         .size(16)
-        .style(p.input());
+        .style(p.bare_input());
     if !state.busy {
         password = password
             .on_input(Message::Password)
             .on_submit(Message::Submit);
     }
-    let sign_in = button(
-        text(if state.busy {
-            "Signing in…"
-        } else {
-            "Sign in"
-        })
-        .size(16)
-        .width(Length::Fill)
-        .align_x(Alignment::Center),
+    let ready = !state.busy && !state.password.is_empty() && state.selected.is_some();
+    let go = button(
+        text(if state.busy { "…" } else { "→" })
+            .size(18)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(Alignment::Center)
+            .align_y(Alignment::Center),
     )
-    .padding(12)
-    .width(Length::Fill)
-    .style(p.primary())
-    .on_press_maybe((!state.busy && !state.password.is_empty()).then_some(Message::Submit));
+    .width(36)
+    .height(36)
+    .padding(0)
+    .style(p.go())
+    .on_press_maybe(ready.then_some(Message::Submit));
+    let password = container(
+        row![password, go]
+            .align_y(Alignment::Center)
+            .padding(iced::Padding {
+                right: 7.0,
+                ..iced::Padding::ZERO
+            }),
+    )
+    .style(p.password_field(!state.password.is_empty()));
 
-    card = card
-        .push(Space::new().height(14))
-        .push(password)
-        .push(sign_in)
-        .spacing(10);
-    if let Some(error) = &state.error {
-        card = card.push(text(error).size(14).color(p.red));
-    }
+    // The space for a message is always kept, so the fields never move
+    // when one appears.
+    let note: Element<'_, Message> = match &state.error {
+        Some(error) => container(text(error).size(14))
+            .padding([6, 12])
+            .style(p.note())
+            .into(),
+        None => Space::new().into(),
+    };
+    // An equal empty space above keeps the two fields in the middle.
+    let fields = column![
+        container(Space::new()).height(NOTE_H),
+        account,
+        password,
+        container(note).height(NOTE_H),
+    ]
+    .spacing(12)
+    .width(WIDTH);
 
     let power = row![
         button(text("Restart").size(14))
             .padding([8, 14])
-            .style(p.secondary())
+            .style(p.quiet())
             .on_press(Message::Restart),
         button(text("Shut down").size(14))
             .padding([8, 14])
-            .style(p.secondary())
+            .style(p.quiet())
             .on_press(Message::ShutDown),
     ]
     .spacing(8);
 
-    let centre = container(container(card).padding(28).width(380).style(p.card()))
+    let centre = container(fields)
         .center_x(Length::Fill)
         .center_y(Length::Fill);
     let content = column![

@@ -4,7 +4,7 @@
 //! rules (colors, 8 px menu radius, accent for focus) in the simplest calm
 //! layout: one card in the middle of the screen. See docs/known-gaps.md.
 
-use iced::widget::{button, container, text_input};
+use iced::widget::{button, container, overlay::menu, pick_list, text_input};
 use iced::{Background, Border, Color, Theme};
 use meridian_config::Tokens;
 
@@ -131,6 +131,151 @@ impl Palette {
                 radius: 6.0.into(),
             },
             ..button::Style::default()
+        }
+    }
+}
+
+/// The sign-in screen's fields float straight on the wallpaper (your
+/// request after decision D34: no box around them). Each field is a
+/// see-through panel of the theme colour, so it stays readable on any
+/// picture.
+const FIELD_OPACITY: f32 = 0.72;
+const FIELD_RADIUS: f32 = 12.0;
+
+impl Palette {
+    fn glass(self) -> Background {
+        Background::Color(Color {
+            a: FIELD_OPACITY,
+            ..self.surface
+        })
+    }
+
+    fn soft_line(self) -> Color {
+        Color { a: 0.22, ..Color::WHITE }
+    }
+
+    /// The account chooser.
+    pub fn account(self) -> impl Fn(&Theme, pick_list::Status) -> pick_list::Style {
+        move |_, status| pick_list::Style {
+            text_color: self.text,
+            placeholder_color: self.text_3,
+            handle_color: self.text_2,
+            background: self.glass(),
+            border: Border {
+                color: match status {
+                    pick_list::Status::Active => self.soft_line(),
+                    _ => self.accent,
+                },
+                width: 1.0,
+                radius: FIELD_RADIUS.into(),
+            },
+        }
+    }
+
+    /// The list of accounts that opens under the chooser.
+    pub fn account_menu(self) -> impl Fn(&Theme) -> menu::Style {
+        move |_| menu::Style {
+            background: Background::Color(self.surface),
+            border: Border {
+                color: self.soft_line(),
+                width: 1.0,
+                radius: FIELD_RADIUS.into(),
+            },
+            text_color: self.text,
+            selected_text_color: self.text,
+            selected_background: Background::Color(Color {
+                a: 0.35,
+                ..self.accent
+            }),
+            shadow: iced::Shadow::default(),
+        }
+    }
+
+    /// The panel holding the password and the arrow that signs in.
+    pub fn password_field(self, active: bool) -> impl Fn(&Theme) -> container::Style {
+        move |_| container::Style {
+            background: Some(self.glass()),
+            border: Border {
+                color: if active { self.accent } else { self.soft_line() },
+                width: 1.0,
+                radius: FIELD_RADIUS.into(),
+            },
+            text_color: Some(self.text),
+            ..container::Style::default()
+        }
+    }
+
+    /// The password text itself, drawn inside [`Self::password_field`].
+    pub fn bare_input(self) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
+        move |_, _| text_input::Style {
+            background: Background::Color(Color::TRANSPARENT),
+            border: Border::default(),
+            icon: self.text_3,
+            placeholder: self.text_3,
+            value: self.text,
+            selection: Color {
+                a: 0.4,
+                ..self.accent
+            },
+        }
+    }
+
+    /// The round arrow button at the end of the password field.
+    pub fn go(self) -> impl Fn(&Theme, button::Status) -> button::Style {
+        move |_, status| button::Style {
+            background: Some(Background::Color(match status {
+                button::Status::Disabled => Color {
+                    a: 0.25,
+                    ..self.text_3
+                },
+                button::Status::Hovered | button::Status::Pressed => Color {
+                    a: 0.85,
+                    ..self.accent
+                },
+                button::Status::Active => self.accent,
+            })),
+            text_color: if status == button::Status::Disabled {
+                self.text_3
+            } else {
+                Color::from_rgb8(0x1C, 0x1D, 0x20)
+            },
+            border: Border {
+                radius: 999.0.into(),
+                ..Border::default()
+            },
+            ..button::Style::default()
+        }
+    }
+
+    /// Restart and Shut down: small see-through buttons in a corner.
+    pub fn quiet(self) -> impl Fn(&Theme, button::Status) -> button::Style {
+        move |_, status| button::Style {
+            background: Some(match status {
+                button::Status::Hovered | button::Status::Pressed => {
+                    Background::Color(self.surface)
+                }
+                _ => self.glass(),
+            }),
+            text_color: self.text_2,
+            border: Border {
+                color: self.soft_line(),
+                width: 1.0,
+                radius: 8.0.into(),
+            },
+            ..button::Style::default()
+        }
+    }
+
+    /// A message (a wrong password) on its own small panel.
+    pub fn note(self) -> impl Fn(&Theme) -> container::Style {
+        move |_| container::Style {
+            background: Some(self.glass()),
+            border: Border {
+                radius: 8.0.into(),
+                ..Border::default()
+            },
+            text_color: Some(self.red),
+            ..container::Style::default()
         }
     }
 }

@@ -717,6 +717,7 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 
 | Navy and wallpapers (D34), rebuilt ISO: Navy with silver title bars; Tide on the desktop in BIOS, UEFI and Secure Boot; the Wallpaper section; Aurora chosen and shown at once | ✅ | `32` to `35` |
 | Sign-in and lock screens show the person's chosen wallpaper (your request): Ridges chosen, then the lock screen and, after the session was force-closed, the sign-in screen both show Ridges with Navy cards; signing in again works | ✅ after fix below | `36`, `37` |
+| Sign-in screen without a box: account chooser lists Amina and Admin; wrong password shows a message without moving the fields; signing in works. Title bars show a 2-pixel line above the contents | ✅ | `38` to `40` |
 
 ### Problems found and fixed during these tests
 

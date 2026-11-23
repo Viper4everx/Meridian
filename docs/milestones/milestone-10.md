@@ -47,6 +47,14 @@ SHA-256: `32c32ad68e1c047985757443e9fdbeb6e3a4f7f7f27e8c01de625fee0d7e4643`.
   request), with cards in Navy. A person's own picture is then visible on
   the sign-in screen to anyone at the computer.
 - Fixed: after a session was force-closed, signing in again failed.
+- **Title bars** have a clear line between them and the window's contents
+  (your request): two pixels in the title text colour, faint, so it shows on
+  light and dark title bars.
+- **Sign-in screen without a box** (your request): just an account chooser
+  (every account on the computer, such as Admin on organization computers)
+  and a password field with a round arrow to sign in, floating on the
+  wallpaper. Enter also signs in. The lock screen and the password prompt
+  keep their card for now.
 
 ## Your answers this milestone
 
