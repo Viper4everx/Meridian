@@ -686,7 +686,7 @@ Anything else that looked wrong:
 
 ## Milestone 10: Audit Log, protected apps, Appearance Studio
 
-ISO: `distro-name-ISO_DATE-milestone-10-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-10.md`.
+ISO: `distro-name-20261123-milestone-10-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-10.md`.
 
 ### 1. Virtual machine tests (done by me, 2026-11-19 to 2026-11-23)
 
@@ -713,7 +713,7 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | Appearance Studio protected: "Administrator access needed"; a direct settings change is refused too; Unlock → password → changes work; Lock locks again | ✅ | `22` to `24` |
 | Recorded: protection change, administrator unlock, "Changed theme from sand to forest" | ✅ | `25` |
 | Unit tests: audit table and CSV, protection rules and change detection, themes and contrast, Custom theme readability, transparency limits, bar shapes, icon pack matching and SVG safety, colour wheel, other apps' colour files | ✅ | |
-| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot | RESULT_FINAL | |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); all four fonts installed (`fc-match`); Studio drawn in Atkinson Hyperlegible and Noto Sans | ✅ after fix 7 | `26`, `27` |
 
 ### Problems found and fixed during these tests
 
@@ -725,11 +725,11 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | 4 | Password requests naming a group (sudo) failed silently | Groups are expanded to their members |
 | 5 | The month arrows and other symbols were invisible on light themes | Symbols use the theme's text colours |
 | 6 | The colour wheel only followed the pointer; clicking did nothing | Click or drag picks; unavailable buttons look faded |
+| 7 | The first ISO had no Latin Noto Sans (the small Noto package has other scripts only) | fonts-noto-core (about 42 MB installed) |
 
 ### Not tested yet
 
 - A real auditor workflow with the central log server on another machine.
-- Atkinson Hyperlegible, Inter and Noto Sans on screen (they arrive with this ISO; tested in the final ISO checks below if listed).
 
 ### 2 to 4. Your hardware checklist
 

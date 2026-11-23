@@ -1,7 +1,7 @@
 # Milestone 10 write-up: Audit Log, protected apps, Appearance Studio
 
-Date: 2026-11-23. ISO: `ISO_NAME`, ISO_SIZE.
-SHA-256: `ISO_SHA`.
+Date: 2026-11-23. ISO: `distro-name-20261123-milestone-10-amd64.iso`, 1.2G.
+SHA-256: `c6da29ae9e78e32bd1fcf77865a37fbbe04fad299ad1fc293c9c5a2ff365e031`.
 
 ## What works
 
