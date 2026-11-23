@@ -36,9 +36,9 @@ font = "dejavu"
 top_bar = "full"
 island_shape = "rounded"
 
-# on or off: whether the top bar lets the wallpaper show through (the
-# solid design never does).
-top_bar_see_through = "on"
+# How see-through the top bar is: auto (the standard 42) or 0 to 80
+# percent. The solid design is always solid.
+top_bar_transparency = "auto"
 
 # standard, outline, monochrome, or custom:NAME (an uploaded pack).
 icon_pack = "standard"

@@ -198,6 +198,8 @@ struct App {
     apps: Vec<CatalogueApp>,
     editing: Option<Editor>,
     transparency: f32,
+    /// The top bar slider while it is dragged (saved when let go).
+    bar_transparency: f32,
     pack_folder: String,
     pack_name: String,
     report: Option<Result<Report, String>>,
@@ -229,6 +231,8 @@ enum Message {
     CancelEdit,
     Transparency(f32),
     TransparencyDone,
+    BarTransparency(f32),
+    BarTransparencyDone,
     PackFolder(String),
     PackName(String),
     MakePack,
@@ -299,6 +303,7 @@ impl App {
         self.organization = purpose.is_organization();
         self.layers = Layers::load(&SettingsDirs::installed(true), purpose);
         self.transparency = ((1.0 - self.appearance.panel_opacity) * 100.0) as f32;
+        self.bar_transparency = f32::from(self.appearance.top_bar_transparency);
         self.previews.clear();
     }
 
@@ -485,6 +490,13 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         Message::Transparency(v) => a.transparency = v,
         Message::TransparencyDone => {
             return save("transparency", format!("{}", a.transparency.round() as u8));
+        }
+        Message::BarTransparency(v) => a.bar_transparency = v,
+        Message::BarTransparencyDone => {
+            return save(
+                "top_bar_transparency",
+                format!("{}", a.bar_transparency.round() as u8),
+            );
         }
         Message::PackFolder(t) => a.pack_folder = t,
         Message::PackName(t) => a.pack_name = t,
@@ -1104,34 +1116,55 @@ fn bar_section(a: &App) -> Element<'_, Message> {
         }
         col = col.push(shapes);
     }
-    // See-through on or off (your request after D34). Solid is always solid.
+    // How see-through the bar is (your request after D34). Solid is
+    // always solid.
     let solid = current == "solid";
-    let can_see = a.can_change() && !a.managed("top_bar_see_through") && !solid;
-    let on = a.appearance.top_bar_see_through && !solid;
-    let mut see = Row::new().spacing(10).align_y(Alignment::Center);
-    see = see.push(
-        column![
-            text("See-through top bar").size(14).color(look.text),
-            text(if solid {
-                "The Solid design is never see-through."
-            } else {
-                "The wallpaper shows faintly through the bar."
-            })
+    let can_see = a.can_change() && !a.managed("top_bar_transparency") && !solid;
+    let auto = a.value("top_bar_transparency") == "auto";
+    let percent = if solid { 0 } else { a.bar_transparency.round() as u8 };
+    let bar_slider: Element<'_, Message> = if can_see {
+        slider(
+            0.0..=f32::from(appearance::MAX_BAR_TRANSPARENCY),
+            a.bar_transparency,
+            Message::BarTransparency,
+        )
+        .step(1.0_f32)
+        .on_release(Message::BarTransparencyDone)
+        .into()
+    } else if solid {
+        text("The Solid design is never see-through.")
             .size(12)
-            .color(look.text_2),
+            .color(look.text_2)
+            .into()
+    } else {
+        text("Managed").size(12).color(look.text_2).into()
+    };
+    col = col.push(
+        column![
+            row![
+                text("See-through top bar")
+                    .size(14)
+                    .color(look.text)
+                    .width(Length::Fill),
+                text(if auto && !solid {
+                    format!("{percent}% (standard)")
+                } else {
+                    format!("{percent}%")
+                })
+                .size(12)
+                .color(look.text_2),
+                small_button(
+                    look,
+                    "Use the standard",
+                    (can_see && !auto).then_some(Message::Reset("top_bar_transparency"))
+                ),
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center),
+            bar_slider,
         ]
-        .spacing(2)
-        .width(Length::Fill),
+        .spacing(10),
     );
-    for (key, name) in [("on", "On"), ("off", "Off")] {
-        see = see.push(choice(
-            look,
-            text(name).size(13).color(look.text).into(),
-            on == (key == "on"),
-            can_see.then(|| Message::Set("top_bar_see_through", key.to_string())),
-        ));
-    }
-    col = col.push(see);
     card(look, col.into())
 }
 
@@ -1395,6 +1428,7 @@ fn main() -> iced::Result {
                 apps,
                 editing: None,
                 transparency: 0.0,
+                bar_transparency: 0.0,
                 pack_folder: format!("{home}/Pictures"),
                 pack_name: String::new(),
                 report: None,

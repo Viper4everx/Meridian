@@ -59,9 +59,11 @@ SHA-256: `32c32ad68e1c047985757443e9fdbeb6e3a4f7f7f27e8c01de625fee0d7e4643`.
   (your request): their colours, not only their wallpaper. Choosing another
   account on the sign-in screen switches to that person's look. Someone who
   has not signed in yet gets Navy.
-- **See-through top bar: On / Off** in Appearance Studio, under Top bar
-  (your request). On is the default (as before); the Solid design is
-  always solid.
+- **See-through top bar slider** in Appearance Studio, under Top bar (your
+  request): 0 % (solid) to 80 %, with "Use the standard" for the usual
+  42 %. The Solid design is always solid. Please check: I chose 80 % as the
+  limit (menus stop at 60 %) because the bar only holds white symbols and
+  the clock.
 - Fixed: the wallpaper and colour files for the sign-in screen could
   overwrite each other when saved at the same moment.
 

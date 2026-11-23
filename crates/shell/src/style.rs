@@ -63,9 +63,8 @@ impl Look {
             bar_background: Color {
                 a: match a.top_bar {
                     meridian_config::appearance::TopBarStyle::Solid => 1.0,
-                    // The switch in Appearance Studio (your request).
-                    _ if !a.top_bar_see_through => 1.0,
-                    _ => tokens.top_bar.background_opacity as f32,
+                    // The slider in Appearance Studio (your request).
+                    _ => 1.0 - f32::from(a.top_bar_transparency) / 100.0,
                 },
                 ..color(tokens.top_bar.background)
             },

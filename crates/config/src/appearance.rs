@@ -19,8 +19,8 @@
 //! | font              | dejavu, inter, noto, atkinson                       |
 //! | top_bar           | full, floating, solid, islands                      |
 //! | island_shape      | rounded, rectangle, parallelogram                   |
-//! | top_bar_see_through | on (the default) or off: whether the top bar lets |
-//! |                   | the wallpaper show through (your request after D34)  |
+//! | top_bar_transparency | auto (the standard 42) or 0 to 80: how see-through |
+//! |                   | the top bar is, in percent (your request after D34) |
 //! | icon_pack         | standard, outline, monochrome, or custom:NAME       |
 //!
 //! Anything unreadable or unknown falls back to the default, so a bad value
@@ -30,6 +30,9 @@ use crate::{Color, Tokens};
 
 /// The most see-through anything may be (percent).
 pub const MAX_TRANSPARENCY: u8 = 60;
+/// The most see-through the top bar may be (percent). Higher than for
+/// menus: the bar only holds white symbols and the clock.
+pub const MAX_BAR_TRANSPARENCY: u8 = 80;
 
 /// The themes, in the order Appearance Studio shows them.
 pub const THEMES: [(&str, &str); 10] = [
@@ -190,9 +193,9 @@ pub struct Appearance {
     pub font: &'static str,
     pub top_bar: TopBarStyle,
     pub island_shape: IslandShape,
-    /// Whether the top bar lets the wallpaper show through (the Solid
-    /// design never does).
-    pub top_bar_see_through: bool,
+    /// How see-through the top bar is, 0 to 80 percent (the Solid design
+    /// is always solid).
+    pub top_bar_transparency: u8,
     pub icon_pack: String,
     pub wallpaper: Wallpaper,
 }
@@ -345,7 +348,13 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         Some("parallelogram") => IslandShape::Parallelogram,
         _ => IslandShape::Rounded,
     };
-    let top_bar_see_through = get("top_bar_see_through").as_deref() != Some("off");
+    let standard_bar = ((1.0 - tokens.top_bar.background_opacity) * 100.0).round() as u8;
+    let top_bar_transparency = get("top_bar_transparency")
+        .filter(|t| t != "auto")
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .filter(|t| t.is_finite())
+        .map(|t| t.clamp(0.0, f64::from(MAX_BAR_TRANSPARENCY)).round() as u8)
+        .unwrap_or(standard_bar.min(MAX_BAR_TRANSPARENCY));
     let icon_pack = get("icon_pack")
         .filter(|p| {
             matches!(p.as_str(), "standard" | "outline" | "monochrome")
@@ -365,7 +374,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         font,
         top_bar,
         island_shape,
-        top_bar_see_through,
+        top_bar_transparency,
         icon_pack,
     }
 }
@@ -493,10 +502,14 @@ mod tests {
     }
 
     #[test]
-    fn top_bar_see_through_is_on_unless_turned_off() {
-        assert!(with(&[]).top_bar_see_through);
-        assert!(with(&[("top_bar_see_through", "on")]).top_bar_see_through);
-        assert!(!with(&[("top_bar_see_through", "off")]).top_bar_see_through);
+    fn top_bar_transparency_is_chosen_and_limited() {
+        assert_eq!(with(&[]).top_bar_transparency, 42);
+        assert_eq!(with(&[("top_bar_transparency", "auto")]).top_bar_transparency, 42);
+        assert_eq!(with(&[("top_bar_transparency", "0")]).top_bar_transparency, 0);
+        assert_eq!(with(&[("top_bar_transparency", "65")]).top_bar_transparency, 65);
+        assert_eq!(with(&[("top_bar_transparency", "100")]).top_bar_transparency, 80);
+        assert_eq!(with(&[("top_bar_transparency", "-3")]).top_bar_transparency, 0);
+        assert_eq!(with(&[("top_bar_transparency", "lots")]).top_bar_transparency, 42);
     }
 
     #[test]
