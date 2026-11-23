@@ -5825,6 +5825,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "image",
  "meridian-config",
  "meridian-icons",
  "png 0.17.16",

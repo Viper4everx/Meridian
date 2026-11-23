@@ -217,6 +217,9 @@ pub fn render(
     Image::rounded_square(256, 56.0, dark.accent).save(&installer.join("logo.png"))?;
     Image::radial(800, 300, wall.center, wall.edge).save(&installer.join("welcome.png"))?;
 
+    // 3a. The wallpapers (decision D34), at 1080p and 4K, with previews.
+    crate::wallpapers::write_all(&chroot.join("usr/share/backgrounds/meridian"))?;
+
     // 3b. The "Meridian" icon theme: app tiles under the names the apps'
     //     own desktop entries ask for, so every app's window and entry shows
     //     Meridian's tile.

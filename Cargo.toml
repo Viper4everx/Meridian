@@ -27,6 +27,8 @@ rust-version = "1.89"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 png = "0.17"
+# Reading and writing JPEG/PNG pictures (wallpapers, D34).
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -54,3 +56,8 @@ expect_used = "warn"
 # translucent. See third_party/README.md and decision D18.
 [patch.crates-io]
 softbuffer = { path = "third_party/softbuffer" }
+
+# The image build draws the wallpapers (millions of pixels): optimise the
+# build tool even in debug builds, or it takes minutes.
+[profile.dev.package.xtask]
+opt-level = 3

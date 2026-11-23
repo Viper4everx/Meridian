@@ -10,6 +10,7 @@ mod date;
 mod iso;
 mod render;
 mod settings;
+mod wallpapers;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -32,6 +33,11 @@ struct Cli {
 enum Task {
     /// Check the branding, design-token and template files for mistakes.
     Check,
+    /// Draw the wallpapers into a folder (to look at them).
+    Wallpapers {
+        /// Folder to write into.
+        dir: PathBuf,
+    },
     /// Write the live-build configuration without building anything.
     Render {
         /// Folder to build in.
@@ -109,6 +115,7 @@ fn main() -> Result<()> {
     let project = Project::load()?;
 
     match cli.command {
+        Task::Wallpapers { dir } => wallpapers::write_all(&dir)?,
         Task::Check => {
             render::check_templates(&project.repo(), &project.branding)?;
             println!(
