@@ -9,8 +9,12 @@ use meridian_config::appearance::{IslandShape, TopBarStyle};
 /// Gap above a floating bar or islands, and at the sides.
 pub const MARGIN_TOP: i32 = 6;
 pub const MARGIN_SIDE: i32 = 8;
-/// How far a parallelogram's sides lean (pixels across the bar's height).
-pub const SKEW: u32 = 10;
+/// How far a parallelogram's sides lean (pixels across the bar's height):
+/// steep, like your picture (about 30 pixels over 40).
+pub const SKEW: u32 = 24;
+/// Width of the straight end pieces: the outer sides of the first and last
+/// islands are upright, flush with the screen's sides (your picture).
+pub const STRAIGHT: u32 = 3;
 
 /// The bar's surface margins: (top, right, bottom, left).
 pub fn margins(style: TopBarStyle) -> (i32, i32, i32, i32) {
@@ -131,6 +135,47 @@ pub fn slanted_end_outlined(
     out
 }
 
+/// The upright end of the first or last parallelogram island, `STRAIGHT`
+/// wide: the fill, and with `edge` the outline down its outer side and
+/// along the top and bottom.
+pub fn straight_end(
+    left: bool,
+    height: u32,
+    fill: (u8, u8, u8),
+    alpha: f32,
+    edge: Option<(u8, u8, u8)>,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity((STRAIGHT * height * 4) as usize);
+    let h = height as f32;
+    for y in 0..height {
+        for x in 0..STRAIGHT {
+            // How much of this pixel the outline covers (edges smoothed).
+            let line = edge.map_or(0.0, |_| {
+                let from_side = if left {
+                    x as f32
+                } else {
+                    (STRAIGHT - 1 - x) as f32
+                };
+                let side = (OUTLINE - from_side).clamp(0.0, 1.0);
+                let top = (OUTLINE - y as f32).clamp(0.0, 1.0);
+                let bottom = (OUTLINE - (h - 1.0 - y as f32)).clamp(0.0, 1.0);
+                side.max(top).max(bottom)
+            });
+            let fill_a = alpha * (1.0 - line);
+            let a = fill_a + line;
+            let e = edge.unwrap_or(fill);
+            let mix = |f: u8, g: u8| ((f32::from(f) * fill_a + f32::from(g) * line) / a).round() as u8;
+            out.extend_from_slice(&[
+                mix(fill.0, e.0),
+                mix(fill.1, e.1),
+                mix(fill.2, e.2),
+                (a.min(1.0) * 255.0).round() as u8,
+            ]);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,6 +194,20 @@ mod tests {
         assert!(radius(TopBarStyle::Islands, IslandShape::Rounded) > 10.0);
         assert!(radius(TopBarStyle::Islands, IslandShape::Rectangle) < 4.0);
         assert_eq!(radius(TopBarStyle::Full, IslandShape::Rounded), 0.0);
+    }
+
+    #[test]
+    fn straight_ends_are_upright() {
+        let h = 32;
+        let px = straight_end(true, h, (0, 0, 0), 0.5, Some((0, 255, 255)));
+        let at = |x: u32, y: u32| px[((y * STRAIGHT + x) * 4 + 1) as usize];
+        // The outer column is the edge colour all the way down.
+        assert!((0..h).all(|y| at(0, y) == 255));
+        // Inside, half-way down: the fill.
+        assert_eq!(at(STRAIGHT - 1, h / 2), 0);
+        // Without an outline: only the fill.
+        let plain = straight_end(false, h, (9, 9, 9), 1.0, None);
+        assert!(plain.chunks(4).all(|p| p == [9, 9, 9, 255]));
     }
 
     #[test]

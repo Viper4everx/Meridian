@@ -720,6 +720,7 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | Sign-in screen without a box: account chooser lists Amina and Admin; wrong password shows a message without moving the fields; signing in works. Title bars show a 2-pixel line above the contents | ✅ | `38` to `40` |
 | Forest theme chosen: lock screen and sign-in screen use Forest colours on Ridges; top bar slider at 0 % makes the bar solid at once, at 80 % it is faint with symbols still readable | ✅ after fix below | `41` to `44` |
 | Neon theme on desktop, windows, sign-in screen; Parallelogram, Rounded and Rectangle islands with glowing outline (alternating cyan and purple); five design pictures and the outline switch in Appearance Studio; old "solid" setting becomes Full width at 0 % (unit test) | ✅ after fixes below | `45` to `49` |
+| Parallelogram islands match your picture: steep slants, upright outer ends; no seams or gaps (measured in the screenshot); preview in Appearance Studio matches | ✅ | `49`, `50` |
 
 ### Problems found and fixed during these tests
 

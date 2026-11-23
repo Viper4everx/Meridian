@@ -72,6 +72,9 @@ SHA-256: `32c32ad68e1c047985757443e9fdbeb6e3a4f7f7f27e8c01de625fee0d7e4643`.
   Floating, Rounded islands, Rectangle islands, Parallelogram islands.
   **Solid was removed**: Full width with the see-through slider at 0 % is
   the same; anyone who had Solid gets exactly that.
+- **Parallelogram islands reshaped to your picture**: steep slants (24
+  pixels across the bar's height), and the outer sides of the first and
+  last islands are upright, flush with the screen's sides.
 - **Glowing outline** switch for the island designs: coloured edges like
   your picture. Neon alternates cyan and purple; other themes use their
   accent colour.

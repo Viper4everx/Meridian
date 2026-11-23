@@ -34,9 +34,9 @@ struct Bar {
     pointer_x: f32,
     /// Drawn symbols, kept so each is drawn once.
     icons: RefCell<HashMap<Symbol, image::Handle>>,
-    /// The slanted ends of parallelogram islands, by (left end, colour:
-    /// 0 plain, 1 accent edge, 2 second accent edge).
-    ends: RefCell<HashMap<(bool, usize), image::Handle>>,
+    /// The end pieces of parallelogram islands, by (left end, upright,
+    /// colour: 0 plain, 1 accent edge, 2 second accent edge).
+    ends: RefCell<HashMap<(bool, bool, usize), image::Handle>>,
 }
 
 #[to_layer_message]
@@ -312,12 +312,18 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     let body: Element<'_, Message> = if look.top_bar == TopBarStyle::Islands {
         // Separate islands on a see-through bar: the desktops on one side,
         // the three groups on the other.
+        // The outer sides of the first and last islands on screen are
+        // upright (parallelograms only; your picture).
+        let (rtl, ltr) = (bar.rtl, !bar.rtl);
         let mut right = vec![
-            bar.island(group(tools, 14).into(), 1),
-            bar.island(group(status, 14).into(), 2),
-            bar.island(group(vec![clock], 0).into(), 3),
+            bar.island(group(tools, 14).into(), 1, false, false),
+            bar.island(group(status, 14).into(), 2, false, false),
+            bar.island(group(vec![clock], 0).into(), 3, rtl, ltr),
         ];
-        let mut row_items = vec![bar.island(group(pills, 4).into(), 0), filler.into()];
+        let mut row_items = vec![
+            bar.island(group(pills, 4).into(), 0, ltr, rtl),
+            filler.into(),
+        ];
         if bar.rtl {
             right.reverse();
             let mut all = right;
@@ -327,7 +333,7 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         } else {
             row_items.push(
                 Row::with_children(right)
-                    .spacing(8)
+                    .spacing(10)
                     .align_y(Alignment::Center)
                     .into(),
             );
@@ -371,9 +377,16 @@ fn view(bar: &Bar) -> Element<'_, Message> {
 impl Bar {
     /// One island of the Islands designs, in the chosen shape. `index`
     /// counts the islands; outlined islands alternate the theme's two
-    /// accents with it.
-    fn island<'a>(&'a self, content: Element<'a, Message>, index: usize) -> Element<'a, Message> {
-        use crate::bar_style::{OUTLINE, SKEW};
+    /// accents with it. `straight_left` / `straight_right`: that side is
+    /// upright instead of slanted (the bar's outer ends).
+    fn island<'a>(
+        &'a self,
+        content: Element<'a, Message>,
+        index: usize,
+        straight_left: bool,
+        straight_right: bool,
+    ) -> Element<'a, Message> {
+        use crate::bar_style::{OUTLINE, SKEW, STRAIGHT};
         use meridian_config::appearance::{IslandShape, TopBarStyle};
         let look = self.look;
         let shape = look.island_shape;
@@ -442,28 +455,32 @@ impl Bar {
         };
         let colour_key = if edge.is_some() { 1 + index % 2 } else { 0 };
         let end = |left: bool| {
+            let straight = if left { straight_left } else { straight_right };
+            let width = if straight { STRAIGHT } else { SKEW };
             let handle = self
                 .ends
                 .borrow_mut()
-                .entry((left, colour_key))
+                .entry((left, straight, colour_key))
                 .or_insert_with(|| {
-                    let px = match edge {
-                        Some(c) => crate::bar_style::slanted_end_outlined(
+                    let h = look.bar_height;
+                    let px = match (straight, edge) {
+                        (true, _) => {
+                            crate::bar_style::straight_end(left, h, rgb(fill), fill.a, edge.map(rgb))
+                        }
+                        (false, Some(c)) => crate::bar_style::slanted_end_outlined(
                             left,
-                            look.bar_height,
+                            h,
                             rgb(fill),
                             fill.a,
                             rgb(c),
                         ),
-                        None => {
-                            crate::bar_style::slanted_end(left, look.bar_height, rgb(fill), fill.a)
-                        }
+                        (false, None) => crate::bar_style::slanted_end(left, h, rgb(fill), fill.a),
                     };
-                    image::Handle::from_rgba(SKEW, look.bar_height, px)
+                    image::Handle::from_rgba(width, h, px)
                 })
                 .clone();
             image(handle)
-                .width(SKEW as f32)
+                .width(width as f32)
                 .height(look.bar_height as f32)
         };
         // The middle a whole number of pixels wide, so the pieces meet

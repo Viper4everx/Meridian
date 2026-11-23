@@ -988,7 +988,7 @@ fn bar_preview<'a>(
     let island = |w: u32, i: usize| -> Element<'a, Message> {
         let edge = edges.map(|(a, b)| if i.is_multiple_of(2) { a } else { b });
         match shape {
-            "parallelogram" => image(parallelogram(w, 14, dark, edge))
+            "parallelogram" => image(parallelogram(w, 14, dark, edge, i == 0, i == 3))
                 .width(w as f32)
                 .height(14)
                 .into(),
@@ -1000,13 +1000,13 @@ fn bar_preview<'a>(
         "floating" => container(block(Length::Fill, 6.0, None)).padding(4).into(),
         "islands" => container(
             row![
-                island(30, 0),
+                island(32, 0),
                 Space::new().width(Length::Fill),
-                island(24, 1),
-                island(30, 2),
-                island(20, 3),
+                island(28, 1),
+                island(32, 2),
+                island(26, 3),
             ]
-            .spacing(3),
+            .spacing(2),
         )
         .padding(4)
         .into(),
@@ -1028,9 +1028,18 @@ fn bar_preview<'a>(
 }
 
 /// A small parallelogram picture (for the previews), `w` by `h` pixels,
-/// leaning right, filled with `fill` and edged with `edge` if given.
-fn parallelogram(w: u32, h: u32, fill: Color, edge: Option<Color>) -> image::Handle {
-    let skew = h as f32 * 0.35;
+/// leaning right as steeply as the bar's, filled with `fill` and edged with
+/// `edge` if given. `upright_left` / `upright_right`: that side is straight
+/// (the bar's outer ends).
+fn parallelogram(
+    w: u32,
+    h: u32,
+    fill: Color,
+    edge: Option<Color>,
+    upright_left: bool,
+    upright_right: bool,
+) -> image::Handle {
+    let skew = h as f32 * 0.75;
     let mut px = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h {
         for x in 0..w {
@@ -1040,7 +1049,12 @@ fn parallelogram(w: u32, h: u32, fill: Color, edge: Option<Color>) -> image::Han
                     let fx = x as f32 + (sx as f32 + 0.5) / 4.0;
                     let fy = y as f32 + (sy as f32 + 0.5) / 4.0;
                     let shift = skew * (1.0 - fy / h as f32);
-                    let (l, r) = (shift, w as f32 - skew + shift);
+                    let l = if upright_left { 0.0 } else { shift };
+                    let r = if upright_right {
+                        w as f32
+                    } else {
+                        w as f32 - skew + shift
+                    };
                     if fx < l || fx > r {
                         continue;
                     }
