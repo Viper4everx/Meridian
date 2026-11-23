@@ -43,6 +43,81 @@ pub const THEMES: [(&str, &str); 10] = [
     ("custom", "Custom"),
 ];
 
+/// Where the image build puts the wallpapers (decision D34).
+pub const WALLPAPER_DIR: &str = "/usr/share/backgrounds/meridian";
+/// The wallpapers drawn for Meridian: key, name shown. Plus "grey", the
+/// plain grey of the blueprint, drawn by the compositor itself.
+pub const WALLPAPERS: [(&str, &str); 4] = [
+    ("tide", "Tide"),
+    ("ridges", "Ridges"),
+    ("aurora", "Aurora"),
+    ("bloom", "Bloom"),
+];
+/// The wallpaper when nothing is chosen.
+pub const DEFAULT_WALLPAPER: &str = "tide";
+
+/// What is on the desktop behind the windows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Wallpaper {
+    /// The plain grey, lighter in the middle.
+    Grey,
+    /// One of Meridian's wallpapers, by key.
+    Named(&'static str),
+    /// The person's own picture.
+    Own(std::path::PathBuf),
+}
+
+impl Wallpaper {
+    /// Reads the setting. Unknown or unusable values give the default; the
+    /// old grey picture's path (before Milestone 10) means grey.
+    pub fn parse(value: &str) -> Self {
+        let v = value.trim();
+        if v == "grey" || v.ends_with("os-branding/wallpaper.png") {
+            return Wallpaper::Grey;
+        }
+        if let Some((key, _)) = WALLPAPERS.iter().find(|(k, _)| *k == v) {
+            return Wallpaper::Named(key);
+        }
+        let path = std::path::Path::new(v);
+        let picture = path
+            .extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .is_some_and(|e| matches!(e.as_str(), "png" | "jpg" | "jpeg"));
+        if path.is_absolute() && picture {
+            return Wallpaper::Own(path.to_path_buf());
+        }
+        Wallpaper::parse(DEFAULT_WALLPAPER)
+    }
+
+    /// The picture file for a screen of `width` × `height` pixels (the 4K
+    /// copy for screens larger than 1080p). None: draw the grey.
+    pub fn file_for(&self, width: i32, height: i32) -> Option<std::path::PathBuf> {
+        match self {
+            Wallpaper::Grey => None,
+            Wallpaper::Own(p) => Some(p.clone()),
+            Wallpaper::Named(key) => {
+                let size = if width > 1920 || height > 1080 {
+                    "3840x2160"
+                } else {
+                    "1920x1080"
+                };
+                Some(std::path::PathBuf::from(format!(
+                    "{WALLPAPER_DIR}/{key}-{size}.jpg"
+                )))
+            }
+        }
+    }
+
+    /// The setting's text for this choice.
+    pub fn setting(&self) -> String {
+        match self {
+            Wallpaper::Grey => "grey".into(),
+            Wallpaper::Named(k) => (*k).to_string(),
+            Wallpaper::Own(p) => p.to_string_lossy().into_owned(),
+        }
+    }
+}
+
 /// The theme when nothing is chosen (decision D34).
 pub const DEFAULT_THEME: &str = "navy";
 
@@ -114,6 +189,7 @@ pub struct Appearance {
     pub top_bar: TopBarStyle,
     pub island_shape: IslandShape,
     pub icon_pack: String,
+    pub wallpaper: Wallpaper,
 }
 
 /// A colour setting: `auto` or anything unreadable gives `None`.
@@ -271,7 +347,10 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         })
         .unwrap_or_else(|| "standard".to_string());
 
+    let wallpaper = Wallpaper::parse(&get("wallpaper").unwrap_or_default());
+
     Appearance {
+        wallpaper,
         theme,
         colors,
         light,
@@ -443,5 +522,42 @@ mod tests {
         let a = with(&[("text_color", "#3A3A3A")]);
         assert_eq!(Some(a.colors.text), "#3A3A3A".parse::<Color>().ok());
         assert!(text_contrast(&a.colors) < 4.5);
+    }
+
+    #[test]
+    fn wallpaper_choices() {
+        assert_eq!(with(&[]).wallpaper, Wallpaper::Named("tide"));
+        assert_eq!(Wallpaper::parse("aurora"), Wallpaper::Named("aurora"));
+        assert_eq!(Wallpaper::parse("grey"), Wallpaper::Grey);
+        assert_eq!(
+            Wallpaper::parse("/usr/share/os-branding/wallpaper.png"),
+            Wallpaper::Grey
+        );
+        assert_eq!(
+            Wallpaper::parse("/home/a/Pictures/cat.JPG"),
+            Wallpaper::Own("/home/a/Pictures/cat.JPG".into())
+        );
+        // Not a picture, or not a full path: the default.
+        assert_eq!(Wallpaper::parse("/etc/passwd"), Wallpaper::Named("tide"));
+        assert_eq!(Wallpaper::parse("cat.png"), Wallpaper::Named("tide"));
+        // The 4K copy only for screens larger than 1080p.
+        let tide = Wallpaper::Named("tide");
+        let f = |w, h| {
+            tide.file_for(w, h)
+                .map(|p| p.to_string_lossy().into_owned())
+        };
+        assert_eq!(
+            f(1920, 1080).as_deref(),
+            Some("/usr/share/backgrounds/meridian/tide-1920x1080.jpg")
+        );
+        assert_eq!(
+            f(1366, 768).as_deref(),
+            Some("/usr/share/backgrounds/meridian/tide-1920x1080.jpg")
+        );
+        assert_eq!(
+            f(2560, 1440).as_deref(),
+            Some("/usr/share/backgrounds/meridian/tide-3840x2160.jpg")
+        );
+        assert_eq!(Wallpaper::Grey.file_for(3840, 2160), None);
     }
 }

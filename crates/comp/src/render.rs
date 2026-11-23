@@ -58,6 +58,7 @@ pub struct Scene<'a> {
     pub titles: &'a mut TitleRenderer,
     pub shaders: &'a Option<Shaders>,
     pub wallpapers: &'a mut HashMap<String, PixelShaderElement>,
+    pub wallpaper: &'a mut crate::wallpaper::Wallpapers,
     pub snap_target: Option<Rect>,
     pub snap_preview: &'a mut Option<(Rect, PixelShaderElement)>,
     pub lock: &'a LockState,
@@ -86,6 +87,7 @@ impl Meridian {
             titles,
             shaders,
             wallpapers,
+            wallpaper,
             snap_target,
             snap_preview,
             lock,
@@ -112,6 +114,7 @@ impl Meridian {
                 titles,
                 shaders,
                 wallpapers,
+                wallpaper,
                 snap_target: *snap_target,
                 snap_preview,
                 lock,
@@ -172,9 +175,7 @@ pub fn output_elements(
                 );
             }
         }
-        if let Some(wallpaper) = wallpaper_element(scene, output, output_geo.size) {
-            elements.push(MeridianElement::Shader(wallpaper));
-        }
+        elements.extend(background(renderer, scene, output, output_geo.size, scale));
         return elements;
     }
 
@@ -290,10 +291,39 @@ pub fn output_elements(
         crate::state::layers_below(full_screen, scene.bar_revealed),
         &mut elements,
     );
-    if let Some(wallpaper) = wallpaper_element(scene, output, output_geo.size) {
-        elements.push(MeridianElement::Shader(wallpaper));
-    }
+    elements.extend(background(renderer, scene, output, output_geo.size, scale));
     elements
+}
+
+/// The wallpaper: the chosen picture when it is ready, otherwise the grey
+/// (and the picture is asked for).
+fn background(
+    renderer: &mut GlesRenderer,
+    scene: &mut Scene<'_>,
+    output: &Output,
+    size: smithay::utils::Size<i32, Logical>,
+    scale: Scale<f64>,
+) -> Option<MeridianElement> {
+    let physical = size.to_f64().to_physical(scale).to_i32_round::<i32>();
+    if let Some(key) = scene.wallpaper.key_for(physical.w, physical.h) {
+        if let Some(buffer) = scene.wallpaper.ready.get(&key) {
+            match MemoryRenderBufferRenderElement::from_buffer(
+                renderer,
+                (0.0, 0.0),
+                buffer,
+                None,
+                None,
+                Some(size),
+                Kind::Unspecified,
+            ) {
+                Ok(element) => return Some(MeridianElement::Memory(element)),
+                Err(err) => warn!(?err, "could not draw the wallpaper"),
+            }
+        } else {
+            scene.wallpaper.wanted.push(key);
+        }
+    }
+    wallpaper_element(scene, output, size).map(MeridianElement::Shader)
 }
 
 fn layer_elements(
@@ -598,6 +628,7 @@ fn cursor_elements(
 /// After a frame is shown: tell apps on this screen they may draw their next
 /// picture (otherwise they would wait forever), and finish locking.
 pub fn after_frame(state: &mut Meridian, output: &Output) {
+    crate::wallpaper::load_wanted(state);
     let time = state.start_time.elapsed();
     let throttle = Some(Duration::from_secs(1));
     for window in state.space.elements() {

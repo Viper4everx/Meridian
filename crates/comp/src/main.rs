@@ -30,6 +30,7 @@ mod sleep;
 mod spawn;
 mod state;
 mod title;
+mod wallpaper;
 mod xwayland;
 
 use std::time::Duration;
@@ -125,6 +126,7 @@ fn run() -> anyhow::Result<()> {
             desktops_bus::start(&event_loop.handle(), &mut state);
             xwayland::start(&event_loop.handle(), &mut state);
             clipboard::start(&event_loop.handle(), &mut state);
+            wallpaper::start(&event_loop.handle(), &mut state);
             session_ready(&state);
         }
     }

@@ -39,4 +39,6 @@ island_shape = "rounded"
 # standard, outline, monochrome, or custom:NAME (an uploaded pack).
 icon_pack = "standard"
 
-wallpaper = "/usr/share/os-branding/wallpaper.png"
+# tide (default), ridges, aurora, bloom, grey, or the full path of your
+# own PNG or JPEG picture.
+wallpaper = "tide"

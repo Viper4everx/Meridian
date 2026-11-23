@@ -2553,6 +2553,7 @@ dependencies = [
  "anyhow",
  "cosmic-text",
  "futures-util",
+ "image",
  "meridian-audit",
  "meridian-config",
  "meridian-wm",

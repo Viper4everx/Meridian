@@ -8,7 +8,7 @@
 
 [appearance]
 accent = "#8F86FF"
-wallpaper = "/usr/share/os-branding/wallpaper.png"
+wallpaper = "tide"
 
 [security]
 firewall = true

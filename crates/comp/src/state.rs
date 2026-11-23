@@ -190,6 +190,8 @@ pub struct Meridian {
     pub titles: TitleRenderer,
     pub shaders: Option<Shaders>,
     pub wallpapers: HashMap<String, PixelShaderElement>,
+    /// The wallpaper picture (decision D34).
+    pub wallpaper: crate::wallpaper::Wallpapers,
     pub snap_preview: Option<(Rect, PixelShaderElement)>,
     pub snap_target: Option<Rect>,
 
@@ -377,6 +379,7 @@ impl Meridian {
             titles: TitleRenderer::new(),
             shaders: None,
             wallpapers: HashMap::new(),
+            wallpaper: crate::wallpaper::Wallpapers::default(),
             snap_preview: None,
             snap_target: None,
             lock: LockState::Unlocked,
@@ -740,6 +743,8 @@ impl Meridian {
     /// Appearance Studio changed the look: redraw every frame in it.
     pub fn restyle(&mut self) {
         self.tokens = themed_tokens(true);
+        self.wallpaper
+            .choose(meridian_config::appearance::Appearance::load(true).wallpaper);
         for m in &mut self.windows {
             m.title_buffer = None;
             m.frame_element = None;
