@@ -46,7 +46,7 @@ pub const THEMES: [(&str, &str); 9] = [
 pub const FONTS: [(&str, &str, &str); 4] = [
     ("dejavu", "DejaVu Sans", "DejaVu Sans"),
     ("inter", "Inter", "Inter Variable"),
-    ("noto", "Noto Sans", "Noto Sans UI"),
+    ("noto", "Noto Sans", "Noto Sans"),
     ("atkinson", "Atkinson Hyperlegible", "Atkinson Hyperlegible"),
 ];
 
