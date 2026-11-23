@@ -16,6 +16,6 @@
 @define-color text_view_bg @C_SURFACE_2@;
 
 window, .background { background-color: @C_SURFACE@; color: @C_TEXT@; }
-headerbar, .titlebar { background-color: @C_BAR@; background-image: none; border-color: @C_SURFACE_3@; }
+headerbar, .titlebar { background-color: @C_TITLE@; background-image: none; border-color: @C_SURFACE_3@; color: @C_TITLE_TEXT@; }
 *:selected, selection { background-color: @C_ACCENT@; color: @C_BAR@; }
 entry:focus, button:focus { outline-color: @C_ACCENT@; border-color: @C_ACCENT@; }

@@ -11,7 +11,7 @@
 //! | theme             | graphite, midnight, forest, daylight, sand, black,  |
 //! |                   | glass, frost, custom                                |
 //! | accent            | auto (the theme's) or a colour like "#8F86FF"       |
-//! | title_bar         | auto (the window surface) or a colour               |
+//! | title_bar         | auto (the theme's own) or a colour                  |
 //! | window_highlight  | auto (the accent) or a colour                       |
 //! | text_color        | auto (the theme's) or a colour                      |
 //! | custom_background | the Custom theme's colour                           |
@@ -30,7 +30,8 @@ use crate::{Color, Tokens};
 pub const MAX_TRANSPARENCY: u8 = 60;
 
 /// The themes, in the order Appearance Studio shows them.
-pub const THEMES: [(&str, &str); 9] = [
+pub const THEMES: [(&str, &str); 10] = [
+    ("navy", "Navy"),
     ("graphite", "Graphite"),
     ("midnight", "Midnight"),
     ("forest", "Forest"),
@@ -41,6 +42,9 @@ pub const THEMES: [(&str, &str); 9] = [
     ("frost", "Frost"),
     ("custom", "Custom"),
 ];
+
+/// The theme when nothing is chosen (decision D34).
+pub const DEFAULT_THEME: &str = "navy";
 
 /// The fonts people may choose (D33): key, name shown, font family.
 pub const FONTS: [(&str, &str, &str); 4] = [
@@ -192,7 +196,7 @@ fn from_palette(p: &crate::Palette) -> Colors {
         line: p.line.unwrap_or(Color::new(0xFF, 0xFF, 0xFF)),
         line_opacity: p.line_opacity,
         line_strong_opacity: p.line_strong_opacity,
-        title_bar: p.surface_2,
+        title_bar: p.title_bar.unwrap_or(p.surface_2),
         title_text: p.text,
         highlight: p.accent,
         on_accent: readable_on(p.accent),
@@ -204,7 +208,7 @@ fn from_palette(p: &crate::Palette) -> Colors {
 pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appearance {
     let theme = get("theme")
         .filter(|t| THEMES.iter().any(|(k, _)| k == t))
-        .unwrap_or_else(|| "graphite".to_string());
+        .unwrap_or_else(|| DEFAULT_THEME.to_string());
     let mut colors = if theme == "custom" {
         let background =
             color_setting(get("custom_background").as_deref()).unwrap_or(tokens.dark.surface);
@@ -223,7 +227,9 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         colors.text_2 = mix(text, colors.surface, 0.22);
         colors.text_3 = mix(text, colors.surface, 0.38);
     }
-    colors.title_bar = color_setting(get("title_bar").as_deref()).unwrap_or(colors.surface_2);
+    if let Some(title) = color_setting(get("title_bar").as_deref()) {
+        colors.title_bar = title;
+    }
     colors.title_text = readable_on(colors.title_bar);
     colors.highlight = color_setting(get("window_highlight").as_deref()).unwrap_or(colors.accent);
 
@@ -327,12 +333,20 @@ mod tests {
     }
 
     #[test]
-    fn defaults_are_graphite() {
+    fn defaults_are_navy_with_silver_title_bars() {
         let a = with(&[]);
         let t = Tokens::built_in();
-        assert_eq!(a.theme, "graphite");
-        assert_eq!(a.colors.surface, t.dark.surface);
-        assert_eq!(a.colors.highlight, t.dark.accent);
+        let navy = t.palette("navy");
+        assert_eq!(a.theme, "navy");
+        assert_eq!(a.colors.surface, navy.surface);
+        assert_eq!(a.colors.highlight, navy.accent);
+        // Silver title bars, dark title text (D34).
+        assert_eq!(Some(a.colors.title_bar), navy.title_bar);
+        assert!(is_light(a.colors.title_bar) && a.colors.title_text.luminance() < 0.1);
+        // Graphite is still there, with its own title bars.
+        let g = with(&[("theme", "graphite")]);
+        assert_eq!(g.colors.surface, t.dark.surface);
+        assert_eq!(g.colors.title_bar, t.dark.surface_2);
         assert_eq!(a.panel_opacity, 1.0);
         assert_eq!(a.top_bar, TopBarStyle::Full);
         assert_eq!(a.font_family, "DejaVu Sans");
@@ -352,11 +366,16 @@ mod tests {
             if key != "graphite" {
                 assert!(t.themes.contains_key(key), "{key} missing");
             }
+            // Title text stays readable on the theme's own title bars.
+            assert!(
+                a.colors.title_text.contrast(a.colors.title_bar) >= 4.5,
+                "{key}"
+            );
         }
         assert!(with(&[("theme", "daylight")]).light);
         assert!(with(&[("theme", "glass")]).panel_opacity < 1.0);
-        // Unknown themes fall back.
-        assert_eq!(with(&[("theme", "neon")]).theme, "graphite");
+        // Unknown themes fall back to the default.
+        assert_eq!(with(&[("theme", "neon")]).theme, DEFAULT_THEME);
     }
 
     #[test]

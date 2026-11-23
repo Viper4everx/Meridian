@@ -59,6 +59,9 @@ pub struct Palette {
     /// How solid menus and panels are by default; solid when not given.
     #[serde(default)]
     pub panel_opacity: Option<f64>,
+    /// The theme's title bar colour; `surface_2` when not given.
+    #[serde(default)]
+    pub title_bar: Option<Color>,
 }
 
 /// The wallpaper's two greys.
@@ -172,6 +175,7 @@ impl Tokens {
                 line_strong_opacity: 0.18,
                 line: None,
                 panel_opacity: None,
+                title_bar: None,
             },
             themes: BTreeMap::new(),
             wallpaper: Wallpaper {

@@ -20,7 +20,11 @@ pub struct Vars(Vec<(String, String)>);
 
 impl Vars {
     pub fn new(branding: &Branding, tokens: &Tokens, image: &ImageSettings) -> Self {
-        let dark = &tokens.dark;
+        // The default theme (Navy, decision D34) dresses everything the image
+        // ships: other apps' colours, the boot splash, the installer.
+        let dark = tokens.palette(meridian_config::appearance::DEFAULT_THEME);
+        let title = dark.title_bar.unwrap_or(dark.surface_2);
+        let title_text = meridian_config::appearance::readable_on(title);
         let pairs = [
             ("DISTRO_NAME", branding.name.clone()),
             ("DISTRO_SLUG", branding.slug.clone()),
@@ -37,6 +41,8 @@ impl Vars {
             ("C_TEXT_3", dark.text_3.hex()),
             ("C_ACCENT", dark.accent.hex()),
             ("C_RED", dark.red.hex()),
+            ("C_TITLE", title.hex()),
+            ("C_TITLE_TEXT", title_text.hex()),
             ("C_WALL_EDGE", tokens.wallpaper.edge.hex()),
             // The boot splash wants colors as three numbers from 0 to 1.
             ("C_BAR_FLOAT", floats(dark.bar)),
@@ -449,9 +455,13 @@ mod tests {
         let vars = vars()?;
         assert_eq!(vars.fill("Try @DISTRO_NAME@"), "Try Test OS");
         assert_eq!(vars.fill("@DISTRO_SLUG@.iso"), "test-os.iso");
-        assert_eq!(vars.fill("color=@C_ACCENT@"), "color=#8F86FF");
-        assert_eq!(vars.fill("(@C_TEXT_FLOAT@)"), "(0.980, 0.980, 0.984)");
-        assert_eq!(vars.fill("#ff@H_ACCENT@"), "#ff8f86ff");
+        // The default theme's colours (Navy, D34).
+        assert_eq!(vars.fill("color=@C_ACCENT@"), "color=#5B9BFF");
+        assert_eq!(vars.fill("(@C_TEXT_FLOAT@)"), "(0.953, 0.965, 0.988)");
+        assert_eq!(vars.fill("#ff@H_ACCENT@"), "#ff5b9bff");
+        // Silver title bars with dark text.
+        assert_eq!(vars.fill("@C_TITLE@"), "#D5DBE5");
+        assert_eq!(vars.fill("@C_TITLE_TEXT@"), "#1B1C1F");
         Ok(())
     }
 
@@ -467,8 +477,9 @@ mod tests {
     fn similar_markers_do_not_clash() -> Result<()> {
         // @C_SURFACE@ must not eat the start of @C_SURFACE_2@.
         let vars = vars()?;
-        assert_eq!(vars.fill("@C_SURFACE_2@ @C_SURFACE@"), "#25272B #2C2E33");
-        assert_eq!(vars.fill("@C_TEXT_3@ @C_TEXT@"), "#9C9FA6 #FAFAFB");
+        assert_eq!(vars.fill("@C_SURFACE_2@ @C_SURFACE@"), "#0F1A33 #14213D");
+        assert_eq!(vars.fill("@C_TEXT_3@ @C_TEXT@"), "#8D9AB6 #F3F6FC");
+        assert_eq!(vars.fill("@C_TITLE_TEXT@ @C_TITLE@"), "#1B1C1F #D5DBE5");
         Ok(())
     }
 

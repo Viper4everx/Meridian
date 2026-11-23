@@ -3,8 +3,9 @@
 # ~/.config/meridian/ and win over this file, unless IT has locked the setting.
 # See crates/config/src/appearance.rs for every value.
 
-# graphite, midnight, forest, daylight, sand, black, glass, frost, custom.
-theme = "graphite"
+# navy (default), graphite, midnight, forest, daylight, sand, black, glass,
+# frost, custom.
+theme = "navy"
 
 # Accent color: selections, switches, the focused window's outline.
 # "auto" means: the theme's own.

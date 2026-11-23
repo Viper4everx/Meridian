@@ -516,6 +516,19 @@ shell).
 - **My choices, listed for you to check:** see the end of
   `architecture/milestone-10.md`.
 
+## D34. Navy by default, and wallpapers
+
+- **Date:** 2026-11-23
+- **Your answers:** a new **Navy** theme (deep navy, bright blue accent)
+  becomes the default, with **silver title bars** for contrast; people
+  can still choose any title bar colour, and Graphite stays available.
+  Four wallpapers drawn for Meridian, each at **1920×1080 and 3840×2160**:
+  **Tide** (the default), **Ridges**, **Aurora**, **Bloom**. A Wallpaper
+  section in Appearance Studio, with "use my own picture". The plain grey
+  stays as a choice.
+- **Differs from the blueprint**, which calls for the plain grey wallpaper
+  and Graphite by default; changed at your request.
+
 ---
 
 ## Decisions still to come

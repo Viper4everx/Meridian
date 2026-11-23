@@ -31,7 +31,24 @@ line_strong_opacity = 0.18
 #   line = the colour borders are drawn in (default white; light themes
 #          use black), at line_opacity / line_strong_opacity;
 #   panel_opacity = how solid menus, panels and Meridian's own windows
-#          are by default (1.0 = solid; see-through themes use less).
+#          are by default (1.0 = solid; see-through themes use less);
+#   title_bar = the theme's own title bar colour (default: surface_2).
+
+[themes.navy]           # the default (decision D34): deep navy, silver title bars
+bar = "#0A1428"
+surface = "#14213D"
+surface_2 = "#0F1A33"
+surface_3 = "#1F2E4F"
+text = "#F3F6FC"
+text_2 = "#C2CCE0"
+text_3 = "#8D9AB6"
+accent = "#5B9BFF"
+green = "#4CC38A"
+red = "#F07067"
+amber = "#E8A33D"
+title_bar = "#D5DBE5"
+line_opacity = 0.10
+line_strong_opacity = 0.20
 
 [themes.midnight]       # blue-black
 bar = "#0B0F1A"
