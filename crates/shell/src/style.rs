@@ -188,6 +188,10 @@ impl Look {
                     a: 0.85,
                     ..self.accent
                 },
+                button::Status::Disabled => Color {
+                    a: 0.4,
+                    ..self.accent
+                },
                 _ => self.accent,
             })),
             text_color: self.on_accent,
@@ -205,7 +209,15 @@ impl Look {
                 button::Status::Hovered | button::Status::Pressed => self.surface_3,
                 _ => self.surface_2,
             })),
-            text_color: self.text,
+            // Unavailable buttons are faded.
+            text_color: if status == button::Status::Disabled {
+                Color {
+                    a: 0.45,
+                    ..self.text_2
+                }
+            } else {
+                self.text
+            },
             border: Border {
                 color: self.line,
                 width: 1.0,

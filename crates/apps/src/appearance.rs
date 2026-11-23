@@ -154,6 +154,9 @@ struct Editor {
     v: f32,
     hex: String,
     wheel: image::Handle,
+    /// Where the pointer is over the wheel, and whether the button is down.
+    pointer: Point,
+    dragging: bool,
 }
 
 impl Editor {
@@ -166,11 +169,22 @@ impl Editor {
             v,
             hex: hex(rgb),
             wheel: image::Handle::from_rgba(WHEEL_PX, WHEEL_PX, wheel_pixels(WHEEL_PX, v)),
+            pointer: Point::ORIGIN,
+            dragging: false,
         }
     }
 
     fn rgb(&self) -> (u8, u8, u8) {
         hsv_to_rgb(self.h, self.s, self.v)
+    }
+
+    /// Takes the colour under the pointer.
+    fn pick(&mut self) {
+        if let Some((h, s)) = wheel_pick(self.pointer.x, self.pointer.y, WHEEL_PX as f32) {
+            self.h = h;
+            self.s = s;
+            self.hex = hex(self.rgb());
+        }
     }
 }
 
@@ -203,6 +217,8 @@ enum Message {
     Changed,
     Edit(&'static str),
     WheelAt(Point),
+    WheelDown,
+    WheelUp,
     Brightness(f32),
     Hex(String),
     UseColor,
@@ -410,11 +426,21 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         }
         Message::WheelAt(p) => {
             if let Some(e) = a.editing.as_mut() {
-                if let Some((h, s)) = wheel_pick(p.x, p.y, WHEEL_PX as f32) {
-                    e.h = h;
-                    e.s = s;
-                    e.hex = hex(e.rgb());
+                e.pointer = p;
+                if e.dragging {
+                    e.pick();
                 }
+            }
+        }
+        Message::WheelDown => {
+            if let Some(e) = a.editing.as_mut() {
+                e.dragging = true;
+                e.pick();
+            }
+        }
+        Message::WheelUp => {
+            if let Some(e) = a.editing.as_mut() {
+                e.dragging = false;
             }
         }
         Message::Brightness(v) => {
@@ -685,6 +711,9 @@ fn wheel_editor(a: &App) -> Element<'_, Message> {
         iced::widget::pin(marker).position(Point::new(x - 6.0, y - 6.0)),
     ])
     .on_move(Message::WheelAt)
+    .on_press(Message::WheelDown)
+    .on_release(Message::WheelUp)
+    .on_exit(Message::WheelUp)
     .interaction(iced::mouse::Interaction::Crosshair);
     let (r, g, b) = e.rgb();
     let title = COLOR_KEYS
@@ -701,7 +730,7 @@ fn wheel_editor(a: &App) -> Element<'_, Message> {
     };
     let mut side = column![
         text(title).size(14).font(bold()).color(look.text),
-        text("Move over the wheel to choose; the slider sets the brightness.")
+        text("Click or drag on the wheel to choose; the slider sets the brightness.")
             .size(12)
             .color(look.text_2),
         swatch(Color::from_rgb8(r, g, b), 120.0, 36.0),
@@ -732,8 +761,6 @@ fn wheel_editor(a: &App) -> Element<'_, Message> {
         ]
         .spacing(8),
     );
-    // Clicking the wheel picks the spot under the pointer; moving over it
-    // already follows the pointer, so a click simply keeps the choice.
     card(look, row![wheel, side].spacing(20).into())
 }
 
