@@ -30,7 +30,8 @@ fn color(c: meridian_config::Color) -> Color {
 impl Palette {
     pub fn load() -> Self {
         let tokens = Tokens::installed_or_built_in();
-        let p = &tokens.dark;
+        // Before anyone signs in, the default theme (Navy, decision D34).
+        let p = tokens.palette(meridian_config::appearance::DEFAULT_THEME);
         Self {
             surface: color(p.surface),
             surface_2: color(p.surface_2),

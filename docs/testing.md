@@ -716,6 +716,7 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); all four fonts installed (`fc-match`); Studio drawn in Atkinson Hyperlegible and Noto Sans | ✅ after fix 7 | `26`, `27` |
 
 | Navy and wallpapers (D34), rebuilt ISO: Navy with silver title bars; Tide on the desktop in BIOS, UEFI and Secure Boot; the Wallpaper section; Aurora chosen and shown at once | ✅ | `32` to `35` |
+| Sign-in and lock screens show the person's chosen wallpaper (your request): Ridges chosen, then the lock screen and, after the session was force-closed, the sign-in screen both show Ridges with Navy cards; signing in again works | ✅ after fix below | `36`, `37` |
 
 ### Problems found and fixed during these tests
 
@@ -728,6 +729,7 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | 5 | The month arrows and other symbols were invisible on light themes | Symbols use the theme's text colours |
 | 6 | The colour wheel only followed the pointer; clicking did nothing | Click or drag picks; unavailable buttons look faded |
 | 7 | The first ISO had no Latin Noto Sans (the small Noto package has other scripts only) | fonts-noto-core (about 42 MB installed) |
+| 8 | After a session was force-closed, signing in again failed ("a Meridian session is already running"): the old desktop kept running | Sign-in now stops a desktop left over from a session that no longer exists |
 
 ### Not tested yet
 

@@ -43,6 +43,10 @@ SHA-256: `32c32ad68e1c047985757443e9fdbeb6e3a4f7f7f27e8c01de625fee0d7e4643`.
 - **Wallpapers** drawn for Meridian at 1920×1080 and 3840×2160: **Tide**
   (the default), Ridges, Aurora and Bloom, plus the plain grey and "Use my
   own picture" in Appearance Studio. Larger screens get the 4K copy.
+- **Sign-in and lock screens** show each person's chosen wallpaper (your
+  request), with cards in Navy. A person's own picture is then visible on
+  the sign-in screen to anyone at the computer.
+- Fixed: after a session was force-closed, signing in again failed.
 
 ## Your answers this milestone
 

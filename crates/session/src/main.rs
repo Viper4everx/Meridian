@@ -88,13 +88,19 @@ fn run() -> Result<()> {
     }
 
     // A previous session that ended badly may have left the compositor
-    // running; never start a second one.
+    // running. If that session still exists, never start a second one; if
+    // it was ended (for example force-closed), stop the leftover first, or
+    // the person could not sign in again (found in VM testing).
     if Command::new("systemctl")
         .args(["--user", "is-active", "--quiet", "meridian.service"])
         .status()
         .is_ok_and(|s| s.success())
     {
-        bail!("a Meridian session is already running");
+        if previous_session_alive() {
+            bail!("a Meridian session is already running");
+        }
+        eprintln!("meridian-session: stopping the desktop left from a session that ended");
+        let _ = systemctl(&["stop", "meridian.service", "graphical-session.target"]);
     }
 
     // Forget the previous session's display, then share this sign-in's
@@ -126,8 +132,53 @@ fn run() -> Result<()> {
     result
 }
 
+/// Whether the sign-in that started the running desktop still exists.
+/// When unsure, says yes (the safe answer: no second desktop).
+fn previous_session_alive() -> bool {
+    let Ok(out) = Command::new("systemctl")
+        .args(["--user", "show-environment"])
+        .output()
+    else {
+        return true;
+    };
+    let environment = String::from_utf8_lossy(&out.stdout);
+    let Some(id) = previous_session_id(&environment) else {
+        return true;
+    };
+    if std::env::var("XDG_SESSION_ID").is_ok_and(|mine| mine == id) {
+        return true;
+    }
+    match Command::new("loginctl")
+        .args(["show-session", id, "--property=State", "--value"])
+        .output()
+    {
+        // Gone entirely, or on its way out.
+        Ok(out) if !out.status.success() => false,
+        Ok(out) => String::from_utf8_lossy(&out.stdout).trim() != "closing",
+        Err(_) => true,
+    }
+}
+
+/// The sign-in id the running desktop was started with.
+fn previous_session_id(environment: &str) -> Option<&str> {
+    environment
+        .lines()
+        .find_map(|line| line.strip_prefix("XDG_SESSION_ID="))
+        .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric()))
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn previous_sign_in_is_found() {
+        assert_eq!(
+            super::previous_session_id("HOME=/home/a\nXDG_SESSION_ID=3\n"),
+            Some("3")
+        );
+        assert_eq!(super::previous_session_id("HOME=/home/a\n"), None);
+        assert_eq!(super::previous_session_id("XDG_SESSION_ID=--all\n"), None);
+    }
+
     use super::*;
 
     #[test]
