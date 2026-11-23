@@ -719,6 +719,7 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | Sign-in and lock screens show the person's chosen wallpaper (your request): Ridges chosen, then the lock screen and, after the session was force-closed, the sign-in screen both show Ridges with Navy cards; signing in again works | ✅ after fix below | `36`, `37` |
 | Sign-in screen without a box: account chooser lists Amina and Admin; wrong password shows a message without moving the fields; signing in works. Title bars show a 2-pixel line above the contents | ✅ | `38` to `40` |
 | Forest theme chosen: lock screen and sign-in screen use Forest colours on Ridges; top bar slider at 0 % makes the bar solid at once, at 80 % it is faint with symbols still readable | ✅ after fix below | `41` to `44` |
+| Neon theme on desktop, windows, sign-in screen; Parallelogram, Rounded and Rectangle islands with glowing outline (alternating cyan and purple); five design pictures and the outline switch in Appearance Studio; old "solid" setting becomes Full width at 0 % (unit test) | ✅ after fixes below | `45` to `49` |
 
 ### Problems found and fixed during these tests
 
@@ -733,6 +734,8 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | 7 | The first ISO had no Latin Noto Sans (the small Noto package has other scripts only) | fonts-noto-core (about 42 MB installed) |
 | 8 | After a session was force-closed, signing in again failed ("a Meridian session is already running"): the old desktop kept running | Sign-in now stops a desktop left over from a session that no longer exists |
 | 9 | The sign-in screen showed Tide although Ridges was chosen: the wallpaper and colour files were saved through the same temporary file at the same moment | Each file now has its own temporary name |
+| 10 | Parallelogram islands had a faint seam where the slanted ends meet the middle | The middle is now always a whole number of pixels wide |
+| 11 | With the outline on, the first island stretched across half the bar | The edge lines are laid over the island instead of inside it |
 
 ### Not tested yet
 

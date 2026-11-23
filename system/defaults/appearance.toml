@@ -31,13 +31,14 @@ transparency = "auto"
 # dejavu, inter, noto, atkinson.
 font = "dejavu"
 
-# full, floating, solid, islands; island_shape: rounded, rectangle,
-# parallelogram.
+# full, floating, islands; island_shape: rounded, rectangle,
+# parallelogram. island_outline: on or off (glowing coloured edges).
 top_bar = "full"
 island_shape = "rounded"
+island_outline = "off"
 
 # How see-through the top bar is: auto (the standard 42) or 0 to 80
-# percent. The solid design is always solid.
+# percent.
 top_bar_transparency = "auto"
 
 # standard, outline, monochrome, or custom:NAME (an uploaded pack).

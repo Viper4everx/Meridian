@@ -28,8 +28,8 @@ SHA-256: `32c32ad68e1c047985757443e9fdbeb6e3a4f7f7f27e8c01de625fee0d7e4643`.
     wheel**, with Reset to Automatic.
   - **Transparency:** menus, panels and Meridian's windows, 0 to 60 %.
   - **Fonts:** DejaVu Sans, Inter, Noto Sans, Atkinson Hyperlegible.
-  - **Top bar:** Full width, Floating, Solid, Islands (rounded,
-    rectangular, parallelogram).
+  - **Top bar:** Full width, Floating, Islands (rounded, rectangular,
+    parallelogram). (Solid was later folded into Full width.)
   - **Icon packs:** Standard, Outline, Monochrome, and your own uploaded
     pictures, checked for safety, with a report of what matched.
   - Everything applies at once across the desktop; other apps (Brave, VLC)
@@ -66,6 +66,20 @@ SHA-256: `32c32ad68e1c047985757443e9fdbeb6e3a4f7f7f27e8c01de625fee0d7e4643`.
   the clock.
 - Fixed: the wallpaper and colour files for the sign-in screen could
   overwrite each other when saved at the same moment.
+- **Neon theme** (your request): cyberpunk cyan and purple on blue-black
+  (your choice of colours).
+- **Top bar designs, each its own picture** (your answers): Full width,
+  Floating, Rounded islands, Rectangle islands, Parallelogram islands.
+  **Solid was removed**: Full width with the see-through slider at 0 % is
+  the same; anyone who had Solid gets exactly that.
+- **Glowing outline** switch for the island designs: coloured edges like
+  your picture. Neon alternates cyan and purple; other themes use their
+  accent colour.
+- Please check (my choice): with islands, the right side is now three
+  islands (tools; network, sound and battery; clock), like your picture,
+  instead of one. The bar still has the same things in it; I did not add
+  your picture's RAM, CPU or window title, as they are not in the
+  blueprint. Say if you want them.
 
 ## Your answers this milestone
 

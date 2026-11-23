@@ -17,8 +17,10 @@
 //! | custom_background | the Custom theme's colour                           |
 //! | transparency      | auto (the theme's) or 0 to 60 (percent see-through) |
 //! | font              | dejavu, inter, noto, atkinson                       |
-//! | top_bar           | full, floating, solid, islands                      |
+//! | top_bar           | full, floating, islands ("solid", from before, is    |
+//! |                   | full width with no see-through)                     |
 //! | island_shape      | rounded, rectangle, parallelogram                   |
+//! | island_outline    | on or off: glowing coloured edges on islands        |
 //! | top_bar_transparency | auto (the standard 42) or 0 to 80: how see-through |
 //! |                   | the top bar is, in percent (your request after D34) |
 //! | icon_pack         | standard, outline, monochrome, or custom:NAME       |
@@ -35,7 +37,7 @@ pub const MAX_TRANSPARENCY: u8 = 60;
 pub const MAX_BAR_TRANSPARENCY: u8 = 80;
 
 /// The themes, in the order Appearance Studio shows them.
-pub const THEMES: [(&str, &str); 10] = [
+pub const THEMES: [(&str, &str); 11] = [
     ("navy", "Navy"),
     ("graphite", "Graphite"),
     ("midnight", "Midnight"),
@@ -45,6 +47,7 @@ pub const THEMES: [(&str, &str); 10] = [
     ("black", "Black"),
     ("glass", "Glass"),
     ("frost", "Frost"),
+    ("neon", "Neon"),
     ("custom", "Custom"),
 ];
 
@@ -140,8 +143,6 @@ pub enum TopBarStyle {
     Full,
     /// The same bar with a gap all round and rounded corners.
     Floating,
-    /// Full width, not see-through.
-    Solid,
     /// The desktop pills and the status icons in two separate islands.
     Islands,
 }
@@ -178,6 +179,8 @@ pub struct Colors {
     pub highlight: Color,
     /// Text on the accent colour (a selected button).
     pub on_accent: Color,
+    /// The second accent (the Neon theme's purple); the accent otherwise.
+    pub accent_2: Color,
 }
 
 /// The whole resolved look.
@@ -193,9 +196,10 @@ pub struct Appearance {
     pub font: &'static str,
     pub top_bar: TopBarStyle,
     pub island_shape: IslandShape,
-    /// How see-through the top bar is, 0 to 80 percent (the Solid design
-    /// is always solid).
+    /// How see-through the top bar is, 0 to 80 percent.
     pub top_bar_transparency: u8,
+    /// Islands drawn with glowing coloured edges (your request).
+    pub island_outline: bool,
     pub icon_pack: String,
     pub wallpaper: Wallpaper,
 }
@@ -284,6 +288,7 @@ fn from_palette(p: &crate::Palette) -> Colors {
         title_text: p.text,
         highlight: p.accent,
         on_accent: readable_on(p.accent),
+        accent_2: p.accent_2.unwrap_or(p.accent),
     }
 }
 
@@ -303,6 +308,10 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
     let light = is_light(colors.surface);
 
     if let Some(accent) = color_setting(get("accent").as_deref()) {
+        // A theme without a second accent follows the chosen one.
+        if colors.accent_2 == colors.accent {
+            colors.accent_2 = accent;
+        }
         colors.accent = accent;
     }
     colors.on_accent = readable_on(colors.accent);
@@ -339,7 +348,6 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
 
     let top_bar = match get("top_bar").as_deref() {
         Some("floating") => TopBarStyle::Floating,
-        Some("solid") => TopBarStyle::Solid,
         Some("islands") => TopBarStyle::Islands,
         _ => TopBarStyle::Full,
     };
@@ -354,7 +362,14 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         .and_then(|t| t.trim().parse::<f64>().ok())
         .filter(|t| t.is_finite())
         .map(|t| t.clamp(0.0, f64::from(MAX_BAR_TRANSPARENCY)).round() as u8)
-        .unwrap_or(standard_bar.min(MAX_BAR_TRANSPARENCY));
+        // "Solid" was its own design before the slider: it is full width
+        // with no see-through (your answer).
+        .unwrap_or(if get("top_bar").as_deref() == Some("solid") {
+            0
+        } else {
+            standard_bar.min(MAX_BAR_TRANSPARENCY)
+        });
+    let island_outline = get("island_outline").as_deref() == Some("on");
     let icon_pack = get("icon_pack")
         .filter(|p| {
             matches!(p.as_str(), "standard" | "outline" | "monochrome")
@@ -375,6 +390,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         top_bar,
         island_shape,
         top_bar_transparency,
+        island_outline,
         icon_pack,
     }
 }
@@ -470,7 +486,7 @@ mod tests {
         assert!(with(&[("theme", "daylight")]).light);
         assert!(with(&[("theme", "glass")]).panel_opacity < 1.0);
         // Unknown themes fall back to the default.
-        assert_eq!(with(&[("theme", "neon")]).theme, DEFAULT_THEME);
+        assert_eq!(with(&[("theme", "vaporwave")]).theme, DEFAULT_THEME);
     }
 
     #[test]
@@ -499,6 +515,32 @@ mod tests {
         // "auto" and nonsense mean automatic.
         let b = with(&[("accent", "auto"), ("title_bar", "purple-ish")]);
         assert_eq!(b, with(&[]));
+    }
+
+    #[test]
+    fn solid_from_before_is_full_width_and_not_see_through() {
+        let a = with(&[("top_bar", "solid")]);
+        assert_eq!(a.top_bar, TopBarStyle::Full);
+        assert_eq!(a.top_bar_transparency, 0);
+        // A slider choice made since still counts.
+        let b = with(&[("top_bar", "solid"), ("top_bar_transparency", "30")]);
+        assert_eq!(b.top_bar_transparency, 30);
+    }
+
+    #[test]
+    fn neon_has_two_accents_and_outlines_are_a_choice() {
+        let n = with(&[("theme", "neon")]);
+        assert_ne!(n.colors.accent, n.colors.accent_2);
+        let g = with(&[("theme", "graphite")]);
+        assert_eq!(g.colors.accent, g.colors.accent_2);
+        // Choosing an accent: one-accent themes follow it; Neon keeps purple.
+        let red = Some(Color::new(0xE0, 0x40, 0x40));
+        let g2 = with(&[("theme", "graphite"), ("accent", "#E04040")]);
+        assert_eq!(Some(g2.colors.accent_2), red);
+        let n2 = with(&[("theme", "neon"), ("accent", "#E04040")]);
+        assert_eq!(n2.colors.accent_2, n.colors.accent_2);
+        assert!(!with(&[]).island_outline);
+        assert!(with(&[("island_outline", "on")]).island_outline);
     }
 
     #[test]

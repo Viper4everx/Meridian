@@ -218,6 +218,8 @@ enum Message {
     Unlocked(Result<(), String>),
     Lock,
     Set(&'static str, String),
+    /// A top bar design and, for islands, its shape.
+    SetBar(&'static str, &'static str),
     Reset(&'static str),
     Saved(Result<(), String>),
     Changed,
@@ -392,6 +394,15 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         Message::Set(key, value) => {
             if a.can_change() {
                 return save(key, value);
+            }
+        }
+        Message::SetBar(design, shape) => {
+            if a.can_change() {
+                let mut tasks = vec![save("top_bar", design.to_string())];
+                if !shape.is_empty() {
+                    tasks.push(save("island_shape", shape.to_string()));
+                }
+                return Task::batch(tasks);
             }
         }
         Message::Reset(key) => {
@@ -949,41 +960,57 @@ fn fonts_section(a: &App) -> Element<'_, Message> {
     card(look, grid.wrap().into())
 }
 
-/// A small drawing of a top bar design.
-fn bar_preview<'a>(design: &str, shape: &str, look: Look) -> Element<'a, Message> {
+/// A small drawing of a top bar design: `design` is full, floating or
+/// islands, `shape` the islands' shape, `edges` the glowing outline colours
+/// (two, alternating) when that is on.
+fn bar_preview<'a>(
+    design: &str,
+    shape: &str,
+    edges: Option<(Color, Color)>,
+    look: Look,
+) -> Element<'a, Message> {
     let dark = Color::from_rgba8(0x0A, 0x0B, 0x10, 0.75);
-    let solid = Color::from_rgb8(0x1C, 0x1D, 0x20);
-    let block = |w: Length, r: f32, c: Color| {
+    let block = |w: Length, r: f32, edge: Option<Color>| -> Element<'a, Message> {
         container(Space::new())
             .width(w)
             .height(14)
             .style(move |_: &Theme| container::Style {
-                background: Some(Background::Color(c)),
+                background: Some(Background::Color(dark)),
                 border: Border {
                     radius: r.into(),
-                    ..Border::default()
+                    color: edge.unwrap_or(Color::TRANSPARENT),
+                    width: if edge.is_some() { 1.0 } else { 0.0 },
                 },
                 ..container::Style::default()
             })
-    };
-    let bar: Element<'_, Message> = match design {
-        "floating" => container(block(Length::Fill, 6.0, dark)).padding(4).into(),
-        "solid" => block(Length::Fill, 0.0, solid).into(),
-        "islands" => {
-            let r = match shape {
-                "rectangle" => 1.0,
-                "parallelogram" => 0.0,
-                _ => 7.0,
-            };
-            container(row![
-                block(Length::Fixed(36.0), r, dark),
-                Space::new().width(Length::Fill),
-                block(Length::Fixed(70.0), r, dark)
-            ])
-            .padding(4)
             .into()
+    };
+    let island = |w: u32, i: usize| -> Element<'a, Message> {
+        let edge = edges.map(|(a, b)| if i.is_multiple_of(2) { a } else { b });
+        match shape {
+            "parallelogram" => image(parallelogram(w, 14, dark, edge))
+                .width(w as f32)
+                .height(14)
+                .into(),
+            "rectangle" => block(Length::Fixed(w as f32), 1.0, edge),
+            _ => block(Length::Fixed(w as f32), 7.0, edge),
         }
-        _ => block(Length::Fill, 0.0, dark).into(),
+    };
+    let bar: Element<'a, Message> = match design {
+        "floating" => container(block(Length::Fill, 6.0, None)).padding(4).into(),
+        "islands" => container(
+            row![
+                island(30, 0),
+                Space::new().width(Length::Fill),
+                island(24, 1),
+                island(30, 2),
+                island(20, 3),
+            ]
+            .spacing(3),
+        )
+        .padding(4)
+        .into(),
+        _ => block(Length::Fill, 0.0, None),
     };
     container(column![bar, Space::new().height(Length::Fill)])
         .width(150)
@@ -998,6 +1025,52 @@ fn bar_preview<'a>(design: &str, shape: &str, look: Look) -> Element<'a, Message
             ..container::Style::default()
         })
         .into()
+}
+
+/// A small parallelogram picture (for the previews), `w` by `h` pixels,
+/// leaning right, filled with `fill` and edged with `edge` if given.
+fn parallelogram(w: u32, h: u32, fill: Color, edge: Option<Color>) -> image::Handle {
+    let skew = h as f32 * 0.35;
+    let mut px = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let (mut inside, mut line) = (0u32, 0u32);
+            for sy in 0..4 {
+                for sx in 0..4 {
+                    let fx = x as f32 + (sx as f32 + 0.5) / 4.0;
+                    let fy = y as f32 + (sy as f32 + 0.5) / 4.0;
+                    let shift = skew * (1.0 - fy / h as f32);
+                    let (l, r) = (shift, w as f32 - skew + shift);
+                    if fx < l || fx > r {
+                        continue;
+                    }
+                    inside += 1;
+                    let near = fx - l < 1.0 || r - fx < 1.0 || fy < 1.0 || fy > h as f32 - 1.0;
+                    if edge.is_some() && near {
+                        line += 1;
+                    }
+                }
+            }
+            let fill_a = fill.a * (inside - line) as f32 / 16.0;
+            let line_a = line as f32 / 16.0;
+            let e = edge.unwrap_or(fill);
+            let a = fill_a + line_a;
+            let mix = |f: f32, g: f32| {
+                if a > 0.0 {
+                    ((f * fill_a + g * line_a) / a * 255.0).round() as u8
+                } else {
+                    0
+                }
+            };
+            px.extend_from_slice(&[
+                mix(fill.r, e.r),
+                mix(fill.g, e.g),
+                mix(fill.b, e.b),
+                (a.min(1.0) * 255.0).round() as u8,
+            ]);
+        }
+    }
+    image::Handle::from_rgba(w, h, px)
 }
 
 fn wallpaper_section(a: &App) -> Element<'_, Message> {
@@ -1066,62 +1139,76 @@ fn wallpaper_section(a: &App) -> Element<'_, Message> {
 fn bar_section(a: &App) -> Element<'_, Message> {
     use meridian_config::appearance::{IslandShape, TopBarStyle};
     let look = a.look;
-    let can = a.can_change() && !a.managed("top_bar");
-    let current = match a.appearance.top_bar {
-        TopBarStyle::Full => "full",
-        TopBarStyle::Floating => "floating",
-        TopBarStyle::Solid => "solid",
-        TopBarStyle::Islands => "islands",
-    };
-    let shape = match a.appearance.island_shape {
+    let can = a.can_change() && !a.managed("top_bar") && !a.managed("island_shape");
+    let current_shape = match a.appearance.island_shape {
         IslandShape::Rounded => "rounded",
         IslandShape::Rectangle => "rectangle",
         IslandShape::Parallelogram => "parallelogram",
     };
+    let current = match a.appearance.top_bar {
+        TopBarStyle::Full => ("full", ""),
+        TopBarStyle::Floating => ("floating", ""),
+        TopBarStyle::Islands => ("islands", current_shape),
+    };
+    let islands = current.0 == "islands";
+    let c = a.appearance.colors;
+    let edges = a
+        .appearance
+        .island_outline
+        .then(|| (iced(c.accent), iced(c.accent_2)));
+    // Every design as its own picture (your answer after D34).
     let mut designs = Row::new().spacing(10);
-    for (key, name) in [
-        ("full", "Full width"),
-        ("floating", "Floating"),
-        ("solid", "Solid"),
-        ("islands", "Islands"),
+    for (design, shape, name) in [
+        ("full", "", "Full width"),
+        ("floating", "", "Floating"),
+        ("islands", "rounded", "Rounded islands"),
+        ("islands", "rectangle", "Rectangle islands"),
+        ("islands", "parallelogram", "Parallelogram islands"),
     ] {
         designs = designs.push(choice(
             look,
             column![
-                bar_preview(key, shape, look),
+                bar_preview(design, shape, edges, look),
                 text(name).size(13).color(look.text)
             ]
             .spacing(6)
             .into(),
-            current == key,
-            can.then(|| Message::Set("top_bar", key.to_string())),
+            current == (design, shape),
+            can.then_some(Message::SetBar(design, shape)),
         ));
     }
-    let mut col = column![designs.wrap()].spacing(12);
-    if current == "islands" {
-        let can_shape = a.can_change() && !a.managed("island_shape");
-        let mut shapes = Row::new().spacing(10).align_y(Alignment::Center);
-        shapes = shapes.push(text("Island shape").size(13).color(look.text_2));
-        for (key, name) in [
-            ("rounded", "Rounded"),
-            ("rectangle", "Rectangular"),
-            ("parallelogram", "Parallelogram"),
-        ] {
-            shapes = shapes.push(choice(
+    let mut col = column![designs.wrap()].spacing(14);
+
+    // Glowing edges on islands (your answer after D34).
+    if islands {
+        let can_edge = a.can_change() && !a.managed("island_outline");
+        let on = a.appearance.island_outline;
+        let mut row_edge = Row::new().spacing(10).align_y(Alignment::Center);
+        row_edge = row_edge.push(
+            column![
+                text("Glowing outline").size(14).color(look.text),
+                text("Islands get coloured edges in the theme's accent colours.")
+                    .size(12)
+                    .color(look.text_2),
+            ]
+            .spacing(2)
+            .width(Length::Fill),
+        );
+        for (key, name) in [("on", "On"), ("off", "Off")] {
+            row_edge = row_edge.push(choice(
                 look,
                 text(name).size(13).color(look.text).into(),
-                shape == key,
-                can_shape.then(|| Message::Set("island_shape", key.to_string())),
+                on == (key == "on"),
+                can_edge.then(|| Message::Set("island_outline", key.to_string())),
             ));
         }
-        col = col.push(shapes);
+        col = col.push(row_edge);
     }
-    // How see-through the bar is (your request after D34). Solid is
-    // always solid.
-    let solid = current == "solid";
-    let can_see = a.can_change() && !a.managed("top_bar_transparency") && !solid;
+
+    // How see-through the bar is (your request after D34).
+    let can_see = a.can_change() && !a.managed("top_bar_transparency");
     let auto = a.value("top_bar_transparency") == "auto";
-    let percent = if solid { 0 } else { a.bar_transparency.round() as u8 };
+    let percent = a.bar_transparency.round() as u8;
     let bar_slider: Element<'_, Message> = if can_see {
         slider(
             0.0..=f32::from(appearance::MAX_BAR_TRANSPARENCY),
@@ -1131,11 +1218,6 @@ fn bar_section(a: &App) -> Element<'_, Message> {
         .step(1.0_f32)
         .on_release(Message::BarTransparencyDone)
         .into()
-    } else if solid {
-        text("The Solid design is never see-through.")
-            .size(12)
-            .color(look.text_2)
-            .into()
     } else {
         text("Managed").size(12).color(look.text_2).into()
     };
@@ -1146,8 +1228,10 @@ fn bar_section(a: &App) -> Element<'_, Message> {
                     .size(14)
                     .color(look.text)
                     .width(Length::Fill),
-                text(if auto && !solid {
+                text(if auto {
                     format!("{percent}% (standard)")
+                } else if percent == 0 {
+                    "0% (solid)".to_string()
                 } else {
                     format!("{percent}%")
                 })

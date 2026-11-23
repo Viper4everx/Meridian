@@ -33,6 +33,7 @@ mod panel;
 mod pills;
 mod screenshot;
 mod search_panel;
+mod snap;
 mod sound_panel;
 mod status;
 mod switcher;

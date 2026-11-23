@@ -45,6 +45,11 @@ pub struct Look {
     pub font: iced::Font,
     pub top_bar: meridian_config::appearance::TopBarStyle,
     pub island_shape: meridian_config::appearance::IslandShape,
+    /// Islands with glowing coloured edges (your request after D34).
+    pub island_outline: bool,
+    /// The theme's second accent: outlined islands alternate between it
+    /// and the accent (the Neon theme's cyan and purple).
+    pub accent_2: Color,
     /// Where the top bar ends (panels open below it).
     pub bar_bottom: f32,
 }
@@ -61,11 +66,8 @@ impl Look {
         Self {
             bar_height: tokens.top_bar.height_px,
             bar_background: Color {
-                a: match a.top_bar {
-                    meridian_config::appearance::TopBarStyle::Solid => 1.0,
-                    // The slider in Appearance Studio (your request).
-                    _ => 1.0 - f32::from(a.top_bar_transparency) / 100.0,
-                },
+                // The slider in Appearance Studio (your request).
+                a: 1.0 - f32::from(a.top_bar_transparency) / 100.0,
                 ..color(tokens.top_bar.background)
             },
             white: Color::WHITE,
@@ -92,6 +94,8 @@ impl Look {
             font: iced::Font::with_name(a.font_family),
             top_bar: a.top_bar,
             island_shape: a.island_shape,
+            island_outline: a.island_outline,
+            accent_2: color(c.accent_2),
             bar_bottom: crate::bar_style::bottom(a.top_bar, tokens.top_bar.height_px),
         }
     }

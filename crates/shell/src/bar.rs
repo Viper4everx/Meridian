@@ -34,8 +34,9 @@ struct Bar {
     pointer_x: f32,
     /// Drawn symbols, kept so each is drawn once.
     icons: RefCell<HashMap<Symbol, image::Handle>>,
-    /// The slanted ends of parallelogram islands (left, right).
-    ends: RefCell<HashMap<bool, image::Handle>>,
+    /// The slanted ends of parallelogram islands, by (left end, colour:
+    /// 0 plain, 1 accent edge, 2 second accent edge).
+    ends: RefCell<HashMap<(bool, usize), image::Handle>>,
 }
 
 #[to_layer_message]
@@ -173,6 +174,16 @@ fn bar_button<'a>(
         .into()
 }
 
+/// Items in a row, in reading order (reversed for right-to-left).
+fn group(rtl: bool, mut items: Vec<Element<'_, Message>>, spacing: u32) -> Row<'_, Message> {
+    if rtl {
+        items.reverse();
+    }
+    Row::with_children(items)
+        .spacing(spacing)
+        .align_y(Alignment::Center)
+}
+
 fn label(content: String, look: Look) -> Element<'static, Message> {
     text(content).size(13).color(look.white).into()
 }
@@ -212,13 +223,16 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         .style(look.divider())
         .into();
 
-    // Right group, in reading order for left-to-right languages.
-    let mut status: Vec<Element<'_, Message>> = vec![
+    // Right side, in reading order for left-to-right languages, in three
+    // groups: tools, the computer's state, and the clock. The Islands
+    // designs give each group its own island (like your picture); the
+    // others show them in one row.
+    let tools: Vec<Element<'_, Message>> = vec![
         bar.icon(Symbol::Messages),
         bar_button(look, bar.icon(Symbol::Search), Message::Search),
         bar_button(look, bar.icon(Symbol::Camera), Message::Screenshot),
-        divider,
     ];
+    let mut status: Vec<Element<'_, Message>> = Vec::new();
     let net = bar.icon(match bar.net {
         NetState::Wifi(level) => Symbol::Wifi(level),
         NetState::Wired => Symbol::Wired,
@@ -273,7 +287,7 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         .into(),
     );
     // The clock opens the Clock panel (notifications and calendar).
-    status.push(
+    let clock: Element<'_, Message> = 
         button(label(bar.clock.clone(), look))
             .padding(iced::Padding::from([3, 6]))
             .style(move |_, s| button::Style {
@@ -290,32 +304,44 @@ fn view(bar: &Bar) -> Element<'_, Message> {
                 ..button::Style::default()
             })
             .on_press(Message::Panel("clock"))
-            .into(),
-    );
-    if bar.rtl {
-        status.reverse();
-    }
+            .into();
 
-    let left = Row::with_children(pills)
-        .spacing(4)
-        .align_y(Alignment::Center);
-    let right = Row::with_children(status)
-        .spacing(14)
-        .align_y(Alignment::Center);
-    let filler = Space::new().width(Length::Fill);
     use meridian_config::appearance::{IslandShape, TopBarStyle};
+    let filler = Space::new().width(Length::Fill);
+    let group = |items, spacing| group(bar.rtl, items, spacing);
     let body: Element<'_, Message> = if look.top_bar == TopBarStyle::Islands {
-        // Two separate islands on a see-through bar.
-        let (first, second) = if bar.rtl {
-            (bar.island(right.into()), bar.island(left.into()))
+        // Separate islands on a see-through bar: the desktops on one side,
+        // the three groups on the other.
+        let mut right = vec![
+            bar.island(group(tools, 14).into(), 1),
+            bar.island(group(status, 14).into(), 2),
+            bar.island(group(vec![clock], 0).into(), 3),
+        ];
+        let mut row_items = vec![bar.island(group(pills, 4).into(), 0), filler.into()];
+        if bar.rtl {
+            right.reverse();
+            let mut all = right;
+            all.push(Space::new().width(Length::Fill).into());
+            all.push(row_items.remove(0));
+            row_items = all;
         } else {
-            (bar.island(left.into()), bar.island(right.into()))
-        };
-        row![first, filler, second]
+            row_items.push(
+                Row::with_children(right)
+                    .spacing(8)
+                    .align_y(Alignment::Center)
+                    .into(),
+            );
+        }
+        Row::with_children(row_items)
             .align_y(Alignment::Center)
             .height(Length::Fill)
             .into()
     } else {
+        let mut right = tools;
+        right.push(divider);
+        right.extend(status);
+        right.push(clock);
+        let (left, right) = (group(pills, 4), group(right, 14));
         let content = if bar.rtl {
             row![right, filler, left]
         } else {
@@ -343,52 +369,106 @@ fn view(bar: &Bar) -> Element<'_, Message> {
 }
 
 impl Bar {
-    /// One island of the Islands design, in the chosen shape.
-    fn island<'a>(&'a self, content: Element<'a, Message>) -> Element<'a, Message> {
+    /// One island of the Islands designs, in the chosen shape. `index`
+    /// counts the islands; outlined islands alternate the theme's two
+    /// accents with it.
+    fn island<'a>(&'a self, content: Element<'a, Message>, index: usize) -> Element<'a, Message> {
+        use crate::bar_style::{OUTLINE, SKEW};
         use meridian_config::appearance::{IslandShape, TopBarStyle};
         let look = self.look;
         let shape = look.island_shape;
         let radius = crate::bar_style::radius(TopBarStyle::Islands, shape);
-        let pad = if shape == IslandShape::Parallelogram {
-            4
+        let edge = look.island_outline.then_some(if index.is_multiple_of(2) {
+            look.accent
         } else {
-            12
-        };
-        let body = container(content)
+            look.accent_2
+        });
+        let slanted = shape == IslandShape::Parallelogram;
+        let pad = if slanted { 4 } else { 12 };
+        let fill = look.bar_background;
+        let inner = container(content)
             .padding(iced::Padding::from([0, pad]))
             .height(Length::Fill)
-            .align_y(Alignment::Center)
-            .style(move |t: &Theme| container::Style {
-                border: iced::Border {
-                    radius: radius.into(),
-                    ..iced::Border::default()
-                },
-                ..look.bar()(t)
-            });
-        if shape != IslandShape::Parallelogram {
-            return body.into();
+            .align_y(Alignment::Center);
+        if !slanted {
+            return inner
+                .style(move |t: &Theme| container::Style {
+                    border: iced::Border {
+                        radius: radius.into(),
+                        color: edge.unwrap_or(Color::TRANSPARENT),
+                        width: if edge.is_some() { OUTLINE } else { 0.0 },
+                    },
+                    ..look.bar()(t)
+                })
+                .into();
         }
+        // A parallelogram: the middle, with its top and bottom edges, and
+        // two slanted end pictures.
+        let line = |c: Color| {
+            container(Space::new())
+                .width(Length::Fill)
+                .height(OUTLINE)
+                .style(move |_: &Theme| container::Style {
+                    background: Some(iced::Background::Color(c)),
+                    ..container::Style::default()
+                })
+        };
+        let body: Element<'a, Message> = match edge {
+            // The lines are laid over the island (a stack takes its size
+            // from its first layer), so they never make it wider.
+            Some(c) => container(iced::widget::stack![
+                crate::snap::snap(inner.height(Length::Fill)),
+                iced::widget::Column::with_children(vec![
+                    line(c).into(),
+                    Space::new().height(Length::Fill).into(),
+                    line(c).into(),
+                ])
+                .height(Length::Fill),
+            ])
+                .height(Length::Fill)
+                .style(move |_: &Theme| container::Style {
+                    background: Some(iced::Background::Color(fill)),
+                    ..container::Style::default()
+                })
+                .into(),
+            None => inner.style(move |t: &Theme| look.bar()(t)).into(),
+        };
+        let rgb = |c: Color| {
+            (
+                (c.r * 255.0).round() as u8,
+                (c.g * 255.0).round() as u8,
+                (c.b * 255.0).round() as u8,
+            )
+        };
+        let colour_key = if edge.is_some() { 1 + index % 2 } else { 0 };
         let end = |left: bool| {
             let handle = self
                 .ends
                 .borrow_mut()
-                .entry(left)
+                .entry((left, colour_key))
                 .or_insert_with(|| {
-                    let c = look.bar_background;
-                    let rgb = (
-                        (c.r * 255.0).round() as u8,
-                        (c.g * 255.0).round() as u8,
-                        (c.b * 255.0).round() as u8,
-                    );
-                    let px = crate::bar_style::slanted_end(left, look.bar_height, rgb, c.a);
-                    image::Handle::from_rgba(crate::bar_style::SKEW, look.bar_height, px)
+                    let px = match edge {
+                        Some(c) => crate::bar_style::slanted_end_outlined(
+                            left,
+                            look.bar_height,
+                            rgb(fill),
+                            fill.a,
+                            rgb(c),
+                        ),
+                        None => {
+                            crate::bar_style::slanted_end(left, look.bar_height, rgb(fill), fill.a)
+                        }
+                    };
+                    image::Handle::from_rgba(SKEW, look.bar_height, px)
                 })
                 .clone();
             image(handle)
-                .width(crate::bar_style::SKEW as f32)
+                .width(SKEW as f32)
                 .height(look.bar_height as f32)
         };
-        row![end(true), body, end(false)].into()
+        // The middle a whole number of pixels wide, so the pieces meet
+        // without a seam.
+        row![end(true), crate::snap::snap(body), end(false)].into()
     }
 }
 

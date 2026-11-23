@@ -127,6 +127,24 @@ amber = "#E8A33D"
 line_opacity = 0.12
 line_strong_opacity = 0.22
 
+[themes.neon]           # cyberpunk: cyan and purple on blue-black (your request)
+bar = "#07080F"
+surface = "#0E1020"
+surface_2 = "#0A0C18"
+surface_3 = "#1A1D33"
+text = "#E8FBFF"
+text_2 = "#B4C6DA"
+text_3 = "#8390AC"
+accent = "#22E6F0"
+accent_2 = "#B15CFF"
+green = "#3DF5A0"
+red = "#FF5C7A"
+amber = "#FFC53D"
+title_bar = "#141733"
+line = "#22E6F0"
+line_opacity = 0.16
+line_strong_opacity = 0.32
+
 [themes.glass]          # Graphite, see-through
 bar = "#1C1D20"
 surface = "#2C2E33"

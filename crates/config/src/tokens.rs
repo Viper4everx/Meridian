@@ -62,6 +62,10 @@ pub struct Palette {
     /// The theme's title bar colour; `surface_2` when not given.
     #[serde(default)]
     pub title_bar: Option<Color>,
+    /// A second accent: glowing island outlines alternate between the two
+    /// (the Neon theme). The accent itself when not given.
+    #[serde(default)]
+    pub accent_2: Option<Color>,
 }
 
 /// The wallpaper's two greys.
@@ -176,6 +180,7 @@ impl Tokens {
                 line: None,
                 panel_opacity: None,
                 title_bar: None,
+                accent_2: None,
             },
             themes: BTreeMap::new(),
             wallpaper: Wallpaper {
