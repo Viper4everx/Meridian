@@ -44,6 +44,17 @@ name = "Omar Siddiqui"
 department = "Legal"
 
 [[people]]
+id = "dana"
+name = "Dana Whitfield"
+department = "Leadership office"
+director = true
+
+[[people]]
+id = "itdesk"
+name = "IT Service Desk"
+department = "IT"
+
+[[people]]
 id = "partner"
 name = "Jordan Blake"
 department = "Harbor Consulting"
@@ -65,13 +76,21 @@ members = ["amina", "ravi", "lena"]
 id = "announcements"
 name = "Announcements"
 kind = "announcements"
-members = ["amina", "ravi", "sofia", "lena", "tom", "grace", "omar"]
+members = ["amina", "ravi", "sofia", "lena", "tom", "grace", "omar", "dana", "itdesk"]
 
 [[conversations]]
 id = "partners"
 name = "Harbor Consulting"
 kind = "shared"
 members = ["amina", "grace", "partner"]
+shared_with = "Harbor Consulting"
+
+[[conversations]]
+id = "budget-engineering"
+name = "Budget + Engineering"
+kind = "shared"
+members = ["amina", "ravi", "lena", "tom"]
+shared_with = "Engineering"
 
 [[conversations]]
 id = "dm-ravi"

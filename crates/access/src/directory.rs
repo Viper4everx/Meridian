@@ -43,6 +43,10 @@ pub struct Conversation {
     pub name: String,
     pub kind: ConversationKind,
     pub members: Vec<String>,
+    /// For shared channels: the other team or organization, shown as a
+    /// "Shared with …" badge in Messages.
+    #[serde(default)]
+    pub shared_with: Option<String>,
 }
 
 /// A shared file's label, owning department, owner, and who already has

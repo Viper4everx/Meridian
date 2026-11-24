@@ -2634,6 +2634,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "meridian-messages"
+version = "0.1.0"
+dependencies = [
+ "meridian-access",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "meridian-portal"
 version = "0.1.0"
 dependencies = [

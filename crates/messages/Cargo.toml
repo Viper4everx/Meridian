@@ -1,0 +1,15 @@
+[package]
+name = "meridian-messages"
+version = "0.1.0"
+description = "Messages (blueprint section 5): conversations, the rules for unread counts and posting, and the interface a message source provides; with the made-up (mock) source used until Matrix and home-network chat."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+meridian-access = { path = "../access" }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true
