@@ -27,6 +27,7 @@ use meridian_shell::nexus::devices::{self, Device, Rule};
 use meridian_shell::nexus::drives::{self as saved_drives, Saved};
 use meridian_shell::nexus::files::{self, Entry};
 use meridian_shell::nexus::places::{self, Location};
+use meridian_shell::nexus::starred::Starred;
 use meridian_shell::nexus::trash::{self, Trash, Trashed};
 use meridian_shell::nexus::{art, chooser, clipboard, thumbs};
 use meridian_shell::style::{self, Look};
@@ -120,6 +121,8 @@ struct Nexus {
     drives: Vec<Saved>,
     /// Colours chosen for folders (decision D37).
     colors: FolderColors,
+    /// Starred items (decision D38).
+    starred: Starred,
     /// Storage devices plugged in now.
     devices: Vec<Device>,
     usb_rule: Rule,
@@ -187,6 +190,7 @@ enum Message {
     CloseMenu,
     ToggleDesktops,
     FolderColor(Option<&'static str>),
+    Star(bool),
     OpenOnDesktop(PathBuf, u8),
     Cut,
     Copy,
@@ -310,6 +314,9 @@ fn boot() -> (Nexus, Task<Message>) {
         colors: saved_drives::config_dir()
             .map(|d| FolderColors::load(&d))
             .unwrap_or_default(),
+        starred: saved_drives::config_dir()
+            .map(|d| Starred::load(&d))
+            .unwrap_or_default(),
         devices: Vec::new(),
         usb_rule: Rule::current(),
         uid: {
@@ -362,6 +369,12 @@ fn load(location: Location) -> Task<Message> {
                         .collect();
                     Ok((entries, items))
                 }
+                Location::Starred => Ok((
+                    saved_drives::config_dir()
+                        .map(|d| Starred::load(&d).entries())
+                        .unwrap_or_default(),
+                    Vec::new(),
+                )),
                 Location::Cloud(_) => Ok((Vec::new(), Vec::new())),
             })
             .await
@@ -476,6 +489,14 @@ impl Nexus {
         if let Some(dir) = saved_drives::config_dir() {
             if let Err(e) = self.colors.save(&dir) {
                 tracing::warn!("folder colours: {e}");
+            }
+        }
+    }
+
+    fn save_starred(&self) {
+        if let Some(dir) = saved_drives::config_dir() {
+            if let Err(e) = self.starred.save(&dir) {
+                tracing::warn!("starred: {e}");
             }
         }
     }
@@ -643,9 +664,10 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         Message::Refresh => {
             // Not while someone is typing a name or looking at a menu.
             if h.renaming.is_none() && h.menu.is_none() {
-                // Colours chosen in another Nexus window.
+                // Colours and stars chosen in another Nexus window.
                 if let Some(dir) = saved_drives::config_dir() {
                     h.colors = FolderColors::load(&dir);
+                    h.starred = Starred::load(&dir);
                 }
                 return Task::batch([
                     load(h.location.clone()),
@@ -746,6 +768,18 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::Pointer(p) => h.pointer = p,
         Message::Counts(c) => h.window_counts = c,
+        Message::Star(on) => {
+            h.menu = None;
+            let items: Vec<PathBuf> = h.selected.iter().cloned().collect();
+            for p in &items {
+                h.starred.set(p, on);
+            }
+            h.save_starred();
+            // Unstarred items leave the Starred list at once.
+            if h.location == Location::Starred {
+                return load(Location::Starred);
+            }
+        }
         Message::FolderColor(name) => {
             h.menu = None;
             let folders: Vec<PathBuf> = h.selected.iter().filter(|p| p.is_dir()).cloned().collect();
@@ -863,6 +897,9 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                         if h.colors.moved(&path, &new) {
                             h.save_colors();
                         }
+                        if h.starred.moved(&path, &new) {
+                            h.save_starred();
+                        }
                         if new != path {
                             return Task::batch([
                                 load(h.location.clone()),
@@ -934,14 +971,18 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::Pasted(result, events) => {
             // Folders that were moved keep their colours.
-            let mut changed = false;
+            let (mut coloured, mut stars) = (false, false);
             for e in &events {
                 if let Event::FileRenamed { from, to } = e {
-                    changed |= h.colors.moved(Path::new(from), Path::new(to));
+                    coloured |= h.colors.moved(Path::new(from), Path::new(to));
+                    stars |= h.starred.moved(Path::new(from), Path::new(to));
                 }
             }
-            if changed {
+            if coloured {
                 h.save_colors();
+            }
+            if stars {
+                h.save_starred();
             }
             if let Err(why) = result {
                 h.dialog = Some(Dialog::Problem(why));
@@ -1646,7 +1687,7 @@ impl Nexus {
 }
 
 /// Every symbol Nexus uses, so pictures can be remembered by number.
-const SYMBOLS: [Symbol; 26] = [
+const SYMBOLS: [Symbol; 27] = [
     Symbol::Folder,
     Symbol::Document,
     Symbol::Picture,
@@ -1673,6 +1714,7 @@ const SYMBOLS: [Symbol; 26] = [
     Symbol::Eject,
     Symbol::FolderPlus,
     Symbol::Search,
+    Symbol::Star,
 ];
 
 fn shorten(name: &str, max: usize) -> String {
@@ -1761,7 +1803,12 @@ fn sidebar(h: &Nexus) -> Element<'_, Message> {
             b.into()
         };
     let current_home = places::home_folder_of(&h.location, &h.folders);
-    let mut col = Column::new().spacing(2).push(heading("Home"));
+    let mut col = Column::new().spacing(2).push(heading("Home")).push(entry(
+        Symbol::Star,
+        "Starred".into(),
+        Some(Location::Starred),
+        h.location == Location::Starred,
+    ));
     for (i, (label, path)) in h.folders.iter().enumerate() {
         let sym = match *label {
             "Documents" => Symbol::Document,
@@ -1883,6 +1930,7 @@ fn sidebar(h: &Nexus) -> Element<'_, Message> {
 fn title_of(h: &Nexus) -> String {
     match &h.location {
         Location::Trash => "Trash".into(),
+        Location::Starred => "Starred".into(),
         Location::Cloud(id) => places::CLOUD_SERVICES
             .iter()
             .find(|(k, _)| k == id)
@@ -1948,8 +1996,8 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
     let nav_button = |s: Symbol, msg: Option<Message>| {
         let colour = if msg.is_some() { look.text } else { faded };
         Element::from(
-            plain_button(look, h.symbol(s, 16, colour), false)
-                .padding([6, 8])
+            plain_button(look, h.symbol(s, 20, colour), false)
+                .padding([8, 10])
                 .on_press_maybe(msg),
         )
     };
@@ -1957,7 +2005,7 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
         nav_button(back_sym, (!h.back.is_empty()).then_some(Message::Back)),
         container(Space::new())
             .width(1)
-            .height(20)
+            .height(24)
             .style(move |_: &Theme| container::Style {
                 background: Some(Background::Color(look.line)),
                 ..container::Style::default()
@@ -2066,7 +2114,7 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
             "Empty Trash",
             (!h.entries.is_empty()).then_some(Message::EmptyTrash),
         )),
-        Location::Cloud(_) => {}
+        Location::Starred | Location::Cloud(_) => {}
     }
     right.push(action(
         Symbol::FolderPlus,
@@ -2078,7 +2126,9 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
         Symbol::Pencil,
         "Rename",
         match h.selected.iter().next() {
-            Some(p) if in_folder && h.selected.len() == 1 => Some(Message::StartRename(p.clone())),
+            Some(p) if (in_folder || h.location == Location::Starred) && h.selected.len() == 1 => {
+                Some(Message::StartRename(p.clone()))
+            }
             _ => None,
         },
         false,
@@ -2473,6 +2523,9 @@ fn content(h: &Nexus) -> Element<'_, Message> {
         } else {
             match h.location {
                 Location::Trash => "The Trash is empty.",
+                Location::Starred => {
+                    "Nothing is starred yet.\nRight-click a file or folder and choose Add to Starred."
+                }
                 _ => "This folder is empty.",
             }
             .to_string()
@@ -2715,7 +2768,10 @@ fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
                 row![
                     icon(Symbol::Cut, Some(Message::Cut)),
                     icon(Symbol::Copy, Some(Message::Copy)),
-                    icon(Symbol::Paste, held.then_some(Message::Paste)),
+                    icon(
+                        Symbol::Paste,
+                        (held && h.current_dir().is_some()).then_some(Message::Paste)
+                    ),
                     icon(Symbol::Pencil, Some(Message::StartRename(t.clone()))),
                     icon(Symbol::Trash, Some(Message::Delete)),
                 ]
@@ -2766,6 +2822,17 @@ fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
                     );
                 }
             }
+            let starred = h.starred.contains(t);
+            col = col.push(menu_item(
+                h,
+                Symbol::Star,
+                if starred {
+                    "Remove from Starred"
+                } else {
+                    "Add to Starred"
+                },
+                Some(Message::Star(!starred)),
+            ));
             if t.is_dir() {
                 col = col.push(folder_colors(h, t));
             }
@@ -2798,38 +2865,42 @@ fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
             let held = clipboard::location()
                 .and_then(|f| clipboard::load(&f))
                 .is_some();
-            col = col
-                .push(menu_item(
-                    h,
-                    Symbol::Plus,
-                    "New folder",
-                    Some(Message::NewFolder),
-                ))
-                .push(menu_item(
-                    h,
-                    Symbol::Paste,
-                    "Paste",
-                    held.then_some(Message::Paste),
-                ))
-                .push(divider(look))
-                .push(menu_item(
-                    h,
-                    if h.view == View::Icons {
-                        Symbol::List
-                    } else {
-                        Symbol::Grid
-                    },
-                    if h.view == View::Icons {
-                        "Show as list"
-                    } else {
-                        "Show as icons"
-                    },
-                    Some(Message::SetView(if h.view == View::Icons {
-                        View::List
-                    } else {
-                        View::Icons
-                    })),
-                ));
+            // Starred is a list, not a folder: nothing can be made or
+            // pasted there.
+            if h.current_dir().is_some() {
+                col = col
+                    .push(menu_item(
+                        h,
+                        Symbol::Plus,
+                        "New folder",
+                        Some(Message::NewFolder),
+                    ))
+                    .push(menu_item(
+                        h,
+                        Symbol::Paste,
+                        "Paste",
+                        held.then_some(Message::Paste),
+                    ))
+                    .push(divider(look));
+            }
+            col = col.push(menu_item(
+                h,
+                if h.view == View::Icons {
+                    Symbol::List
+                } else {
+                    Symbol::Grid
+                },
+                if h.view == View::Icons {
+                    "Show as list"
+                } else {
+                    "Show as icons"
+                },
+                Some(Message::SetView(if h.view == View::Icons {
+                    View::List
+                } else {
+                    View::Icons
+                })),
+            ));
         }
     }
     menu_card(look, col.into())

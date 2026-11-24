@@ -89,6 +89,8 @@ pub enum Symbol {
     Plus,
     /// Nexus's toolbar (decision D36): a folder with a plus (New folder).
     FolderPlus,
+    /// Starred in Nexus (decision D38): a five-pointed star.
+    Star,
 }
 
 impl Symbol {
@@ -146,6 +148,7 @@ impl Symbol {
             Symbol::Up,
             Symbol::Plus,
             Symbol::FolderPlus,
+            Symbol::Star,
         ]);
         all
     }
@@ -891,6 +894,24 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.line_to(12.0, 19.0);
                 pb.move_to(5.0, 12.0);
                 pb.line_to(19.0, 12.0);
+            },
+            1.0,
+        ),
+        Symbol::Star => c.stroke_path(
+            |pb| {
+                // Points alternate between the outer and inner circle,
+                // starting straight up.
+                for i in 0..10 {
+                    let r = if i % 2 == 0 { 8.6 } else { 3.9 };
+                    let a = std::f32::consts::PI * (i as f32) / 5.0 - std::f32::consts::FRAC_PI_2;
+                    let (x, y) = (12.0 + r * a.cos(), 12.6 + r * a.sin());
+                    if i == 0 {
+                        pb.move_to(x, y);
+                    } else {
+                        pb.line_to(x, y);
+                    }
+                }
+                pb.close();
             },
             1.0,
         ),

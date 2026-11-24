@@ -581,6 +581,21 @@ shell).
   has the same look. The colour shows in Nexus (icons, list, Open and Save
   windows); Search still shows every folder in the default colour.
 
+## D38. Starred in Nexus; bigger Back and Forward
+
+- **Date:** 2026-11-24
+- **Your request:** "Starred" at the top of the sidebar's Home section,
+  above Documents. Right-click any folder or file and choose **Add to
+  Starred**; it then appears in Starred for quick access (**Remove from
+  Starred** takes it off). Starring only remembers where the item is
+  (`~/.config/meridian/starred.toml`); nothing is copied or moved. Stars
+  stay when an item is renamed or moved in Nexus. Back and Forward are a
+  little bigger.
+- **My choices (please check):** the name is spelled "Starred"; items
+  show folders first, then by name; something starred that is in the
+  Trash or on a drive that isn't connected is hidden until it is back;
+  Delete in Starred puts the real item in the Trash (as anywhere else).
+
 ---
 
 ## Decisions still to come

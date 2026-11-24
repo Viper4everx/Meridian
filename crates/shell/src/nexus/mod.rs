@@ -11,5 +11,6 @@ pub mod files;
 pub mod md5;
 pub mod places;
 pub mod share;
+pub mod starred;
 pub mod thumbs;
 pub mod trash;

@@ -64,10 +64,13 @@ pub fn gallery(home: &Path) -> PathBuf {
         .unwrap_or_else(|| home.join("Pictures"))
 }
 
-/// Where Nexus is: a folder, the Trash, or a page for an online service.
+/// Where Nexus is: a folder, Starred, the Trash, or a page for an online
+/// service.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Location {
     Folder(PathBuf),
+    /// The items the person starred (decision D38).
+    Starred,
     Trash,
     Cloud(&'static str),
 }
