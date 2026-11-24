@@ -806,3 +806,43 @@ Live mode, UEFI unless noted; an organization computer for sharing, "Managed by 
 
 - Connecting to a real NAS successfully (there is no NAS in the test setup); the failure path is tested.
 - Brave using the Open and Save windows (the portal answers; tested with Appearance Studio).
+
+## Milestone 12: Messages
+
+ISO: `distro-name-20261124-milestone-12-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-12.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-24)
+
+Live mode, UEFI unless noted. Screenshots in `screenshots/milestone-12/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Home computer: Messages says home-network chat comes later (D40) | ✅ | `01` |
+| Organization computer: red badge "1" for Ravi's unread direct message (the badge counts direct messages only) | ✅ | `02` |
+| Drop-down from the icon and Ctrl+Alt+M: Channels and Direct messages only, presence dots, Encrypted, Expand, Active/Away, each person's own colour | ✅ | `03` |
+| Resize corner: dragging resizes with the right edge kept; it stops at the smallest size with text wrapping, not cut; double-click switches compact and large; the size is remembered | ✅ after fix 1 | `04`, `05` |
+| Narrow drop-down: a shared channel's badge goes under the name and Expand stays visible | ✅ after fix 2 | `06` |
+| Expand opens the window: only a minimize button; Announcements, Channels and Direct messages | ✅ | `07` |
+| Minimize closes the window and opens the drop-down on the same conversation | ✅ after fix 3 | `08` |
+| Share in Messages from Nexus: the file card (icon, name, Confidential) appears in Budget team | ✅ | `09` |
+| Sending a direct message, closing the panel: the pretend reply brings the badge back | ✅ | `10` |
+| Announcements: "Only the leadership office and Communications can post here" in place of the composer | ✅ | `11` |
+| Shared channel in the wide window: "Shared with Harbor Consulting" badge on the same line | ✅ | `12` |
+| A channel member posts while the window is open: the chime plays (its sound file is made at that moment); the audit log records "Sent a message in Ravi Menon", never the text | ✅ | `13` |
+| Window switcher (Ctrl+Alt+W) lists the terminal but not Messages | ✅ | `14` |
+| Unit tests: unread counting (announcements never count, badge = direct messages, reading clears), posting rules, sending and reading back across two programs, file cards, pretend replies, presence, times, colours, panel sizes, the chime, the compositor's minimize-only title bar | ✅ (414 tests in all) | |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); `meridian-messages` installed | ✅ | `15` to `17` |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | Dragging the resize corner sometimes closed the panel instead: the press went to the empty area behind it | The panel works out from the pointer's position whether a press is on the corner, and a click before the panel has seen the pointer never closes it |
+| 2 | At the smallest size, a shared channel's badge pushed Expand out of the panel | Narrow: the badge (or a person's Active/Away) goes under the name, which is cut at the edge if needed; the word "Encrypted" is left out, the padlock stays |
+| 3 | After minimizing the window, the drop-down opened on another conversation | The conversation you were in is remembered |
+| 4 | Almost everyone's initials circle was the same pink | A better spread of colours (each person always gets the same one) |
+| 5 | Nexus's "Sent" message still said the card comes "once Messages arrives" | New wording |
+
+### Not tested yet
+
+- Hearing the chime (the virtual machine has no speakers; the test shows it is played).
