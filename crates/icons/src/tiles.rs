@@ -32,12 +32,18 @@ pub enum AppSymbol {
     Palette,
     /// Image Viewer: a picture with a hill and the sun (Milestone 11).
     Picture,
+    /// Calculator: a calculator with a display and keys (Milestone 14).
+    Calculator,
+    /// Calendar: a calendar page with rings and a few days.
+    Calendar,
+    /// Settings: three sliders.
+    Sliders,
     /// Any app Meridian has no symbol for: a window.
     Fallback,
 }
 
 impl AppSymbol {
-    pub fn all() -> [AppSymbol; 11] {
+    pub fn all() -> [AppSymbol; 14] {
         [
             AppSymbol::Document,
             AppSymbol::Envelope,
@@ -49,6 +55,9 @@ impl AppSymbol {
             AppSymbol::Shield,
             AppSymbol::Palette,
             AppSymbol::Picture,
+            AppSymbol::Calculator,
+            AppSymbol::Calendar,
+            AppSymbol::Sliders,
             AppSymbol::Fallback,
         ]
     }
@@ -209,6 +218,65 @@ fn draw_symbol(c: &mut Canvas, symbol: AppSymbol) {
                 pb.line_to(15.5, 13.0);
                 pb.line_to(20.5, 18.0);
                 circle(pb, 15.5, 8.8, 1.6);
+            },
+            1.0,
+        ),
+        AppSymbol::Calculator => c.stroke_path(
+            |pb| {
+                rounded(pb, 5.0, 3.0, 14.0, 18.0, 2.5);
+                // The display.
+                rounded(pb, 7.5, 5.5, 9.0, 3.5, 0.8);
+                // Keys: three rows of dots drawn as short strokes.
+                for (x, y) in [
+                    (8.5, 12.5),
+                    (12.0, 12.5),
+                    (15.5, 12.5),
+                    (8.5, 15.5),
+                    (12.0, 15.5),
+                    (15.5, 15.5),
+                    (8.5, 18.3),
+                    (12.0, 18.3),
+                    (15.5, 18.3),
+                ] {
+                    pb.move_to(x - 0.2, y);
+                    pb.line_to(x + 0.2, y);
+                }
+            },
+            1.0,
+        ),
+        AppSymbol::Calendar => c.stroke_path(
+            |pb| {
+                rounded(pb, 3.5, 5.0, 17.0, 15.5, 2.5);
+                pb.move_to(3.5, 9.5);
+                pb.line_to(20.5, 9.5);
+                // The rings.
+                pb.move_to(8.0, 3.0);
+                pb.line_to(8.0, 6.5);
+                pb.move_to(16.0, 3.0);
+                pb.line_to(16.0, 6.5);
+                // Two days marked.
+                for (x, y) in [
+                    (8.0, 13.5),
+                    (12.0, 13.5),
+                    (16.0, 13.5),
+                    (8.0, 17.0),
+                    (12.0, 17.0),
+                ] {
+                    pb.move_to(x - 0.2, y);
+                    pb.line_to(x + 0.2, y);
+                }
+            },
+            1.0,
+        ),
+        AppSymbol::Sliders => c.stroke_path(
+            |pb| {
+                for (y, knob) in [(6.5, 15.0), (12.0, 8.5), (17.5, 13.0)] {
+                    pb.move_to(4.0, y);
+                    pb.line_to(knob - 2.0, y);
+                    pb.move_to(knob + 2.0, y);
+                    pb.line_to(20.0, y);
+                    circle(pb, knob, y, 2.0);
+                }
             },
             1.0,
         ),

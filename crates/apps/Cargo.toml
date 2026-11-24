@@ -26,6 +26,10 @@ path = "src/audit_log.rs"
 name = "meridian-image-viewer"
 path = "src/image_viewer.rs"
 
+[[bin]]
+name = "meridian-calculator"
+path = "src/calculator.rs"
+
 [dependencies]
 tiny-skia.workspace = true
 image.workspace = true

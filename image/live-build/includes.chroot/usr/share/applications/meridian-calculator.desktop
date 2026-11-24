@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Comment=Add, subtract, multiply, divide and work out percentages
+Exec=meridian-calculator
+Icon=meridian-calculator
+Categories=Office;Utility;Calculator;
+Keywords=calculate;sum;percent;math;
+OnlyShowIn=Meridian;
