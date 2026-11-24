@@ -16,4 +16,5 @@ pub mod settings_pages;
 pub mod sounds;
 pub mod status;
 pub mod style;
+pub mod switcher_colors;
 pub mod symbols;

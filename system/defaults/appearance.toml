@@ -7,6 +7,13 @@
 # frost, custom.
 theme = "navy"
 
+# Light, Dark or Auto (Milestone 14): "manual" uses the theme above; "light"
+# and "dark" use the themes below; "auto" uses the light one from 7:00 to
+# 19:00 and the dark one at night.
+mode = "manual"
+light_theme = "daylight"
+dark_theme = "navy"
+
 # Accent color: selections, switches, the focused window's outline.
 # "auto" means: the theme's own.
 accent = "auto"

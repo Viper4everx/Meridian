@@ -129,6 +129,21 @@ fn iced(c: meridian_config::Color) -> Color {
 
 // ------------------------------------------------------------ the window
 
+/// Settings kept in the `switcher` section (the window switcher's colours,
+/// moved here from Settings → Keyboard in Milestone 14, D42).
+const SWITCHER_KEYS: [(&str, &str); 2] = [
+    ("button_color", "Button color"),
+    ("border_and_icon_color", "Border and icon color"),
+];
+
+fn section_of(key: &str) -> &'static str {
+    if SWITCHER_KEYS.iter().any(|(k, _)| *k == key) {
+        "switcher"
+    } else {
+        "appearance"
+    }
+}
+
 /// The colour settings, with the name shown.
 const COLOR_KEYS: [(&str, &str); 4] = [
     ("accent", "Accent color"),
@@ -218,6 +233,8 @@ enum Message {
     Unlocked(Result<(), String>),
     Lock,
     Set(&'static str, String),
+    /// A theme card (also sets Light or Dark, Milestone 14).
+    Theme(&'static str),
     /// A top bar design and, for islands, its shape.
     SetBar(&'static str, &'static str),
     Reset(&'static str),
@@ -301,6 +318,24 @@ async fn check_access() -> String {
 }
 
 impl App {
+    /// The window switcher's button and border colours now.
+    fn switcher_colors(&self) -> ((u8, u8, u8), (u8, u8, u8)) {
+        let accent = self.appearance.colors.accent;
+        let or = |key: &str, default: &str| {
+            let v = self.value(key);
+            if v.is_empty() {
+                default.to_string()
+            } else {
+                v
+            }
+        };
+        meridian_shell::switcher_colors::resolve_colors(
+            &or("button_color", "accent"),
+            &or("border_and_icon_color", "auto"),
+            (accent.r, accent.g, accent.b),
+        )
+    }
+
     fn reload(&mut self) {
         self.look = Look::load();
         self.appearance = Appearance::load(true);
@@ -315,7 +350,7 @@ impl App {
 
     fn value(&self, key: &str) -> String {
         self.layers
-            .get("appearance", key)
+            .get(section_of(key), key)
             .map(|e| match e.value {
                 toml::Value::String(s) => s,
                 other => other.to_string(),
@@ -325,7 +360,9 @@ impl App {
 
     /// IT fixed this setting.
     fn managed(&self, key: &str) -> bool {
-        self.layers.get("appearance", key).is_some_and(|e| e.locked)
+        self.layers
+            .get(section_of(key), key)
+            .is_some_and(|e| e.locked)
     }
 
     /// Changes are possible now.
@@ -351,8 +388,9 @@ impl App {
 fn save(key: &'static str, value: String) -> Task<Message> {
     // Settings take TOML values: text is quoted.
     let toml = format!("\"{}\"", value.replace(['\\', '"'], ""));
+    let section = section_of(key);
     Task::perform(
-        async move { settings_call("Set", ("appearance", key, toml.as_str())).await },
+        async move { settings_call("Set", (section, key, toml.as_str())).await },
         Message::Saved,
     )
 }
@@ -412,7 +450,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         Message::Reset(key) => {
             if a.can_change() {
                 return Task::perform(
-                    async move { settings_call("Reset", ("appearance", key)).await },
+                    async move { settings_call("Reset", (section_of(key), key)).await },
                     Message::Saved,
                 );
             }
@@ -441,6 +479,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         }
         Message::Changed => a.reload(),
         Message::Edit(key) => {
+            let (button, border) = a.switcher_colors();
             let current = match key {
                 "accent" => a.appearance.colors.accent,
                 "title_bar" => a.appearance.colors.title_bar,
@@ -448,7 +487,33 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 "text_color" => a.appearance.colors.text,
                 _ => a.appearance.colors.surface,
             };
-            a.editing = Some(Editor::new(key, (current.r, current.g, current.b)));
+            let rgb = match key {
+                "button_color" => button,
+                "border_and_icon_color" => border,
+                _ => (current.r, current.g, current.b),
+            };
+            a.editing = Some(Editor::new(key, rgb));
+        }
+        Message::Theme(key) => {
+            if !a.can_change() {
+                return Task::none();
+            }
+            // The card is remembered as the light or the dark theme; Light
+            // or Dark follows the card unless Auto is on.
+            let tokens = meridian_config::Tokens::installed_or_built_in();
+            let custom = a.value("custom_background");
+            let light = appearance::theme_is_light(&tokens, key, Some(&custom));
+            let mut tasks = vec![
+                save("theme", key.to_string()),
+                save(
+                    if light { "light_theme" } else { "dark_theme" },
+                    key.to_string(),
+                ),
+            ];
+            if a.value("mode") != "auto" {
+                tasks.push(save("mode", if light { "light" } else { "dark" }.into()));
+            }
+            return Task::batch(tasks);
         }
         Message::WheelAt(p) => {
             if let Some(e) = a.editing.as_mut() {
@@ -493,10 +558,20 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             if let Some(e) = a.editing.take() {
                 let value = hex(e.rgb());
                 if e.key == "custom_background" {
-                    return Task::batch([
+                    let tokens = meridian_config::Tokens::installed_or_built_in();
+                    let light = appearance::theme_is_light(&tokens, "custom", Some(&value));
+                    let mut tasks = vec![
                         save("custom_background", value),
                         save("theme", "custom".into()),
-                    ]);
+                        save(
+                            if light { "light_theme" } else { "dark_theme" },
+                            "custom".into(),
+                        ),
+                    ];
+                    if a.value("mode") != "auto" {
+                        tasks.push(save("mode", if light { "light" } else { "dark" }.into()));
+                    }
+                    return Task::batch(tasks);
                 }
                 return save(e.key, value);
             }
@@ -781,7 +856,7 @@ fn theme_card<'a>(a: &App, key: &'static str, name: &'static str) -> Element<'a,
     } else if key == "custom" {
         Some(Message::Edit("custom_background"))
     } else {
-        Some(Message::Set("theme", key.to_string()))
+        Some(Message::Theme(key))
     };
     choice(look, content.into(), a.appearance.theme == key, press)
 }
@@ -918,6 +993,125 @@ fn colors_section(a: &App) -> Element<'_, Message> {
                 .color(look.amber),
         );
     }
+    card(look, col.into())
+}
+
+/// Light, Dark or Auto (Milestone 14, D42), above the theme cards.
+fn mode_row(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let mode = a.value("mode");
+    let current = match mode.as_str() {
+        "light" | "dark" | "auto" => mode.clone(),
+        // Before a choice: whatever the chosen card is.
+        _ if a.appearance.light => "light".into(),
+        _ => "dark".into(),
+    };
+    let can = a.can_change() && !a.managed("mode");
+    let mut buttons = Row::new().spacing(4);
+    for (key, label) in [("light", "Light"), ("dark", "Dark"), ("auto", "Auto")] {
+        let chosen = current == key;
+        buttons = buttons.push(
+            button(text(label).size(13))
+                .padding(iced::Padding::from([5, 14]))
+                .style(if chosen {
+                    Box::new(look.primary()) as Box<dyn Fn(&Theme, button::Status) -> button::Style>
+                } else {
+                    Box::new(look.secondary())
+                })
+                .on_press_maybe((can && !chosen).then(|| Message::Set("mode", key.to_string()))),
+        );
+    }
+    let name = |key: &str, default: &str| {
+        let v = a.value(key);
+        let v = if v.is_empty() { default.to_string() } else { v };
+        THEMES
+            .iter()
+            .find(|(k, _)| *k == v)
+            .map_or(v.clone(), |(_, n)| (*n).to_string())
+    };
+    let (light, dark) = (name("light_theme", "daylight"), name("dark_theme", "navy"));
+    let explain = format!(
+        "Light uses {light}, Dark uses {dark}. Auto uses {light} from 7:00 to 19:00 and {dark} \
+         at night. Choosing a card below changes the light or dark one."
+    );
+    let mut parts: Vec<Element<'_, Message>> = vec![
+        buttons.into(),
+        if a.managed("mode") {
+            text("Managed").size(12).color(look.text_2).into()
+        } else {
+            Space::new().into()
+        },
+    ];
+    if a.rtl {
+        parts.reverse();
+    }
+    column![
+        Row::with_children(parts)
+            .spacing(10)
+            .align_y(Alignment::Center),
+        text(explain).size(12).color(look.text_2),
+    ]
+    .spacing(6)
+    .into()
+}
+
+/// The window switcher's colours (moved here from Settings → Keyboard,
+/// D42): full colour pickers, each with Reset.
+fn switcher_section(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let (button_rgb, border_rgb) = a.switcher_colors();
+    let mut col = Column::new().spacing(10);
+    for (key, label) in SWITCHER_KEYS {
+        let raw = a.value(key);
+        let (auto_word, current) = if key == "button_color" {
+            ("accent", button_rgb)
+        } else {
+            ("auto", border_rgb)
+        };
+        let auto = raw.is_empty() || raw.eq_ignore_ascii_case(auto_word);
+        let managed = a.managed(key);
+        let state = if managed {
+            "Managed".to_string()
+        } else if auto && key == "button_color" {
+            "Accent color".to_string()
+        } else if auto {
+            "Automatic".to_string()
+        } else {
+            hex(current)
+        };
+        let can = a.can_change() && !managed;
+        let c = Color::from_rgb8(current.0, current.1, current.2);
+        let mut parts: Vec<Element<'_, Message>> = vec![
+            text(label)
+                .size(14)
+                .color(look.text)
+                .width(Length::Fill)
+                .into(),
+            text(state).size(12).color(look.text_2).into(),
+            button(swatch(c, 44.0, 22.0))
+                .padding(0)
+                .style(|_, _| button::Style::default())
+                .on_press_maybe(can.then_some(Message::Edit(key)))
+                .into(),
+            small_button(look, "Reset", (can && !auto).then_some(Message::Reset(key))),
+        ];
+        if a.rtl {
+            parts.reverse();
+        }
+        col = col.push(
+            Row::with_children(parts)
+                .spacing(12)
+                .align_y(Alignment::Center),
+        );
+    }
+    col = col.push(
+        text(
+            "Automatic picks dark or white icons to suit the button. The style (Icons or \
+             List) is in Settings → Keyboard.",
+        )
+        .size(12)
+        .color(look.text_2),
+    );
     card(look, col.into())
 }
 
@@ -1503,10 +1697,23 @@ fn view(a: &App) -> Element<'_, Message> {
             }
             page = page
                 .push(heading(look, "Theme"))
-                .push(card(look, themes.wrap().into()))
+                .push(card(
+                    look,
+                    column![mode_row(a), themes.wrap()].spacing(12).into(),
+                ))
                 .push(heading(look, "Window colorway"))
                 .push(colors_section(a));
-            if a.editing.is_some() {
+            let switcher_editing = a
+                .editing
+                .as_ref()
+                .is_some_and(|e| section_of(e.key) == "switcher");
+            if a.editing.is_some() && !switcher_editing {
+                page = page.push(Space::new().height(10)).push(wheel_editor(a));
+            }
+            page = page
+                .push(heading(look, "Window switcher"))
+                .push(switcher_section(a));
+            if switcher_editing {
                 page = page.push(Space::new().height(10)).push(wheel_editor(a));
             }
             page = page

@@ -134,7 +134,7 @@ impl Settings {
     ) -> zbus::fdo::Result<()> {
         let value = parse_value(&value).map_err(zbus::fdo::Error::InvalidArgs)?;
         let (layers, purpose) = self.layers();
-        appearance_allowed(&section, purpose).await?;
+        appearance_allowed(&section, &key, purpose).await?;
         layers
             .check_change(&section, &key, &value)
             .map_err(|e| zbus::fdo::Error::AccessDenied(e.to_string()))?;
@@ -173,7 +173,7 @@ impl Settings {
         key: String,
     ) -> zbus::fdo::Result<()> {
         let (layers, purpose) = self.layers();
-        appearance_allowed(&section, purpose).await?;
+        appearance_allowed(&section, &key, purpose).await?;
         if meridian_config::settings::SYSTEM_ONLY_SECTIONS.contains(&section.as_str()) {
             return Err(zbus::fdo::Error::AccessDenied(format!(
                 "\"{section}\" settings belong to the system and cannot be changed here"
@@ -228,9 +228,46 @@ pub async fn run() -> anyhow::Result<()> {
     tokio::spawn(publish_login_colors());
     // Storage devices plugged in and removed (organization computers).
     tokio::spawn(crate::storage_watch::watch());
+    // Light/Dark/Auto: Auto changes the look at 7:00 and 19:00.
+    tokio::spawn(auto_theme(connection.clone()));
     // Notifications live in the same service (blueprint, meridian-daemon).
     crate::notify_bus::serve(&connection).await?;
     crate::wait_for_stop().await
+}
+
+/// With Auto on, tells every program to redraw when day turns to night or
+/// back (they read the theme again, which follows the clock).
+async fn auto_theme(connection: zbus::Connection) {
+    use meridian_config::appearance::{is_daytime, local_minutes};
+    let mut was_day = is_daytime(local_minutes());
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        let day = is_daytime(local_minutes());
+        if day == was_day {
+            continue;
+        }
+        was_day = day;
+        let dirs = SettingsDirs::installed(true);
+        let (purpose, _) = read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+        let auto = Layers::load(&dirs, purpose)
+            .get("appearance", "mode")
+            .is_some_and(|e| e.value.as_str() == Some("auto"));
+        if !auto {
+            continue;
+        }
+        info!(day, "auto theme: the look changes");
+        let emitter = match SignalEmitter::new(&connection, meridian_audit::client::SETTINGS_PATH) {
+            Ok(e) => e,
+            Err(e) => {
+                warn!("auto theme: {e}");
+                continue;
+            }
+        };
+        if let Err(e) = Settings::changed(&emitter, "appearance", "mode").await {
+            warn!("auto theme: {e}");
+        }
+        tokio::spawn(publish_login_colors());
+    }
 }
 
 /// Sends this person's wallpaper choice to the system service, for the
@@ -351,8 +388,15 @@ pub fn change_event(section: &str, key: &str, from: String, to: String) -> Event
 /// When IT protects Appearance Studio (organization computers), the look
 /// may only change while an administrator has unlocked it; when IT hides
 /// it, not at all. The system service knows (it asked for the password).
-async fn appearance_allowed(section: &str, purpose: Purpose) -> zbus::fdo::Result<()> {
-    if section != "appearance" || !purpose.is_organization() {
+/// Settings that belong to Appearance Studio: the `appearance` section, and
+/// the window switcher's colours (moved there in Milestone 14, D42).
+pub fn is_appearance_setting(section: &str, key: &str) -> bool {
+    section == "appearance"
+        || (section == "switcher" && matches!(key, "button_color" | "border_and_icon_color"))
+}
+
+async fn appearance_allowed(section: &str, key: &str, purpose: Purpose) -> zbus::fdo::Result<()> {
+    if !is_appearance_setting(section, key) || !purpose.is_organization() {
         return Ok(());
     }
     let answer: zbus::Result<String> = async {
@@ -386,6 +430,15 @@ async fn appearance_allowed(section: &str, purpose: Purpose) -> zbus::fdo::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn switcher_colours_belong_to_appearance_studio() {
+        assert!(is_appearance_setting("appearance", "theme"));
+        assert!(is_appearance_setting("switcher", "button_color"));
+        assert!(is_appearance_setting("switcher", "border_and_icon_color"));
+        assert!(!is_appearance_setting("switcher", "style"));
+        assert!(!is_appearance_setting("desktops", "count"));
+    }
 
     #[test]
     fn values_are_read_as_toml() {

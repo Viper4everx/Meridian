@@ -253,7 +253,8 @@ pub fn appearance_changes() -> impl futures_util::Stream<Item = ()> {
         };
         while let Some(Ok(message)) = signals.next().await {
             if let Ok((section, _key)) = message.body().deserialize::<(String, String)>() {
-                if section == "appearance" {
+                // The switcher's style and colours too (Milestone 14).
+                if section == "appearance" || section == "switcher" {
                     let _ = out.try_send(());
                 }
             }

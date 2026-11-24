@@ -10,6 +10,10 @@
 //! | :---------------- | :-------------------------------------------------- |
 //! | theme             | graphite, midnight, forest, daylight, sand, black,  |
 //! |                   | glass, frost, custom                                |
+//! | mode              | manual (the theme above), light, dark or auto       |
+//! |                   | (Milestone 14): see [`effective_theme`]              |
+//! | light_theme       | the theme Light and daytime Auto use                |
+//! | dark_theme        | the theme Dark and night-time Auto use              |
 //! | accent            | auto (the theme's) or a colour like "#8F86FF"       |
 //! | title_bar         | auto (the theme's own) or a colour                  |
 //! | window_highlight  | auto (the accent) or a colour                       |
@@ -292,6 +296,59 @@ fn from_palette(p: &crate::Palette) -> Colors {
     }
 }
 
+/// Auto's daytime: 7:00 until 19:00 (Milestone 14, my choice).
+pub const DAY_STARTS: u32 = 7 * 60;
+pub const NIGHT_STARTS: u32 = 19 * 60;
+
+/// Whether `minutes` since midnight are daytime for Auto.
+pub fn is_daytime(minutes: u32) -> bool {
+    (DAY_STARTS..NIGHT_STARTS).contains(&minutes)
+}
+
+/// The theme in use: `mode` light or dark picks the light or dark theme,
+/// auto picks by the time of day, anything else keeps `theme` (the card
+/// chosen). Light/Dark/Auto were added in Milestone 14 (D42).
+pub fn effective_theme(
+    mode: &str,
+    theme: &str,
+    light_theme: &str,
+    dark_theme: &str,
+    minutes: u32,
+) -> String {
+    match mode {
+        "light" => light_theme,
+        "dark" => dark_theme,
+        "auto" if is_daytime(minutes) => light_theme,
+        "auto" => dark_theme,
+        _ => theme,
+    }
+    .to_string()
+}
+
+/// Whether a theme is a light one (dark text), for sorting a chosen card
+/// into Light or Dark.
+pub fn theme_is_light(tokens: &Tokens, theme: &str, custom_background: Option<&str>) -> bool {
+    if theme == "custom" {
+        return is_light(color_setting(custom_background).unwrap_or(tokens.dark.surface));
+    }
+    is_light(tokens.palette(theme).surface)
+}
+
+/// Minutes since local midnight now (from `date`, which knows the time
+/// zone). Noon if it can't be read.
+pub fn local_minutes() -> u32 {
+    std::process::Command::new("date")
+        .arg("+%H %M")
+        .output()
+        .ok()
+        .and_then(|o| {
+            let t = String::from_utf8_lossy(&o.stdout).into_owned();
+            let mut n = t.split_whitespace().map(|w| w.parse::<u32>().ok());
+            Some(n.next()?? * 60 + n.next()??)
+        })
+        .unwrap_or(12 * 60)
+}
+
 /// Resolves the settings (`get(key)` answers the setting's text, or the
 /// number as text) against the design tokens.
 pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appearance {
@@ -421,11 +478,27 @@ impl Appearance {
         let layers =
             crate::settings::Layers::load(&crate::settings::SettingsDirs::installed(user), purpose);
         let tokens = Tokens::installed_or_built_in();
-        resolve(&tokens, |key| {
+        let get = |key: &str| {
             layers.get("appearance", key).map(|e| match e.value {
                 toml::Value::String(s) => s,
                 other => other.to_string(),
             })
+        };
+        let mode = get("mode").unwrap_or_default();
+        let theme = if matches!(mode.as_str(), "light" | "dark" | "auto") {
+            Some(effective_theme(
+                &mode,
+                &get("theme").unwrap_or_default(),
+                &get("light_theme").unwrap_or_else(|| "daylight".into()),
+                &get("dark_theme").unwrap_or_else(|| DEFAULT_THEME.into()),
+                if mode == "auto" { local_minutes() } else { 0 },
+            ))
+        } else {
+            None
+        };
+        resolve(&tokens, |key| match (key, &theme) {
+            ("theme", Some(t)) => Some(t.clone()),
+            _ => get(key),
         })
     }
 }
@@ -434,6 +507,22 @@ impl Appearance {
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    #[test]
+    fn light_dark_and_auto() {
+        let t = |mode, minutes| effective_theme(mode, "forest", "sand", "midnight", minutes);
+        assert_eq!(t("manual", 600), "forest");
+        assert_eq!(t("light", 100), "sand");
+        assert_eq!(t("dark", 600), "midnight");
+        assert_eq!(t("auto", 7 * 60), "sand");
+        assert_eq!(t("auto", 19 * 60 - 1), "sand");
+        assert_eq!(t("auto", 19 * 60), "midnight");
+        assert_eq!(t("auto", 3 * 60), "midnight");
+        let tokens = Tokens::built_in();
+        assert!(theme_is_light(&tokens, "daylight", None));
+        assert!(!theme_is_light(&tokens, "navy", None));
+        assert!(theme_is_light(&tokens, "custom", Some("#F0F0F0")));
+    }
 
     fn with(pairs: &[(&str, &str)]) -> Appearance {
         let map: HashMap<String, String> = pairs
