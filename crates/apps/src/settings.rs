@@ -223,6 +223,7 @@ enum Message {
     CopyLost,
     OpenShortcuts,
     OpenAppearance,
+    PlaySound(String),
 }
 
 // ------------------------------------------------------------ D-Bus
@@ -651,6 +652,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             return iced::clipboard::write(a.security.lost.clone());
         }
         Message::OpenShortcuts => spawn("meridian-shortcuts", &[]),
+        Message::PlaySound(name) => meridian_shell::sounds::play(&name),
         Message::OpenAppearance => spawn("meridian-appearance", &[]),
     }
     Task::none()
@@ -1087,13 +1089,23 @@ fn sound_page(a: &App) -> Vec<El<'_>> {
             vec![
                 column![
                     text("Output").size(14).color(look.text),
-                    device_list(a, &a.devices.outputs, Message::OutputDevice, "No speakers or headphones found."),
+                    device_list(
+                        a,
+                        &a.devices.outputs,
+                        Message::OutputDevice,
+                        "No speakers or headphones found."
+                    ),
                 ]
                 .spacing(6)
                 .into(),
                 column![
                     text("Input").size(14).color(look.text),
-                    device_list(a, &a.devices.inputs, Message::InputDevice, "No microphone found."),
+                    device_list(
+                        a,
+                        &a.devices.inputs,
+                        Message::InputDevice,
+                        "No microphone found."
+                    ),
                 ]
                 .spacing(6)
                 .into(),
@@ -1105,13 +1117,45 @@ fn sound_page(a: &App) -> Vec<El<'_>> {
             vec![setting_line(
                 a,
                 "messages",
-                "chime",
+                "sound",
                 "Group chat sound",
-                Some("Plays when a group message arrives while Messages is open. More sounds come later.".into()),
-                switch(look, a.flag("messages", "chime"), "messages", "chime"),
+                Some("Plays when a group message arrives while Messages is open.".into()),
+                sound_choices(a),
             )],
         ),
     ]
+}
+
+/// Chime, Bell, Pop, Rising or Off, and Play to hear the chosen one.
+fn sound_choices(a: &App) -> El<'_> {
+    let look = a.look;
+    let now = a.text("messages", "sound");
+    let mut items: Vec<(String, bool, Option<Message>)> = meridian_shell::sounds::SOUNDS
+        .iter()
+        .map(|(key, name)| {
+            (
+                (*name).to_string(),
+                now == *key,
+                Some(Message::Set("messages", "sound", quoted(key))),
+            )
+        })
+        .collect();
+    items.push((
+        "Off".into(),
+        now == "off",
+        Some(Message::Set("messages", "sound", quoted("off"))),
+    ));
+    column![
+        segments(look, items),
+        small_button(
+            look,
+            "\u{25B6} Play",
+            (now != "off").then(|| Message::PlaySound(now.clone()))
+        ),
+    ]
+    .spacing(6)
+    .align_x(Alignment::End)
+    .into()
 }
 
 fn display_page(a: &App) -> Vec<El<'_>> {

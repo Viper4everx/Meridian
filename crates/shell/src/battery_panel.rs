@@ -61,6 +61,8 @@ enum Message {
     Resized(iced::Size),
     Mode(String),
     Power(Power),
+    /// Opens Settings (decision D21: "Settings once it exists").
+    OpenSettings,
     Close,
     Nothing,
 }
@@ -129,6 +131,12 @@ fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
         Message::Mode(mode) => {
             p.modes.active.clone_from(&mode);
             return Task::perform(set_mode(mode), |()| Message::Refresh);
+        }
+        Message::OpenSettings => {
+            if let Err(err) = std::process::Command::new("meridian-settings").spawn() {
+                tracing::warn!("meridian-settings: {err}");
+            }
+            return iced::exit();
         }
         Message::Power(choice) => {
             let run = |program: &str, args: &[&str]| {
@@ -304,6 +312,26 @@ fn view(p: &BatteryPanel) -> Element<'_, Message> {
             ..container::Style::default()
         },
     ));
+    col = col.push(
+        button(container(text("Settings").size(12)).center_x(Length::Fill))
+            .width(Length::Fill)
+            .padding(iced::Padding::from([7, 4]))
+            .style(move |_, status| button::Style {
+                background: Some(Background::Color(if status == button::Status::Hovered {
+                    look.surface_3
+                } else {
+                    look.surface_2
+                })),
+                text_color: look.text,
+                border: Border {
+                    color: look.line,
+                    width: 1.0,
+                    radius: 6.0.into(),
+                },
+                ..button::Style::default()
+            })
+            .on_press(Message::OpenSettings),
+    );
     let choices: &[Power] = if p.live {
         &[Power::Restart, Power::ShutDown]
     } else {

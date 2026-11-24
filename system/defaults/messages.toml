@@ -1,3 +1,3 @@
-# Settings → Sound (Milestone 14): the soft chime the expanded Messages
-# window plays for new channel messages (D40).
-chime = true
+# Settings → Sound (Milestone 14): the sound the expanded Messages window
+# plays for new channel messages (D40): chime, bell, pop, rising or off.
+sound = "chime"
