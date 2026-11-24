@@ -4,6 +4,7 @@
 pub mod app_themes;
 pub mod apps;
 pub mod bar_style;
+pub mod chat;
 pub mod dates;
 pub mod folders;
 pub mod icon_packs;

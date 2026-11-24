@@ -25,6 +25,7 @@ meridian-access = { path = "../access" }
 meridian-audit = { path = "../audit" }
 meridian-config = { path = "../config" }
 meridian-icons = { path = "../icons" }
+meridian-messages = { path = "../messages" }
 meridian-wm = { path = "../wm" }
 tiny-skia.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "time"] }

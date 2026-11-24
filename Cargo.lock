@@ -2674,6 +2674,7 @@ dependencies = [
  "meridian-audit",
  "meridian-config",
  "meridian-icons",
+ "meridian-messages",
  "meridian-wm",
  "percent-encoding",
  "png 0.17.16",

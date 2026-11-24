@@ -10,6 +10,7 @@
 //! meridian-shell switcher            the floating window switcher (Milestone 7)
 //! meridian-shell open KIND TARGET    what a custom shortcut opens (app, file, web)
 //! meridian-shell panel KIND X        a top bar panel under the click at X (Milestone 9)
+//! meridian-shell panel messages X [CONVERSATION]  the Messages drop-down (Milestone 12)
 //! meridian-shell search              universal search under the bar (Ctrl+Space)
 //! meridian-shell screenshot          the screenshot tool (Ctrl+Shift+S, the camera icon)
 //! meridian-shell cards               notification cards (started by the notifications service)
@@ -23,6 +24,7 @@ mod bar;
 mod battery_panel;
 mod cards;
 mod clock_panel;
+mod messages_panel;
 use meridian_shell::dates;
 mod desktop_menu;
 mod desktops;
@@ -70,6 +72,7 @@ fn main() {
                 Some("sound") => sound_panel::run(x),
                 Some("battery") => battery_panel::run(x),
                 Some("wifi") => wifi_panel::run_panel(x),
+                Some("messages") => messages_panel::run(x, args.get(3).cloned()),
                 _ => Err(anyhow::anyhow!("panel needs clock and an x position")),
             }
         }

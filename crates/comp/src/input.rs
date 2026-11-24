@@ -364,6 +364,15 @@ impl Meridian {
                     let _ = crate::spawn::spawn(self, "meridian-shell", &["search"]);
                 }
             }
+            // The Messages drop-down (Milestone 12); pressed again while
+            // open, it closes (the program sees to that). 0: no click, so
+            // it opens at the right, under the Messages icon's side.
+            Action::Messages => {
+                if !self.lock.is_locked() && self.mode == SessionMode::Desktop {
+                    let _ =
+                        crate::spawn::spawn(self, "meridian-shell", &["panel", "messages", "0"]);
+                }
+            }
             Action::Open(n) => {
                 if let Some(opener) = self.shortcuts.opener(n).cloned() {
                     crate::shortcuts::open(self, &opener);
@@ -374,9 +383,6 @@ impl Meridian {
             Action::WindowSwitcher => self
                 .desktops_bus
                 .send(crate::desktops_bus::Update::OpenSwitcher),
-            // Arrive in later milestones; `available()` keeps them from
-            // reaching here.
-            _ => {}
         }
     }
 

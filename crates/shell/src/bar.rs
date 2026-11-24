@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use iced::widget::{button, container, image, row, text, Row, Space};
+use iced::widget::{button, container, image, row, stack, text, Row, Space};
 use iced::{Alignment, Color, Element, Font, Length, Subscription, Task, Theme};
 use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer};
 use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
@@ -32,6 +32,8 @@ struct Bar {
     menu: Option<std::process::Child>,
     /// The pointer's place on the bar (panels open under it).
     pointer_x: f32,
+    /// Unread direct messages: the red badge on Messages (D40).
+    unread: usize,
     /// Drawn symbols, kept so each is drawn once.
     icons: RefCell<HashMap<Symbol, image::Handle>>,
     /// The end and joint pieces of parallelogram islands, by (kind: 0/1
@@ -62,6 +64,8 @@ enum Message {
     Restyle,
     /// The camera: the screenshot tool.
     Screenshot,
+    /// Unread direct messages (Milestone 12).
+    Unread(usize),
 }
 
 impl Bar {
@@ -114,6 +118,7 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
         Message::Sound(state) => bar.sound = state,
         Message::Battery(state) => bar.battery = state,
         Message::Clock(now) => bar.clock = now,
+        Message::Unread(n) => bar.unread = n,
         Message::Pointer(x) => bar.pointer_x = x,
         Message::Panel(kind) => {
             bar.close_menu();
@@ -232,8 +237,23 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     // groups: tools, the computer's state, and the clock. The Islands
     // designs give each group its own island (like your picture); the
     // others show them in one row.
+    // Messages, with a red badge counting unread direct messages (D40).
+    let messages: Element<'_, Message> = {
+        let icon = bar_button(look, bar.icon(Symbol::Messages), Message::Panel("messages"));
+        if bar.unread == 0 {
+            icon
+        } else {
+            stack![
+                icon,
+                container(badge(bar.unread))
+                    .width(Length::Fill)
+                    .align_x(iced::alignment::Horizontal::Right)
+            ]
+            .into()
+        }
+    };
     let tools: Vec<Element<'_, Message>> = vec![
-        bar.icon(Symbol::Messages),
+        messages,
         bar_button(look, bar.icon(Symbol::Search), Message::Search),
         bar_button(look, bar.icon(Symbol::Camera), Message::Screenshot),
     ];
@@ -626,6 +646,51 @@ fn clock_feed() -> impl futures_util::Stream<Item = String> {
     })
 }
 
+/// The small red count on the Messages icon.
+fn badge<'a>(n: usize) -> Element<'a, Message> {
+    let red = Color::from_rgb8(0xE5, 0x48, 0x4D);
+    container(
+        text(if n > 9 {
+            "9+".to_string()
+        } else {
+            n.to_string()
+        })
+        .size(9)
+        .color(Color::WHITE),
+    )
+    .padding([0, 4])
+    .style(move |_: &iced::Theme| container::Style {
+        background: Some(iced::Background::Color(red)),
+        border: iced::Border {
+            radius: 7.0.into(),
+            ..iced::Border::default()
+        },
+        ..container::Style::default()
+    })
+    .into()
+}
+
+/// Unread direct messages, checked every two seconds (the mock keeps them
+/// in files; home computers have none until home-network chat, D40).
+fn unread_feed() -> impl futures_util::Stream<Item = usize> {
+    iced::stream::channel(4, async |mut out| loop {
+        let n = tokio::task::spawn_blocking(|| {
+            let (purpose, _) =
+                meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+            if !purpose.is_organization() {
+                return 0;
+            }
+            meridian_messages::mock::store_dir()
+                .and_then(|d| meridian_messages::mock::MockSource::open(&d).ok())
+                .map_or(0, |s| meridian_messages::badge(&s))
+        })
+        .await
+        .unwrap_or(0);
+        let _ = out.try_send(n);
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    })
+}
+
 fn subscription(bar: &Bar) -> Subscription<Message> {
     let mut subs = vec![
         Subscription::run(desktops::events).map(Message::Desktops),
@@ -633,6 +698,7 @@ fn subscription(bar: &Bar) -> Subscription<Message> {
         Subscription::run(sound_feed).map(Message::Sound),
         Subscription::run(battery_feed).map(Message::Battery),
         Subscription::run(clock_feed).map(Message::Clock),
+        Subscription::run(unread_feed).map(Message::Unread),
         Subscription::run(busy_feed),
         Subscription::run(crate::style::appearance_changes).map(|()| Message::Restyle),
     ];
@@ -656,6 +722,7 @@ pub fn run() -> anyhow::Result<()> {
             clock: String::new(),
             menu: None,
             pointer_x: 0.0,
+            unread: 0,
             icons: RefCell::new(HashMap::new()),
             ends: RefCell::new(HashMap::new()),
         },
