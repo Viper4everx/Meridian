@@ -636,6 +636,40 @@ shell).
   only. The window's single minimize button and its absence from the
   switcher are new.
 
+## D41. Remote help: RustDesk for the connection, our own consent screens
+
+- **Date:** 2026-11-24
+- **The blueprint's choice (section 8):** build on a self-hosted tool such
+  as RustDesk, or on our own implementation using meridian-portal's screen
+  sharing; "you choose and explain why".
+- **My choice: RustDesk for carrying the picture and the mouse and
+  keyboard, with every screen you see ours.** Reasons:
+  - RustDesk is open source, written in Rust, and organizations run its
+    server themselves (on their own computers, not someone else's cloud).
+    That fits a sovereign, self-hosted setup.
+  - Remote control is security-critical: encryption, authenticating the
+    IT staff member, getting through networks. RustDesk has years of use
+    and outside scrutiny. Writing our own would put a large,
+    hard-to-get-right piece of security code in our hands for no visible
+    benefit.
+  - On Wayland, RustDesk captures the screen and sends input through the
+    standard desktop portals (ScreenCast and RemoteDesktop). We add those
+    to meridian-portal and the compositor, so the same pieces also serve
+    other apps (video calls sharing a screen) and nothing is tied to
+    RustDesk.
+  - RustDesk's own pop-ups are not used: Meridian's consent dialog, pill,
+    frame and panel decide what happens, and RustDesk is only started,
+    paused and stopped by Meridian.
+- **In Milestone 13:** the consent flow is built and tested against a
+  pretend IT request; no picture leaves the computer yet. Connecting
+  RustDesk needs the IT management system and server (out of scope for this
+  build, blueprint section 1); the place where it starts, pauses and stops
+  is marked in the code.
+- **My choices (please check):** after **Pause**, Resume goes back to
+  viewing only (IT must ask again to control); both requests decline
+  themselves after 60 seconds; the pretend IT person is "Sam Patel, IT
+  Service Desk", ticket IT-2041.
+
 ---
 
 ## Decisions still to come
@@ -644,4 +678,3 @@ shell).
 | :-- | :-- |
 | PDF Reader, Task Manager, Terminal, Mail choices (none GNOME-specific) | Milestone 5 |
 | Notes, Contacts: existing or built in Rust | Milestone 5 (Image Viewer: ours, D35) |
-| Remote help: RustDesk or our own | Milestone 13 |
