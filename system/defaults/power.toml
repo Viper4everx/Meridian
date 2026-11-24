@@ -1,0 +1,4 @@
+# Settings → Power (Milestone 14).
+# Go to sleep after this many minutes without use (0: never). Laptops on
+# battery and desktops alike; the live system never sleeps by itself.
+sleep_minutes = 30

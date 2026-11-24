@@ -168,7 +168,9 @@ impl PointerGrab<Meridian> for MoveGrab {
             .get(self.id)
             .map(|r| r.min_size)
             .unwrap_or_default();
+        // Snapping can be turned off in Settings → Desktops & windows.
         data.snap_target = match usable_drop_zone(pointer, area, min) {
+            _ if !data.snapping => None,
             DropZone::Snap(side) => Some(snap_rect(side, area)),
             DropZone::Maximize => Some(area),
             DropZone::None => None,

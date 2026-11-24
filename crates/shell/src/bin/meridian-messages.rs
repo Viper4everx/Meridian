@@ -36,7 +36,7 @@ fn update(w: &mut Window, message: Message) -> Task<Message> {
     match message {
         Message::Chat(m) => {
             let (task, outcome) = w.chat.update(m);
-            if outcome == Some(Outcome::ChannelMessage) {
+            if outcome == Some(Outcome::ChannelMessage) && chime_on() {
                 meridian_shell::sounds::play_chime();
             }
             task.map(Message::Chat)
@@ -46,6 +46,17 @@ fn update(w: &mut Window, message: Message) -> Task<Message> {
             Task::none()
         }
     }
+}
+
+/// `messages.chime`: Settings → Sound (Milestone 14).
+fn chime_on() -> bool {
+    use meridian_config::settings::{Layers, SettingsDirs};
+    let (purpose, _) =
+        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+    Layers::load(&SettingsDirs::installed(true), purpose)
+        .get("messages", "chime")
+        .and_then(|e| e.value.as_bool())
+        .unwrap_or(true)
 }
 
 fn view(w: &Window) -> Element<'_, Message> {

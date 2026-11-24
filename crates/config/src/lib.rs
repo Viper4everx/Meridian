@@ -17,6 +17,7 @@ mod color;
 pub mod drives;
 mod error;
 pub mod login_wallpaper;
+pub mod organization;
 pub mod protected;
 mod purpose;
 pub mod settings;

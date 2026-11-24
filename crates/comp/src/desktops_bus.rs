@@ -141,6 +141,8 @@ pub enum Request {
     Capture(CaptureReply),
     /// The screenshot tool saved a picture (path, what was taken).
     ScreenshotTaken(String, String),
+    /// Settings changed something the compositor follows (Milestone 14).
+    ReloadSettings,
     /// Remote help's phase changed (the frame around the screen).
     RemotePhase(Option<meridian_remote::Phase>),
 }
@@ -376,6 +378,7 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                     }
                 }
                 Request::ScreenshotTaken(path, area) => state.screenshot_taken(&path, &area),
+                Request::ReloadSettings => state.reload_settings(),
                 Request::RemotePhase(phase) => {
                     if state.remote_frame.phase != phase {
                         state.remote_frame.phase = phase;
@@ -548,6 +551,9 @@ async fn watch_settings(connection: zbus::Connection, requests: channel::Sender<
         }
         if section == "appearance" {
             let _ = requests.send(Request::Restyle);
+        }
+        if ["desktops", "security", "display", "power"].contains(&section.as_str()) {
+            let _ = requests.send(Request::ReloadSettings);
         }
     }
 }

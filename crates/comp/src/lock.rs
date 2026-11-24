@@ -3,21 +3,16 @@
 
 use std::time::Duration;
 
-use meridian_config::settings::{Layers, SettingsDirs};
+#[cfg(test)]
+use meridian_config::settings::Layers;
 use tracing::{info, warn};
 
 use crate::state::{LockState, Meridian, SessionMode};
 
-/// The inactivity limit: the person's choice, the default, or IT's maximum,
-/// following the shared settings rules (`meridian_config::settings`; IT
-/// policy only counts on organization computers). 0 or missing means never.
-pub fn idle_limit() -> Option<Duration> {
-    let (purpose, _) =
-        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
-    let layers = Layers::load(&SettingsDirs::installed(true), purpose);
-    limit_from(&layers)
-}
-
+/// The inactivity limit from merged settings (the compositor reads it with
+/// the other live settings, live_settings.rs); kept for its tests of IT's
+/// maximum. 0 or missing means never.
+#[cfg(test)]
 fn limit_from(layers: &Layers) -> Option<Duration> {
     layers
         .get("security", "lock_screen_timeout_minutes")
@@ -31,6 +26,25 @@ fn limit_from(layers: &Layers) -> Option<Duration> {
 pub fn check_idle(state: &mut Meridian) {
     if state.mode != SessionMode::Desktop || state.live_session {
         return;
+    }
+    let idle = state.last_activity.elapsed();
+    // Settings → Display: the screen goes dark; any input wakes it.
+    if let Some(after) = state.screen_off_after {
+        if idle >= after && !state.screen_dark {
+            info!("screen off after inactivity");
+            state.screen_dark = true;
+            state.queue_redraw();
+        }
+    }
+    // Settings → Power: sleep (once, until the computer is used again).
+    if let Some(after) = state.sleep_after {
+        if idle >= after && !state.slept {
+            info!("sleeping after inactivity");
+            state.slept = true;
+            let _ = std::process::Command::new("systemctl")
+                .arg("suspend")
+                .spawn();
+        }
     }
     match &state.lock {
         LockState::Unlocked => {

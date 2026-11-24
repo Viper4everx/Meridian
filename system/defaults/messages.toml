@@ -1,0 +1,3 @@
+# Settings → Sound (Milestone 14): the soft chime the expanded Messages
+# window plays for new channel messages (D40).
+chime = true

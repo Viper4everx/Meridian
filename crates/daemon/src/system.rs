@@ -374,6 +374,8 @@ async fn outside_sandbox(command: &[&str]) -> std::io::Result<bool> {
 
 /// The polkit action for connecting network drives.
 const ACTION_CONNECT_DRIVE: &str = "org.meridian.drives.connect";
+/// Settings → Account: your own name and password (your own password).
+const ACTION_ACCOUNT_CHANGE: &str = "org.meridian.account.change";
 
 /// The folder a person's drive is connected at, made if needed: the
 /// person's own folder is theirs alone (0700).
@@ -555,32 +557,116 @@ impl Audit {
         })?;
         let caller = identify(conn, &header).await?;
         authorize(conn, &caller, ACTION_CHANGE_PURPOSE).await?;
-        let from = self.state.lock().await.purpose;
-        if from == to {
-            return Ok(());
+        self.apply_purpose(&caller, to, &emitter).await
+    }
+
+    /// Settings → Account → Work or school → Connect (Milestone 14):
+    /// the organization's address and the administrator password; the
+    /// computer becomes an organization computer (made-up organization
+    /// until a real management system exists, D42).
+    async fn connect_organization(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+        address: String,
+    ) -> zbus::fdo::Result<()> {
+        let address = meridian_config::organization::check_address(&address)
+            .map_err(|e| zbus::fdo::Error::InvalidArgs(e.to_string()))?;
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_CHANGE_PURPOSE).await?;
+        meridian_config::organization::write(
+            std::path::Path::new(meridian_config::organization::ORGANIZATION_FILE),
+            &address,
+        )
+        .map_err(failed)?;
+        info!(%address, by = %caller.user, "connected to an organization");
+        self.apply_purpose(&caller, Purpose::Organization, &emitter)
+            .await
+    }
+
+    /// Work or school → Disconnect (administrator password).
+    async fn disconnect_organization(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> zbus::fdo::Result<()> {
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_CHANGE_PURPOSE).await?;
+        self.apply_purpose(&caller, Purpose::Personal, &emitter)
+            .await?;
+        meridian_config::organization::forget(std::path::Path::new(
+            meridian_config::organization::ORGANIZATION_FILE,
+        ))
+        .map_err(failed)
+    }
+
+    /// The connected organization's address ("" on personal computers).
+    async fn organization(&self) -> String {
+        if !self.state.lock().await.purpose.is_organization() {
+            return String::new();
         }
-        let sender = daemon_sender(&caller.user, caller.uid);
-        let event = Event::PurposeChanged { from, to };
-        if to == Purpose::Personal {
-            // The last record, written while still an organization computer.
-            self.add(&sender, event.clone()).await?;
+        meridian_config::organization::read(std::path::Path::new(
+            meridian_config::organization::ORGANIZATION_FILE,
+        ))
+        .unwrap_or_default()
+    }
+
+    /// Settings → Account: your name as others see it. Your own password
+    /// is asked (polkit `auth_self`).
+    async fn set_real_name(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        name: String,
+    ) -> zbus::fdo::Result<()> {
+        let name = check_real_name(&name).map_err(zbus::fdo::Error::InvalidArgs)?;
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_ACCOUNT_CHANGE).await?;
+        let ok = outside_sandbox(&["usermod", "-c", &name, &caller.user])
+            .await
+            .map_err(failed)?;
+        if !ok {
+            return Err(failed("your name could not be changed"));
         }
-        write_purpose(&self.paths.purpose_file, to).map_err(failed)?;
-        {
-            let mut state = self.state.lock().await;
-            state.purpose = to;
-            state.settings = AuditSettings::load(&self.paths, to);
-            if to.is_organization() && state.store.is_none() {
-                state.store = open_store(&self.paths);
-            }
+        self.add(
+            &daemon_sender(&caller.user, caller.uid),
+            Event::SettingChanged {
+                section: "account".into(),
+                key: "name".into(),
+                from: String::new(),
+                to: name,
+            },
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// Settings → Account: a new password. The current one is asked first
+    /// (polkit `auth_self`); the new one is never logged.
+    async fn set_password(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        password: String,
+    ) -> zbus::fdo::Result<()> {
+        check_password(&password).map_err(zbus::fdo::Error::InvalidArgs)?;
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_ACCOUNT_CHANGE).await?;
+        if !change_password(&caller.user, &password).await.map_err(failed)? {
+            return Err(failed("the password could not be changed"));
         }
-        if to == Purpose::Organization {
-            // The first record of the newly connected computer.
-            self.add(&sender, event).await?;
-        }
-        info!(%from, %to, by = %caller.user, "computer purpose changed");
-        self.added.notify_one();
-        self.purpose_changed(&emitter).await?;
+        self.add(
+            &daemon_sender(&caller.user, caller.uid),
+            Event::SettingChanged {
+                section: "account".into(),
+                key: "password".into(),
+                from: String::new(),
+                to: "changed".into(),
+            },
+        )
+        .await?;
         Ok(())
     }
 
@@ -1115,6 +1201,105 @@ fn new_name(path: &std::path::Path) -> std::path::PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(".new");
     std::path::PathBuf::from(name)
+}
+
+/// A person's display name: one line, no ':' or ',' (they separate the
+/// account database's fields), at most 64 characters.
+pub fn check_real_name(name: &str) -> Result<String, String> {
+    let n = name.trim();
+    if n.is_empty() {
+        return Err("Type your name.".into());
+    }
+    if n.chars().count() > 64 {
+        return Err("That name is too long (64 characters at most).".into());
+    }
+    if n.chars().any(|c| c == ':' || c == ',' || c.is_control()) {
+        return Err("A name can't contain : or , .".into());
+    }
+    Ok(n.to_string())
+}
+
+/// New passwords: at least 8 characters, one line (D42, my choice).
+pub fn check_password(p: &str) -> Result<(), String> {
+    if p.chars().count() < 8 {
+        return Err("Use at least 8 characters.".into());
+    }
+    if p.chars().any(char::is_control) {
+        return Err("A password can't contain line breaks.".into());
+    }
+    Ok(())
+}
+
+/// Sets `user`'s password with chpasswd, outside this service's sandbox;
+/// the password goes through a pipe, never on a command line.
+async fn change_password(user: &str, password: &str) -> std::io::Result<bool> {
+    use tokio::io::AsyncWriteExt;
+    let mut child = tokio::process::Command::new("systemd-run")
+        .args(["--wait", "--quiet", "--collect", "--pipe", "--", "chpasswd"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(format!("{user}:{password}\n").as_bytes())
+            .await?;
+    }
+    Ok(child.wait().await?.success())
+}
+
+impl Audit {
+    /// Changes the purpose (the caller was already authorized).
+    async fn apply_purpose(
+        &self,
+        caller: &crate::caller::Caller,
+        to: Purpose,
+        emitter: &SignalEmitter<'_>,
+    ) -> zbus::fdo::Result<()> {
+        let from = self.state.lock().await.purpose;
+        if from == to {
+            return Ok(());
+        }
+        let sender = daemon_sender(&caller.user, caller.uid);
+        let event = Event::PurposeChanged { from, to };
+        if to == Purpose::Personal {
+            // The last record, written while still an organization computer.
+            self.add(&sender, event.clone()).await?;
+        }
+        write_purpose(&self.paths.purpose_file, to).map_err(failed)?;
+        {
+            let mut state = self.state.lock().await;
+            state.purpose = to;
+            state.settings = AuditSettings::load(&self.paths, to);
+            if to.is_organization() && state.store.is_none() {
+                state.store = open_store(&self.paths);
+            }
+        }
+        if to == Purpose::Organization {
+            // The first record of the newly connected computer.
+            self.add(&sender, event).await?;
+        }
+        info!(%from, %to, by = %caller.user, "computer purpose changed");
+        self.added.notify_one();
+        self.purpose_changed(emitter).await?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod account_tests {
+    use super::{check_password, check_real_name};
+
+    #[test]
+    fn names_and_passwords() {
+        assert_eq!(check_real_name("  Ana Lopez "), Ok("Ana Lopez".to_string()));
+        assert!(check_real_name("").is_err());
+        assert!(check_real_name("a:b").is_err());
+        assert!(check_real_name("a,b").is_err());
+        assert!(check_password("short").is_err());
+        assert!(check_password("long enough").is_ok());
+        assert!(check_password("two\nlines!").is_err());
+    }
 }
 
 #[cfg(test)]

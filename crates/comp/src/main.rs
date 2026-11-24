@@ -21,6 +21,7 @@ mod grabs;
 mod handlers;
 mod input;
 mod keyboard;
+mod live_settings;
 mod lock;
 mod remote_frame;
 mod render;
@@ -79,7 +80,7 @@ fn run() -> anyhow::Result<()> {
         Backend::Starting,
     )?;
     if mode == SessionMode::Desktop {
-        state.idle_lock_after = lock::idle_limit();
+        state.reload_settings();
     }
 
     if nested {

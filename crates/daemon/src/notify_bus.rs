@@ -46,13 +46,82 @@ impl Shared {
     }
 }
 
+/// Do not disturb: switched on by hand, or within its schedule (Settings →
+/// Notifications, Milestone 14).
 fn do_not_disturb() -> bool {
     let (purpose, _) =
         meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
-    Layers::load(&SettingsDirs::installed(true), purpose)
-        .get("notifications", "do_not_disturb")
-        .and_then(|e| e.value.as_bool())
-        .unwrap_or(false)
+    let layers = Layers::load(&SettingsDirs::installed(true), purpose);
+    let flag = |key: &str| {
+        layers
+            .get("notifications", key)
+            .and_then(|e| e.value.as_bool())
+            .unwrap_or(false)
+    };
+    let text = |key: &str| {
+        layers
+            .get("notifications", key)
+            .and_then(|e| e.value.as_str().map(str::to_string))
+            .unwrap_or_default()
+    };
+    if flag("do_not_disturb") {
+        return true;
+    }
+    if !flag("dnd_schedule") {
+        return false;
+    }
+    match (
+        minutes_of(&text("dnd_from")),
+        minutes_of(&text("dnd_to")),
+        local_minutes(),
+    ) {
+        (Some(from), Some(to), Some(now)) => in_schedule(now, from, to),
+        _ => false,
+    }
+}
+
+/// "22:00" → minutes since midnight.
+fn minutes_of(text: &str) -> Option<u32> {
+    let (h, m) = text.trim().split_once(':')?;
+    let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
+    (h < 24 && m < 60).then_some(h * 60 + m)
+}
+
+/// Minutes since local midnight now (`date` knows the time zone).
+fn local_minutes() -> Option<u32> {
+    let out = std::process::Command::new("date")
+        .arg("+%H:%M")
+        .output()
+        .ok()?;
+    minutes_of(String::from_utf8_lossy(&out.stdout).trim())
+}
+
+/// Whether `now` is inside from–to; a schedule may run past midnight
+/// (22:00 to 07:00).
+fn in_schedule(now: u32, from: u32, to: u32) -> bool {
+    if from <= to {
+        (from..to).contains(&now)
+    } else {
+        now >= from || now < to
+    }
+}
+
+#[cfg(test)]
+mod schedule_tests {
+    use super::*;
+
+    #[test]
+    fn schedules_including_overnight() {
+        let m = |t: &str| minutes_of(t).unwrap_or(9999);
+        assert!(in_schedule(m("23:30"), m("22:00"), m("07:00")));
+        assert!(in_schedule(m("06:59"), m("22:00"), m("07:00")));
+        assert!(!in_schedule(m("07:00"), m("22:00"), m("07:00")));
+        assert!(!in_schedule(m("12:00"), m("22:00"), m("07:00")));
+        assert!(in_schedule(m("13:00"), m("12:00"), m("14:00")));
+        assert!(!in_schedule(m("14:00"), m("12:00"), m("14:00")));
+        assert_eq!(minutes_of("24:00"), None);
+        assert_eq!(minutes_of("9:05"), Some(545));
+    }
 }
 
 fn row(n: &crate::notifications::Note) -> NoteRow {

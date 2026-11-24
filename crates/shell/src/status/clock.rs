@@ -16,9 +16,24 @@ pub fn until_next_minute(now: SystemTime) -> Duration {
     Duration::from_secs(60) - into_minute + Duration::from_millis(50)
 }
 
+/// The same with a 12-hour clock ("2:05 PM"), Settings → Date & time.
+pub const FORMAT_12H: &str = "+%a %-d %b %-I:%M %p";
+
+/// `datetime.clock_24h` (read each minute, so a change shows within one).
+fn clock_24h() -> bool {
+    use meridian_config::settings::{Layers, SettingsDirs};
+    let (purpose, _) =
+        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+    Layers::load(&SettingsDirs::installed(true), purpose)
+        .get("datetime", "clock_24h")
+        .and_then(|e| e.value.as_bool())
+        .unwrap_or(true)
+}
+
 pub async fn read() -> String {
+    let format = if clock_24h() { FORMAT } else { FORMAT_12H };
     let output = tokio::process::Command::new("date")
-        .arg(FORMAT)
+        .arg(format)
         .output()
         .await;
     match output {

@@ -515,6 +515,11 @@ impl Meridian {
 
     pub fn note_activity(&mut self) {
         self.last_activity = Instant::now();
+        self.slept = false;
+        if self.screen_dark {
+            self.screen_dark = false;
+            self.queue_redraw();
+        }
     }
 
     // ------------------------------------------------------------ pointer

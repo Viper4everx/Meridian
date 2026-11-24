@@ -202,6 +202,17 @@ pub struct Meridian {
     pub pending_lock_surfaces: HashMap<String, LockSurface>,
     pub last_activity: Instant,
     pub idle_lock_after: Option<Duration>,
+    /// Settings → Display and Power (Milestone 14).
+    pub screen_off_after: Option<Duration>,
+    pub sleep_after: Option<Duration>,
+    /// The screen is dark after inactivity (any input wakes it).
+    pub screen_dark: bool,
+    /// Dragging windows to the edges snaps them (Settings).
+    pub snapping: bool,
+    /// Screen scaling: 1.0, 1.25 or 1.5 (Settings → Display).
+    pub scale: f64,
+    /// Asked to sleep after inactivity (not again until there's activity).
+    pub slept: bool,
     pub lock_program_started: Option<Instant>,
     /// Sleep waiting for the screen to be covered (see `sleep.rs`).
     pub sleep_gate: crate::sleep::SleepGate,
@@ -389,6 +400,12 @@ impl Meridian {
             pending_lock_surfaces: HashMap::new(),
             last_activity: Instant::now(),
             idle_lock_after: None,
+            screen_off_after: None,
+            sleep_after: None,
+            screen_dark: false,
+            snapping: true,
+            scale: 1.0,
+            slept: false,
             lock_program_started: None,
             sleep_gate: crate::sleep::SleepGate::default(),
             audit: crate::audit::AuditSender::start(mode == SessionMode::Desktop),
@@ -755,6 +772,53 @@ impl Meridian {
             m.frame_element = None;
         }
         self.queue_redraw();
+    }
+
+    /// Reads the live settings again (at start, and when Settings changes
+    /// them) and applies what changed.
+    pub fn reload_settings(&mut self) {
+        let live = crate::live_settings::load();
+        self.idle_lock_after = live.lock_after;
+        self.screen_off_after = live.screen_off_after;
+        self.sleep_after = live.sleep_after;
+        self.snapping = live.snapping;
+        if live.desktops != self.layout.desktop_count()
+            && self.layout.set_desktop_count(live.desktops).is_ok()
+        {
+            self.sync_space();
+            self.publish_windows();
+        }
+        if (live.scale - self.scale).abs() > f64::EPSILON {
+            self.scale = live.scale;
+            let outputs: Vec<_> = self.space.outputs().cloned().collect();
+            for output in outputs {
+                output.change_current_state(
+                    None,
+                    None,
+                    Some(smithay::output::Scale::Fractional(live.scale)),
+                    None,
+                );
+            }
+            // Screens side by side again, in their new logical sizes.
+            self.arrange_outputs();
+            for m in &mut self.windows {
+                m.title_buffer = None;
+                m.frame_element = None;
+            }
+        }
+        self.queue_redraw();
+    }
+
+    /// Places the screens side by side at their logical (scaled) sizes.
+    pub fn arrange_outputs(&mut self) {
+        let outputs: Vec<_> = self.space.outputs().cloned().collect();
+        let mut x = 0;
+        for output in outputs {
+            self.space.map_output(&output, (x, 0));
+            if let Some(g) = self.space.output_geometry(&output) {
+                x += g.size.w;
+            }
+        }
     }
 
     /// Full screen on or off for a window (the app asked).

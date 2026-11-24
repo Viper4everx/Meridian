@@ -1,0 +1,5 @@
+# Settings → Display (Milestone 14).
+# Screen scaling in percent: 100, 125 or 150.
+scale = 100
+# Turn the screen off after this many minutes without use (0: never).
+screen_off_minutes = 10

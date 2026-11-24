@@ -76,6 +76,8 @@ pub struct Scene<'a> {
     pub bar_revealed: bool,
     /// The remote help frame around the screen (Milestone 13).
     pub remote_frame: &'a mut crate::remote_frame::RemoteFrame,
+    /// The screen is dark after inactivity (Settings → Display).
+    pub screen_dark: bool,
 }
 
 impl Meridian {
@@ -106,6 +108,7 @@ impl Meridian {
             x11_popups,
             bar_revealed,
             remote_frame,
+            screen_dark,
             ..
         } = self;
         (
@@ -134,6 +137,7 @@ impl Meridian {
                 x11_popups,
                 bar_revealed: *bar_revealed,
                 remote_frame,
+                screen_dark: *screen_dark,
             },
         )
     }
@@ -156,6 +160,25 @@ pub fn output_elements(
     let scale = Scale::from(output.current_scale().fractional_scale());
     let int_scale = output.current_scale().integer_scale();
     let origin = output_geo.loc;
+
+    // --- the screen is dark after inactivity: only black (any input wakes
+    // it, input.rs)
+    if scene.screen_dark {
+        let black = smithay::backend::renderer::element::solid::SolidColorBuffer::new(
+            output_geo.size,
+            [0.0, 0.0, 0.0, 1.0],
+        );
+        elements.push(MeridianElement::Solid(
+            smithay::backend::renderer::element::solid::SolidColorRenderElement::from_buffer(
+                &black,
+                (0, 0),
+                scale,
+                1.0,
+                Kind::Unspecified,
+            ),
+        ));
+        return elements;
+    }
 
     // --- the pointer
     if output_geo.to_f64().contains(scene.pointer) {
