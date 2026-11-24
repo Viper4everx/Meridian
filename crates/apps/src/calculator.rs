@@ -415,9 +415,13 @@ fn view(c: &Calculator) -> Element<'_, Message> {
 
 fn subscription(c: &Calculator) -> Subscription<Message> {
     let events = iced::event::listen_with(|event, _, _| match event {
-        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. }) => {
-            Some(Message::Key(key, modifiers))
-        }
+        // `modified_key` is the key with Shift applied ("+" rather than
+        // "="), so +, * and % can be typed on any keyboard.
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+            modified_key,
+            modifiers,
+            ..
+        }) => Some(Message::Key(modified_key, modifiers)),
         iced::Event::Window(
             iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
         ) => Some(Message::Resized(size)),
