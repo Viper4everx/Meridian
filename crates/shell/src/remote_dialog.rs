@@ -23,7 +23,7 @@ use meridian_remote::{duration, By, Outcome, Phase, Status};
 
 use crate::panel;
 use meridian_shell::remote_help;
-use meridian_shell::style::Look;
+use meridian_shell::style::{over, solid, Look};
 
 const CARD_W: f32 = 460.0;
 
@@ -91,16 +91,14 @@ fn verified<'a>(look: Look) -> Element<'a, Message> {
     container(text("Verified IT staff").size(12).color(look.green))
         .padding([2, 9])
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(Color {
-                a: 0.14,
-                ..look.green
-            })),
+            background: Some(Background::Color(over(
+                look.green,
+                0.14,
+                solid(look.surface),
+            ))),
             border: Border {
                 radius: 10.0.into(),
-                color: Color {
-                    a: 0.5,
-                    ..look.green
-                },
+                color: over(look.green, 0.5, solid(look.surface)),
                 width: 1.0,
             },
             ..container::Style::default()
@@ -115,27 +113,25 @@ fn action<'a>(look: Look, label: &'a str, msg: Message, primary: bool) -> Elemen
             let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
             button::Style {
                 background: Some(Background::Color(if primary {
-                    if hover {
-                        Color {
-                            a: 0.85,
-                            ..look.accent
-                        }
-                    } else {
-                        look.accent
-                    }
+                    over(
+                        look.accent,
+                        if hover { 0.85 } else { 1.0 },
+                        solid(look.surface),
+                    )
                 } else {
-                    Color {
-                        a: if hover { 0.14 } else { 0.07 },
-                        ..look.ink
-                    }
+                    over(
+                        look.ink,
+                        if hover { 0.14 } else { 0.07 },
+                        solid(look.surface),
+                    )
                 })),
                 text_color: if primary { look.on_accent } else { look.text },
                 border: Border {
                     radius: 8.0.into(),
                     color: if primary {
-                        Color::TRANSPARENT
+                        look.accent
                     } else {
-                        look.line
+                        over(look.line, look.line.a, solid(look.surface))
                     },
                     width: 1.0,
                 },
@@ -327,27 +323,18 @@ fn view(d: &Dialog) -> Element<'_, Message> {
         .padding(22)
         .width(CARD_W)
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.surface)),
+            background: Some(Background::Color(solid(look.surface))),
             border: Border {
                 radius: look.radius.into(),
                 color: meridian_shell::style::strong_line(look),
                 width: 1.5,
             },
-            shadow: iced::Shadow {
-                color: Color::from_rgba(0.0, 0.0, 0.0, 0.45),
-                offset: iced::Vector::new(0.0, 8.0),
-                blur_radius: 28.0,
-            },
             text_color: Some(look.text),
             ..container::Style::default()
         });
-    container(card)
-        .center(Length::Fill)
-        .style(|_: &Theme| container::Style {
-            background: Some(Background::Color(Color::from_rgba(0.0, 0.0, 0.0, 0.35))),
-            ..container::Style::default()
-        })
-        .into()
+    // Only solid colours here (no dimmed screen, no shadow): the countdown
+    // redraws every second, and see-through layers would darken each time.
+    container(card).center(Length::Fill).into()
 }
 
 fn subscription(_: &Dialog) -> Subscription<Message> {

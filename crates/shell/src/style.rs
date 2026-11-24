@@ -275,6 +275,25 @@ pub fn strong_line(look: Look) -> Color {
     }
 }
 
+/// `top` laid over `under` at strength `alpha`, as one solid colour.
+/// Surfaces that redraw often (remote help's countdown and timer) use only
+/// solid colours: on the software renderer, see-through layers get painted
+/// over themselves on every redraw and darken.
+pub fn over(top: Color, alpha: f32, under: Color) -> Color {
+    let mix = |t: f32, u: f32| u + (t - u) * alpha;
+    Color {
+        r: mix(top.r, under.r),
+        g: mix(top.g, under.g),
+        b: mix(top.b, under.b),
+        a: 1.0,
+    }
+}
+
+/// The same colour, fully solid.
+pub fn solid(c: Color) -> Color {
+    Color { a: 1.0, ..c }
+}
+
 pub fn rgb(c: Color) -> (u8, u8, u8) {
     let v = |x: f32| (x * 255.0).round().clamp(0.0, 255.0) as u8;
     (v(c.r), v(c.g), v(c.b))

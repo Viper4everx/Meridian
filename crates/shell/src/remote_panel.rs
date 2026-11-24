@@ -10,7 +10,7 @@ use meridian_remote::{Phase, Status};
 
 use crate::panel;
 use meridian_shell::remote_help::{self, clock};
-use meridian_shell::style::Look;
+use meridian_shell::style::{over, solid, Look};
 
 const WIDTH: f32 = 340.0;
 
@@ -96,19 +96,24 @@ fn wide_button<'a>(
         let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
         let base = tint.unwrap_or(look.ink);
         button::Style {
-            background: Some(Background::Color(Color {
-                a: match (tint.is_some(), hover) {
+            background: Some(Background::Color(over(
+                base,
+                match (tint.is_some(), hover) {
                     (true, true) => 0.32,
                     (true, false) => 0.22,
                     (false, true) => 0.14,
                     (false, false) => 0.07,
                 },
-                ..base
-            })),
+                solid(look.surface),
+            ))),
             text_color: look.text,
             border: Border {
                 radius: 8.0.into(),
-                color: tint.map_or(look.line, |t| Color { a: 0.6, ..t }),
+                color: over(
+                    tint.unwrap_or(look.line),
+                    tint.map_or(look.line.a, |_| 0.6),
+                    solid(look.surface),
+                ),
                 width: 1.0,
             },
             ..button::Style::default()
@@ -220,7 +225,22 @@ fn view(p: &RemotePanel) -> Element<'_, Message> {
     let x = panel::left(p.click_x, WIDTH, p.screen_w);
     panel::layer(
         p.look,
-        panel::frame(p.look, content(p), WIDTH),
+        // The shared panel frame, but solid: the timer redraws every second
+        // (see style::over).
+        container(content(p))
+            .width(WIDTH)
+            .padding(12)
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(solid(p.look.surface))),
+                border: Border {
+                    color: over(p.look.accent, 0.45, solid(p.look.surface)),
+                    width: 1.0,
+                    radius: p.look.radius.into(),
+                },
+                text_color: Some(p.look.text),
+                ..container::Style::default()
+            })
+            .into(),
         x,
         Message::Close,
         Message::Nothing,
