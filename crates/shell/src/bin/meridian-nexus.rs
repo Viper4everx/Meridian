@@ -2209,14 +2209,19 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
         ..container::Style::default()
     });
     // A clear line between the toolbar and the window below it.
-    let line = container(Space::new())
+    column![bar, separator(look)].into()
+}
+
+/// The clear line under the toolbar and above the bottom bar.
+fn separator<'a>(look: Look) -> Element<'a, Message> {
+    container(Space::new())
         .height(2)
         .width(Length::Fill)
         .style(move |_: &Theme| container::Style {
             background: Some(Background::Color(toolbar_line(look))),
             ..container::Style::default()
-        });
-    column![bar, line].into()
+        })
+        .into()
 }
 
 /// The line under the toolbar: the theme's line colour, made stronger so it
@@ -2781,7 +2786,7 @@ fn footer(h: &Nexus) -> Element<'_, Message> {
     if h.rtl {
         items.reverse();
     }
-    container(
+    let bar = container(
         Row::with_children(items)
             .spacing(6)
             .align_y(Alignment::Center),
@@ -2789,15 +2794,11 @@ fn footer(h: &Nexus) -> Element<'_, Message> {
     .padding([6, 12])
     .width(Length::Fill)
     .style(move |_: &Theme| container::Style {
-        border: Border {
-            color: look.line,
-            width: 0.0,
-            radius: 0.0.into(),
-        },
         background: Some(Background::Color(look.surface_2)),
         ..container::Style::default()
-    })
-    .into()
+    });
+    // A clear line between the files and the folder path (your request).
+    column![separator(look), bar].into()
 }
 
 /// Text and symbols for things that can't be used now, blended into the

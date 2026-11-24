@@ -788,6 +788,7 @@ Live mode, UEFI unless noted; an organization computer for sharing, "Managed by 
 | Folders drawn from your picture (D37); right-click > Folder color: Recipes orange, Travel teal, Work red; renaming Recipes to Cooking keeps orange; colours show in the list view too; unit tests for the folder drawing and saved colours | ✅ | `28` to `30` |
 | Starred (D38): above Documents; Add to Starred on the Travel folder and Lease.pdf; both listed in Starred; Remove from Starred takes Lease.pdf off at once; Paste and New folder unavailable there; bigger Back and Forward; unit tests for stars (renaming, moving, missing items, saving) | ✅ | `31` to `33` |
 | List view as a table (D39): header Name, Size, Modified, Kind; every other row shaded; one line per row; Size clicked twice: biggest first with ▼, folders still on top; unit test for sorting by each column both ways | ✅ | `34`, `35` |
+| A clear line above the folder path at the bottom (your request), the same as the one under the toolbar | ✅ | `36` |
 
 ### Problems found and fixed during these tests
 
