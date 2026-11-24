@@ -1,0 +1,15 @@
+[package]
+name = "meridian-remote"
+version = "0.1.0"
+description = "Remote help, consent first (blueprint section 8): the rules for a session as a state machine, with tests. The service in meridian-daemon and the screens in meridian-shell use it."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

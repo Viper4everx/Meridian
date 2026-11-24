@@ -7,6 +7,7 @@ members = [
     "crates/audit",
     "crates/access",
     "crates/messages",
+    "crates/remote",
     "crates/daemon",
     "crates/live-tools",
     "crates/wm",
