@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
 
 use iced::keyboard::{key::Named, Key, Modifiers};
 use iced::widget::{
@@ -101,7 +101,6 @@ struct Hub {
     /// Windows on each desktop (for Open on desktop).
     window_counts: Vec<u8>,
     sidebar_open: bool,
-    last_click: Option<(PathBuf, Instant)>,
     pictures: RefCell<HashMap<PictureKey, image::Handle>>,
     /// The organization's directory (mock data; organization computers).
     directory: Option<Directory>,
@@ -281,7 +280,6 @@ fn boot() -> (Hub, Task<Message>) {
         dialog: None,
         window_counts: Vec::new(),
         sidebar_open: false,
-        last_click: None,
         pictures: RefCell::new(HashMap::new()),
         directory: purpose.is_organization().then(Directory::load),
         share: None,
@@ -575,6 +573,15 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
                     // Forget selections of things that are gone.
                     h.selected.retain(|p| entries.iter().any(|e| &e.path == p));
                     h.entries = entries;
+                    // A new folder's name field appears with this listing:
+                    // put the typing cursor in it.
+                    if h.renaming.is_some() {
+                        return Task::batch([
+                            h.thumb_tasks(),
+                            iced::widget::operation::focus(RENAME_FIELD),
+                            iced::widget::operation::select_all(RENAME_FIELD),
+                        ]);
+                    }
                     return h.thumb_tasks();
                 }
                 Err(why) => {
@@ -594,18 +601,11 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
         }
         Message::Click(path) => {
             h.menu = None;
-            let now = Instant::now();
-            let double = matches!(&h.last_click, Some((p, t)) if *p == path && now.duration_since(*t) < Duration::from_millis(450));
-            h.last_click = Some((path.clone(), now));
-            if double {
-                return update(h, Message::Activate(path));
-            }
             h.selected.clear();
             h.selected.insert(path.clone());
             h.anchor = h.index_of(&path);
         }
         Message::Activate(path) => {
-            h.last_click = None;
             if h.location == Location::Trash {
                 return update(h, Message::Properties(path));
             }

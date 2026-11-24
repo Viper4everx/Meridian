@@ -98,6 +98,13 @@ pub fn choose(raw: Vec<Raw>) -> Vec<Device> {
     let mut out: Vec<Device> = raw
         .into_iter()
         .filter(|r| !r.hint_ignore)
+        // Never the stick or disc Meridian itself is running from (live
+        // mode): ejecting it would pull the system away.
+        .filter(|r| {
+            !r.mount_points
+                .iter()
+                .any(|m| m.starts_with("/run/live") || m.starts_with("/lib/live"))
+        })
         .filter(|r| r.removable || matches!(r.bus.as_str(), "usb" | "sdio" | "ieee1394"))
         .map(|r| {
             let made = format!("{} {}", r.vendor.trim(), r.model.trim())
@@ -313,7 +320,12 @@ mod tests {
             hint_ignore: true,
             ..raw("/sdc1")
         };
-        let found = choose(vec![stick, card, internal, hidden]);
+        let live = Raw {
+            bus: "usb".into(),
+            mount_points: vec!["/run/live/medium".into()],
+            ..raw("/sdd1")
+        };
+        let found = choose(vec![stick, card, internal, hidden, live]);
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].name, "CAMERA");
         assert_eq!(found[0].mounted, Some("/media/a/CAMERA".into()));
