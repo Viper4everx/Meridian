@@ -27,7 +27,7 @@ use meridian_shell::hub::drives::{self as saved_drives, Saved};
 use meridian_shell::hub::files::{self, Entry};
 use meridian_shell::hub::places::{self, Location};
 use meridian_shell::hub::trash::{self, Trash, Trashed};
-use meridian_shell::hub::{art, clipboard, thumbs};
+use meridian_shell::hub::{art, chooser, clipboard, thumbs};
 use meridian_shell::style::{self, Look};
 use meridian_shell::symbols::{self, Symbol};
 
@@ -67,6 +67,8 @@ enum Dialog {
     EmptyTrash,
     Properties(Box<Entry>, Option<Trashed>),
     Problem(String),
+    /// Save over a file that is already there?
+    Replace(PathBuf),
 }
 
 /// A drawn picture: (what, size in pixels, colour).
@@ -111,6 +113,19 @@ struct Hub {
     usb_rule: Rule,
     uid: u32,
     connect: Option<ConnectForm>,
+    /// Hub as an Open or Save window (`--choose`, decision D35).
+    choose: Option<chooser::Request>,
+    save_name: String,
+}
+
+/// What an Open or Save window chose, printed when Hub ends.
+static CHOSEN: std::sync::Mutex<Option<Vec<PathBuf>>> = std::sync::Mutex::new(None);
+
+fn finish_choice(paths: Vec<PathBuf>) -> Task<Message> {
+    if let Ok(mut c) = CHOSEN.lock() {
+        *c = Some(paths);
+    }
+    iced::exit()
 }
 
 /// The "Connect a drive" window.
@@ -202,6 +217,9 @@ enum Message {
     OpenDevice(usize),
     Eject(usize),
     Opened(Result<PathBuf, String>),
+    SaveName(String),
+    ChooseDone,
+    ChooseCancel,
 }
 
 fn home_dir() -> PathBuf {
@@ -214,8 +232,14 @@ fn boot() -> (Hub, Task<Message>) {
     let home = home_dir();
     let folders = places::home_folders(&home);
     let (purpose, _) = meridian_config::read_purpose(Path::new(meridian_config::PURPOSE_FILE));
-    // A folder or file given on the command line; otherwise Documents.
-    let arg = std::env::args_os().nth(1).map(PathBuf::from);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let choose = chooser::parse(&args);
+    // A folder or file given on the command line (or the Open/Save
+    // window's starting folder); otherwise Documents.
+    let arg = match &choose {
+        Some(r) => r.folder.clone(),
+        None => std::env::args_os().nth(1).map(PathBuf::from),
+    };
     let (start, select) = match arg {
         Some(p) if p.is_dir() => (p, None),
         Some(p) if p.is_file() => (
@@ -273,6 +297,14 @@ fn boot() -> (Hub, Task<Message>) {
                 .unwrap_or(0)
         },
         connect: None,
+        save_name: match &choose {
+            Some(chooser::Request {
+                mode: chooser::Mode::Save { name },
+                ..
+            }) => name.clone(),
+            _ => String::new(),
+        },
+        choose,
     };
     (
         hub,
@@ -580,6 +612,24 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
             if path.is_dir() {
                 return h.go(Location::Folder(path));
             }
+            match &h.choose {
+                // In an Open window, double-clicking a file chooses it.
+                Some(chooser::Request {
+                    mode: chooser::Mode::Open { folders: false, .. },
+                    ..
+                }) => return finish_choice(vec![path]),
+                Some(chooser::Request {
+                    mode: chooser::Mode::Save { .. },
+                    ..
+                }) => {
+                    h.save_name = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    return Task::none();
+                }
+                _ => {}
+            }
             return Task::perform(launch(opener(&path), 0), Message::Done);
         }
         Message::BackgroundClick => {
@@ -783,6 +833,7 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
             return Task::batch([record(events), load(h.location.clone())]);
         }
         Message::Confirm => match h.dialog.take() {
+            Some(Dialog::Replace(target)) => return finish_choice(vec![target]),
             Some(Dialog::Delete(paths, permanent)) => {
                 return delete(paths, permanent, h.location.clone())
             }
@@ -1129,6 +1180,40 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
                 }
             }
             return Task::perform(async move { devices::eject(&d).await }, Message::Done);
+        }
+        Message::SaveName(t) => h.save_name = t,
+        Message::ChooseCancel => return finish_choice(Vec::new()),
+        Message::ChooseDone => {
+            let Some(req) = &h.choose else {
+                return Task::none();
+            };
+            let dir = h.current_dir().map(Path::to_path_buf);
+            match &req.mode {
+                chooser::Mode::Open { folders, .. } => {
+                    let mut chosen: Vec<PathBuf> = h
+                        .selected
+                        .iter()
+                        .filter(|p| p.is_dir() == *folders)
+                        .cloned()
+                        .collect();
+                    // Choosing a folder: the open folder itself if none is
+                    // selected.
+                    if chosen.is_empty() && *folders {
+                        chosen.extend(dir);
+                    }
+                    if !chosen.is_empty() {
+                        return finish_choice(chosen);
+                    }
+                }
+                chooser::Mode::Save { .. } => {
+                    let Some(dir) = dir else { return Task::none() };
+                    match chooser::save_target(&dir, &h.save_name) {
+                        Ok(target) if target.exists() => h.dialog = Some(Dialog::Replace(target)),
+                        Ok(target) => return finish_choice(vec![target]),
+                        Err(why) => h.dialog = Some(Dialog::Problem(why.to_string())),
+                    }
+                }
+            }
         }
         Message::Key(key, mods) => return keys(h, key, mods),
         Message::Resized(s) => h.size = s,
@@ -2425,6 +2510,22 @@ fn dialog_view<'a>(h: &'a Hub, d: &'a Dialog) -> Element<'a, Message> {
                 action("Empty Trash", Message::Confirm, true),
             ],
         ),
+        Dialog::Replace(path) => (
+            format!(
+                "Replace \"{}\"?",
+                path.file_name()
+                    .map(|n| n.to_string_lossy())
+                    .unwrap_or_default()
+            ),
+            text("A file with that name is already in this folder. Saving replaces it.")
+                .size(14)
+                .color(look.text_2)
+                .into(),
+            vec![
+                action("Cancel", Message::Cancel, false),
+                action("Replace", Message::Confirm, true),
+            ],
+        ),
         Dialog::Problem(why) => (
             "Something went wrong".into(),
             text(why.clone()).size(14).color(look.text_2).into(),
@@ -2949,12 +3050,121 @@ fn sheet_frame<'a>(look: Look, content: Element<'a, Message>) -> Element<'a, Mes
         .into()
 }
 
+/// The Open or Save window's bottom bar.
+fn chooser_bar<'a>(h: &'a Hub, r: &'a chooser::Request) -> Element<'a, Message> {
+    let look = h.look;
+    let primary = |label: &'a str, msg: Option<Message>| -> Element<'a, Message> {
+        button(text(label).size(14))
+            .padding([8, 18])
+            .style(move |_, status| {
+                let disabled = status == button::Status::Disabled;
+                button::Style {
+                    background: Some(Background::Color(if disabled {
+                        Color { a: 0.1, ..look.ink }
+                    } else {
+                        Color {
+                            a: if matches!(status, button::Status::Hovered) {
+                                0.85
+                            } else {
+                                1.0
+                            },
+                            ..look.accent
+                        }
+                    })),
+                    text_color: if disabled {
+                        Color {
+                            a: 0.4,
+                            ..look.text
+                        }
+                    } else {
+                        look.on_accent
+                    },
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Border::default()
+                    },
+                    ..button::Style::default()
+                }
+            })
+            .on_press_maybe(msg)
+            .into()
+    };
+    let cancel: Element<'a, Message> = plain_button(look, text("Cancel").size(14).into(), false)
+        .padding([8, 16])
+        .on_press(Message::ChooseCancel)
+        .into();
+    let mut items: Vec<Element<'a, Message>> = Vec::new();
+    match &r.mode {
+        chooser::Mode::Open { folders, .. } => {
+            let ready = if *folders {
+                h.current_dir().is_some()
+            } else {
+                h.selected.iter().any(|p| !p.is_dir())
+            };
+            items.push(
+                text(if *folders {
+                    "Choose a folder, or open one and choose it."
+                } else {
+                    "Choose a file, then Open (or double-click it)."
+                })
+                .size(13)
+                .color(look.text_2)
+                .width(Length::Fill)
+                .into(),
+            );
+            items.push(cancel);
+            items.push(primary(
+                if *folders { "Choose" } else { "Open" },
+                ready.then_some(Message::ChooseDone),
+            ));
+        }
+        chooser::Mode::Save { .. } => {
+            items.push(text("Name").size(13).color(look.text_2).into());
+            items.push(
+                text_input("File name", &h.save_name)
+                    .on_input(Message::SaveName)
+                    .on_submit(Message::ChooseDone)
+                    .padding(8)
+                    .size(14)
+                    .width(Length::Fill)
+                    .into(),
+            );
+            items.push(cancel);
+            let ready = h.current_dir().is_some() && !h.save_name.trim().is_empty();
+            items.push(primary("Save", ready.then_some(Message::ChooseDone)));
+        }
+    }
+    if h.rtl {
+        items.reverse();
+    }
+    container(
+        Row::with_children(items)
+            .spacing(10)
+            .align_y(Alignment::Center),
+    )
+    .padding([10, 14])
+    .width(Length::Fill)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(look.surface)),
+        border: Border {
+            color: look.line,
+            width: 1.0,
+            radius: 0.0.into(),
+        },
+        ..container::Style::default()
+    })
+    .into()
+}
+
 fn view(h: &Hub) -> Element<'_, Message> {
     let look = h.look;
     let narrow = h.size.width < NARROW;
-    let main = column![toolbar(h), content(h), footer(h)]
+    let mut main = column![toolbar(h), content(h), footer(h)]
         .width(Length::Fill)
         .height(Length::Fill);
+    if let Some(r) = &h.choose {
+        main = main.push(chooser_bar(h, r));
+    }
     let mut parts: Vec<Element<'_, Message>> = Vec::new();
     if !narrow {
         parts.push(sidebar(h));
@@ -3043,8 +3253,11 @@ fn main() -> iced::Result {
         )
         .init();
     let look = Look::load();
-    iced::application(boot, update, view)
-        .title(|h: &Hub| format!("{} — Hub", title_of(h)))
+    let result = iced::application(boot, update, view)
+        .title(|h: &Hub| match &h.choose {
+            Some(r) => r.title.clone(),
+            None => format!("{} — Hub", title_of(h)),
+        })
         .theme(|h: &Hub| h.look.theme())
         .style(|h: &Hub, _t: &Theme| iced::theme::Style {
             background_color: h.look.surface,
@@ -3062,5 +3275,21 @@ fn main() -> iced::Result {
             },
             ..iced::window::Settings::default()
         })
-        .run()
+        .run();
+    // An Open or Save window answers on its output: the chosen paths, and
+    // exit code 0; nothing chosen (Cancel, or the window closed) is 1.
+    let choosing = chooser::parse(&std::env::args().skip(1).collect::<Vec<_>>()).is_some();
+    if choosing {
+        let chosen = CHOSEN
+            .lock()
+            .ok()
+            .and_then(|mut c| c.take())
+            .unwrap_or_default();
+        if chosen.is_empty() {
+            std::process::exit(1);
+        }
+        print!("{}", chooser::answer(&chosen));
+        std::process::exit(0);
+    }
+    result
 }

@@ -2,6 +2,7 @@
 //! decision D35): the logic, tested here; the window is `meridian-hub`.
 
 pub mod art;
+pub mod chooser;
 pub mod clipboard;
 pub mod devices;
 pub mod drives;

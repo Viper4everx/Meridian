@@ -242,6 +242,10 @@ enum Message {
     DeletePack(String),
     OwnPicture(String),
     UseOwnPicture,
+    /// Hub's Open window (Milestone 11): `true` for a picture, `false` for
+    /// an icon-pack folder.
+    Browse(bool),
+    Browsed(bool, Option<String>),
     Nothing,
 }
 
@@ -549,6 +553,44 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             }
         }
         Message::OwnPicture(t) => a.own_picture = t,
+        Message::Browse(picture) => {
+            let mut args = vec!["--choose".to_string(), "open".to_string()];
+            if picture {
+                args.extend(["--title".into(), "Choose a picture".into()]);
+            } else {
+                args.extend([
+                    "--folders".into(),
+                    "--title".into(),
+                    "Choose the folder of icons".into(),
+                ]);
+            }
+            return Task::perform(
+                async move {
+                    let out = tokio::process::Command::new("meridian-hub")
+                        .args(args)
+                        .output()
+                        .await
+                        .ok()?;
+                    out.status.success().then(|| {
+                        String::from_utf8_lossy(&out.stdout)
+                            .lines()
+                            .next()
+                            .unwrap_or_default()
+                            .to_string()
+                    })
+                },
+                move |chosen| Message::Browsed(picture, chosen),
+            );
+        }
+        Message::Browsed(picture, chosen) => {
+            if let Some(path) = chosen.filter(|p| p.starts_with('/')) {
+                if picture {
+                    a.own_picture = path;
+                    return update(a, Message::UseOwnPicture);
+                }
+                a.pack_folder = path;
+            }
+        }
         Message::UseOwnPicture => {
             let path = a.own_picture.trim().to_string();
             match check_picture(&path) {
@@ -1130,6 +1172,7 @@ fn wallpaper_section(a: &App) -> Element<'_, Message> {
         text_input("/home/you/Pictures/photo.jpg", &a.own_picture)
             .on_input(Message::OwnPicture)
             .size(13),
+        small_button(look, "Choose…", can.then_some(Message::Browse(true))),
         button(text("Use my own picture").size(13))
             .padding(iced::Padding::from([6, 12]))
             .style(look.primary())
@@ -1338,6 +1381,7 @@ fn packs_section(a: &App) -> Element<'_, Message> {
                     text_input("Folder", &a.pack_folder)
                         .on_input(Message::PackFolder)
                         .size(13),
+                    small_button(look, "Choose…", can.then_some(Message::Browse(false))),
                     text_input("Pack name", &a.pack_name)
                         .on_input(Message::PackName)
                         .size(13)

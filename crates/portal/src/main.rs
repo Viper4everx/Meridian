@@ -6,8 +6,12 @@
 //! screenshot tool as Ctrl+Shift+S (`meridian-shell screenshot`): the
 //! person always sees it and chooses what to take, so apps never capture
 //! the screen silently. The picture is saved to Downloads and copied as
-//! usual, and the app receives the file. Picking files and sharing the
-//! screen join later (Hub, remote help).
+//! usual, and the app receives the file.
+//!
+//! Milestone 11: **Open and Save windows** (your answer, decision D35).
+//! Apps asking for one get Hub in its choosing mode
+//! (`meridian-hub --choose …`), with its sidebar and folders. Sharing the
+//! screen joins with remote help.
 //!
 //! Started by D-Bus when xdg-desktop-portal first needs it (see
 //! system/dbus-1/services and system/xdg-desktop-portal).
@@ -131,6 +135,133 @@ impl Access {
     }
 }
 
+/// The arguments for Hub's Open or Save window from a portal request.
+pub fn chooser_args(save: bool, title: &str, options: &HashMap<String, OwnedValue>) -> Vec<String> {
+    let flag = |key: &str| matches!(options.get(key).map(|v| &**v), Some(Value::Bool(true)));
+    let text = |key: &str| match options.get(key).map(|v| &**v) {
+        Some(Value::Str(s)) => Some(s.to_string()),
+        _ => None,
+    };
+    let mut args = vec![
+        "--choose".to_string(),
+        if save { "save" } else { "open" }.into(),
+    ];
+    if !save && flag("multiple") {
+        args.push("--multiple".into());
+    }
+    if !save && flag("directory") {
+        args.push("--folders".into());
+    }
+    if !title.trim().is_empty() {
+        args.extend(["--title".into(), title.to_string()]);
+    }
+    if let Some(name) = text("current_name").filter(|_| save) {
+        args.extend(["--name".into(), name]);
+    }
+    // The starting folder comes as bytes ending in a 0.
+    if let Some(Value::Array(bytes)) = options.get("current_folder").map(|v| &**v) {
+        let raw: Vec<u8> = bytes
+            .iter()
+            .filter_map(|b| match b {
+                Value::U8(b) => Some(*b),
+                _ => None,
+            })
+            .take_while(|b| *b != 0)
+            .collect();
+        if let Ok(folder) = String::from_utf8(raw) {
+            if folder.starts_with('/') {
+                args.extend(["--folder".into(), folder]);
+            }
+        }
+    }
+    args
+}
+
+async fn choose(
+    save: bool,
+    app_id: &str,
+    title: &str,
+    options: &HashMap<String, OwnedValue>,
+) -> (u32, HashMap<String, OwnedValue>) {
+    tracing::info!(app = %app_id, save, "an app asked for a file window");
+    let output = tokio::process::Command::new("meridian-hub")
+        .args(chooser_args(save, title, options))
+        .output()
+        .await;
+    let mut results = HashMap::new();
+    let response = match output {
+        Ok(out) if out.status.success() => {
+            let uris: Vec<String> = String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .filter(|l| l.starts_with('/'))
+                .map(file_uri)
+                .collect();
+            if uris.is_empty() {
+                CANCELLED
+            } else {
+                if let Ok(v) = OwnedValue::try_from(Value::from(uris)) {
+                    results.insert("uris".to_string(), v);
+                }
+                SUCCESS
+            }
+        }
+        Ok(_) => CANCELLED,
+        Err(err) => {
+            tracing::warn!("Hub did not start: {err}");
+            OTHER
+        }
+    };
+    (response, results)
+}
+
+/// Open and Save windows for apps (Hub's choosing mode).
+struct FileChooser;
+
+#[zbus::interface(name = "org.freedesktop.impl.portal.FileChooser")]
+impl FileChooser {
+    async fn open_file(
+        &self,
+        _handle: ObjectPath<'_>,
+        app_id: String,
+        _parent_window: String,
+        title: String,
+        options: HashMap<String, OwnedValue>,
+    ) -> (u32, HashMap<String, OwnedValue>) {
+        choose(false, &app_id, &title, &options).await
+    }
+
+    async fn save_file(
+        &self,
+        _handle: ObjectPath<'_>,
+        app_id: String,
+        _parent_window: String,
+        title: String,
+        options: HashMap<String, OwnedValue>,
+    ) -> (u32, HashMap<String, OwnedValue>) {
+        choose(true, &app_id, &title, &options).await
+    }
+
+    /// Saving several files: the app gets a folder to save them in.
+    async fn save_files(
+        &self,
+        _handle: ObjectPath<'_>,
+        app_id: String,
+        _parent_window: String,
+        title: String,
+        mut options: HashMap<String, OwnedValue>,
+    ) -> (u32, HashMap<String, OwnedValue>) {
+        if let Ok(v) = OwnedValue::try_from(Value::from(true)) {
+            options.insert("directory".into(), v);
+        }
+        choose(false, &app_id, &title, &options).await
+    }
+
+    #[zbus(property)]
+    fn version(&self) -> u32 {
+        3
+    }
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -143,6 +274,7 @@ async fn main() -> anyhow::Result<()> {
         .name(BUS_NAME)?
         .serve_at(PATH, Screenshot)?
         .serve_at(PATH, Access)?
+        .serve_at(PATH, FileChooser)?
         .build()
         .await?;
     tracing::info!("portal ready");
@@ -153,6 +285,41 @@ async fn main() -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_window_requests_become_hub_arguments() {
+        let mut options: HashMap<String, OwnedValue> = HashMap::new();
+        let put = |o: &mut HashMap<String, OwnedValue>, k: &str, v: Value<'static>| {
+            if let Ok(v) = OwnedValue::try_from(v) {
+                o.insert(k.into(), v);
+            }
+        };
+        put(&mut options, "multiple", Value::from(true));
+        put(
+            &mut options,
+            "current_folder",
+            Value::from(b"/home/a/Documents\0".to_vec()),
+        );
+        assert_eq!(
+            chooser_args(false, "Upload a file", &options),
+            [
+                "--choose",
+                "open",
+                "--multiple",
+                "--title",
+                "Upload a file",
+                "--folder",
+                "/home/a/Documents"
+            ]
+        );
+        let mut save: HashMap<String, OwnedValue> = HashMap::new();
+        put(&mut save, "current_name", Value::from("page.html"));
+        put(&mut save, "multiple", Value::from(true));
+        assert_eq!(
+            chooser_args(true, "", &save),
+            ["--choose", "save", "--name", "page.html"]
+        );
+    }
 
     #[test]
     fn paths_become_file_addresses() {
