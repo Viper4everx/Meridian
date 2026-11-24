@@ -119,7 +119,7 @@ pub struct Audit {
 const APPEARANCE_UNLOCK: Duration = Duration::from_secs(30 * 60);
 
 /// The daemon's own identity in records it writes itself.
-fn daemon_sender(caller_user: &str, uid: u32) -> Sender {
+pub(crate) fn daemon_sender(caller_user: &str, uid: u32) -> Sender {
     Sender {
         user: caller_user.to_string(),
         uid,
@@ -190,7 +190,11 @@ impl Audit {
 
     /// Adds an event (organization computers only). Returns the record, or
     /// `None` if nothing was stored because the computer is personal.
-    async fn add(&self, sender: &Sender, event: Event) -> zbus::fdo::Result<Option<Record>> {
+    pub(crate) async fn add(
+        &self,
+        sender: &Sender,
+        event: Event,
+    ) -> zbus::fdo::Result<Option<Record>> {
         let event = event.redacted();
         event
             .validate()
@@ -209,6 +213,12 @@ impl Audit {
         drop(state);
         self.added.notify_one();
         Ok(Some(record))
+    }
+
+    /// Whether this computer belongs to an organization (remote help
+    /// exists only then).
+    pub(crate) async fn is_organization(&self) -> bool {
+        self.state.lock().await.purpose.is_organization()
     }
 
     /// Sends records to the central server, forever. Started once.
@@ -1079,13 +1089,19 @@ impl Audit {
 
 /// Runs the system service until stopped.
 pub async fn run(paths: Paths) -> anyhow::Result<()> {
+    let paths_for_remote = paths.state_dir.clone();
     let audit = Audit::start(paths);
     let connection = zbus::connection::Builder::system()?
         .name(meridian_audit::client::BUS_NAME)?
         .serve_at(meridian_audit::client::AUDIT_PATH, audit.clone())?
+        .serve_at(
+            crate::remote::PATH,
+            crate::remote::RemoteService::new(audit.clone(), &paths_for_remote),
+        )?
         .build()
         .await?;
-    info!("audit service ready");
+    info!("audit and remote help services ready");
+    tokio::spawn(crate::remote::tick_forever(connection.clone()));
     tokio::spawn(audit.clone().forget_closed_viewers(connection.clone()));
     tokio::spawn(audit.clone().watch_protection());
     tokio::spawn(audit.clone().forward_forever());

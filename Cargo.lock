@@ -2595,6 +2595,7 @@ dependencies = [
  "image",
  "meridian-audit",
  "meridian-config",
+ "meridian-remote",
  "serde",
  "serde_json",
  "tokio",

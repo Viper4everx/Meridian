@@ -10,7 +10,13 @@
 //! meridianctl settings get SECTION KEY
 //! meridianctl settings set SECTION KEY VALUE
 //! meridianctl settings reset SECTION KEY
+//! meridianctl remote-help request [--staff NAME] [--team TEAM] [--ticket T] [--problem TEXT]
+//! meridianctl remote-help control | end | status | history
 //! ```
+//!
+//! `remote-help request`, `control` and `end` stand in for the IT
+//! management system (Milestone 13, D41) and need the administrator
+//! account (`sudo`).
 
 use meridian_audit::client::{
     AUDIT_INTERFACE, AUDIT_PATH, BUS_NAME, SETTINGS_BUS_NAME, SETTINGS_INTERFACE, SETTINGS_PATH,
@@ -26,7 +32,9 @@ const USAGE: &str = "usage:
   meridianctl settings get SECTION KEY
   meridianctl settings set SECTION KEY VALUE
   meridianctl settings reset SECTION KEY
-  meridianctl auditor list | add NAME | remove NAME";
+  meridianctl auditor list | add NAME | remove NAME
+  meridianctl remote-help request [--staff NAME] [--team TEAM] [--ticket T] [--problem TEXT]
+  meridianctl remote-help control | end | status | history";
 
 async fn audit(
     method: &str,
@@ -243,6 +251,93 @@ fn meridian_value_ok(text: &str) -> bool {
     format!("value = {text}").parse::<toml::Table>().is_ok()
 }
 
+const REMOTE_PATH: &str = "/org/meridian/RemoteHelp";
+const REMOTE_INTERFACE: &str = "org.meridian.RemoteHelp1";
+
+async fn remote(
+    method: &str,
+    body: &(impl serde::Serialize + zbus::zvariant::DynamicType),
+) -> anyhow::Result<zbus::message::Message> {
+    let conn = zbus::Connection::system().await?;
+    Ok(conn
+        .call_method(
+            Some(BUS_NAME),
+            REMOTE_PATH,
+            Some(REMOTE_INTERFACE),
+            method,
+            body,
+        )
+        .await?)
+}
+
+/// The pretend IT management system (D41), and a look at the session.
+async fn remote_help_cmd(args: &[&str]) -> anyhow::Result<i32> {
+    match args {
+        ["request", rest @ ..] => {
+            // Made-up defaults (D41); each can be given instead.
+            let mut staff = "Sam Patel".to_string();
+            let mut team = "IT Service Desk".to_string();
+            let mut ticket = "IT-2041".to_string();
+            let mut problem = "The printer on floor 2 does not print".to_string();
+            let mut i = 0;
+            while i < rest.len() {
+                let value = rest
+                    .get(i + 1)
+                    .ok_or_else(|| anyhow::anyhow!("{} needs a value", rest[i]))?
+                    .to_string();
+                match rest[i] {
+                    "--staff" => staff = value,
+                    "--team" => team = value,
+                    "--ticket" => ticket = value,
+                    "--problem" => problem = value,
+                    other => anyhow::bail!("unknown option {other}"),
+                }
+                i += 2;
+            }
+            remote(
+                "Request",
+                &(
+                    staff.as_str(),
+                    team.as_str(),
+                    ticket.as_str(),
+                    problem.as_str(),
+                ),
+            )
+            .await?;
+            println!("{staff} asked to see the screen (ticket {ticket}).");
+            Ok(0)
+        }
+        ["control"] => {
+            remote("RequestControl", &()).await?;
+            println!("Asked to control the mouse and keyboard.");
+            Ok(0)
+        }
+        ["end"] => {
+            remote("EndByIt", &()).await?;
+            println!("Remote help ended by IT.");
+            Ok(0)
+        }
+        ["status"] => {
+            let reply = remote("Status", &()).await?;
+            let text: String = reply.body().deserialize()?;
+            println!("{text}");
+            Ok(0)
+        }
+        ["history"] => {
+            let reply = remote("History", &()).await?;
+            let lines: Vec<String> = reply.body().deserialize()?;
+            for l in lines {
+                println!("{l}");
+            }
+            Ok(0)
+        }
+        _ => {
+            eprintln!("{USAGE}");
+            Ok(2)
+        }
+    }
+}
+
 async fn run(args: &[&str]) -> anyhow::Result<i32> {
     match args {
         ["status"] => status().await,
@@ -258,6 +353,7 @@ async fn run(args: &[&str]) -> anyhow::Result<i32> {
         ["purpose", word] => purpose(Some(word)).await,
         ["settings", rest @ ..] => settings_cmd(rest).await,
         ["auditor", rest @ ..] => auditor_cmd(rest).await,
+        ["remote-help", rest @ ..] => remote_help_cmd(rest).await,
         // Used by Terminal's shell settings on organization computers.
         ["record-command", command] => record_command(command).await,
         _ => {

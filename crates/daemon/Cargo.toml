@@ -22,6 +22,7 @@ path = "src/bin/meridian-mock-logserver.rs"
 anyhow.workspace = true
 meridian-audit = { path = "../audit" }
 meridian-config = { path = "../config" }
+meridian-remote = { path = "../remote" }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal", "fs", "process"] }

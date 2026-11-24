@@ -11,6 +11,7 @@
 mod caller;
 mod notifications;
 mod notify_bus;
+mod remote;
 mod storage_watch;
 mod system;
 mod user;
