@@ -1,7 +1,7 @@
 # Milestone 11 write-up: Hub, Share in Messages, Gallery and Image Viewer
 
 Date: 2026-11-24. ISO: `distro-name-20261124-milestone-11-amd64.iso`.
-SHA-256: see `out/` (filled in after the build).
+SHA-256: `dc9c2e025d25327569e35510db5921cdb5aef18523187c857a0e09e27cfae1ac` (1.23 GB).
 
 ## What works
 
@@ -46,6 +46,13 @@ SHA-256: see `out/` (filled in after the build).
 - **Meridian's Open and Save windows** for apps (your answer): Hub with
   Open or Save buttons. Appearance Studio's picture and icon-pack folder
   use it.
+
+## Tested
+
+In virtual machines (BIOS, UEFI and Secure Boot), with 23 screenshots; six
+problems found and fixed. Details in `docs/testing.md`, Milestone 11.
+Not tested: connecting to a real NAS successfully (no NAS here; the error
+messages are tested) and Brave using the Open and Save windows.
 
 ## Your answers this milestone
 

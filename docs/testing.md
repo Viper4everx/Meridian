@@ -758,3 +758,45 @@ Live mode, ThinkPad
 
 Anything else that looked wrong:
 ```
+
+## Milestone 11: Hub, Share in Messages, Gallery, Image Viewer
+
+ISO: `distro-name-20261124-milestone-11-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-11.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-24)
+
+Live mode, UEFI unless noted; an organization computer for sharing, "Managed by IT" and the audit log. Screenshots in `screenshots/milestone-11/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Hub opens from the desktop menu: your sidebar (Home, Shared Drives, Storage Devices, Trash); icon and list views; "Managed by IT" | ✅ | `01` |
+| Gallery: real picture thumbnails | ✅ after fix 3 | `02`, `10` |
+| Right-click: Open on desktop shows each desktop's window count | ✅ | `03` |
+| Delete puts files in the Trash; Put back returns them | ✅ after fix 1 | `04` |
+| Purple folders, white pages with a coloured type badge | ✅ after fix 2 | `05` |
+| Copy and paste makes "readme (2).txt"; rename; new folder named straight away | ✅ after fix 5 | |
+| Share in Messages: Confidential file greyed for people outside the department with the reason; View only / Can edit; sent cards saved; shares in the audit log | ✅ | `06` to `09` |
+| Image Viewer: next and previous, Fit and 100 %; its fuchsia tile in the drawer | ✅ | `11`, `12` |
+| USB stick plugged in: appears under Storage Devices, opens, Eject works; the boot medium itself is not listed | ✅ after fix 4 | `13` |
+| Connect a drive: "http://…" refused with a hint; wrong NAS shows "Could not connect…" after the time limit | ✅ | `14`, `15` |
+| Plugging in and removing the stick recorded in the audit log | ✅ | `16` |
+| Open window from Appearance Studio's "Choose…": Gallery pictures, Open, the picture becomes the wallpaper | ✅ | `17`, `18` |
+| Double-clicking a picture opens it in Image Viewer, once | ✅ after fix 6 | `19` |
+| Unit tests: file names and copies, Trash files, thumbnails (MD5, file names, cropping), access rules (labels, departments, exceptions), drive addresses (SMB and NFS forms, unsafe text refused), USB rules, Open/Save arguments | ✅ | |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); Hub and Image Viewer installed; the boot disc is not listed under Storage Devices | ✅ | `20` to `23` |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | On the live system every delete was permanent (the Trash check thought every file was on another drive) | Hub always tries the Trash first and only asks about deleting permanently when that really fails |
+| 2 | My first folder and file pictures did not use the blueprint's colours | The shared Meridian file icon and the theme's folder colours |
+| 3 | Gallery covers spilled out of their frames | Thumbnails are cut to size before they are drawn |
+| 4 | The live USB/DVD itself was listed under Storage Devices | The boot medium is left out |
+| 5 | A new folder's name box was not ready for typing | The name is selected and ready to type over |
+| 6 | One double-click opened two Image Viewer windows (two double-click detectors) | Only one remains |
+
+### Not tested yet
+
+- Connecting to a real NAS successfully (there is no NAS in the test setup); the failure path is tested.
+- Brave using the Open and Save windows (the portal answers; tested with Appearance Studio).
