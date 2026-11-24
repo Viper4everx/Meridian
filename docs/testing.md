@@ -787,6 +787,7 @@ Live mode, UEFI unless noted; an organization computer for sharing, "Managed by 
 | Your changes after Milestone 11 (D36): Hub renamed Nexus; toolbar across the window under the title bar with a clear line below it; Back and Forward; Search narrows the folder as you type (Escape clears it); View menu (Icons, List); Rename and Delete faded until something is selected; Storage Devices hidden until a stick is plugged in; narrow window shows symbols only | ✅ after fix 7 | `24` to `27` |
 | Folders drawn from your picture (D37); right-click > Folder color: Recipes orange, Travel teal, Work red; renaming Recipes to Cooking keeps orange; colours show in the list view too; unit tests for the folder drawing and saved colours | ✅ | `28` to `30` |
 | Starred (D38): above Documents; Add to Starred on the Travel folder and Lease.pdf; both listed in Starred; Remove from Starred takes Lease.pdf off at once; Paste and New folder unavailable there; bigger Back and Forward; unit tests for stars (renaming, moving, missing items, saving) | ✅ | `31` to `33` |
+| List view as a table (D39): header Name, Size, Modified, Kind; every other row shaded; one line per row; Size clicked twice: biggest first with ▼, folders still on top; unit test for sorting by each column both ways | ✅ | `34`, `35` |
 
 ### Problems found and fixed during these tests
 

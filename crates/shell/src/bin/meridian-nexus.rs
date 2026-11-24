@@ -25,7 +25,7 @@ use meridian_icons::FileKind;
 use meridian_shell::nexus::colors::{self, FolderColors};
 use meridian_shell::nexus::devices::{self, Device, Rule};
 use meridian_shell::nexus::drives::{self as saved_drives, Saved};
-use meridian_shell::nexus::files::{self, Entry};
+use meridian_shell::nexus::files::{self, Entry, SortBy};
 use meridian_shell::nexus::places::{self, Location};
 use meridian_shell::nexus::starred::Starred;
 use meridian_shell::nexus::trash::{self, Trash, Trashed};
@@ -93,6 +93,8 @@ struct Nexus {
     query: String,
     /// The View button's menu (Icons or List) is open.
     view_menu: bool,
+    /// The column items are sorted by, and whether A to Z (decision D39).
+    sort: (SortBy, bool),
     /// The items shown: `listed`, narrowed by `query`.
     entries: Vec<Entry>,
     /// Items in the Trash, by their path inside it.
@@ -178,6 +180,7 @@ enum Message {
     Up,
     Search(String),
     ViewMenu,
+    Sort(SortBy),
     Refresh,
     Listed(Location, Result<(Vec<Entry>, Vec<Trashed>), String>),
     Thumb(PathBuf, Option<(u32, u32, Vec<u8>)>),
@@ -290,6 +293,7 @@ fn boot() -> (Nexus, Task<Message>) {
         listed: Vec::new(),
         query: String::new(),
         view_menu: false,
+        sort: (SortBy::Name, true),
         entries: Vec::new(),
         trashed: HashMap::new(),
         unreadable: None,
@@ -520,6 +524,7 @@ impl Nexus {
                 .cloned()
                 .collect()
         };
+        files::sort_by(&mut self.entries, self.sort.0, self.sort.1);
         let shown = &self.entries;
         self.selected.retain(|p| shown.iter().any(|e| &e.path == p));
         self.anchor = None;
@@ -649,6 +654,15 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::Search(q) => {
             h.query = q;
+            h.narrow();
+        }
+        Message::Sort(by) => {
+            // The same column again turns the order round.
+            h.sort = if h.sort.0 == by {
+                (by, !h.sort.1)
+            } else {
+                (by, true)
+            };
             h.narrow();
         }
         Message::ViewMenu => {
@@ -2382,7 +2396,101 @@ fn photo_tile<'a>(h: &'a Nexus, e: &'a Entry) -> Element<'a, Message> {
         .into()
 }
 
-fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64) -> Element<'a, Message> {
+/// Column widths of the list view (shares of the row), the header and the
+/// rows alike: Name, Size, Modified, Kind; in the Trash: Name, From, Deleted.
+const COL_NAME: u16 = 5;
+const COL_SIZE: u16 = 2;
+const COL_MODIFIED: u16 = 3;
+const COL_KIND: u16 = 2;
+const COL_FROM: u16 = 4;
+/// Narrower windows drop columns (window-sizes.md).
+const LIST_WIDE: f32 = 760.0;
+const LIST_MEDIUM: f32 = 560.0;
+
+/// The list view's header (decision D39): column names; clicking one sorts
+/// by it, again turns the order round; an arrow shows which and how.
+fn list_header(h: &Nexus) -> Element<'_, Message> {
+    let look = h.look;
+    let wide = h.size.width >= LIST_WIDE;
+    let medium = h.size.width >= LIST_MEDIUM;
+    let bold = iced::Font {
+        weight: iced::font::Weight::Semibold,
+        ..look.font
+    };
+    let column = |label: &'static str, by: Option<SortBy>, share: u16| -> Element<'_, Message> {
+        let mut parts: Vec<Element<'_, Message>> =
+            vec![text(label).size(12).font(bold).color(look.text_2).into()];
+        if let Some(b) = by {
+            if h.sort.0 == b {
+                parts.push(
+                    text(if h.sort.1 { "\u{25B2}" } else { "\u{25BC}" })
+                        .size(8)
+                        .color(look.text_2)
+                        .into(),
+                );
+            }
+        }
+        if h.rtl {
+            parts.reverse();
+        }
+        let label = Row::with_children(parts)
+            .spacing(6)
+            .align_y(Alignment::Center);
+        match by {
+            Some(b) => button(label)
+                .padding(0)
+                .style(move |_, status| button::Style {
+                    text_color: look.text_2,
+                    background: matches!(status, button::Status::Hovered)
+                        .then_some(Background::Color(Color::TRANSPARENT)),
+                    ..button::Style::default()
+                })
+                .on_press(Message::Sort(b))
+                .width(Length::FillPortion(share))
+                .into(),
+            None => container(label).width(Length::FillPortion(share)).into(),
+        }
+    };
+    let mut cells: Vec<Element<'_, Message>> = vec![
+        Space::new().width(24).into(),
+        column("Name", Some(SortBy::Name), COL_NAME),
+    ];
+    if h.location == Location::Trash {
+        if medium {
+            cells.push(column("From", None, COL_FROM));
+        }
+        cells.push(column("Deleted", None, COL_MODIFIED));
+    } else {
+        cells.push(column("Size", Some(SortBy::Size), COL_SIZE));
+        if medium {
+            cells.push(column("Modified", Some(SortBy::Modified), COL_MODIFIED));
+        }
+        if wide {
+            cells.push(column("Kind", Some(SortBy::Kind), COL_KIND));
+        }
+    }
+    if h.rtl {
+        cells.reverse();
+    }
+    container(
+        Row::with_children(cells)
+            .spacing(12)
+            .align_y(Alignment::Center),
+    )
+    .padding([8, 10])
+    .width(Length::Fill)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(look.surface_2)),
+        border: Border {
+            radius: 6.0.into(),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    })
+    .into()
+}
+
+fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Element<'a, Message> {
     let look = h.look;
     let selected = h.selected.contains(&e.path);
     let name: Element<'_, Message> = match &h.renaming {
@@ -2393,14 +2501,21 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64) -> Element<'a, Message>
             .size(14)
             .padding(2)
             .into(),
-        _ => text(e.name.clone()).size(14).color(look.text).into(),
+        _ => text(e.name.clone())
+            .size(14)
+            .color(look.text)
+            .wrapping(iced::widget::text::Wrapping::None)
+            .into(),
     };
     let mut cells: Vec<Element<'_, Message>> = vec![
         h.item_picture(e, 24),
-        container(name).width(Length::FillPortion(5)).into(),
+        container(name)
+            .width(Length::FillPortion(COL_NAME))
+            .clip(true)
+            .into(),
     ];
-    let wide = h.size.width >= 760.0;
-    let medium = h.size.width >= 560.0;
+    let wide = h.size.width >= LIST_WIDE;
+    let medium = h.size.width >= LIST_MEDIUM;
     if h.location == Location::Trash {
         if let Some(t) = h.trashed.get(&e.path) {
             if medium {
@@ -2413,7 +2528,8 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64) -> Element<'a, Message>
                     )
                     .size(13)
                     .color(look.text_2)
-                    .width(Length::FillPortion(4))
+                    .wrapping(iced::widget::text::Wrapping::None)
+                    .width(Length::FillPortion(COL_FROM))
                     .into(),
                 );
             }
@@ -2421,37 +2537,40 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64) -> Element<'a, Message>
                 text(t.deleted.replace('T', " "))
                     .size(13)
                     .color(look.text_2)
-                    .width(Length::FillPortion(3))
+                    .wrapping(iced::widget::text::Wrapping::None)
+                    .width(Length::FillPortion(COL_MODIFIED))
                     .into(),
             );
         }
     } else {
-        if medium {
-            cells.push(
-                text(when(e.modified, offset))
-                    .size(13)
-                    .color(look.text_2)
-                    .width(Length::FillPortion(3))
-                    .into(),
-            );
-        }
         cells.push(
             text(if e.is_dir {
-                String::new()
+                "\u{2014}".to_string()
             } else {
                 files::human_size(e.size)
             })
             .size(13)
             .color(look.text_2)
-            .width(Length::FillPortion(2))
+            .width(Length::FillPortion(COL_SIZE))
             .into(),
         );
+        if medium {
+            cells.push(
+                text(when(e.modified, offset))
+                    .size(13)
+                    .color(look.text_2)
+                    .wrapping(iced::widget::text::Wrapping::None)
+                    .width(Length::FillPortion(COL_MODIFIED))
+                    .into(),
+            );
+        }
         if wide {
             cells.push(
                 text(e.kind.describe())
                     .size(13)
                     .color(look.text_2)
-                    .width(Length::FillPortion(2))
+                    .wrapping(iced::widget::text::Wrapping::None)
+                    .width(Length::FillPortion(COL_KIND))
                     .into(),
             );
         }
@@ -2464,13 +2583,24 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64) -> Element<'a, Message>
             .spacing(12)
             .align_y(Alignment::Center),
     )
-    .padding([5, 10])
+    .padding([7, 10])
     .width(Length::Fill)
+    .clip(true)
     .style(move |_: &Theme| container::Style {
-        background: selected.then_some(Background::Color(Color {
-            a: 0.22,
-            ..look.accent
-        })),
+        // Every other row is shaded, like a table (decision D39).
+        background: if selected {
+            Some(Background::Color(Color {
+                a: 0.22,
+                ..look.accent
+            }))
+        } else if index % 2 == 1 {
+            Some(Background::Color(Color {
+                a: 0.045,
+                ..look.ink
+            }))
+        } else {
+            None
+        },
         border: Border {
             radius: 6.0.into(),
             ..Border::default()
@@ -2559,12 +2689,32 @@ fn content(h: &Nexus) -> Element<'_, Message> {
         View::List => Column::with_children(
             h.entries
                 .iter()
-                .map(|e| list_row(h, e, offset))
+                .enumerate()
+                .map(|(i, e)| list_row(h, e, offset, i))
                 .collect::<Vec<_>>(),
         )
         .spacing(2)
         .into(),
     };
+    // The list's header stays put while the rows scroll.
+    if h.view == View::List {
+        return column![
+            container(list_header(h)).padding(iced::Padding {
+                top: 8.0,
+                bottom: 2.0,
+                left: 16.0,
+                right: 16.0,
+            }),
+            mouse_area(
+                scrollable(container(items).padding([4, 16]).width(Length::Fill))
+                    .height(Length::Fill)
+                    .width(Length::Fill),
+            )
+            .on_press(Message::BackgroundClick)
+            .on_right_press(Message::RightClick(None)),
+        ]
+        .into();
+    }
     // Clicking the empty space below the items clears the selection; a
     // right-click there opens the folder's own menu.
     mouse_area(

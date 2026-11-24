@@ -42,7 +42,7 @@ impl Kind {
             Kind::Text => "Text",
             Kind::Audio => "Sound",
             Kind::Video => "Video",
-            Kind::Archive => "Compressed archive",
+            Kind::Archive => "Archive",
             Kind::Other => "File",
         }
     }
@@ -184,6 +184,33 @@ pub fn sort(entries: &mut [Entry]) {
         b.is_dir
             .cmp(&a.is_dir)
             .then_with(|| compare_names(&a.name, &b.name))
+    });
+}
+
+/// What the list view's columns sort by (decision D39).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortBy {
+    Name,
+    Size,
+    Modified,
+    Kind,
+}
+
+/// Sorts by a column, A to Z (or smallest, oldest first) when `ascending`,
+/// the other way round otherwise. Folders always come before files; ties
+/// are broken by name.
+pub fn sort_by(entries: &mut [Entry], by: SortBy, ascending: bool) {
+    entries.sort_by(|a, b| {
+        let order = match by {
+            SortBy::Name => compare_names(&a.name, &b.name),
+            SortBy::Size => a.size.cmp(&b.size),
+            SortBy::Modified => a.modified.cmp(&b.modified),
+            SortBy::Kind => a.kind.describe().cmp(b.kind.describe()),
+        }
+        .then_with(|| compare_names(&a.name, &b.name));
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then(if ascending { order } else { order.reverse() })
     });
 }
 
@@ -387,6 +414,37 @@ pub fn breadcrumbs(path: &Path, home: &Path) -> Vec<(String, PathBuf)> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn sorting_by_columns_keeps_folders_first() {
+        let at = |secs: u64| Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs));
+        let e = |name: &str, dir: bool, size: u64, t: u64| Entry {
+            name: name.into(),
+            path: PathBuf::from(format!("/x/{name}")),
+            is_dir: dir,
+            size,
+            modified: at(t),
+            kind: kind_of(name, dir),
+        };
+        let mut list = vec![
+            e("b.txt", false, 300, 1),
+            e("Zoo", true, 0, 5),
+            e("a.png", false, 10, 9),
+            e("Alpha", true, 0, 2),
+            e("c.pdf", false, 2000, 4),
+        ];
+        let names = |l: &[Entry]| l.iter().map(|e| e.name.clone()).collect::<Vec<_>>();
+        sort_by(&mut list, SortBy::Name, true);
+        assert_eq!(names(&list), ["Alpha", "Zoo", "a.png", "b.txt", "c.pdf"]);
+        sort_by(&mut list, SortBy::Name, false);
+        assert_eq!(names(&list), ["Zoo", "Alpha", "c.pdf", "b.txt", "a.png"]);
+        sort_by(&mut list, SortBy::Size, false);
+        assert_eq!(names(&list), ["Zoo", "Alpha", "c.pdf", "b.txt", "a.png"]);
+        sort_by(&mut list, SortBy::Modified, true);
+        assert_eq!(names(&list), ["Alpha", "Zoo", "b.txt", "c.pdf", "a.png"]);
+        sort_by(&mut list, SortBy::Kind, true);
+        assert_eq!(names(&list), ["Alpha", "Zoo", "c.pdf", "a.png", "b.txt"]);
+    }
+
     use super::*;
 
     fn temp(name: &str) -> PathBuf {

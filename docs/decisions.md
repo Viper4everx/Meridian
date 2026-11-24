@@ -596,6 +596,20 @@ shell).
   Trash or on a drive that isn't connected is hidden until it is back;
   Delete in Starred puts the real item in the Trash (as anywhere else).
 
+## D39. The list view as a table
+
+- **Date:** 2026-11-24
+- **Your request:** in the list view, a header row with the column names
+  (Name, Size, Modified, Kind) and rows shaded every other line, like your
+  pictures, in the theme's colours. The columns are in that order now
+  (Modified used to come before Size).
+- **My choices (please check):** clicking a column name sorts by it, and
+  clicking it again turns the order round; an arrow (▲ or ▼) shows which
+  column and which way. Folders always stay above files. The sort applies
+  to the icon view too. Folders show "—" for size. "Compressed archive" is
+  now called "Archive" so it fits. The header stays in place while the rows
+  scroll. In the Trash the columns are Name, From and Deleted.
+
 ---
 
 ## Decisions still to come
