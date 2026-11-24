@@ -225,6 +225,7 @@ pub fn output_elements(
             maximized: full || record.placement == Placement::Maximized,
             rtl: scene.rtl,
             send_to: scene.layout.desktop_count() > 1,
+            minimize_only: crate::deco::is_messages(&m.app),
         };
         let client = style.client_rect(record.frame);
         let geo_loc = m.window.geometry().loc;
@@ -375,6 +376,7 @@ fn title_element(
         rtl: style.rtl,
         scale: int_scale,
         send_to: style.send_to,
+        minimize_only: style.minimize_only,
     };
     let stale = m.title_buffer.as_ref().is_none_or(|(old, _)| old != &key);
     if stale {

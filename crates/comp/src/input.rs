@@ -716,6 +716,16 @@ impl Meridian {
                 self.apply(id);
                 self.sync_space();
             }
+            // The expanded Messages window never sits minimized in the
+            // switcher: it closes and the drop-down opens instead (D40).
+            Button::Minimize
+                if self
+                    .managed(id)
+                    .is_some_and(|m| crate::deco::is_messages(&m.app)) =>
+            {
+                self.close_window(id);
+                let _ = crate::spawn::spawn(self, "meridian-shell", &["panel", "messages", "0"]);
+            }
             Button::Minimize => {
                 let _ = self.layout.minimize(id);
                 self.sync_space();

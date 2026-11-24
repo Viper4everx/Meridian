@@ -523,6 +523,7 @@ impl Meridian {
             maximized,
             rtl: self.rtl,
             send_to: self.layout.desktop_count() > 1,
+            minimize_only: crate::deco::is_messages(&m.app),
         }
     }
 
@@ -604,6 +605,7 @@ impl Meridian {
             maximized: false,
             rtl: self.rtl,
             send_to: self.layout.desktop_count() > 1,
+            minimize_only: crate::deco::is_messages(&app),
         };
         let (fw, fh) = style.frame_size(geo.size.w.max(1), geo.size.h.max(1));
         let (mw, mh) = style.frame_size(min.w, min.h);

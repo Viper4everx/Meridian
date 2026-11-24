@@ -167,6 +167,10 @@ impl Meridian {
             .filter_map(|id| {
                 let record = self.layout.get(id)?;
                 let m = self.managed(id)?;
+                // The expanded Messages window is never listed (D40).
+                if crate::deco::is_messages(&m.app) {
+                    return None;
+                }
                 Some((
                     id.raw(),
                     window_title(&m.window),
@@ -178,7 +182,18 @@ impl Meridian {
             })
             .collect();
         let counts = (1..=self.layout.desktop_count())
-            .map(|d| u8::try_from(self.layout.listed_on(d).len()).unwrap_or(u8::MAX))
+            .map(|d| {
+                let n = self
+                    .layout
+                    .listed_on(d)
+                    .into_iter()
+                    .filter(|id| {
+                        self.managed(*id)
+                            .is_none_or(|m| !crate::deco::is_messages(&m.app))
+                    })
+                    .count();
+                u8::try_from(n).unwrap_or(u8::MAX)
+            })
             .collect();
         self.desktops_bus.publish_windows(windows, counts);
     }

@@ -25,6 +25,16 @@ pub const BUTTON_W: i32 = 40;
 /// existed (Milestone 7), which brings minimized windows back.
 pub const MINIMIZE_BUTTON: bool = true;
 
+/// The expanded Messages window's app id (Milestone 12, D40): its title
+/// bar has only a minimize button, it is never in the window switcher, and
+/// minimizing it closes it and opens the Messages drop-down instead.
+pub const MESSAGES_APP: &str = "meridian-messages";
+
+/// Whether a window is the expanded Messages window.
+pub fn is_messages(app: &str) -> bool {
+    app == MESSAGES_APP
+}
+
 /// How many buttons the title bar shows.
 pub const fn button_count() -> i32 {
     if MINIMIZE_BUTTON {
@@ -70,6 +80,8 @@ pub struct FrameStyle {
     /// Show the Send to desktop button in the middle of the title bar
     /// (only when there is more than one desktop).
     pub send_to: bool,
+    /// Only a minimize button (the expanded Messages window, D40).
+    pub minimize_only: bool,
 }
 
 impl FrameStyle {
@@ -137,7 +149,10 @@ pub fn hit_test(frame: Rect, style: FrameStyle, p: Point) -> Option<Hit> {
     }
 
     if style.title_bar && p.y < frame.y + style.title_h() {
-        if style.send_to && (p.x - (frame.x + frame.w / 2)).abs() < BUTTON_W / 2 {
+        if style.send_to
+            && !style.minimize_only
+            && (p.x - (frame.x + frame.w / 2)).abs() < BUTTON_W / 2
+        {
             return Some(Hit::Button(Button::SendTo));
         }
         // Buttons sit at the end of the title bar: the right end, or the
@@ -148,6 +163,8 @@ pub fn hit_test(frame: Rect, style: FrameStyle, p: Point) -> Option<Hit> {
             frame.right() - style.border() - p.x
         };
         let button = match from_end / BUTTON_W {
+            0 if style.minimize_only => Some(Button::Minimize),
+            _ if style.minimize_only => None,
             0 => Some(Button::Close),
             1 => Some(Button::Maximize),
             2 if MINIMIZE_BUTTON => Some(Button::Minimize),
@@ -186,6 +203,7 @@ mod tests {
         maximized: false,
         rtl: false,
         send_to: false,
+        minimize_only: false,
     };
 
     fn hit(x: i32, y: i32) -> Option<Hit> {
@@ -201,8 +219,27 @@ mod tests {
             maximized: true,
             rtl: false,
             send_to: false,
+            minimize_only: false,
         };
         assert_eq!(max.client_rect(FRAME), Rect::new(100, 136, 600, 364));
+    }
+
+    #[test]
+    fn the_messages_window_has_only_a_minimize_button() {
+        let style = FrameStyle {
+            minimize_only: true,
+            send_to: true,
+            ..NORMAL
+        };
+        let at = |x: i32| hit_test(FRAME, style, Point::new(x, 110));
+        // Where Close would be: Minimize; further in: just the title bar,
+        // and no Send to desktop in the middle.
+        assert_eq!(at(690), Some(Hit::Button(Button::Minimize)));
+        assert_eq!(at(650), Some(Hit::TitleBar));
+        assert_eq!(at(610), Some(Hit::TitleBar));
+        assert_eq!(at(400), Some(Hit::TitleBar));
+        assert!(is_messages("meridian-messages"));
+        assert!(!is_messages("meridian-nexus"));
     }
 
     #[test]
@@ -274,6 +311,7 @@ mod tests {
             maximized: true,
             rtl: false,
             send_to: false,
+            minimize_only: false,
         };
         assert_eq!(
             hit_test(FRAME, max, Point::new(100, 300)),
@@ -313,6 +351,7 @@ mod tests {
             maximized: false,
             rtl: false,
             send_to: false,
+            minimize_only: false,
         };
         assert_eq!(csd.client_rect(FRAME), FRAME);
         assert_eq!(

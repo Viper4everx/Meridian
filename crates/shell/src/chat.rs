@@ -123,6 +123,18 @@ pub fn follows_on(previous: Option<&Message>, m: &Message) -> bool {
     previous.is_some_and(|p| p.author == m.author && m.sent.saturating_sub(p.sent) < 5 * 60_000)
 }
 
+/// The conversation last open, in the panel or the window, so the other
+/// continues there (private runtime folder; gone at sign-out).
+fn current_file() -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("meridian-messages-current"))
+}
+
+fn remember_current(id: &str) {
+    if let Some(f) = current_file() {
+        let _ = std::fs::write(f, id);
+    }
+}
+
 fn is_live() -> bool {
     Path::new("/run/live").exists()
 }
@@ -155,7 +167,11 @@ impl Chat {
             known: BTreeMap::new(),
             pictures: RefCell::new(HashMap::new()),
         };
+        let last = current_file()
+            .and_then(|f| std::fs::read_to_string(f).ok())
+            .map(|t| t.trim().to_string());
         chat.selected = conversation
+            .or(last)
             .filter(|id| {
                 chat.source
                     .as_ref()
@@ -167,6 +183,7 @@ impl Chat {
         if let Some(s) = chat.source.as_mut() {
             s.mark_read(&chat.selected);
         }
+        remember_current(&chat.selected);
         chat
     }
 
@@ -215,6 +232,7 @@ impl Chat {
     pub fn update(&mut self, msg: Msg) -> (Task<Msg>, Option<Outcome>) {
         match msg {
             Msg::Select(id) => {
+                remember_current(&id);
                 self.selected = id;
                 self.list_open = false;
                 self.problem = None;
@@ -994,10 +1012,7 @@ fn avatar<'a>(name: &str, seed: &str) -> Element<'a, Msg> {
         (0x6C, 0x63, 0xFF),
         (0x0F, 0x76, 0x6E),
     ];
-    let pick = seed.bytes().fold(0usize, |a, b| {
-        a.wrapping_mul(31).wrapping_add(usize::from(b))
-    });
-    let (r, g, b) = COLOURS[pick % COLOURS.len()];
+    let (r, g, b) = COLOURS[colour_index(seed, COLOURS.len())];
     let initials: String = name
         .split_whitespace()
         .filter_map(|w| w.chars().find(|c| c.is_alphanumeric()))
@@ -1018,6 +1033,17 @@ fn avatar<'a>(name: &str, seed: &str) -> Element<'a, Msg> {
             ..container::Style::default()
         })
         .into()
+}
+
+/// Which colour a person's initials circle gets: the same person always
+/// the same colour, spread evenly (an FNV-1a hash of their id).
+pub fn colour_index(seed: &str, n: usize) -> usize {
+    let mut h: u32 = 0x811C_9DC5;
+    for b in seed.bytes() {
+        h ^= u32::from(b);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    (h as usize) % n.max(1)
 }
 
 fn vertical_line<'a>(look: Look) -> Element<'a, Msg> {
@@ -1087,6 +1113,16 @@ mod tests {
         assert_eq!(time_label(now - 3 * 86_400_000, now, 0), "21 Nov");
         // An hour east: later on the clock.
         assert_eq!(time_label(now - 60_000, now, 3600), "16:29");
+    }
+
+    #[test]
+    fn people_in_a_conversation_get_different_colours() {
+        let pick = |id: &str| colour_index(id, 6);
+        // The made-up Budget team and the person signed in.
+        assert_ne!(pick("amina"), pick("ravi"));
+        assert_ne!(pick("ravi"), pick("sofia"));
+        assert_ne!(pick("amina"), pick("sofia"));
+        assert_eq!(pick("ravi"), pick("ravi"));
     }
 
     #[test]

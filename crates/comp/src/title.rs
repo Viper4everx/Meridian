@@ -31,6 +31,8 @@ pub struct TitleKey {
     pub scale: i32,
     /// The Send to desktop button in the middle.
     pub send_to: bool,
+    /// Only a minimize button (the expanded Messages window, D40).
+    pub minimize_only: bool,
 }
 
 /// Keeps the loaded fonts, which are slow to load, for the whole session.
@@ -86,10 +88,15 @@ impl TitleRenderer {
         };
 
         // --- buttons, at the end of the bar
-        let order = [Button::Close, Button::Maximize, Button::Minimize];
+        let order: &[Button] = if key.minimize_only {
+            &[Button::Minimize]
+        } else if MINIMIZE_BUTTON {
+            &[Button::Close, Button::Maximize, Button::Minimize]
+        } else {
+            &[Button::Close, Button::Maximize]
+        };
         let bar_w = key.width as f32;
-        let shown = if MINIMIZE_BUTTON { 3 } else { 2 };
-        for (i, button) in order.iter().take(shown).enumerate() {
+        for (i, button) in order.iter().enumerate() {
             let offset = border as f32 + (i as f32) * BUTTON_W as f32;
             let x = if key.rtl {
                 offset
@@ -130,7 +137,7 @@ impl TitleRenderer {
         }
 
         // --- Send to desktop, in the middle
-        if key.send_to {
+        if key.send_to && !key.minimize_only {
             let x = (bar_w - BUTTON_W as f32) / 2.0;
             let area = Rect::from_xywh(x * s, 0.0, BUTTON_W as f32 * s, TITLE_H as f32 * s)?;
             let button = Button::SendTo;
@@ -153,9 +160,10 @@ impl TitleRenderer {
 
         // --- title text, from the start of the bar up to the buttons, or
         // up to the Send to desktop button in the middle
-        let to_buttons = bar_w - TITLE_PAD * 2.0 - (button_count() * BUTTON_W) as f32;
+        let buttons = if key.minimize_only { 1 } else { button_count() };
+        let to_buttons = bar_w - TITLE_PAD * 2.0 - (buttons * BUTTON_W) as f32;
         let to_middle = (bar_w - BUTTON_W as f32) / 2.0 - TITLE_PAD * 1.5;
-        let text_w = if key.send_to {
+        let text_w = if key.send_to && !key.minimize_only {
             to_buttons.min(to_middle)
         } else {
             to_buttons

@@ -222,23 +222,27 @@ fn view(p: &PanelState) -> Element<'_, Message> {
             .height(Length::Fill),
     )
     .on_press(Message::Close);
-    let layer = stack![
+    stack![
         background,
         pin(mouse_area(framed).on_press(Message::Nothing)).position(Point::new(p.left(), p.top()))
-    ];
-    // Follow the pointer everywhere while resizing.
-    mouse_area(layer)
-        .on_move(Message::Pointer)
-        .on_release(Message::EndResize)
-        .into()
+    ]
+    .into()
 }
 
 fn subscription(_: &PanelState) -> Subscription<Message> {
+    // The pointer is followed whatever it is over (while resizing, it
+    // leaves the corner at once), so these come straight from the window.
     let events = iced::event::listen_with(|event, _, _| match event {
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
             ..
         }) => Some(Message::Close),
+        iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => {
+            Some(Message::Pointer(position))
+        }
+        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => {
+            Some(Message::EndResize)
+        }
         iced::Event::Window(
             iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
         ) => Some(Message::Resized(size)),

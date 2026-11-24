@@ -10,5 +10,6 @@ pub mod folders;
 pub mod icon_packs;
 pub mod nexus;
 pub mod search;
+pub mod sounds;
 pub mod style;
 pub mod symbols;
