@@ -674,6 +674,24 @@ shell).
   themselves after 60 seconds; the pretend IT person is "Sam Patel, IT
   Service Desk", ticket IT-2041.
 
+## D42. Milestone 14: Settings pages, appearance in Appearance Studio
+
+- **Date:** 2026-11-24
+- **Your answers:**
+  - **All appearance options live in Appearance Studio**, not Settings:
+    theme (adding Light/Dark/Auto), colours, and the window switcher's
+    colours (the blueprint put those in Settings → Keyboard and Desktop &
+    appearance). Settings keeps desktops and snapping, as "Desktops &
+    windows". Note: on organization computers where IT protects Appearance
+    Studio, these comfort settings need the administrator password too.
+  - Settings pages, besides the blueprint's: Network & Bluetooth; Sound,
+    Display, Power; Notifications, Date & time, Language; About.
+  - **Work or school → Connect** asks for the organization's address and
+    the administrator password (made-up organization until a real
+    management system exists).
+  - **Calendar events are kept on this computer**; online calendars later.
+  - **Google Drive, Box and Dropbox sign-ins come after Hardening**.
+
 ---
 
 ## Decisions still to come
