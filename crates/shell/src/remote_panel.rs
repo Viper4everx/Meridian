@@ -1,6 +1,7 @@
 //! The remote help panel (blueprint section 8, Milestone 13), opened from
 //! the orange or red pill on the top bar: who is connected, what they can
-//! do right now, a timer, **Take back control** (while IT controls),
+//! do right now, a timer (your answer after Milestone 13: no Take back
+//! control; your own mouse and keyboard always work),
 //! **Pause: hide my screen** / **Resume**, and **End session**.
 
 use iced::widget::{button, column, container, row, text, Column, Row, Space};
@@ -186,14 +187,6 @@ fn content(p: &RemotePanel) -> Element<'_, Message> {
                 .size(13)
                 .color(look.text_2),
         );
-    if s.phase == Phase::Controlling {
-        col = col.push(wide_button(
-            look,
-            "Take back control",
-            Message::Answer("take-back"),
-            None,
-        ));
-    }
     col = col.push(if s.phase == Phase::Paused {
         wide_button(
             look,

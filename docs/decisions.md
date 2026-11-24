@@ -665,6 +665,10 @@ shell).
   RustDesk needs the IT management system and server (out of scope for this
   build, blueprint section 1); the place where it starts, pauses and stops
   is marked in the code.
+- **Your answer after testing:** no **Take back control** button in the
+  panel. Your own mouse and keyboard keep working while IT controls;
+  **Pause: hide my screen** and **End session** are enough to stop IT.
+  (Differs from the blueprint, which lists Take back control.)
 - **My choices (please check):** after **Pause**, Resume goes back to
   viewing only (IT must ask again to control); both requests decline
   themselves after 60 seconds; the pretend IT person is "Sam Patel, IT

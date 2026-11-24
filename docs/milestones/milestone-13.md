@@ -16,7 +16,7 @@ The whole consent flow from the blueprint, on organization computers only:
 - **Control needs a separate request** ("asks to control your mouse and
   keyboard"); if allowed, pill and frame turn **red** ("IT is controlling").
 - **The pill opens a panel:** who is connected, what they can do now, a
-  timer, **Take back control**, **Pause: hide my screen** (grey dashed
+  timer, **Pause: hide my screen** (grey dashed
   frame) / Resume, and **End session**.
 - **After:** a summary (how long IT viewed and controlled, ticket, who
   ended it); the session is kept for Settings → Security.

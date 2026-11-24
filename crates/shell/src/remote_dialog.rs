@@ -173,9 +173,9 @@ fn question<'a>(d: &'a Dialog, s: &'a Status) -> Element<'a, Message> {
     };
     let explain = if control {
         "If you allow it, they can move the pointer, click and type on this \
-         computer as if they were you, while you watch. You can take back \
-         control, hide your screen or end the session at any time from the \
-         orange button at the top of the screen."
+         computer as if they were you, while you watch; your own mouse and \
+         keyboard keep working. You can hide your screen or end the session \
+         at any time from the button at the top of the screen."
     } else {
         "If you allow it, they will see everything on your screen while the \
          session lasts. They can't use your mouse or keyboard unless you allow \

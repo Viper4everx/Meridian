@@ -60,7 +60,7 @@ pub fn feed() -> impl futures_util::Stream<Item = Status> {
     })
 }
 
-/// Your answer: "allow", "decline", "take-back", "pause", "resume" or
+/// Your answer: "allow", "decline", "pause", "resume" or
 /// "end". Returns the problem, if any, in words.
 pub async fn answer(what: &'static str) -> Option<String> {
     let result = async {

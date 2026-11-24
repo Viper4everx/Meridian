@@ -871,6 +871,7 @@ Live mode, UEFI unless noted, organization computer. The pretend IT management s
 | No answer: declined automatically after 60 seconds, with its summary | ✅ | `11` |
 | Unit tests: every allowed and refused move, both 60-second declines, durations (viewed, controlled, paused), audit lines, pill and frame per state, the frame's pieces, timer text | ✅ (426 tests in all) | |
 | Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); with Secure Boot, a request shows the dialog straight away | ✅ | `12` to `14` |
+| Your change after testing: no Take back control; while IT controls, the panel has only Pause and End session; the control request says your own mouse and keyboard keep working | ✅ | `15`, `16` |
 
 ### Problems found and fixed during these tests
 

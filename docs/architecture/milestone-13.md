@@ -15,7 +15,7 @@ computers no request is ever accepted and nothing about it is shown
   the blueprint describes, against a **pretend IT request** (the IT
   management system is out of scope, blueprint section 1): the request
   dialog, the orange and red states, the separate control request, the
-  panel with Take back control, Pause and End, the summary, the history for
+  panel with Pause and End, the summary, the history for
   Settings → Security, and the audit log.
 - **Not built yet:** the picture and the mouse and keyboard actually
   travelling to IT. That needs the management server and the RustDesk
@@ -75,8 +75,9 @@ A new library, `meridian-remote`, holds the rules as a **state machine**
 - **Frame around the whole screen**, drawn by the compositor: thin orange,
   red, or grey dashed while paused.
 - **The pill opens a panel:** who is connected (name, Verified badge,
-  ticket), what they can do right now, a timer, **Take back control** (while
-  controlling), **Pause: hide my screen** / **Resume**, and **End session**.
+  ticket), what they can do right now, a timer (no Take back control: your
+  answer after testing; your own mouse and keyboard always work),
+  **Pause: hide my screen** / **Resume**, and **End session**.
 - **After:** a summary card (how long viewed and controlled, ticket), and
   the entry kept for Settings → Security.
 

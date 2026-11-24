@@ -250,7 +250,7 @@ impl RemoteService {
             .await
     }
 
-    /// The person at the screen: "allow", "decline", "take-back", "pause",
+    /// The person at the screen: "allow", "decline", "pause",
     /// "resume" or "end".
     async fn answer(
         &self,
@@ -263,7 +263,6 @@ impl RemoteService {
         let action = match what.as_str() {
             "allow" => Action::Allow,
             "decline" => Action::Decline,
-            "take-back" => Action::TakeBackControl,
             "pause" => Action::Pause,
             "resume" => Action::Resume,
             "end" => Action::End(By::You),
