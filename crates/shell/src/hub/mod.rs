@@ -3,6 +3,8 @@
 
 pub mod art;
 pub mod clipboard;
+pub mod devices;
+pub mod drives;
 pub mod files;
 pub mod md5;
 pub mod places;

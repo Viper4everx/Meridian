@@ -226,6 +226,8 @@ pub async fn run() -> anyhow::Result<()> {
     // The sign-in and lock screens show this person's wallpaper.
     tokio::spawn(publish_login_wallpaper());
     tokio::spawn(publish_login_colors());
+    // Storage devices plugged in and removed (organization computers).
+    tokio::spawn(crate::storage_watch::watch());
     // Notifications live in the same service (blueprint, meridian-daemon).
     crate::notify_bus::serve(&connection).await?;
     crate::wait_for_stop().await

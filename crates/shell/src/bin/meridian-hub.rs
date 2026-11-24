@@ -22,6 +22,8 @@ use iced::{
 use meridian_access::{Decision, Directory, FileInfo, Grant, Label};
 use meridian_audit::Event;
 use meridian_icons::FileKind;
+use meridian_shell::hub::devices::{self, Device, Rule};
+use meridian_shell::hub::drives::{self as saved_drives, Saved};
 use meridian_shell::hub::files::{self, Entry};
 use meridian_shell::hub::places::{self, Location};
 use meridian_shell::hub::trash::{self, Trash, Trashed};
@@ -102,6 +104,24 @@ struct Hub {
     /// The organization's directory (mock data; organization computers).
     directory: Option<Directory>,
     share: Option<ShareSheet>,
+    /// Network drives the person saved (Shared Drives).
+    drives: Vec<Saved>,
+    /// Storage devices plugged in now.
+    devices: Vec<Device>,
+    usb_rule: Rule,
+    uid: u32,
+    connect: Option<ConnectForm>,
+}
+
+/// The "Connect a drive" window.
+#[derive(Debug, Clone, Default)]
+struct ConnectForm {
+    address: String,
+    user: String,
+    password: String,
+    remember: bool,
+    problem: Option<String>,
+    busy: bool,
 }
 
 /// The "Share in Messages" sheet (blueprint section 6).
@@ -168,6 +188,20 @@ enum Message {
     ShareSend,
     ShareClose,
     Recorded,
+    OpenDrive(usize),
+    ConnectOpen,
+    ConnectAddress(String),
+    ConnectUser(String),
+    ConnectPassword(String),
+    ConnectRemember,
+    ConnectGo,
+    Connected(Result<PathBuf, String>),
+    DisconnectDrive(PathBuf),
+    ForgetDrive(PathBuf),
+    Devices(Vec<Device>),
+    OpenDevice(usize),
+    Eject(usize),
+    Opened(Result<PathBuf, String>),
 }
 
 fn home_dir() -> PathBuf {
@@ -227,8 +261,26 @@ fn boot() -> (Hub, Task<Message>) {
         pictures: RefCell::new(HashMap::new()),
         directory: purpose.is_organization().then(Directory::load),
         share: None,
+        drives: saved_drives::config_dir()
+            .map(|d| saved_drives::load(&d))
+            .unwrap_or_default(),
+        devices: Vec::new(),
+        usb_rule: Rule::current(),
+        uid: {
+            use std::os::unix::fs::MetadataExt;
+            std::fs::metadata("/proc/self")
+                .map(|m| m.uid())
+                .unwrap_or(0)
+        },
+        connect: None,
     };
-    (hub, load(location))
+    (
+        hub,
+        Task::batch([
+            load(location),
+            Task::perform(devices::list(), Message::Devices),
+        ]),
+    )
 }
 
 /// Reads a location in the background.
@@ -474,7 +526,10 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
         Message::Refresh => {
             // Not while someone is typing a name or looking at a menu.
             if h.renaming.is_none() && h.menu.is_none() {
-                return load(h.location.clone());
+                return Task::batch([
+                    load(h.location.clone()),
+                    Task::perform(devices::list(), Message::Devices),
+                ]);
             }
         }
         Message::Listed(at, result) => {
@@ -750,6 +805,9 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
             _ => {}
         },
         Message::Cancel => {
+            if h.dialog.is_none() {
+                h.connect = None;
+            }
             h.dialog = None;
             h.menu = None;
             h.renaming = None;
@@ -907,6 +965,171 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
         }
         Message::ShareClose => h.share = None,
         Message::Recorded => {}
+        Message::OpenDrive(i) => {
+            let Some(d) = h.drives.get(i).cloned() else {
+                return Task::none();
+            };
+            let at = saved_drives::mount_point(h.uid, &d);
+            if saved_drives::is_connected(&at) {
+                return h.go(Location::Folder(at));
+            }
+            // Connect with the remembered password, or ask for it.
+            let remembered =
+                saved_drives::config_dir().and_then(|dir| saved_drives::password(&dir, &d.address));
+            h.connect = Some(ConnectForm {
+                address: d.address.clone(),
+                user: d.user.clone(),
+                remember: remembered.is_some(),
+                password: remembered.clone().unwrap_or_default(),
+                ..ConnectForm::default()
+            });
+            if remembered.is_some() || d.user.is_empty() {
+                return update(h, Message::ConnectGo);
+            }
+        }
+        Message::ConnectOpen => h.connect = Some(ConnectForm::default()),
+        Message::ConnectAddress(t) => {
+            if let Some(f) = &mut h.connect {
+                f.address = t;
+                f.problem = None;
+            }
+        }
+        Message::ConnectUser(t) => {
+            if let Some(f) = &mut h.connect {
+                f.user = t;
+            }
+        }
+        Message::ConnectPassword(t) => {
+            if let Some(f) = &mut h.connect {
+                f.password = t;
+            }
+        }
+        Message::ConnectRemember => {
+            if let Some(f) = &mut h.connect {
+                f.remember = !f.remember;
+            }
+        }
+        Message::ConnectGo => {
+            let Some(f) = &mut h.connect else {
+                return Task::none();
+            };
+            if let Err(why) = meridian_config::drives::parse(&f.address) {
+                f.problem = Some(why.to_string());
+                return Task::none();
+            }
+            f.busy = true;
+            f.problem = None;
+            let (address, user, password) = (f.address.clone(), f.user.clone(), f.password.clone());
+            return Task::perform(
+                async move { saved_drives::connect(&address, &user, &password).await },
+                Message::Connected,
+            );
+        }
+        Message::Connected(result) => {
+            let Some(f) = h.connect.as_mut() else {
+                return Task::none();
+            };
+            f.busy = false;
+            match result {
+                Ok(path) => {
+                    let form = h.connect.take().unwrap_or_default();
+                    if let (Some(dir), Ok(share)) = (
+                        saved_drives::config_dir(),
+                        meridian_config::drives::parse(&form.address),
+                    ) {
+                        let saved = Saved {
+                            label: share.label(),
+                            address: share.address(),
+                            user: form.user.clone(),
+                        };
+                        let _ = saved_drives::add(&dir, saved);
+                        let keep = form.remember.then_some(form.password.as_str());
+                        let _ = saved_drives::set_password(&dir, &share.address(), keep);
+                        h.drives = saved_drives::load(&dir);
+                    }
+                    return h.go(Location::Folder(path));
+                }
+                Err(why) => f.problem = Some(why),
+            }
+        }
+        Message::DisconnectDrive(at) => {
+            let folder = at
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let home = h
+                .folders
+                .first()
+                .map(|(_, p)| p.clone())
+                .unwrap_or_else(|| h.home.clone());
+            h.location = Location::Folder(home.clone());
+            h.entries.clear();
+            return Task::batch([
+                Task::perform(
+                    async move { saved_drives::disconnect(&folder).await },
+                    Message::Done,
+                ),
+                load(Location::Folder(home)),
+            ]);
+        }
+        Message::ForgetDrive(at) => {
+            let d = h
+                .drives
+                .iter()
+                .find(|d| saved_drives::mount_point(h.uid, d) == at)
+                .cloned();
+            if let (Some(d), Some(dir)) = (d, saved_drives::config_dir()) {
+                let _ = saved_drives::forget(&dir, &d.address);
+                h.drives = saved_drives::load(&dir);
+            }
+            return update(h, Message::DisconnectDrive(at));
+        }
+        Message::Devices(list) => h.devices = list,
+        Message::OpenDevice(i) => {
+            let Some(d) = h.devices.get(i).cloned() else {
+                return Task::none();
+            };
+            if h.usb_rule == Rule::Block {
+                h.dialog = Some(Dialog::Problem(
+                    "IT has blocked storage devices on this computer.".into(),
+                ));
+                return Task::none();
+            }
+            if let Some(at) = &d.mounted {
+                return h.go(Location::Folder(at.clone()));
+            }
+            let read_only = h.usb_rule == Rule::ReadOnly;
+            return Task::perform(
+                async move { devices::mount(&d, read_only).await },
+                Message::Opened,
+            );
+        }
+        Message::Opened(result) => match result {
+            Ok(at) => {
+                return Task::batch([
+                    h.go(Location::Folder(at)),
+                    Task::perform(devices::list(), Message::Devices),
+                ]);
+            }
+            Err(why) => h.dialog = Some(Dialog::Problem(format!("Could not open it: {why}"))),
+        },
+        Message::Eject(i) => {
+            let Some(d) = h.devices.get(i).cloned() else {
+                return Task::none();
+            };
+            // Leave it first if Hub is showing it.
+            if let (Location::Folder(p), Some(m)) = (&h.location, &d.mounted) {
+                if p.starts_with(m) {
+                    let home = h
+                        .folders
+                        .first()
+                        .map(|(_, p)| p.clone())
+                        .unwrap_or_else(|| h.home.clone());
+                    h.location = Location::Folder(home);
+                }
+            }
+            return Task::perform(async move { devices::eject(&d).await }, Message::Done);
+        }
         Message::Key(key, mods) => return keys(h, key, mods),
         Message::Resized(s) => h.size = s,
         Message::LookChanged => {
@@ -917,7 +1140,10 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
             if let Err(why) = result {
                 h.dialog = Some(Dialog::Problem(why));
             }
-            return load(h.location.clone());
+            return Task::batch([
+                load(h.location.clone()),
+                Task::perform(devices::list(), Message::Devices),
+            ]);
         }
     }
     Task::none()
@@ -988,9 +1214,10 @@ fn delete(paths: Vec<PathBuf>, permanent: bool, at: Location) -> Task<Message> {
 }
 
 fn keys(h: &mut Hub, key: Key, mods: Modifiers) -> Task<Message> {
-    if h.share.is_some() {
+    if h.share.is_some() || h.connect.is_some() {
         if key == Key::Named(Named::Escape) {
             h.share = None;
+            h.connect = None;
         }
         return Task::none();
     }
@@ -1318,17 +1545,93 @@ fn sidebar(h: &Hub) -> Element<'_, Message> {
             h.location == Location::Cloud(id),
         ));
     }
-    col = col.push(entry(Symbol::Plus, "Connect a drive…".into(), None, false));
-    col = col
-        .push(heading("Storage Devices"))
-        .push(container(text("Nothing plugged in").size(13).color(look.text_2)).padding([4, 12]))
-        .push(Space::new().height(Length::Fill))
-        .push(entry(
-            Symbol::Trash,
-            "Trash".into(),
-            Some(Location::Trash),
-            h.location == Location::Trash,
-        ));
+    let here = match &h.location {
+        Location::Folder(p) => Some(p.clone()),
+        _ => None,
+    };
+    let inside = |m: &Path| here.as_ref().is_some_and(|p| p.starts_with(m));
+    for (i, d) in h.drives.iter().enumerate() {
+        let at = saved_drives::mount_point(h.uid, d);
+        col = col.push(
+            plain_button(
+                look,
+                row![
+                    h.symbol(Symbol::Server, 18, look.text),
+                    text(d.label.clone()).size(14)
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center)
+                .into(),
+                inside(&at),
+            )
+            .padding([6, 10])
+            .width(Length::Fill)
+            .on_press(Message::OpenDrive(i)),
+        );
+    }
+    col = col.push(
+        plain_button(
+            look,
+            row![
+                h.symbol(Symbol::Plus, 18, look.text),
+                text("Connect a drive…").size(14)
+            ]
+            .spacing(10)
+            .align_y(Alignment::Center)
+            .into(),
+            false,
+        )
+        .padding([6, 10])
+        .width(Length::Fill)
+        .on_press(Message::ConnectOpen),
+    );
+    col = col.push(heading("Storage Devices"));
+    if h.devices.is_empty() {
+        col = col.push(
+            container(text("Nothing plugged in").size(13).color(look.text_2)).padding([4, 12]),
+        );
+    }
+    for (i, d) in h.devices.iter().enumerate() {
+        let blocked = h.usb_rule == Rule::Block;
+        let colour = if blocked {
+            Color {
+                a: 0.45,
+                ..look.text
+            }
+        } else {
+            look.text
+        };
+        let note = match h.usb_rule {
+            Rule::Block => Some("Blocked by IT"),
+            Rule::ReadOnly => Some("Read-only (IT)"),
+            Rule::Allow => None,
+        };
+        let mut label = Column::new().push(text(d.title()).size(14).color(colour));
+        if let Some(n) = note {
+            label = label.push(text(n).size(11).color(look.text_2));
+        }
+        let open = plain_button(
+            look,
+            row![h.symbol(Symbol::Usb, 18, colour), label]
+                .spacing(10)
+                .align_y(Alignment::Center)
+                .into(),
+            d.mounted.as_deref().is_some_and(inside),
+        )
+        .padding([6, 10])
+        .width(Length::Fill)
+        .on_press(Message::OpenDevice(i));
+        let eject = plain_button(look, h.symbol(Symbol::Eject, 16, look.text_2), false)
+            .padding(6)
+            .on_press(Message::Eject(i));
+        col = col.push(row![open, eject].align_y(Alignment::Center));
+    }
+    col = col.push(Space::new().height(Length::Fill)).push(entry(
+        Symbol::Trash,
+        "Trash".into(),
+        Some(Location::Trash),
+        h.location == Location::Trash,
+    ));
     container(col.padding(8))
         .width(SIDEBAR_W)
         .height(Length::Fill)
@@ -1395,7 +1698,26 @@ fn toolbar(h: &Hub) -> Element<'_, Message> {
             .into(),
     );
     match h.location {
-        Location::Folder(_) => {
+        Location::Folder(ref p) => {
+            if let Some(d) = h
+                .drives
+                .iter()
+                .find(|d| p.starts_with(saved_drives::mount_point(h.uid, d)))
+            {
+                let at = saved_drives::mount_point(h.uid, d);
+                items.push(
+                    plain_button(look, text("Disconnect").size(13).into(), false)
+                        .padding([6, 12])
+                        .on_press(Message::DisconnectDrive(at.clone()))
+                        .into(),
+                );
+                items.push(
+                    plain_button(look, text("Forget").size(13).into(), false)
+                        .padding([6, 12])
+                        .on_press(Message::ForgetDrive(at))
+                        .into(),
+                );
+            }
             items.push(icon_button(Symbol::Plus, Some(Message::NewFolder), false));
         }
         Location::Trash => {
@@ -2510,6 +2832,101 @@ fn share_view<'a>(h: &'a Hub, sh: &'a ShareSheet) -> Element<'a, Message> {
     sheet_frame(look, col.into())
 }
 
+/// "Connect a drive": address, user name, password and Remember.
+fn connect_view<'a>(h: &'a Hub, f: &'a ConnectForm) -> Element<'a, Message> {
+    let look = h.look;
+    let field = |label: &'a str, input: Element<'a, Message>| -> Element<'a, Message> {
+        column![text(label).size(12).color(look.text_2), input]
+            .spacing(4)
+            .into()
+    };
+    let mut address = text_input(
+        "\\\\nas\\photos, smb://nas/photos or nas:/export",
+        &f.address,
+    )
+    .padding(9)
+    .size(14);
+    let mut user = text_input("Leave empty for a guest share", &f.user)
+        .padding(9)
+        .size(14);
+    let mut password = text_input("", &f.password).secure(true).padding(9).size(14);
+    if !f.busy {
+        address = address
+            .on_input(Message::ConnectAddress)
+            .on_submit(Message::ConnectGo);
+        user = user
+            .on_input(Message::ConnectUser)
+            .on_submit(Message::ConnectGo);
+        password = password
+            .on_input(Message::ConnectPassword)
+            .on_submit(Message::ConnectGo);
+    }
+    let remember = button(
+        row![
+            container(Space::new())
+                .width(16)
+                .height(16)
+                .style(move |_: &Theme| container::Style {
+                    background: f.remember.then_some(Background::Color(look.accent)),
+                    border: Border {
+                        radius: 4.0.into(),
+                        color: look.text_2,
+                        width: if f.remember { 0.0 } else { 1.5 },
+                    },
+                    ..container::Style::default()
+                }),
+            text("Remember the password (kept where only you can read it)").size(13)
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+    )
+    .padding(0)
+    .style(move |_, _| button::Style {
+        text_color: look.text,
+        ..button::Style::default()
+    })
+    .on_press(Message::ConnectRemember);
+    let mut col = Column::new()
+        .spacing(12)
+        .push(text("Connect a drive").size(18).color(look.text))
+        .push(
+            text("A network drive (NAS) shared the Windows way (SMB) or with NFS.")
+                .size(13)
+                .color(look.text_2),
+        )
+        .push(field("Address", address.into()))
+        .push(field("User name", user.into()))
+        .push(field("Password", password.into()))
+        .push(remember);
+    if let Some(p) = &f.problem {
+        col = col.push(text(p.clone()).size(13).color(look.red));
+    }
+    let go = button(text(if f.busy { "Connecting…" } else { "Connect" }).size(14))
+        .padding([8, 16])
+        .style(move |_, status| button::Style {
+            background: Some(Background::Color(Color {
+                a: if matches!(status, button::Status::Hovered) {
+                    0.85
+                } else {
+                    1.0
+                },
+                ..look.accent
+            })),
+            text_color: look.on_accent,
+            border: Border {
+                radius: 6.0.into(),
+                ..Border::default()
+            },
+            ..button::Style::default()
+        })
+        .on_press_maybe((!f.busy && !f.address.trim().is_empty()).then_some(Message::ConnectGo));
+    let cancel = plain_button(look, text("Cancel").size(14).into(), false)
+        .padding([8, 16])
+        .on_press(Message::Cancel);
+    col = col.push(container(row![cancel, go].spacing(8)).align_right(Length::Fill));
+    sheet_frame(look, col.into())
+}
+
 fn sheet_frame<'a>(look: Look, content: Element<'a, Message>) -> Element<'a, Message> {
     let card = container(content)
         .padding(20)
@@ -2586,6 +3003,9 @@ fn view(h: &Hub) -> Element<'_, Message> {
     }
     if let Some(sh) = &h.share {
         layers = layers.push(share_view(h, sh));
+    }
+    if let Some(f) = &h.connect {
+        layers = layers.push(connect_view(h, f));
     }
     if let Some(d) = &h.dialog {
         layers = layers.push(dialog_view(h, d));

@@ -362,6 +362,89 @@ async fn outside_sandbox(command: &[&str]) -> std::io::Result<bool> {
     Ok(status.success())
 }
 
+/// The polkit action for connecting network drives.
+const ACTION_CONNECT_DRIVE: &str = "org.meridian.drives.connect";
+
+/// The folder a person's drive is connected at, made if needed: the
+/// person's own folder is theirs alone (0700).
+fn drive_dir(uid: u32, name: &str) -> zbus::fdo::Result<std::path::PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    let mine = std::path::Path::new(meridian_config::drives::MOUNT_ROOT).join(uid.to_string());
+    std::fs::create_dir_all(&mine).map_err(failed)?;
+    std::os::unix::fs::chown(&mine, Some(uid), Some(primary_gid(uid))).map_err(failed)?;
+    std::fs::set_permissions(&mine, std::fs::Permissions::from_mode(0o700)).map_err(failed)?;
+    let dir = mine.join(name);
+    std::fs::create_dir_all(&dir).map_err(failed)?;
+    std::os::unix::fs::chown(&dir, Some(uid), Some(primary_gid(uid))).map_err(failed)?;
+    Ok(dir)
+}
+
+/// A person's main group, from /etc/passwd (their user id if unknown).
+fn primary_gid(uid: u32) -> u32 {
+    std::fs::read_to_string("/etc/passwd")
+        .ok()
+        .and_then(|text| {
+            text.lines().find_map(|line| {
+                let f: Vec<&str> = line.split(':').collect();
+                (f.get(2)?.parse::<u32>().ok()? == uid).then(|| f.get(3)?.parse().ok())?
+            })
+        })
+        .unwrap_or(uid)
+}
+
+/// Whether something is mounted exactly at `dir`.
+fn is_mounted(dir: &std::path::Path) -> bool {
+    let want = dir.to_string_lossy();
+    std::fs::read_to_string("/proc/self/mounts")
+        .map(|m| {
+            m.lines().any(|l| {
+                // Spaces in mount points are written as \040.
+                l.split(' ')
+                    .nth(1)
+                    .is_some_and(|p| p.replace("\\040", " ") == want)
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Writes a secret to a new private file in the service's runtime folder.
+fn write_secret(text: &str) -> zbus::fdo::Result<std::path::PathBuf> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let nonce: u64 = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0)
+        ^ u64::from(std::process::id());
+    let path = std::path::PathBuf::from(format!("/run/meridian/drive-{nonce:x}.secret"));
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)
+        .map_err(failed)?;
+    f.write_all(text.as_bytes()).map_err(failed)?;
+    Ok(path)
+}
+
+/// Runs mount or umount as a separate job outside this service's sandbox
+/// (as group changes are), with a time limit for drives that don't answer.
+async fn mount_job(command: &[&str]) -> std::io::Result<bool> {
+    let status = tokio::process::Command::new("systemd-run")
+        .args([
+            "--wait",
+            "--quiet",
+            "--collect",
+            "--service-type=oneshot",
+            "--property=TimeoutStartSec=40",
+            "--",
+        ])
+        .args(command)
+        .status()
+        .await?;
+    Ok(status.success())
+}
+
 /// The members of a group, from /etc/group.
 pub fn group_members(group: &str) -> Vec<String> {
     std::fs::read_to_string("/etc/group")
@@ -728,6 +811,126 @@ impl Audit {
         let purpose = self.state.lock().await.purpose;
         let layers = Layers::load(&self.paths.settings, purpose);
         meridian_config::protected::snapshot(&layers, purpose)
+    }
+
+    /// Connects a network drive for the caller (Hub's Shared Drives,
+    /// decision D35) and answers where it is. Only the person signed in at
+    /// the computer may (polkit). The password is handed to the mount in a
+    /// private file that is deleted at once, and is never logged.
+    async fn connect_drive(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        address: String,
+        user: String,
+        password: String,
+    ) -> zbus::fdo::Result<String> {
+        use meridian_config::drives;
+        let share = drives::parse(&address)
+            .map_err(|why| zbus::fdo::Error::InvalidArgs(why.to_string()))?;
+        if !drives::user_ok(&user) || password.contains(['\n', '\r', '\0']) || password.len() > 256
+        {
+            return Err(zbus::fdo::Error::InvalidArgs(
+                "That user name or password can't be used.".into(),
+            ));
+        }
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_CONNECT_DRIVE).await?;
+        let dir = drive_dir(caller.uid, &drives::folder_name(&share.label()))?;
+        if is_mounted(&dir) {
+            return Ok(dir.to_string_lossy().into_owned());
+        }
+        let owner = format!(
+            "uid={uid},gid={gid}",
+            uid = caller.uid,
+            gid = primary_gid(caller.uid)
+        );
+        let safe = "nosuid,nodev,noexec";
+        let result = match share.protocol {
+            drives::Protocol::Smb => {
+                let creds = if user.is_empty() {
+                    None
+                } else {
+                    Some(write_secret(&format!(
+                        "username={user}\npassword={password}\n"
+                    ))?)
+                };
+                let auth = match &creds {
+                    Some(f) => format!("credentials={}", f.display()),
+                    None => "guest".to_string(),
+                };
+                let options = format!(
+                    "{auth},{owner},forceuid,forcegid,file_mode=0600,dir_mode=0700,{safe},iocharset=utf8"
+                );
+                let r = mount_job(&[
+                    "mount",
+                    "-t",
+                    "cifs",
+                    &share.source(),
+                    &dir.to_string_lossy(),
+                    "-o",
+                    &options,
+                ])
+                .await;
+                if let Some(f) = creds {
+                    let _ = std::fs::remove_file(f);
+                }
+                r
+            }
+            drives::Protocol::Nfs => {
+                let options = format!("{safe},soft,timeo=100,retrans=2");
+                mount_job(&[
+                    "mount",
+                    "-t",
+                    "nfs",
+                    &share.source(),
+                    &dir.to_string_lossy(),
+                    "-o",
+                    &options,
+                ])
+                .await
+            }
+        };
+        match result {
+            Ok(true) if is_mounted(&dir) => {
+                info!(uid = caller.uid, drive = %share.address(), "network drive connected");
+                Ok(dir.to_string_lossy().into_owned())
+            }
+            _ => {
+                let _ = std::fs::remove_dir(&dir);
+                Err(zbus::fdo::Error::Failed(
+                    "Could not connect. Check the address, user name and password, and that the drive is switched on.".into(),
+                ))
+            }
+        }
+    }
+
+    /// Disconnects one of the caller's network drives.
+    async fn disconnect_drive(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        name: String,
+    ) -> zbus::fdo::Result<()> {
+        if name != meridian_config::drives::folder_name(&name) {
+            return Err(zbus::fdo::Error::InvalidArgs("no such drive".into()));
+        }
+        let caller = identify(conn, &header).await?;
+        let dir = std::path::Path::new(meridian_config::drives::MOUNT_ROOT)
+            .join(caller.uid.to_string())
+            .join(&name);
+        if is_mounted(&dir) {
+            let ok = mount_job(&["umount", &dir.to_string_lossy()])
+                .await
+                .unwrap_or(false);
+            if !ok {
+                return Err(zbus::fdo::Error::Failed(
+                    "The drive is in use. Close what is open on it and try again.".into(),
+                ));
+            }
+        }
+        let _ = std::fs::remove_dir(&dir);
+        Ok(())
     }
 
     /// A person's wallpaper choice, for the sign-in and lock screens (see

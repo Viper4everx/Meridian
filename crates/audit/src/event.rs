@@ -98,6 +98,14 @@ pub enum Event {
     FileDeleted {
         path: String,
     },
+    /// A USB stick, memory card or other storage device was plugged in
+    /// (Milestone 11). `device` is its name ("SanDisk Ultra, 32 GB").
+    StorageConnected {
+        device: String,
+    },
+    StorageRemoved {
+        device: String,
+    },
     FileShared {
         path: String,
         recipient: String,
@@ -221,9 +229,12 @@ impl Event {
             AdminAccess { .. } | PurposeChanged { .. } => Category::Admin,
             SettingChanged { .. } | ShortcutChanged { .. } => Category::Settings,
             LogViewed | IntegrityChecked { .. } | LogExported { .. } => Category::Audit,
-            FileCreated { .. } | FileRenamed { .. } | FileTrashed { .. } | FileDeleted { .. } => {
-                Category::Files
-            }
+            FileCreated { .. }
+            | FileRenamed { .. }
+            | FileTrashed { .. }
+            | FileDeleted { .. }
+            | StorageConnected { .. }
+            | StorageRemoved { .. } => Category::Files,
             FileShared { .. } => Category::Sharing,
             MessageSent { .. } => Category::Messages,
             ClipboardCopied { .. } => Category::Clipboard,
@@ -272,6 +283,7 @@ impl Event {
                 ("to", to),
             ],
             IntegrityChecked { result } => vec![("result", result)],
+            StorageConnected { device } | StorageRemoved { device } => vec![("device", device)],
             FileCreated { path } | FileTrashed { path } | FileDeleted { path } => {
                 vec![("path", path)]
             }
@@ -374,6 +386,8 @@ impl Event {
             FileRenamed { from, to } => format!("Renamed {from} to {to}"),
             FileTrashed { path } => format!("Moved {path} to the Trash"),
             FileDeleted { path } => format!("Deleted {path} permanently"),
+            StorageConnected { device } => format!("Plugged in {device}"),
+            StorageRemoved { device } => format!("Removed {device}"),
             FileShared {
                 path,
                 recipient,
@@ -455,6 +469,8 @@ impl Event {
             FileRenamed { from, to } => (a("Renamed a file"), format!("{from} \u{2192} {to}")),
             FileTrashed { path } => (a("Moved a file to the Trash"), path.clone()),
             FileDeleted { path } => (a("Deleted a file permanently"), path.clone()),
+            StorageConnected { device } => (a("Plugged in a storage device"), device.clone()),
+            StorageRemoved { device } => (a("Removed a storage device"), device.clone()),
             FileShared {
                 path,
                 recipient,

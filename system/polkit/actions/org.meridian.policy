@@ -6,6 +6,17 @@
 <policyconfig>
   <vendor>Meridian</vendor>
 
+  <action id="org.meridian.drives.connect">
+    <description>Connect a network drive</description>
+    <message>Connecting a network drive (Milestone 11).</message>
+    <defaults>
+      <!-- The person signed in at the computer may; nobody else. -->
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+
   <action id="org.meridian.audit.read">
     <description>Read the audit log</description>
     <message>Opening the audit log needs an auditor's password. This is recorded in the log.</message>

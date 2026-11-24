@@ -122,3 +122,10 @@ mokutil
 fonts-inter-variable
 fonts-noto-core
 fonts-atkinson-hyperlegible
+
+# Hub (Milestone 11, decision D35): storage devices appear when plugged in
+# (udisks2, the standard drive service, not part of GNOME), and network
+# drives connect for real (SMB with cifs-utils, NFS with nfs-common).
+udisks2
+cifs-utils
+nfs-common
