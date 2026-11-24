@@ -191,7 +191,7 @@ and can be rolled back.
 
 | Gap | Why | When |
 | :-- | :-- | :-- |
-| The folder's exact shape is ours, not the prototype's (its colours are the blueprint's) | The prototype file has not arrived | when the prototype arrives |
+| ~~The folder's exact shape is ours, not the prototype's~~ | Done after Milestone 11: drawn from your reference picture (D37) | 11 |
 | Folder and file icons for other programs (the Meridian icon theme) have a coloured badge but no type written on it; Nexus writes the type | Writing text needs a font in the image build | visual pass (D29) |
 | Share in Messages works on organization computers only, against a made-up (mock) directory; the file card shows in conversations once Messages exists | Messages is Milestone 12; a real directory comes with Settings (Account → Work or school) | 12, 14 |
 | Google Drive, Box and Dropbox are listed but don't connect yet | Accounts arrive with Settings (your answer, D35) | 14 |

@@ -224,7 +224,7 @@ image_viewer = "#C026D3"  # Milestone 11 (my choice; distinct from every other t
 
 # ------------------------------------------------------------- folder icons
 [folder]
-top = "#9A94FF"
+top = "#8F89FF"
 bottom = "#6C63FF"
 
 # --------------------------------------------------------------- file icons

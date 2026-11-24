@@ -276,9 +276,11 @@ impl Menu {
         }
         match item {
             // Nexus opens on this desktop (Milestone 11).
-            Item::Nexus => Task::perform(desktops::launch(vec!["meridian-nexus".into()], 0), |()| {
-                Message::Done
-            }),
+            Item::Nexus => {
+                Task::perform(desktops::launch(vec!["meridian-nexus".into()], 0), |()| {
+                    Message::Done
+                })
+            }
             Item::Applications => Task::perform(desktops::call("ShowApps", ()), |()| Message::Done),
             Item::Edit => self.edit(self.edit_col),
             Item::ShowDesktop => {

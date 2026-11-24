@@ -390,7 +390,8 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("meridian-nexus-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("meridian-nexus-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::create_dir_all(&dir);
         dir

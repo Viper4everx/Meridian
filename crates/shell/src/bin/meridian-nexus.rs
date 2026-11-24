@@ -22,6 +22,7 @@ use iced::{
 use meridian_access::{Decision, Directory, FileInfo, Grant, Label};
 use meridian_audit::Event;
 use meridian_icons::FileKind;
+use meridian_shell::nexus::colors::{self, FolderColors};
 use meridian_shell::nexus::devices::{self, Device, Rule};
 use meridian_shell::nexus::drives::{self as saved_drives, Saved};
 use meridian_shell::nexus::files::{self, Entry};
@@ -117,6 +118,8 @@ struct Nexus {
     share: Option<ShareSheet>,
     /// Network drives the person saved (Shared Drives).
     drives: Vec<Saved>,
+    /// Colours chosen for folders (decision D37).
+    colors: FolderColors,
     /// Storage devices plugged in now.
     devices: Vec<Device>,
     usb_rule: Rule,
@@ -183,6 +186,7 @@ enum Message {
     Counts(Vec<u8>),
     CloseMenu,
     ToggleDesktops,
+    FolderColor(Option<&'static str>),
     OpenOnDesktop(PathBuf, u8),
     Cut,
     Copy,
@@ -302,6 +306,9 @@ fn boot() -> (Nexus, Task<Message>) {
         share: None,
         drives: saved_drives::config_dir()
             .map(|d| saved_drives::load(&d))
+            .unwrap_or_default(),
+        colors: saved_drives::config_dir()
+            .map(|d| FolderColors::load(&d))
             .unwrap_or_default(),
         devices: Vec::new(),
         usb_rule: Rule::current(),
@@ -465,6 +472,20 @@ impl Nexus {
         }
     }
 
+    fn save_colors(&self) {
+        if let Some(dir) = saved_drives::config_dir() {
+            if let Err(e) = self.colors.save(&dir) {
+                tracing::warn!("folder colours: {e}");
+            }
+        }
+    }
+
+    /// The colour a folder is drawn in: the one chosen for it, or the
+    /// theme's folder colour.
+    fn folder_colour(&self, folder: &Path) -> (u8, u8, u8) {
+        self.colors.get(folder).unwrap_or_else(default_folder)
+    }
+
     /// Shows the listed items whose names contain the Search text (any
     /// capitals); everything when it is empty.
     fn narrow(&mut self) {
@@ -622,6 +643,10 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         Message::Refresh => {
             // Not while someone is typing a name or looking at a menu.
             if h.renaming.is_none() && h.menu.is_none() {
+                // Colours chosen in another Nexus window.
+                if let Some(dir) = saved_drives::config_dir() {
+                    h.colors = FolderColors::load(&dir);
+                }
                 return Task::batch([
                     load(h.location.clone()),
                     Task::perform(devices::list(), Message::Devices),
@@ -721,6 +746,14 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::Pointer(p) => h.pointer = p,
         Message::Counts(c) => h.window_counts = c,
+        Message::FolderColor(name) => {
+            h.menu = None;
+            let folders: Vec<PathBuf> = h.selected.iter().filter(|p| p.is_dir()).cloned().collect();
+            for f in &folders {
+                h.colors.set(f, name);
+            }
+            h.save_colors();
+        }
         Message::CloseMenu => {
             h.menu = None;
             h.view_menu = false;
@@ -827,6 +860,9 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                     Ok(new) => {
                         h.selected.clear();
                         h.selected.insert(new.clone());
+                        if h.colors.moved(&path, &new) {
+                            h.save_colors();
+                        }
                         if new != path {
                             return Task::batch([
                                 load(h.location.clone()),
@@ -897,6 +933,16 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
             return Task::batch([record(events), load(h.location.clone())]);
         }
         Message::Pasted(result, events) => {
+            // Folders that were moved keep their colours.
+            let mut changed = false;
+            for e in &events {
+                if let Event::FileRenamed { from, to } = e {
+                    changed |= h.colors.moved(Path::new(from), Path::new(to));
+                }
+            }
+            if changed {
+                h.save_colors();
+            }
             if let Err(why) = result {
                 h.dialog = Some(Dialog::Problem(why));
             }
@@ -1426,10 +1472,24 @@ fn keys(h: &mut Nexus, key: Key, mods: Modifiers) -> Task<Message> {
         Key::Named(Named::Backspace) => return update(h, Message::Back),
         Key::Named(Named::ArrowUp) if mods.alt() => return update(h, Message::Up),
         Key::Named(Named::ArrowLeft) if mods.alt() => {
-            return update(h, if h.rtl { Message::Forward } else { Message::Back })
+            return update(
+                h,
+                if h.rtl {
+                    Message::Forward
+                } else {
+                    Message::Back
+                },
+            )
         }
         Key::Named(Named::ArrowRight) if mods.alt() => {
-            return update(h, if h.rtl { Message::Back } else { Message::Forward })
+            return update(
+                h,
+                if h.rtl {
+                    Message::Back
+                } else {
+                    Message::Forward
+                },
+            )
         }
         Key::Named(Named::Escape) => h.selected.clear(),
         Key::Named(
@@ -1480,6 +1540,14 @@ fn keys(h: &mut Nexus, key: Key, mods: Modifiers) -> Task<Message> {
 
 // ------------------------------------------------------------------- view
 
+/// The theme's folder colour (the tokens' `[folder] bottom`).
+fn default_folder() -> (u8, u8, u8) {
+    let b = meridian_config::Tokens::installed_or_built_in()
+        .folder
+        .bottom;
+    (b.r, b.g, b.b)
+}
+
 fn rgb(c: Color) -> (u8, u8, u8) {
     style::rgb(c)
 }
@@ -1494,13 +1562,15 @@ impl Nexus {
             .entry(key)
             .or_insert_with(|| match kind {
                 1 => {
+                    // `colour` is the folder's colour (its face's bottom).
                     let tokens = meridian_config::Tokens::installed_or_built_in();
                     let c = |c: meridian_config::Color| (c.r, c.g, c.b);
-                    image::Handle::from_rgba(
-                        px,
-                        px,
-                        art::folder(px, c(tokens.folder.top), c(tokens.folder.bottom)),
-                    )
+                    let top = if colour == c(tokens.folder.bottom) {
+                        c(tokens.folder.top)
+                    } else {
+                        meridian_icons::folder_top(colour)
+                    };
+                    image::Handle::from_rgba(px, px, art::folder(px, top, colour))
                 }
                 2 => {
                     let file_kind = FileKind::all()[usize::from(which).min(9)];
@@ -1533,7 +1603,7 @@ impl Nexus {
                 .into();
         }
         if e.is_dir {
-            return image(self.picture(1, 0, px * 2, (0, 0, 0)))
+            return image(self.picture(1, 0, px * 2, self.folder_colour(&e.path)))
                 .width(px as f32)
                 .height(px as f32)
                 .into();
@@ -2008,9 +2078,7 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
         Symbol::Pencil,
         "Rename",
         match h.selected.iter().next() {
-            Some(p) if in_folder && h.selected.len() == 1 => {
-                Some(Message::StartRename(p.clone()))
-            }
+            Some(p) if in_folder && h.selected.len() == 1 => Some(Message::StartRename(p.clone())),
             _ => None,
         },
         false,
@@ -2041,24 +2109,24 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
             .spacing(12)
             .align_y(Alignment::Center),
     )
-        .width(Length::Fill)
-        .clip(true)
-        .align_x(if h.rtl {
-            iced::alignment::Horizontal::Right
-        } else {
-            iced::alignment::Horizontal::Left
-        });
+    .width(Length::Fill)
+    .clip(true)
+    .align_x(if h.rtl {
+        iced::alignment::Horizontal::Right
+    } else {
+        iced::alignment::Horizontal::Left
+    });
     let right = container(
         Row::with_children(right)
             .spacing(if compact { 2 } else { 4 })
             .align_y(Alignment::Center),
     )
-        .width(Length::Fill)
-        .align_x(if h.rtl {
-            iced::alignment::Horizontal::Left
-        } else {
-            iced::alignment::Horizontal::Right
-        });
+    .width(Length::Fill)
+    .align_x(if h.rtl {
+        iced::alignment::Horizontal::Left
+    } else {
+        iced::alignment::Horizontal::Right
+    });
     let mut parts: Vec<Element<'_, Message>> = vec![left.into(), search.into(), right.into()];
     if h.rtl {
         parts.reverse();
@@ -2398,7 +2466,10 @@ fn content(h: &Nexus) -> Element<'_, Message> {
     }
     if h.entries.is_empty() {
         let note = if !h.query.trim().is_empty() && !h.listed.is_empty() {
-            format!("Nothing here has \u{201c}{}\u{201d} in its name.", h.query.trim())
+            format!(
+                "Nothing here has \u{201c}{}\u{201d} in its name.",
+                h.query.trim()
+            )
         } else {
             match h.location {
                 Location::Trash => "The Trash is empty.",
@@ -2633,10 +2704,7 @@ fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
                 let colour = if msg.is_some() {
                     look.text
                 } else {
-                    Color {
-                        a: 0.35,
-                        ..look.text
-                    }
+                    faded(look, look.surface)
                 };
                 plain_button(look, h.symbol(s, 18, colour), false)
                     .padding(8)
@@ -2697,6 +2765,9 @@ fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
                         }),
                     );
                 }
+            }
+            if t.is_dir() {
+                col = col.push(folder_colors(h, t));
             }
             // Organization computers (they have a directory); files only.
             let shareable = h.directory.is_some() && !t.is_dir();
@@ -2762,6 +2833,69 @@ fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
         }
     }
     menu_card(look, col.into())
+}
+
+/// "Folder color" in a folder's right-click menu (decision D37): the
+/// theme's colour and eight others as round swatches; the chosen one has a
+/// ring.
+fn folder_colors<'a>(h: &'a Nexus, folder: &Path) -> Element<'a, Message> {
+    let look = h.look;
+    let current = h.colors.name(folder);
+    let swatch = |rgb: (u8, u8, u8), name: Option<&'static str>| -> Element<'a, Message> {
+        let chosen = current == name;
+        let fill = Color::from_rgb8(rgb.0, rgb.1, rgb.2);
+        button(Space::new().width(16).height(16))
+            .padding(0)
+            .style(move |_, status| button::Style {
+                background: Some(Background::Color(fill)),
+                border: Border {
+                    radius: 9.0.into(),
+                    color: if chosen {
+                        look.text
+                    } else if status == button::Status::Hovered {
+                        Color {
+                            a: 0.6,
+                            ..look.text
+                        }
+                    } else {
+                        Color::TRANSPARENT
+                    },
+                    width: 2.0,
+                },
+                ..button::Style::default()
+            })
+            .on_press(Message::FolderColor(name))
+            .into()
+    };
+    let mut swatches = vec![swatch(default_folder(), None)];
+    for (name, rgb) in colors::PALETTE {
+        swatches.push(swatch(rgb, Some(name)));
+    }
+    if h.rtl {
+        swatches.reverse();
+    }
+    let mut title = vec![
+        h.symbol(Symbol::Folder, 16, look.text),
+        text("Folder color").size(14).into(),
+    ];
+    if h.rtl {
+        title.reverse();
+    }
+    column![
+        container(
+            Row::with_children(title)
+                .spacing(10)
+                .align_y(Alignment::Center)
+        )
+        .padding([6, 10]),
+        container(Row::with_children(swatches).spacing(5)).padding(iced::Padding {
+            top: 0.0,
+            bottom: 6.0,
+            left: 12.0,
+            right: 12.0,
+        }),
+    ]
+    .into()
 }
 
 fn dialog_view<'a>(h: &'a Nexus, d: &'a Dialog) -> Element<'a, Message> {
@@ -3503,13 +3637,13 @@ fn view(h: &Nexus) -> Element<'_, Message> {
         toolbar(h),
         Row::with_children(parts).height(Length::Fill)
     ])
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.surface)),
-            text_color: Some(look.text),
-            ..container::Style::default()
-        });
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(look.surface)),
+        text_color: Some(look.text),
+        ..container::Style::default()
+    });
     let mut layers = stack![mouse_area(body).on_move(Message::Pointer)];
     if narrow && h.sidebar_open {
         layers = layers.push(
@@ -3533,7 +3667,7 @@ fn view(h: &Nexus) -> Element<'_, Message> {
     }
     if let Some(m) = &h.menu {
         // Keep the menu inside the window.
-        let height = 320.0;
+        let height = 400.0;
         let x = if h.rtl { m.at.x - MENU_W } else { m.at.x };
         let x = x.clamp(4.0, (h.size.width - MENU_W - 4.0).max(4.0));
         let y = m.at.y.clamp(4.0, (h.size.height - height).max(4.0));

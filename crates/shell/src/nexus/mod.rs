@@ -4,6 +4,7 @@
 pub mod art;
 pub mod chooser;
 pub mod clipboard;
+pub mod colors;
 pub mod devices;
 pub mod drives;
 pub mod files;

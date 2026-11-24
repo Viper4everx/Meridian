@@ -563,6 +563,24 @@ shell).
   the items whose names match as you type.
 - **Differs from the blueprint:** the name, and the toolbar layout.
 
+## D37. Folders drawn from your picture; folder colours
+
+- **Date:** 2026-11-24
+- **Your request:** folders look like your reference picture: a darker
+  back panel with a tab, and a front with a light strip along its top,
+  shading from #8F89FF to #6C63FF (the tokens' folder top changes from
+  #9A94FF to #8F89FF to match). The same folder is used everywhere: Nexus,
+  Search, and other apps' file windows (icon theme).
+- **Your request:** right-click a folder in Nexus to change its colour.
+  "Folder color" in the menu shows round swatches; the choice is kept per
+  folder in `~/.config/meridian/folder-colors.toml`, and stays when the
+  folder is renamed or moved in Nexus.
+- **My choices (please check):** the colours offered: the theme's purple
+  (default), blue, teal, green, yellow, orange, red, pink and grey. A
+  folder's back and strip are worked out from its colour, so every colour
+  has the same look. The colour shows in Nexus (icons, list, Open and Save
+  windows); Search still shows every folder in the default colour.
+
 ---
 
 ## Decisions still to come

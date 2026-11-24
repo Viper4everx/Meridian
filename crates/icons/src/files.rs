@@ -186,49 +186,71 @@ pub fn file_icon(kind: FileKind, px: u32) -> Option<Pixmap> {
 /// height). Nexus writes the type there (Milestone 11).
 pub const BADGE: (f32, f32, f32, f32) = (2.5, 15.5, 13.0, 5.5);
 
-/// Folders (blueprint section 3): a flat, filled folder with a soft purple
-/// gradient from the tokens' `[folder] top` (`#9A94FF`) to `bottom`
-/// (`#6C63FF`), on a 48 × 40 grid; no outline, no 3D, no paper sticking
-/// out. The prototype's exact shape will replace this (known gaps).
-/// A folder `px` pixels wide (and `px` high, the 48 × 40 shape centred),
+/// Folders, drawn from your reference picture (decision D37): a darker
+/// back panel with a tab at the top left, and in front of it the folder's
+/// face, a gradient from `top` to `bottom` with a light strip along its top
+/// edge. No outline. The back and the strip are worked out from the two
+/// colours, so a folder of any colour looks the same way.
+/// A folder `px` pixels wide (and `px` high, the 40 × 32 shape centred),
 /// as straight RGBA pixels.
 pub fn folder_rgba(px: u32, top: (u8, u8, u8), bottom: (u8, u8, u8)) -> Vec<u8> {
     let Some(mut pm) = Pixmap::new(px, px) else {
         return vec![0; (px * px * 4) as usize];
     };
-    let s = px as f32 / 48.0;
-    // The 40-unit-high shape sits in the middle of the square.
-    let t = Transform::from_scale(s, s).pre_translate(0.0, 4.0);
+    // Drawn on an 80 × 64 grid (the reference's size), scaled to 40 × 32
+    // units of the 48-unit square and centred in it.
+    let s = px as f32 / 48.0 * 0.5;
+    let t = Transform::from_scale(s, s).pre_translate(8.0, 16.0);
+    let back = folder_back(bottom);
+    let shine = mix(top, (255, 255, 255), 0.25);
+
+    // The back panel and its tab.
+    fill(
+        &mut pm,
+        |pb| {
+            pb.move_to(0.0, 6.0);
+            pb.quad_to(0.0, 1.0, 5.0, 1.0);
+            pb.line_to(26.0, 1.0);
+            pb.quad_to(29.0, 1.0, 31.0, 3.5);
+            pb.line_to(34.5, 8.0);
+            pb.line_to(75.0, 8.0);
+            pb.quad_to(80.0, 8.0, 80.0, 13.0);
+            pb.line_to(80.0, 58.0);
+            pb.line_to(0.0, 58.0);
+            pb.close();
+        },
+        back,
+        t,
+    );
+
+    // The face.
     let mut pb = PathBuilder::new();
-    // One flat shape: a tab at the top left, then the body.
-    pb.move_to(4.0, 6.0);
-    pb.quad_to(4.0, 2.0, 8.0, 2.0);
-    pb.line_to(17.5, 2.0);
-    pb.quad_to(19.5, 2.0, 20.8, 3.5);
-    pb.line_to(23.5, 6.5);
-    pb.line_to(40.0, 6.5);
-    pb.quad_to(44.0, 6.5, 44.0, 10.5);
-    pb.line_to(44.0, 34.0);
-    pb.quad_to(44.0, 38.0, 40.0, 38.0);
-    pb.line_to(8.0, 38.0);
-    pb.quad_to(4.0, 38.0, 4.0, 34.0);
+    pb.move_to(0.0, 15.0);
+    pb.quad_to(0.0, 13.0, 2.0, 13.0);
+    pb.line_to(78.0, 13.0);
+    pb.quad_to(80.0, 13.0, 80.0, 15.0);
+    pb.line_to(80.0, 58.0);
+    pb.quad_to(80.0, 64.0, 74.0, 64.0);
+    pb.line_to(6.0, 64.0);
+    pb.quad_to(0.0, 64.0, 0.0, 58.0);
     pb.close();
     let Some(path) = pb.finish() else {
         return vec![0; (px * px * 4) as usize];
     };
+    let rgba = |c: (u8, u8, u8)| Color::from_rgba8(c.0, c.1, c.2, 255);
     let shader = LinearGradient::new(
-        Point::from_xy(0.0, 2.0),
-        Point::from_xy(0.0, 38.0),
+        Point::from_xy(0.0, 13.0),
+        Point::from_xy(0.0, 64.0),
         vec![
-            GradientStop::new(0.0, Color::from_rgba8(top.0, top.1, top.2, 255)),
-            GradientStop::new(1.0, Color::from_rgba8(bottom.0, bottom.1, bottom.2, 255)),
+            GradientStop::new(0.0, rgba(shine)),
+            GradientStop::new(0.13, rgba(shine)),
+            GradientStop::new(0.2, rgba(top)),
+            GradientStop::new(1.0, rgba(bottom)),
         ],
         SpreadMode::Pad,
         Transform::identity(),
     )
-    .unwrap_or(Shader::SolidColor(Color::from_rgba8(
-        bottom.0, bottom.1, bottom.2, 255,
-    )));
+    .unwrap_or(Shader::SolidColor(rgba(bottom)));
     let paint = Paint {
         shader,
         anti_alias: true,
@@ -242,6 +264,66 @@ pub fn folder_rgba(px: u32, top: (u8, u8, u8), bottom: (u8, u8, u8)) -> Vec<u8> 
             [c.red(), c.green(), c.blue(), c.alpha()]
         })
         .collect()
+}
+
+/// The face's top colour for a folder colour (its bottom): a quarter of the
+/// way to white, as in the reference (#6C63FF at the bottom, #8F89FF above).
+pub fn folder_top(bottom: (u8, u8, u8)) -> (u8, u8, u8) {
+    mix(bottom, (255, 255, 255), 0.24)
+}
+
+/// The back panel: the folder's colour, darker and less vivid (the
+/// reference's #4B44C8 behind #6C63FF): three quarters of the lightness,
+/// half the saturation, the same hue.
+fn folder_back(c: (u8, u8, u8)) -> (u8, u8, u8) {
+    let (h, s, l) = to_hsl(c);
+    from_hsl(h, s * 0.5, l * 0.757)
+}
+
+fn to_hsl(c: (u8, u8, u8)) -> (f32, f32, f32) {
+    let (r, g, b) = (
+        f32::from(c.0) / 255.0,
+        f32::from(c.1) / 255.0,
+        f32::from(c.2) / 255.0,
+    );
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let l = (max + min) / 2.0;
+    let d = max - min;
+    if d == 0.0 {
+        return (0.0, 0.0, l);
+    }
+    let s = d / (1.0 - (2.0 * l - 1.0).abs());
+    let h = if max == r {
+        ((g - b) / d).rem_euclid(6.0)
+    } else if max == g {
+        (b - r) / d + 2.0
+    } else {
+        (r - g) / d + 4.0
+    };
+    (h * 60.0, s, l)
+}
+
+fn from_hsl(h: f32, s: f32, l: f32) -> (u8, u8, u8) {
+    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
+    let x = c * (1.0 - ((h / 60.0).rem_euclid(2.0) - 1.0).abs());
+    let m = l - c / 2.0;
+    let (r, g, b) = match (h / 60.0) as u32 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    let v = |x: f32| ((x + m) * 255.0).round().clamp(0.0, 255.0) as u8;
+    (v(r), v(g), v(b))
+}
+
+/// `a` moved the fraction `by` of the way to `b`.
+fn mix(a: (u8, u8, u8), b: (u8, u8, u8), by: f32) -> (u8, u8, u8) {
+    let m = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * by).round() as u8;
+    (m(a.0, b.0), m(a.1, b.1), m(a.2, b.2))
 }
 
 /// Straight (not premultiplied) RGBA pixels, for iced.
@@ -264,25 +346,49 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_folder_is_a_purple_gradient_without_outline() {
-        let px = 48;
-        let f = folder_rgba(px, (0x9A, 0x94, 0xFF), (0x6C, 0x63, 0xFF));
+    fn the_folder_matches_the_reference() {
+        let px = 96;
+        let f = folder_rgba(px, (0x8F, 0x89, 0xFF), (0x6C, 0x63, 0xFF));
         assert_eq!(f.len(), (px * px * 4) as usize);
-        let at = |x: u32, y: u32| {
+        // From the 80 × 64 drawing grid to pixels.
+        let at = |x: f32, y: f32| {
+            let s = px as f32 / 96.0;
+            let (x, y) = (((x + 8.0) * s) as u32, ((y + 16.0) * s) as u32);
             let i = ((y * px + x) * 4) as usize;
             [f[i], f[i + 1], f[i + 2], f[i + 3]]
         };
-        // Transparent outside, solid inside.
-        assert_eq!(at(0, 0)[3], 0);
-        let high = at(24, 13);
-        let low = at(24, 40);
-        assert_eq!((high[3], low[3]), (255, 255));
-        // Lighter at the top, darker at the bottom; no darker rim at the
-        // edge (no outline).
-        assert!(high[0] > low[0]);
-        let edge = at(5, 30);
-        let inside = at(12, 30);
+        // Transparent around it and beside the tab.
+        assert_eq!(at(-6.0, 30.0)[3], 0);
+        assert_eq!(at(60.0, 3.0)[3], 0);
+        // The tab is the dark back colour.
+        let tab = at(12.0, 4.0);
+        assert_eq!(tab[3], 255);
+        let near = |c: [u8; 4], want: (u8, u8, u8)| {
+            (i32::from(c[0]) - i32::from(want.0)).abs() < 10
+                && (i32::from(c[1]) - i32::from(want.1)).abs() < 10
+                && (i32::from(c[2]) - i32::from(want.2)).abs() < 14
+        };
+        assert!(near(tab, (0x4B, 0x44, 0xC8)), "{tab:?}");
+        // The light strip along the face's top, then lighter to darker.
+        let strip = at(40.0, 17.0);
+        assert!(near(strip, (0xAA, 0xA5, 0xFF)), "{strip:?}");
+        let high = at(40.0, 25.0);
+        let low = at(40.0, 61.0);
+        assert!(strip[0] > high[0] && high[0] > low[0]);
+        // No outline: the edge is the same colour as just inside it.
+        let edge = at(0.5, 40.0);
+        let inside = at(10.0, 40.0);
         assert!((i32::from(edge[0]) - i32::from(inside[0])).abs() < 6);
+    }
+
+    #[test]
+    fn folder_colours_follow_the_reference() {
+        assert_eq!(folder_top((0x6C, 0x63, 0xFF)), (0x8F, 0x88, 0xFF));
+        // Any colour gets its own darker back.
+        let orange = folder_rgba(96, folder_top((0xF9, 0x73, 0x16)), (0xF9, 0x73, 0x16));
+        let i = ((20 * 96 + 30) * 4) as usize; // on the tab
+        assert!(orange[i] > orange[i + 2], "the back stays orange");
+        assert!(orange[i] < 0xF9);
     }
 
     #[test]

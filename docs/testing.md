@@ -785,6 +785,7 @@ Live mode, UEFI unless noted; an organization computer for sharing, "Managed by 
 | Unit tests: file names and copies, Trash files, thumbnails (MD5, file names, cropping), access rules (labels, departments, exceptions), drive addresses (SMB and NFS forms, unsafe text refused), USB rules, Open/Save arguments | ✅ | |
 | Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); Nexus and Image Viewer installed; the boot disc is not listed under Storage Devices | ✅ | `20` to `23` |
 | Your changes after Milestone 11 (D36): Hub renamed Nexus; toolbar across the window under the title bar with a clear line below it; Back and Forward; Search narrows the folder as you type (Escape clears it); View menu (Icons, List); Rename and Delete faded until something is selected; Storage Devices hidden until a stick is plugged in; narrow window shows symbols only | ✅ after fix 7 | `24` to `27` |
+| Folders drawn from your picture (D37); right-click > Folder color: Recipes orange, Travel teal, Work red; renaming Recipes to Cooking keeps orange; colours show in the list view too; unit tests for the folder drawing and saved colours | ✅ | `28` to `30` |
 
 ### Problems found and fixed during these tests
 
