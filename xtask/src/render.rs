@@ -129,6 +129,8 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-session", "usr/bin/meridian-session"),
     ("meridian-shell", "usr/bin/meridian-shell"),
     ("meridian-nexus", "usr/bin/meridian-nexus"),
+    // The expanded Messages window and its test-data helper (Milestone 12).
+    ("meridian-messages", "usr/bin/meridian-messages"),
     ("meridian-shortcuts", "usr/bin/meridian-shortcuts"),
     ("meridian-audit-log", "usr/bin/meridian-audit-log"),
     ("meridian-terminal", "usr/bin/meridian-terminal"),
