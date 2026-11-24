@@ -137,6 +137,7 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-appearance", "usr/bin/meridian-appearance"),
     ("meridian-image-viewer", "usr/bin/meridian-image-viewer"),
     ("meridian-calculator", "usr/bin/meridian-calculator"),
+    ("meridian-calendar", "usr/bin/meridian-calendar"),
     ("live-persistence-setup", "usr/sbin/live-persistence-setup"),
     ("meridian-daemon", "usr/bin/meridian-daemon"),
     ("meridian-portal", "usr/bin/meridian-portal"),

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Comment=Your month at a glance; add and delete events
+Exec=meridian-calendar
+Icon=meridian-calendar
+Categories=Office;Calendar;
+Keywords=calendar;event;appointment;meeting;date;
+OnlyShowIn=Meridian;

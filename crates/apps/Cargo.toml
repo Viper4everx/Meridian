@@ -30,6 +30,10 @@ path = "src/image_viewer.rs"
 name = "meridian-calculator"
 path = "src/calculator.rs"
 
+[[bin]]
+name = "meridian-calendar"
+path = "src/calendar.rs"
+
 [dependencies]
 tiny-skia.workspace = true
 image.workspace = true

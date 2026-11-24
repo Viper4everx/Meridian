@@ -28,12 +28,10 @@ pub const MONTHS: [&str; 12] = [
 /// Monday first (ISO 8601, as most of the world).
 pub const WEEKDAYS: [&str; 7] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
-#[cfg(test)]
 pub fn is_leap(year: i32) -> bool {
     (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 }
 
-#[cfg(test)]
 pub fn days_in_month(year: i32, month: u8) -> u8 {
     match month {
         2 if is_leap(year) => 29,

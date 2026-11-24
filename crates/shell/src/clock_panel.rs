@@ -1,8 +1,9 @@
 //! The Clock panel (blueprint 4.10, Milestone 9 part 1): notifications on
 //! the left (calendar and system only), a mini calendar on the right, a
 //! small Do not disturb pill at the top left. With no notifications it
-//! shrinks to the calendar alone. The expand button (full Calendar app)
-//! appears once the Calendar app exists (Milestone 14).
+//! shrinks to the calendar alone. The expand button (top right) opens the
+//! full Calendar app; the mini calendar marks days with events and lists the
+//! picked day's (Milestone 14, shared with Calendar).
 
 use futures_util::StreamExt;
 use iced::widget::{button, column, container, row, scrollable, text, Column, Row, Space};
@@ -34,6 +35,10 @@ struct Clock {
     notes: Vec<NoteRow>,
     dnd: bool,
     today: Day,
+    /// The day picked on the mini calendar (its events are listed).
+    selected: Day,
+    /// Calendar events, shared with the Calendar app (Milestone 14).
+    events: Vec<meridian_shell::calendar_store::Event>,
     shown: (i32, u8),
     offset: i64,
     now: u64,
@@ -50,6 +55,10 @@ enum Message {
     Activate(u32),
     Dismiss(u32),
     ClearAll,
+    /// A day on the mini calendar was clicked.
+    Pick(Day),
+    /// The expand button: the full Calendar app.
+    OpenCalendar,
     Close,
     Nothing,
 }
@@ -174,6 +183,14 @@ fn update(c: &mut Clock, message: Message) -> Task<Message> {
             return Task::perform(call(NOTES_PATH, NOTES_IFACE, "ClearAll", ()), |()| {
                 Message::Nothing
             });
+        }
+        Message::Pick(d) => c.selected = d,
+        Message::OpenCalendar => {
+            let (y, m) = c.shown;
+            let _ = std::process::Command::new("meridian-calendar")
+                .args(["--month", &format!("{y:04}-{m:02}")])
+                .spawn();
+            return iced::exit();
         }
         Message::Close => return iced::exit(),
         _ => {}
@@ -352,6 +369,7 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
     if c.rtl {
         names.reverse();
     }
+    let busy = meridian_shell::calendar_store::busy_days(&c.events, year, month);
     let mut grid = Column::new().push(Row::with_children(names));
     for week in dates::month_grid(year, month) {
         let mut days: Vec<Element<'_, Message>> = week
@@ -370,6 +388,8 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
                 };
                 let label: Element<'static, Message> =
                     text(day.day.to_string()).size(12).color(color).into();
+                let picked = *day == c.selected && !today;
+                let has_events = *in_month && busy.contains(&day.day);
                 let inner =
                     container(label)
                         .width(26)
@@ -379,11 +399,33 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
                             background: today.then_some(Background::Color(look.accent)),
                             border: Border {
                                 radius: 13.0.into(),
-                                ..Border::default()
+                                color: if picked {
+                                    look.accent
+                                } else {
+                                    Color::TRANSPARENT
+                                },
+                                width: if picked { 1.5 } else { 0.0 },
                             },
                             ..container::Style::default()
                         });
-                cell(inner.into())
+                // A small dot under days with events.
+                let dot = container(Space::new().width(4).height(4)).style(move |_: &Theme| {
+                    container::Style {
+                        background: has_events.then_some(Background::Color(look.accent)),
+                        border: Border {
+                            radius: 2.0.into(),
+                            ..Border::default()
+                        },
+                        ..container::Style::default()
+                    }
+                });
+                let content: Element<'static, Message> =
+                    button(column![inner, dot].spacing(0).align_x(Alignment::Center))
+                        .padding(0)
+                        .style(|_, _| button::Style::default())
+                        .on_press(Message::Pick(*day))
+                        .into();
+                cell(content)
             })
             .collect();
         if c.rtl {
@@ -391,7 +433,42 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
         }
         grid = grid.push(Row::with_children(days));
     }
-    column![header, grid].spacing(8).width(CAL_W).into()
+    // The picked day's events, as in the Calendar app.
+    let picked = meridian_shell::calendar_store::on(&c.events, c.selected);
+    let mut list = Column::new().spacing(4);
+    if picked.is_empty() {
+        list = list.push(text("Nothing planned.").size(12).color(look.text_2));
+    }
+    for e in picked.iter().take(4) {
+        list = list.push(
+            row![
+                container(Space::new().width(3).height(26)).style(move |_: &Theme| {
+                    container::Style {
+                        background: Some(Background::Color(look.accent)),
+                        ..container::Style::default()
+                    }
+                }),
+                column![
+                    text(e.title.clone())
+                        .size(12)
+                        .color(look.text)
+                        .wrapping(iced::widget::text::Wrapping::None),
+                    text(e.when()).size(11).color(look.text_2),
+                ]
+                .spacing(1)
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
+        );
+    }
+    if picked.len() > 4 {
+        list = list.push(
+            text(format!("{} more in Calendar", picked.len() - 4))
+                .size(11)
+                .color(look.text_2),
+        );
+    }
+    column![header, grid, list].spacing(8).width(CAL_W).into()
 }
 
 fn width(c: &Clock) -> f32 {
@@ -405,7 +482,31 @@ fn width(c: &Clock) -> f32 {
 
 fn view(c: &Clock) -> Element<'_, Message> {
     let look = c.look;
-    let top = row![dnd_pill(c), Space::new().width(Length::Fill)];
+    // Do not disturb at the top left, the expand button (the full Calendar
+    // app) at the top right (blueprint 4.10).
+    let expand = small_button(
+        look,
+        row![
+            iced::widget::image(symbols::handle(
+                Symbol::Screen,
+                16,
+                crate::style::rgb(look.text)
+            ))
+            .width(14)
+            .height(14),
+            text("Calendar").size(12).color(look.text)
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center)
+        .into(),
+        Message::OpenCalendar,
+    );
+    let mut top_parts: Vec<Element<'_, Message>> =
+        vec![dnd_pill(c), Space::new().width(Length::Fill).into(), expand];
+    if c.rtl {
+        top_parts.reverse();
+    }
+    let top = Row::with_children(top_parts).align_y(Alignment::Center);
     let body: Element<'_, Message> = if c.notes.is_empty() {
         calendar(c)
     } else {
@@ -458,6 +559,10 @@ pub fn run(click_x: f32) -> anyhow::Result<()> {
                     notes: Vec::new(),
                     dnd: false,
                     today,
+                    selected: today,
+                    events: meridian_shell::calendar_store::location()
+                        .map(|f| meridian_shell::calendar_store::load(&f))
+                        .unwrap_or_default(),
                     shown: (today.year, today.month),
                     offset,
                     now,
