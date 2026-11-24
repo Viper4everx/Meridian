@@ -610,6 +610,27 @@ shell).
   now called "Archive" so it fits. The header stays in place while the rows
   scroll. In the Trash the columns are Name, From and Deleted.
 
+## D40. Messages (Milestone 12)
+
+- **Date:** 2026-11-24
+- **Your answers:**
+  - **Home computers keep Messages.** Later, a home user will be able to
+    chat with other computers on their own network, which they can name as
+    they like. That home-network chat is **its own milestone (16)**, after
+    the blueprint's list; Milestone 12 uses made-up data, built so it can
+    plug in.
+  - **The expanded window** moves and resizes like a normal window, but its
+    title bar has **only a minimize button**; minimizing goes back to the
+    top-bar drop-down; it is **never in the window switcher**.
+  - **The red badge counts direct messages only; no pop-up cards.** While
+    the expanded window is open, a **sound** plays for new channel
+    messages. One sound now; choosing it goes into Settings (Milestone 14).
+  - **Pretend replies** from made-up people while testing the live system.
+- **Differs from the blueprint:** the blueprint's badge counts unread
+  messages generally (announcements never); here it counts direct messages
+  only. The window's single minimize button and its absence from the
+  switcher are new.
+
 ---
 
 ## Decisions still to come

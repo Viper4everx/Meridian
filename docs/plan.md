@@ -285,6 +285,14 @@ automatic security updates.
   admin rights for regular users.
 - The read-only image-based question stays in `docs/known-gaps.md`, undesigned.
 
+### 16. Home-network chat (your answer, D40)
+
+**You will see:** Messages on home computers talking to each other over
+your own network, without any server: computers find each other, you name
+your network, and messages are encrypted between them.
+
+- Plugs into the same message-source interface as the mock (Milestone 12).
+
 ## Risks I want you to know about now
 
 1. **Size.** This is a very large project: a compositor, a shell, eight or more
