@@ -1,7 +1,7 @@
-//! Hub as Meridian's Open and Save window (your answer, decision D35):
-//! `meridian-hub --choose open|save [--multiple] [--folders] [--title T]
+//! Nexus as Meridian's Open and Save window (your answer, decision D35):
+//! `meridian-nexus --choose open|save [--multiple] [--folders] [--title T]
 //! [--name N] [--folder F]`. The chosen paths are printed, one per line,
-//! and Hub ends with exit code 0; cancelling ends with 1. The portal
+//! and Nexus ends with exit code 0; cancelling ends with 1. The portal
 //! (`meridian-portal`) starts it for apps; Meridian's own apps start it
 //! directly.
 
@@ -24,7 +24,7 @@ pub struct Request {
 }
 
 /// Reads the command line (without the program's own name). None when
-/// Hub was not asked to choose.
+/// Nexus was not asked to choose.
 pub fn parse(args: &[String]) -> Option<Request> {
     let mut it = args.iter();
     let (mut kind, mut multiple, mut folders) = (None, false, false);

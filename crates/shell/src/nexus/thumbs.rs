@@ -84,7 +84,7 @@ fn mtime(path: &Path) -> Option<u64> {
         .map(|d| d.as_secs())
 }
 
-/// Largest picture Hub makes a thumbnail of (bigger ones are slow and are
+/// Largest picture Nexus makes a thumbnail of (bigger ones are slow and are
 /// usually not photos).
 const MAX_PIXELS: u64 = 80_000_000;
 const MAX_BYTES: u64 = 100 * 1024 * 1024;

@@ -204,7 +204,7 @@ highlight_bar_px = 2
 # Every app has its own color. No two may match (a test enforces this).
 # PDF Reader, Image Viewer, and Task Manager get theirs in Milestone 5.
 [tiles]
-hub = "#6C63FF"
+nexus = "#6C63FF"
 messages = "#22A06B"
 contacts = "#12968A"
 calendar = "#E5544B"

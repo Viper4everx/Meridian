@@ -64,7 +64,7 @@ Escape and clicking outside it.
 
 Our own apps (Calculator, Calendar, Settings, Shortcuts, Appearance Studio,
 Audit Log) and Notes, Contacts and Image Viewer (built in Rust later, your
-choice) are listed once they exist. Hub is never listed.
+choice) are listed once they exist. Nexus is never listed.
 
 The installer, the Qt colour tools and similar helper entries are hidden.
 
@@ -164,7 +164,7 @@ deliberately do not copy the apps' own logos.
   generated for the installer, applied to Qt 5 and Qt 6 apps.
 - **Icons:** a freedesktop icon theme named "Meridian" holding the app
   tiles at 16 to 256 px, set as the default, so the apps' own windows and
-  task lists show Meridian's tiles. File-type icons come with Hub
+  task lists show Meridian's tiles. File-type icons come with Nexus
   (Milestone 11). Toolbar icons inside third-party apps stay theirs (known
   gap).
 

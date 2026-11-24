@@ -51,7 +51,7 @@ const IN_EVERY_APP: &[(&str, &str)] = &[
     ("Undo", "Ctrl+Z"),
     ("Select all", "Ctrl+A"),
     ("Close the window", "Alt+F4"),
-    ("Back and forward in Hub", "Alt+Left, Alt+Right"),
+    ("Back and forward in Nexus", "Alt+Left, Alt+Right"),
 ];
 
 /// What is being recorded.

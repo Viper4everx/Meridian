@@ -148,7 +148,7 @@ nothing new: PipeWire's own tools are already there.)
 - **Search:** the box sits centred under the top bar (the shortcut has no
   icon to line up with). On an equally good match, apps come before files.
   At most 8 results: up to 5 apps and 6 files. Files only, not folders
-  (folders open in Hub, Milestone 11). The home folder is searched 6
+  (folders open in Nexus, Milestone 11). The home folder is searched 6
   folders deep, the first 5,000 entries, so it stays instant.
 - **Screenshot tool:** Area is selected when it opens; the toolbar sits near
   the bottom of the screen and hides while you drag; the mouse pointer is

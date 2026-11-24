@@ -1,5 +1,5 @@
-//! Hub, Meridian's own place for files (blueprint section 6, Milestone 11,
-//! decision D35): the logic, tested here; the window is `meridian-hub`.
+//! Nexus, Meridian's own place for files (blueprint section 6, Milestone 11,
+//! decision D35): the logic, tested here; the window is `meridian-nexus`.
 
 pub mod art;
 pub mod chooser;

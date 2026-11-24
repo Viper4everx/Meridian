@@ -3,7 +3,7 @@
 //! `~/.local/share/Trash/files/` and a small `.trashinfo` file in
 //! `Trash/info/` remembers where it came from and when.
 //!
-//! Items on other drives (a USB stick, a NAS) can't be moved here; Hub then
+//! Items on other drives (a USB stick, a NAS) can't be moved here; Nexus then
 //! asks whether to delete them permanently.
 
 use std::io::{self, Write};

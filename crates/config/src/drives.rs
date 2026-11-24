@@ -1,6 +1,6 @@
-//! Network drives (NAS) for Hub's Shared Drives (your answer, decision D35):
+//! Network drives (NAS) for Nexus's Shared Drives (your answer, decision D35):
 //! reading what people type as a drive's address, and the safe names used
-//! for it. Shared by Hub (which asks) and the system service (which
+//! for it. Shared by Nexus (which asks) and the system service (which
 //! connects), so both read an address the same way.
 //!
 //! Accepted: `\\nas\photos`, `//nas/photos`, `smb://nas.local/photos` (a

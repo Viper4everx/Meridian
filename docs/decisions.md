@@ -381,13 +381,13 @@ shell).
 - **Brave and Thunderbird still run natively on Wayland** (sharper, safer);
   only apps that need X11 use it.
 
-## D23. Desktop right-click menu before Hub and the screenshot tool
+## D23. Desktop right-click menu before Nexus and the screenshot tool
 
 - **Date:** 2026-11-18
 - **Your answers:** Cut / Copy / Paste "act on the last window" (question
   B9): they press Ctrl+X / Ctrl+C / Ctrl+V for the window that was focused
-  before the right-click. "Show Hub" and "Take a screenshot" are hidden
-  until Hub (Milestone 11) and the screenshot tool (Milestone 9) exist.
+  before the right-click. "Show Nexus" and "Take a screenshot" are hidden
+  until Nexus (Milestone 11) and the screenshot tool (Milestone 9) exist.
 - **My choices, listed for you to check:** the clipboard history is kept in
   memory only (gone at sign-out); copies marked as passwords
   (`x-kde-passwordManagerHint`) are never kept; Arrange windows cascades
@@ -401,15 +401,15 @@ shell).
 ## D24. Desktop menu changes after trying Milestone 6
 
 - **Date:** 2026-11-18
-- **Your changes:** "Show Apps" is now **Applications**; **Hub** sits right
-  below it and opens the Hub folder (greyed out until Hub exists, your
+- **Your changes:** "Show Apps" is now **Applications**; **Nexus** sits right
+  below it and opens the Nexus folder (greyed out until Nexus exists, your
   answer); every text item has a small symbol before it (your answer:
   every item); **Clipboard** is greyed out while nothing has been copied;
   a second divider below the Cut / Copy / Paste row.
 - **My choices, listed for you to check:** the symbols (a grid of squares
-  for Applications, a folder for Hub, a screen for Show desktop, a split
+  for Applications, a folder for Nexus, a screen for Show desktop, a split
   screen for Arrange windows, a clock with a turning arrow for Clipboard),
-  and the divider now sits below Hub instead of below Applications.
+  and the divider now sits below Nexus instead of below Applications.
 
 ## D25. No email app
 
@@ -438,13 +438,13 @@ shell).
   desktop" now only shows when the last window closes while the switcher
   is open (blueprint 4.7). The button can still be dragged.
 
-## D28. Shortcuts app before Search, Messages, the screenshot tool and Hub
+## D28. Shortcuts app before Search, Messages, the screenshot tool and Nexus
 
 - **Date:** 2026-11-19
 - **Your answers:** shortcuts for Search, Messages and Take a screenshot are
   hidden until those features exist (their keys stay reserved). Custom
   shortcuts open an App, a File or a Web page for now; Folder and
-  Conversation are added with Hub (11) and Messages (12).
+  Conversation are added with Nexus (11) and Messages (12).
 - **Following D21:** "Open the app menu" (Ctrl+Alt+A) is not listed.
 - **My choices, listed for you to check:** see the end of
   `architecture/milestone-8.md`.
@@ -529,12 +529,12 @@ shell).
 - **Differs from the blueprint**, which calls for the plain grey wallpaper
   and Graphite by default; changed at your request.
 
-## D35. Hub, Shared Drives and Storage Devices
+## D35. Nexus, Shared Drives and Storage Devices
 
 - **Date:** 2026-11-23
-- **Your answers:** Hub is a **normal window** (move, resize, snap), still
+- **Your answers:** Nexus is a **normal window** (move, resize, snap), still
   part of the desktop and not listed as an app. **Image Viewer is our own,
-  in Rust.** Hub provides **Meridian's own Open and Save windows** for apps.
+  in Rust.** Nexus provides **Meridian's own Open and Save windows** for apps.
   The sidebar is **Home** (Documents, Gallery, Music, Downloads), **Shared
   Drives** (Google Drive, Box, Dropbox, NAS), **Storage Devices** (USB
   sticks, memory cards, portable drives, MP3 players) and **Trash**. NAS
@@ -547,6 +547,21 @@ shell).
   drives"; at your request those two organization folders are left out,
   cloud services join Shared Drives (with Dropbox added), and Music, NAS
   drives and Storage Devices are added.
+
+## D36. Hub is now called Nexus; its new toolbar
+
+- **Date:** 2026-11-24
+- **Your request:** the blueprint's "Hub" is renamed **Nexus** everywhere
+  (the window, the desktop menu, the program `meridian-nexus`). Its toolbar
+  now runs across the whole window under the title bar, as in your picture,
+  with a visible line below it: Back and Forward together, the folder's
+  name, a Search box in the middle, and New folder, Rename, Delete and View
+  (each with its name under the symbol). Storage Devices is left out of the
+  sidebar completely while nothing is plugged in.
+- **Your answers:** no Up button (the folder path at the bottom and
+  Backspace still go up); Search looks in the current folder only, showing
+  the items whose names match as you type.
+- **Differs from the blueprint:** the name, and the toolbar layout.
 
 ---
 

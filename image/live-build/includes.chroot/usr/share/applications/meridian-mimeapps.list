@@ -1,7 +1,7 @@
 # Meridian's default programs (read when XDG_CURRENT_DESKTOP=Meridian).
-# Folders open in Hub (Milestone 11).
+# Folders open in Nexus (Milestone 11).
 [Default Applications]
-inode/directory=meridian-hub.desktop
+inode/directory=meridian-nexus.desktop
 # Pictures open in Image Viewer (Milestone 11).
 image/png=meridian-image-viewer.desktop
 image/jpeg=meridian-image-viewer.desktop

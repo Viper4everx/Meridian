@@ -1,10 +1,10 @@
-//! `meridian-hub [FOLDER-OR-FILE]`: Hub, Meridian's own place for files
+//! `meridian-nexus [FOLDER-OR-FILE]`: Nexus, Meridian's own place for files
 //! (blueprint section 6, Milestone 11, decision D35).
 //!
 //! A normal window, part of the desktop rather than an app: it opens from
-//! Show Hub, the app menu, folders in Search and shortcuts to a folder.
+//! Show Nexus, the app menu, folders in Search and shortcuts to a folder.
 //! The logic (listing, Trash, thumbnails, names) lives in
-//! `meridian_shell::hub` with its tests; this file draws it.
+//! `meridian_shell::nexus` with its tests; this file draws it.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -22,16 +22,16 @@ use iced::{
 use meridian_access::{Decision, Directory, FileInfo, Grant, Label};
 use meridian_audit::Event;
 use meridian_icons::FileKind;
-use meridian_shell::hub::devices::{self, Device, Rule};
-use meridian_shell::hub::drives::{self as saved_drives, Saved};
-use meridian_shell::hub::files::{self, Entry};
-use meridian_shell::hub::places::{self, Location};
-use meridian_shell::hub::trash::{self, Trash, Trashed};
-use meridian_shell::hub::{art, chooser, clipboard, thumbs};
+use meridian_shell::nexus::devices::{self, Device, Rule};
+use meridian_shell::nexus::drives::{self as saved_drives, Saved};
+use meridian_shell::nexus::files::{self, Entry};
+use meridian_shell::nexus::places::{self, Location};
+use meridian_shell::nexus::trash::{self, Trash, Trashed};
+use meridian_shell::nexus::{art, chooser, clipboard, thumbs};
 use meridian_shell::style::{self, Look};
 use meridian_shell::symbols::{self, Symbol};
 
-const RENAME_FIELD: &str = "hub-rename";
+const RENAME_FIELD: &str = "nexus-rename";
 /// Width of one item in the icon view, with its gap.
 const TILE_W: f32 = 112.0;
 const TILE_GAP: f32 = 8.0;
@@ -74,7 +74,7 @@ enum Dialog {
 /// A drawn picture: (what, size in pixels, colour).
 type PictureKey = (u8, u32, (u8, u8, u8));
 
-struct Hub {
+struct Nexus {
     look: Look,
     rtl: bool,
     organization: bool,
@@ -82,6 +82,16 @@ struct Hub {
     folders: Vec<(&'static str, PathBuf)>,
     location: Location,
     back: Vec<Location>,
+    /// Places left with Back, for Forward.
+    forward: Vec<Location>,
+    /// Everything in the folder, as listed.
+    listed: Vec<Entry>,
+    /// What the toolbar's Search box holds (decision D36): only items
+    /// whose names contain it are shown.
+    query: String,
+    /// The View button's menu (Icons or List) is open.
+    view_menu: bool,
+    /// The items shown: `listed`, narrowed by `query`.
     entries: Vec<Entry>,
     /// Items in the Trash, by their path inside it.
     trashed: HashMap<PathBuf, Trashed>,
@@ -112,12 +122,12 @@ struct Hub {
     usb_rule: Rule,
     uid: u32,
     connect: Option<ConnectForm>,
-    /// Hub as an Open or Save window (`--choose`, decision D35).
+    /// Nexus as an Open or Save window (`--choose`, decision D35).
     choose: Option<chooser::Request>,
     save_name: String,
 }
 
-/// What an Open or Save window chose, printed when Hub ends.
+/// What an Open or Save window chose, printed when Nexus ends.
 static CHOSEN: std::sync::Mutex<Option<Vec<PathBuf>>> = std::sync::Mutex::new(None);
 
 fn finish_choice(paths: Vec<PathBuf>) -> Task<Message> {
@@ -158,7 +168,10 @@ struct ShareSheet {
 enum Message {
     Go(Location),
     Back,
+    Forward,
     Up,
+    Search(String),
+    ViewMenu,
     Refresh,
     Listed(Location, Result<(Vec<Entry>, Vec<Trashed>), String>),
     Thumb(PathBuf, Option<(u32, u32, Vec<u8>)>),
@@ -227,7 +240,7 @@ fn home_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/"))
 }
 
-fn boot() -> (Hub, Task<Message>) {
+fn boot() -> (Nexus, Task<Message>) {
     let home = home_dir();
     let folders = places::home_folders(&home);
     let (purpose, _) = meridian_config::read_purpose(Path::new(meridian_config::PURPOSE_FILE));
@@ -257,7 +270,7 @@ fn boot() -> (Hub, Task<Message>) {
         ),
     };
     let location = Location::Folder(start);
-    let hub = Hub {
+    let nexus = Nexus {
         look: Look::load(),
         rtl: style::is_rtl(),
         organization: purpose.is_organization(),
@@ -265,6 +278,10 @@ fn boot() -> (Hub, Task<Message>) {
         folders,
         location: location.clone(),
         back: Vec::new(),
+        forward: Vec::new(),
+        listed: Vec::new(),
+        query: String::new(),
+        view_menu: false,
         entries: Vec::new(),
         trashed: HashMap::new(),
         unreadable: None,
@@ -305,7 +322,7 @@ fn boot() -> (Hub, Task<Message>) {
         choose,
     };
     (
-        hub,
+        nexus,
         Task::batch([
             load(location),
             Task::perform(devices::list(), Message::Devices),
@@ -405,7 +422,7 @@ async fn launch(argv: Vec<String>, desktop: u8) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// How a path is opened: folders in a new Hub, files with their usual app.
+/// How a path is opened: folders in a new Nexus, files with their usual app.
 fn opener(path: &Path) -> Vec<String> {
     vec![
         files::opener_program(path, path.is_dir()).into(),
@@ -436,7 +453,7 @@ fn shown(path: &Path) -> String {
 
 // ----------------------------------------------------------------- update
 
-impl Hub {
+impl Nexus {
     fn index_of(&self, path: &Path) -> Option<usize> {
         self.entries.iter().position(|e| e.path == path)
     }
@@ -448,16 +465,53 @@ impl Hub {
         }
     }
 
+    /// Shows the listed items whose names contain the Search text (any
+    /// capitals); everything when it is empty.
+    fn narrow(&mut self) {
+        let q = self.query.trim().to_lowercase();
+        self.entries = if q.is_empty() {
+            self.listed.clone()
+        } else {
+            self.listed
+                .iter()
+                .filter(|e| e.name.to_lowercase().contains(&q))
+                .cloned()
+                .collect()
+        };
+        let shown = &self.entries;
+        self.selected.retain(|p| shown.iter().any(|e| &e.path == p));
+        self.anchor = None;
+    }
+
+    /// Moves to `to` from Back or Forward (the history lists change, the
+    /// Search text is cleared).
+    fn step(&mut self, to: Location) -> Task<Message> {
+        self.location = to.clone();
+        self.query.clear();
+        self.selected.clear();
+        self.anchor = None;
+        self.menu = None;
+        self.view_menu = false;
+        self.renaming = None;
+        self.listed.clear();
+        self.entries.clear();
+        load(to)
+    }
+
     fn go(&mut self, to: Location) -> Task<Message> {
         if to != self.location {
             self.back
                 .push(std::mem::replace(&mut self.location, to.clone()));
+            self.forward.clear();
+            self.query.clear();
         }
         self.selected.clear();
         self.anchor = None;
         self.menu = None;
         self.renaming = None;
         self.sidebar_open = false;
+        self.view_menu = false;
+        self.listed.clear();
         self.entries.clear();
         load(to)
     }
@@ -536,16 +590,28 @@ impl Hub {
     }
 }
 
-fn update(h: &mut Hub, message: Message) -> Task<Message> {
+fn update(h: &mut Nexus, message: Message) -> Task<Message> {
     match message {
         Message::Go(to) => return h.go(to),
         Message::Back => {
             if let Some(prev) = h.back.pop() {
-                h.location = prev.clone();
-                h.selected.clear();
-                h.entries.clear();
-                return load(prev);
+                h.forward.push(h.location.clone());
+                return h.step(prev);
             }
+        }
+        Message::Forward => {
+            if let Some(next) = h.forward.pop() {
+                h.back.push(h.location.clone());
+                return h.step(next);
+            }
+        }
+        Message::Search(q) => {
+            h.query = q;
+            h.narrow();
+        }
+        Message::ViewMenu => {
+            h.menu = None;
+            h.view_menu = !h.view_menu;
         }
         Message::Up => {
             if let Some(parent) = h.current_dir().and_then(Path::parent) {
@@ -570,9 +636,10 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
                 Ok((entries, items)) => {
                     h.unreadable = None;
                     h.trashed = items.into_iter().map(|t| (t.path.clone(), t)).collect();
-                    // Forget selections of things that are gone.
-                    h.selected.retain(|p| entries.iter().any(|e| &e.path == p));
-                    h.entries = entries;
+                    // Forget selections of things that are gone (or
+                    // hidden by Search).
+                    h.listed = entries;
+                    h.narrow();
                     // A new folder's name field appears with this listing:
                     // put the typing cursor in it.
                     if h.renaming.is_some() {
@@ -654,7 +721,10 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
         }
         Message::Pointer(p) => h.pointer = p,
         Message::Counts(c) => h.window_counts = c,
-        Message::CloseMenu => h.menu = None,
+        Message::CloseMenu => {
+            h.menu = None;
+            h.view_menu = false;
+        }
         Message::ToggleDesktops => {
             if let Some(m) = &mut h.menu {
                 m.desktops_open = !m.desktops_open;
@@ -887,7 +957,10 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
             h.menu = None;
             h.dialog = Some(Dialog::EmptyTrash);
         }
-        Message::SetView(v) => h.view = v,
+        Message::SetView(v) => {
+            h.view = v;
+            h.view_menu = false;
+        }
         Message::ToggleSidebar => h.sidebar_open = !h.sidebar_open,
         Message::Share(path) => {
             h.menu = None;
@@ -957,15 +1030,15 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
                         _ => None,
                     })
                     .unwrap_or_default();
-                let request = meridian_shell::hub::share::ExceptionRequest {
+                let request = meridian_shell::nexus::share::ExceptionRequest {
                     conversation: id.clone(),
                     path: sh.path.clone(),
                     owner: sh.info.owner.clone(),
                     reason,
                     asked: meridian_shell::dates::now_secs(),
                 };
-                if let Some(store) = meridian_shell::hub::share::store_dir() {
-                    if let Err(e) = meridian_shell::hub::share::ask_exception(&store, &request) {
+                if let Some(store) = meridian_shell::nexus::share::store_dir() {
+                    if let Err(e) = meridian_shell::nexus::share::ask_exception(&store, &request) {
                         tracing::warn!("exception request not saved: {e}");
                     }
                 }
@@ -976,7 +1049,7 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
             let (Some(sh), Some(dir)) = (&mut h.share, &h.directory) else {
                 return Task::none();
             };
-            let Some(store) = meridian_shell::hub::share::store_dir() else {
+            let Some(store) = meridian_shell::nexus::share::store_dir() else {
                 return Task::none();
             };
             let now = meridian_shell::dates::now_secs();
@@ -990,7 +1063,7 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
                 if !meridian_access::for_conversation(&sh.info, c, dir).allowed() {
                     continue;
                 }
-                let card = meridian_shell::hub::share::Card {
+                let card = meridian_shell::nexus::share::Card {
                     conversation: id.clone(),
                     path: sh.path.clone(),
                     name: sh.name.clone(),
@@ -999,7 +1072,7 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
                     grant: *grant,
                     sent: now,
                 };
-                if let Err(e) = meridian_shell::hub::share::send(&store, &card) {
+                if let Err(e) = meridian_shell::nexus::share::send(&store, &card) {
                     h.dialog = Some(Dialog::Problem(format!("Could not share: {e}")));
                     return Task::none();
                 }
@@ -1114,6 +1187,7 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
                 .map(|(_, p)| p.clone())
                 .unwrap_or_else(|| h.home.clone());
             h.location = Location::Folder(home.clone());
+            h.listed.clear();
             h.entries.clear();
             return Task::batch([
                 Task::perform(
@@ -1168,7 +1242,7 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
             let Some(d) = h.devices.get(i).cloned() else {
                 return Task::none();
             };
-            // Leave it first if Hub is showing it.
+            // Leave it first if Nexus is showing it.
             if let (Location::Folder(p), Some(m)) = (&h.location, &d.mounted) {
                 if p.starts_with(m) {
                     let home = h
@@ -1298,7 +1372,7 @@ fn delete(paths: Vec<PathBuf>, permanent: bool, at: Location) -> Task<Message> {
     )
 }
 
-fn keys(h: &mut Hub, key: Key, mods: Modifiers) -> Task<Message> {
+fn keys(h: &mut Nexus, key: Key, mods: Modifiers) -> Task<Message> {
     if h.share.is_some() || h.connect.is_some() {
         if key == Key::Named(Named::Escape) {
             h.share = None;
@@ -1319,9 +1393,13 @@ fn keys(h: &mut Hub, key: Key, mods: Modifiers) -> Task<Message> {
             _ => Task::none(),
         };
     }
-    if h.menu.is_some() && key == Key::Named(Named::Escape) {
+    if (h.menu.is_some() || h.view_menu) && key == Key::Named(Named::Escape) {
         h.menu = None;
+        h.view_menu = false;
         return Task::none();
+    }
+    if !h.query.is_empty() && key == Key::Named(Named::Escape) {
+        return update(h, Message::Search(String::new()));
     }
     let ctrl = mods.control();
     match key.as_ref() {
@@ -1347,7 +1425,12 @@ fn keys(h: &mut Hub, key: Key, mods: Modifiers) -> Task<Message> {
         }
         Key::Named(Named::Backspace) => return update(h, Message::Back),
         Key::Named(Named::ArrowUp) if mods.alt() => return update(h, Message::Up),
-        Key::Named(Named::ArrowLeft) if mods.alt() => return update(h, Message::Back),
+        Key::Named(Named::ArrowLeft) if mods.alt() => {
+            return update(h, if h.rtl { Message::Forward } else { Message::Back })
+        }
+        Key::Named(Named::ArrowRight) if mods.alt() => {
+            return update(h, if h.rtl { Message::Back } else { Message::Forward })
+        }
         Key::Named(Named::Escape) => h.selected.clear(),
         Key::Named(
             n @ (Named::ArrowLeft | Named::ArrowRight | Named::ArrowUp | Named::ArrowDown),
@@ -1401,7 +1484,7 @@ fn rgb(c: Color) -> (u8, u8, u8) {
     style::rgb(c)
 }
 
-impl Hub {
+impl Nexus {
     /// A picture, made once: kind 0 a symbol, 1 a folder, 2 a file page
     /// (`which` is the file kind's number then).
     fn picture(&self, kind: u8, which: u8, px: u32, colour: (u8, u8, u8)) -> image::Handle {
@@ -1492,8 +1575,8 @@ impl Hub {
     }
 }
 
-/// Every symbol Hub uses, so pictures can be remembered by number.
-const SYMBOLS: [Symbol; 24] = [
+/// Every symbol Nexus uses, so pictures can be remembered by number.
+const SYMBOLS: [Symbol; 26] = [
     Symbol::Folder,
     Symbol::Document,
     Symbol::Picture,
@@ -1518,6 +1601,8 @@ const SYMBOLS: [Symbol; 24] = [
     Symbol::Chevron,
     Symbol::ChevronLeft,
     Symbol::Eject,
+    Symbol::FolderPlus,
+    Symbol::Search,
 ];
 
 fn shorten(name: &str, max: usize) -> String {
@@ -1576,7 +1661,7 @@ fn plain_button<'a>(
     })
 }
 
-fn sidebar(h: &Hub) -> Element<'_, Message> {
+fn sidebar(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
     let heading = |t: &'static str| -> Element<'_, Message> {
         container(text(t).size(12).color(look.text_2))
@@ -1670,11 +1755,9 @@ fn sidebar(h: &Hub) -> Element<'_, Message> {
         .width(Length::Fill)
         .on_press(Message::ConnectOpen),
     );
-    col = col.push(heading("Storage Devices"));
-    if h.devices.is_empty() {
-        col = col.push(
-            container(text("Nothing plugged in").size(13).color(look.text_2)).padding([4, 12]),
-        );
+    // Nothing at all while nothing is plugged in (decision D36).
+    if !h.devices.is_empty() {
+        col = col.push(heading("Storage Devices"));
     }
     for (i, d) in h.devices.iter().enumerate() {
         let blocked = h.usb_rule == Rule::Block;
@@ -1727,7 +1810,7 @@ fn sidebar(h: &Hub) -> Element<'_, Message> {
         .into()
 }
 
-fn title_of(h: &Hub) -> String {
+fn title_of(h: &Nexus) -> String {
     match &h.location {
         Location::Trash => "Trash".into(),
         Location::Cloud(id) => places::CLOUD_SERVICES
@@ -1749,39 +1832,151 @@ fn title_of(h: &Hub) -> String {
     }
 }
 
-fn toolbar(h: &Hub) -> Element<'_, Message> {
+/// Below this width the toolbar's buttons lose their names.
+const COMPACT: f32 = 760.0;
+/// Height of the toolbar (the View menu opens just below it).
+const TOOLBAR_H: f32 = 58.0;
+
+/// The toolbar across the top of the window, under the title bar (decision
+/// D36): Back and Forward, the folder's name, Search in the middle, then
+/// New folder, Rename, Delete and View.
+fn toolbar(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
-    let icon_button = |s: Symbol, msg: Option<Message>, active: bool| -> Element<'_, Message> {
-        plain_button(look, h.symbol(s, 18, look.text), active)
-            .padding(7)
-            .on_press_maybe(msg)
-            .into()
+    let compact = h.size.width < COMPACT;
+    let faded = faded(look, look.surface_2);
+    // A symbol with its name underneath; faded when it can't be used now.
+    let action = |s: Symbol, name: &'static str, msg: Option<Message>, active: bool| {
+        let colour = if msg.is_some() { look.text } else { faded };
+        let mut inner = Column::new()
+            .align_x(Alignment::Center)
+            .spacing(3)
+            .push(h.symbol(s, 18, colour));
+        if !compact {
+            inner = inner.push(text(name).size(11).color(colour));
+        }
+        Element::from(
+            plain_button(look, inner.into(), active)
+                .padding(if compact { [7, 7] } else { [4, 8] })
+                .on_press_maybe(msg),
+        )
     };
-    let mut items: Vec<Element<'_, Message>> = Vec::new();
+    let word_button = |label: &'static str, msg: Option<Message>| {
+        Element::from(
+            plain_button(look, text(label).size(13).into(), false)
+                .padding([6, 12])
+                .on_press_maybe(msg),
+        )
+    };
+
+    // Left: Back and Forward side by side in one rounded frame, then the
+    // folder's name.
+    let (back_sym, fwd_sym) = if h.rtl {
+        (Symbol::Chevron, Symbol::ChevronLeft)
+    } else {
+        (Symbol::ChevronLeft, Symbol::Chevron)
+    };
+    let nav_button = |s: Symbol, msg: Option<Message>| {
+        let colour = if msg.is_some() { look.text } else { faded };
+        Element::from(
+            plain_button(look, h.symbol(s, 16, colour), false)
+                .padding([6, 8])
+                .on_press_maybe(msg),
+        )
+    };
+    let mut nav = vec![
+        nav_button(back_sym, (!h.back.is_empty()).then_some(Message::Back)),
+        container(Space::new())
+            .width(1)
+            .height(20)
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(look.line)),
+                ..container::Style::default()
+            })
+            .into(),
+        nav_button(fwd_sym, (!h.forward.is_empty()).then_some(Message::Forward)),
+    ];
+    if h.rtl {
+        nav.reverse();
+    }
+    let nav = container(Row::with_children(nav).align_y(Alignment::Center))
+        .padding(1)
+        .style(move |_: &Theme| container::Style {
+            border: Border {
+                radius: 8.0.into(),
+                color: look.line,
+                width: 1.0,
+            },
+            ..container::Style::default()
+        });
+    let mut left: Vec<Element<'_, Message>> = Vec::new();
     if h.size.width < NARROW {
-        items.push(icon_button(
-            Symbol::Grid,
+        left.push(action(
+            Symbol::List,
+            "Places",
             Some(Message::ToggleSidebar),
             h.sidebar_open,
         ));
     }
-    items.push(icon_button(
-        Symbol::Back,
-        (!h.back.is_empty()).then_some(Message::Back),
-        false,
-    ));
-    items.push(icon_button(
-        Symbol::Up,
-        h.current_dir().and_then(Path::parent).map(|_| Message::Up),
-        false,
-    ));
-    items.push(
+    left.push(nav.into());
+    left.push(
         text(title_of(h))
-            .size(18)
+            .size(15)
+            .font(iced::Font {
+                weight: iced::font::Weight::Bold,
+                ..iced::Font::DEFAULT
+            })
             .color(look.text)
-            .width(Length::Fill)
+            .wrapping(iced::widget::text::Wrapping::None)
             .into(),
     );
+    if h.rtl {
+        left.reverse();
+    }
+
+    // Middle: Search (the current folder only).
+    let search_w = (h.size.width * 0.28).clamp(120.0, 260.0);
+    let mut search_row = vec![
+        h.symbol(Symbol::Search, 15, look.text_2),
+        text_input("Search", &h.query)
+            .on_input(Message::Search)
+            .size(14)
+            .padding([5, 4])
+            .style(move |_: &Theme, _| text_input::Style {
+                background: Background::Color(Color::TRANSPARENT),
+                border: Border::default(),
+                icon: look.text_2,
+                placeholder: look.text_2,
+                value: look.text,
+                selection: Color {
+                    a: 0.35,
+                    ..look.accent
+                },
+            })
+            .into(),
+    ];
+    if h.rtl {
+        search_row.reverse();
+    }
+    let search = container(
+        Row::with_children(search_row)
+            .spacing(6)
+            .align_y(Alignment::Center),
+    )
+    .padding([1, 10])
+    .width(search_w)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(look.surface)),
+        border: Border {
+            radius: 8.0.into(),
+            color: look.line,
+            width: 1.0,
+        },
+        ..container::Style::default()
+    });
+
+    // Right: what can be done here.
+    let in_folder = matches!(h.location, Location::Folder(_));
+    let mut right: Vec<Element<'_, Message>> = Vec::new();
     match h.location {
         Location::Folder(ref p) => {
             if let Some(d) = h
@@ -1790,53 +1985,169 @@ fn toolbar(h: &Hub) -> Element<'_, Message> {
                 .find(|d| p.starts_with(saved_drives::mount_point(h.uid, d)))
             {
                 let at = saved_drives::mount_point(h.uid, d);
-                items.push(
-                    plain_button(look, text("Disconnect").size(13).into(), false)
-                        .padding([6, 12])
-                        .on_press(Message::DisconnectDrive(at.clone()))
-                        .into(),
-                );
-                items.push(
-                    plain_button(look, text("Forget").size(13).into(), false)
-                        .padding([6, 12])
-                        .on_press(Message::ForgetDrive(at))
-                        .into(),
-                );
+                right.push(word_button(
+                    "Disconnect",
+                    Some(Message::DisconnectDrive(at.clone())),
+                ));
+                right.push(word_button("Forget", Some(Message::ForgetDrive(at))));
             }
-            items.push(icon_button(Symbol::Plus, Some(Message::NewFolder), false));
         }
-        Location::Trash => {
-            items.push(
-                plain_button(look, text("Empty Trash").size(13).into(), false)
-                    .padding([6, 12])
-                    .on_press_maybe((!h.entries.is_empty()).then_some(Message::EmptyTrash))
-                    .into(),
-            );
-        }
+        Location::Trash => right.push(word_button(
+            "Empty Trash",
+            (!h.entries.is_empty()).then_some(Message::EmptyTrash),
+        )),
         Location::Cloud(_) => {}
     }
-    items.push(icon_button(
-        Symbol::Grid,
-        Some(Message::SetView(View::Icons)),
-        h.view == View::Icons,
+    right.push(action(
+        Symbol::FolderPlus,
+        "New folder",
+        in_folder.then_some(Message::NewFolder),
+        false,
     ));
-    items.push(icon_button(
-        Symbol::List,
-        Some(Message::SetView(View::List)),
-        h.view == View::List,
+    right.push(action(
+        Symbol::Pencil,
+        "Rename",
+        match h.selected.iter().next() {
+            Some(p) if in_folder && h.selected.len() == 1 => {
+                Some(Message::StartRename(p.clone()))
+            }
+            _ => None,
+        },
+        false,
+    ));
+    right.push(action(
+        Symbol::Trash,
+        "Delete",
+        (!h.selected.is_empty() && !matches!(h.location, Location::Cloud(_)))
+            .then_some(Message::Delete),
+        false,
+    ));
+    right.push(action(
+        if h.view == View::List {
+            Symbol::List
+        } else {
+            Symbol::Grid
+        },
+        "View",
+        Some(Message::ViewMenu),
+        h.view_menu,
     ));
     if h.rtl {
-        items.reverse();
+        right.reverse();
     }
-    Row::with_children(items)
-        .spacing(4)
-        .align_y(Alignment::Center)
-        .padding([10, 14])
+
+    let left = container(
+        Row::with_children(left)
+            .spacing(12)
+            .align_y(Alignment::Center),
+    )
+        .width(Length::Fill)
+        .clip(true)
+        .align_x(if h.rtl {
+            iced::alignment::Horizontal::Right
+        } else {
+            iced::alignment::Horizontal::Left
+        });
+    let right = container(
+        Row::with_children(right)
+            .spacing(if compact { 2 } else { 4 })
+            .align_y(Alignment::Center),
+    )
+        .width(Length::Fill)
+        .align_x(if h.rtl {
+            iced::alignment::Horizontal::Left
+        } else {
+            iced::alignment::Horizontal::Right
+        });
+    let mut parts: Vec<Element<'_, Message>> = vec![left.into(), search.into(), right.into()];
+    if h.rtl {
+        parts.reverse();
+    }
+    let bar = container(
+        Row::with_children(parts)
+            .spacing(12)
+            .align_y(Alignment::Center),
+    )
+    .padding([0, 12])
+    .height(TOOLBAR_H)
+    .align_y(iced::alignment::Vertical::Center)
+    .width(Length::Fill)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(look.surface_2)),
+        ..container::Style::default()
+    });
+    // A clear line between the toolbar and the window below it.
+    let line = container(Space::new())
+        .height(2)
+        .width(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(toolbar_line(look))),
+            ..container::Style::default()
+        });
+    column![bar, line].into()
+}
+
+/// The line under the toolbar: the theme's line colour, made stronger so it
+/// shows on every theme.
+fn toolbar_line(look: Look) -> Color {
+    let mix = |a: f32, b: f32| a + (b - a) * 0.35;
+    Color {
+        r: mix(look.line.r, look.text.r),
+        g: mix(look.line.g, look.text.g),
+        b: mix(look.line.b, look.text.b),
+        a: 1.0,
+    }
+}
+
+/// The View button's menu: Icons or List.
+fn view_menu(h: &Nexus) -> Element<'_, Message> {
+    let look = h.look;
+    let pick = |s: Symbol, label: &'static str, v: View| -> Element<'_, Message> {
+        let on = h.view == v;
+        plain_button(
+            look,
+            row![
+                h.symbol(s, 16, look.text),
+                text(label).size(14).color(look.text)
+            ]
+            .spacing(10)
+            .align_y(Alignment::Center)
+            .into(),
+            on,
+        )
+        .padding([6, 10])
+        .width(Length::Fill)
+        .on_press(Message::SetView(v))
         .into()
+    };
+    container(
+        column![
+            pick(Symbol::Grid, "Icons", View::Icons),
+            pick(Symbol::List, "List", View::List)
+        ]
+        .spacing(2),
+    )
+    .padding(6)
+    .width(160)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(look.surface)),
+        border: Border {
+            radius: look.radius.into(),
+            color: look.line,
+            width: 1.0,
+        },
+        shadow: iced::Shadow {
+            color: Color::from_rgba(0.0, 0.0, 0.0, 0.35),
+            offset: iced::Vector::new(0.0, 4.0),
+            blur_radius: 14.0,
+        },
+        ..container::Style::default()
+    })
+    .into()
 }
 
 /// One item in the icon view.
-fn tile<'a>(h: &'a Hub, e: &'a Entry) -> Element<'a, Message> {
+fn tile<'a>(h: &'a Nexus, e: &'a Entry) -> Element<'a, Message> {
     let look = h.look;
     let selected = h.selected.contains(&e.path);
     let name: Element<'_, Message> = match &h.renaming {
@@ -1892,7 +2203,7 @@ fn tile<'a>(h: &'a Hub, e: &'a Entry) -> Element<'a, Message> {
 
 /// One picture in the Gallery's photo grid: a large thumbnail filling its
 /// box, the name below. Folders and other files keep their icon.
-fn photo_tile<'a>(h: &'a Hub, e: &'a Entry) -> Element<'a, Message> {
+fn photo_tile<'a>(h: &'a Nexus, e: &'a Entry) -> Element<'a, Message> {
     let look = h.look;
     let selected = h.selected.contains(&e.path);
     let picture: Element<'a, Message> = match h.covers.get(&e.path) {
@@ -1953,7 +2264,7 @@ fn photo_tile<'a>(h: &'a Hub, e: &'a Entry) -> Element<'a, Message> {
         .into()
 }
 
-fn list_row<'a>(h: &'a Hub, e: &'a Entry, offset: i64) -> Element<'a, Message> {
+fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64) -> Element<'a, Message> {
     let look = h.look;
     let selected = h.selected.contains(&e.path);
     let name: Element<'_, Message> = match &h.renaming {
@@ -2055,7 +2366,7 @@ fn list_row<'a>(h: &'a Hub, e: &'a Entry, offset: i64) -> Element<'a, Message> {
         .into()
 }
 
-fn content(h: &Hub) -> Element<'_, Message> {
+fn content(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
     if let Location::Cloud(id) = h.location {
         let name = places::CLOUD_SERVICES
@@ -2086,9 +2397,14 @@ fn content(h: &Hub) -> Element<'_, Message> {
             .into();
     }
     if h.entries.is_empty() {
-        let note = match h.location {
-            Location::Trash => "The Trash is empty.",
-            _ => "This folder is empty.",
+        let note = if !h.query.trim().is_empty() && !h.listed.is_empty() {
+            format!("Nothing here has \u{201c}{}\u{201d} in its name.", h.query.trim())
+        } else {
+            match h.location {
+                Location::Trash => "The Trash is empty.",
+                _ => "This folder is empty.",
+            }
+            .to_string()
         };
         return mouse_area(container(text(note).size(15).color(look.text_2)).center(Length::Fill))
             .on_press(Message::BackgroundClick)
@@ -2137,7 +2453,7 @@ fn content(h: &Hub) -> Element<'_, Message> {
     .into()
 }
 
-fn footer(h: &Hub) -> Element<'_, Message> {
+fn footer(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
     let mut items: Vec<Element<'_, Message>> = Vec::new();
     if let Location::Folder(p) = &h.location {
@@ -2210,8 +2526,20 @@ fn footer(h: &Hub) -> Element<'_, Message> {
     .into()
 }
 
+/// Text and symbols for things that can't be used now, blended into the
+/// background (symbol pictures are drawn in a solid colour).
+fn faded(look: Look, under: Color) -> Color {
+    let mix = |a: f32, b: f32| b + (a - b) * 0.4;
+    Color {
+        r: mix(look.text.r, under.r),
+        g: mix(look.text.g, under.g),
+        b: mix(look.text.b, under.b),
+        a: 1.0,
+    }
+}
+
 fn menu_item<'a>(
-    h: &'a Hub,
+    h: &'a Nexus,
     s: Symbol,
     label: &'a str,
     msg: Option<Message>,
@@ -2221,10 +2549,7 @@ fn menu_item<'a>(
     let colour = if enabled {
         look.text
     } else {
-        Color {
-            a: 0.4,
-            ..look.text
-        }
+        faded(look, look.surface)
     };
     plain_button(
         look,
@@ -2272,7 +2597,7 @@ fn divider<'a>(look: Look) -> Element<'a, Message> {
         .into()
 }
 
-fn context_menu<'a>(h: &'a Hub, m: &'a Menu) -> Element<'a, Message> {
+fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
     let look = h.look;
     let in_trash = h.location == Location::Trash;
     let mut col = Column::new().spacing(2);
@@ -2439,7 +2764,7 @@ fn context_menu<'a>(h: &'a Hub, m: &'a Menu) -> Element<'a, Message> {
     menu_card(look, col.into())
 }
 
-fn dialog_view<'a>(h: &'a Hub, d: &'a Dialog) -> Element<'a, Message> {
+fn dialog_view<'a>(h: &'a Nexus, d: &'a Dialog) -> Element<'a, Message> {
     let look = h.look;
     let action = |label: &'a str, msg: Message, primary: bool| -> Element<'a, Message> {
         button(text(label).size(14))
@@ -2679,7 +3004,7 @@ fn label_chip<'a>(look: Look, label: Label) -> Element<'a, Message> {
         .into()
 }
 
-fn share_view<'a>(h: &'a Hub, sh: &'a ShareSheet) -> Element<'a, Message> {
+fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Message> {
     let look = h.look;
     let Some(dir) = &h.directory else {
         return Space::new().into();
@@ -2934,7 +3259,7 @@ fn share_view<'a>(h: &'a Hub, sh: &'a ShareSheet) -> Element<'a, Message> {
 }
 
 /// "Connect a drive": address, user name, password and Remember.
-fn connect_view<'a>(h: &'a Hub, f: &'a ConnectForm) -> Element<'a, Message> {
+fn connect_view<'a>(h: &'a Nexus, f: &'a ConnectForm) -> Element<'a, Message> {
     let look = h.look;
     let field = |label: &'a str, input: Element<'a, Message>| -> Element<'a, Message> {
         column![text(label).size(12).color(look.text_2), input]
@@ -3051,7 +3376,7 @@ fn sheet_frame<'a>(look: Look, content: Element<'a, Message>) -> Element<'a, Mes
 }
 
 /// The Open or Save window's bottom bar.
-fn chooser_bar<'a>(h: &'a Hub, r: &'a chooser::Request) -> Element<'a, Message> {
+fn chooser_bar<'a>(h: &'a Nexus, r: &'a chooser::Request) -> Element<'a, Message> {
     let look = h.look;
     let primary = |label: &'a str, msg: Option<Message>| -> Element<'a, Message> {
         button(text(label).size(14))
@@ -3156,10 +3481,10 @@ fn chooser_bar<'a>(h: &'a Hub, r: &'a chooser::Request) -> Element<'a, Message> 
     .into()
 }
 
-fn view(h: &Hub) -> Element<'_, Message> {
+fn view(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
     let narrow = h.size.width < NARROW;
-    let mut main = column![toolbar(h), content(h), footer(h)]
+    let mut main = column![content(h), footer(h)]
         .width(Length::Fill)
         .height(Length::Fill);
     if let Some(r) = &h.choose {
@@ -3173,7 +3498,11 @@ fn view(h: &Hub) -> Element<'_, Message> {
     if h.rtl {
         parts.reverse();
     }
-    let body = container(Row::with_children(parts).height(Length::Fill))
+    // The toolbar runs across the whole window, above the sidebar too.
+    let body = container(column![
+        toolbar(h),
+        Row::with_children(parts).height(Length::Fill)
+    ])
         .width(Length::Fill)
         .height(Length::Fill)
         .style(move |_: &Theme| container::Style {
@@ -3188,6 +3517,11 @@ fn view(h: &Hub) -> Element<'_, Message> {
                 container(sidebar(h))
                     .height(Length::Fill)
                     .width(Length::Fill)
+                    // Below the toolbar, which stays usable.
+                    .padding(iced::Padding {
+                        top: TOOLBAR_H + 2.0,
+                        ..iced::Padding::ZERO
+                    })
                     .align_x(if h.rtl {
                         iced::alignment::Horizontal::Right
                     } else {
@@ -3211,6 +3545,20 @@ fn view(h: &Hub) -> Element<'_, Message> {
             )
             .push(pin(context_menu(h, m)).position(Point::new(x, y)));
     }
+    if h.view_menu {
+        let x = if h.rtl {
+            8.0
+        } else {
+            (h.size.width - 168.0).max(8.0)
+        };
+        layers = layers
+            .push(
+                mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
+                    .on_press(Message::CloseMenu)
+                    .on_right_press(Message::CloseMenu),
+            )
+            .push(pin(view_menu(h)).position(Point::new(x, TOOLBAR_H - 4.0)));
+    }
     if let Some(sh) = &h.share {
         layers = layers.push(share_view(h, sh));
     }
@@ -3223,7 +3571,7 @@ fn view(h: &Hub) -> Element<'_, Message> {
     layers.into()
 }
 
-fn subscription(_: &Hub) -> Subscription<Message> {
+fn subscription(_: &Nexus) -> Subscription<Message> {
     let events = iced::event::listen_with(|event, status, _window| match event {
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. })
             if status == iced::event::Status::Ignored
@@ -3239,7 +3587,7 @@ fn subscription(_: &Hub) -> Subscription<Message> {
     });
     Subscription::batch([
         events,
-        // Folders change behind Hub's back (downloads, other programs).
+        // Folders change behind Nexus's back (downloads, other programs).
         iced::time::every(Duration::from_secs(2)).map(|_| Message::Refresh),
         Subscription::run(style::appearance_changes).map(|()| Message::LookChanged),
     ])
@@ -3254,12 +3602,12 @@ fn main() -> iced::Result {
         .init();
     let look = Look::load();
     let result = iced::application(boot, update, view)
-        .title(|h: &Hub| match &h.choose {
+        .title(|h: &Nexus| match &h.choose {
             Some(r) => r.title.clone(),
-            None => format!("{} — Hub", title_of(h)),
+            None => format!("{} — Nexus", title_of(h)),
         })
-        .theme(|h: &Hub| h.look.theme())
-        .style(|h: &Hub, _t: &Theme| iced::theme::Style {
+        .theme(|h: &Nexus| h.look.theme())
+        .style(|h: &Nexus, _t: &Theme| iced::theme::Style {
             background_color: h.look.surface,
             text_color: h.look.text,
         })
@@ -3270,7 +3618,7 @@ fn main() -> iced::Result {
             // See docs/window-sizes.md: the sidebar folds away below 620.
             min_size: Some(iced::Size::new(420.0, 360.0)),
             platform_specific: iced::window::settings::PlatformSpecific {
-                application_id: "meridian-hub".into(),
+                application_id: "meridian-nexus".into(),
                 ..Default::default()
             },
             ..iced::window::Settings::default()

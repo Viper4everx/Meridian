@@ -50,7 +50,7 @@ pub enum Symbol {
     Cut,
     Copy,
     Paste,
-    /// Desktop menu items: Applications (a grid of four squares), Hub (a
+    /// Desktop menu items: Applications (a grid of four squares), Nexus (a
     /// folder), Show desktop (a screen), Arrange windows (a screen split
     /// into tiles) and Clipboard history (a clock with a turning arrow).
     Apps,
@@ -65,7 +65,7 @@ pub enum Symbol {
     /// The same for right-to-left languages: points left.
     ChevronLeft,
     Close,
-    /// Hub (Milestone 11): a waste bin (Trash, Delete), a pencil (Rename),
+    /// Nexus (Milestone 11): a waste bin (Trash, Delete), a pencil (Rename),
     /// share (an arrow leaving a box), information (Properties), the two
     /// view buttons, the Home folders (a page, a picture, a note, a down
     /// arrow), Shared Drives (a cloud, a network drive), Storage Devices
@@ -87,6 +87,8 @@ pub enum Symbol {
     Back,
     Up,
     Plus,
+    /// Nexus's toolbar (decision D36): a folder with a plus (New folder).
+    FolderPlus,
 }
 
 impl Symbol {
@@ -143,6 +145,7 @@ impl Symbol {
             Symbol::Back,
             Symbol::Up,
             Symbol::Plus,
+            Symbol::FolderPlus,
         ]);
         all
     }
@@ -888,6 +891,27 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.line_to(12.0, 19.0);
                 pb.move_to(5.0, 12.0);
                 pb.line_to(19.0, 12.0);
+            },
+            1.0,
+        ),
+        Symbol::FolderPlus => c.stroke_path(
+            |pb| {
+                // The folder, with a plus in its middle.
+                pb.move_to(3.5, 7.0);
+                pb.cubic_to(3.5, 5.9, 4.4, 5.0, 5.5, 5.0);
+                pb.line_to(9.2, 5.0);
+                pb.line_to(11.2, 7.5);
+                pb.line_to(18.5, 7.5);
+                pb.cubic_to(19.6, 7.5, 20.5, 8.4, 20.5, 9.5);
+                pb.line_to(20.5, 17.5);
+                pb.cubic_to(20.5, 18.6, 19.6, 19.5, 18.5, 19.5);
+                pb.line_to(5.5, 19.5);
+                pb.cubic_to(4.4, 19.5, 3.5, 18.6, 3.5, 17.5);
+                pb.close();
+                pb.move_to(12.0, 10.5);
+                pb.line_to(12.0, 16.5);
+                pb.move_to(9.0, 13.5);
+                pb.line_to(15.0, 13.5);
             },
             1.0,
         ),

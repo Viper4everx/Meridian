@@ -1,5 +1,5 @@
-//! Cut and Copy in Hub: the chosen files are remembered in a small private
-//! file, so Paste works in any Hub window (and after closing the one you
+//! Cut and Copy in Nexus: the chosen files are remembered in a small private
+//! file, so Paste works in any Nexus window (and after closing the one you
 //! copied from).
 
 use std::path::{Path, PathBuf};
@@ -19,7 +19,7 @@ pub struct Held {
 
 /// Where it is kept: the person's private runtime folder.
 pub fn location() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("meridian-hub-clipboard"))
+    std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("meridian-nexus-clipboard"))
 }
 
 pub fn encode(held: &Held) -> String {

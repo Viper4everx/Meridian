@@ -37,5 +37,5 @@ past its minimum stopped at 240 × 140 with the title and both buttons intact.
 
 | Window | Minimum size | Breakpoints | Notes |
 | :-- | :-- | :-- | :-- |
-| Hub | 420 × 360 | Below 620 wide the sidebar folds into a button; the list view drops the Kind column below 760 and the Modified column below 560 | Icon view wraps to as many columns as fit |
+| Nexus | 420 × 360 | Below 760 wide the toolbar buttons show symbols without names; below 620 the sidebar folds into a button; the list view drops the Kind column below 760 and the Modified column below 560 | Icon view wraps to as many columns as fit |
 | Image Viewer | 360 × 280 | Full screen hides the toolbar | The picture always fits (or shows at actual size, scrollable) |

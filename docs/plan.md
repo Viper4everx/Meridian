@@ -141,7 +141,7 @@ bottom search box; Ctrl+Alt+A opens the app menu with pinned apps.
 
 - Drawer: fixed height, scrolls inside, accent outline, typo-tolerant search,
   arrow keys, right-click for Open on desktop and Pin/Unpin.
-- App menu: search focused, All apps and Hub entries, Pinned, footer with name,
+- App menu: search focused, All apps and Nexus entries, Pinned, footer with name,
   Settings, Lock, Power.
 - App tiles in each app's unique color, identical everywhere.
 - I propose installing and theming the third-party apps here (Brave, VLC, Mail,
@@ -222,9 +222,9 @@ when IT policy says so; Appearance Studio themes, colors, and icon packs.
 **Tests:** policy decisions per mode, SVG sanitizer against hostile files, CSV
 export.
 
-### 11. Hub
+### 11. Nexus
 
-**You will see:** Hub with sidebar, icon and list views, breadcrumbs, right-click
+**You will see:** Nexus with sidebar, icon and list views, breadcrumbs, right-click
 menu, the share sheet, and Gallery opening pictures in Image Viewer.
 
 - Access rules (Internal, Confidential, Restricted) in one module, against a
@@ -241,7 +241,7 @@ Announcements, Channels, Shared channels, and Direct messages from mock data.
 
 - A trait (an interface) for the message source, so a Matrix client can replace
   the mock later without touching the UI.
-- File cards from Hub's share sheet arrive here.
+- File cards from Nexus's share sheet arrive here.
 
 **Tests:** unread counting (announcements never count), posting permissions.
 

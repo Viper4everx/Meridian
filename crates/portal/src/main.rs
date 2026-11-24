@@ -9,8 +9,8 @@
 //! usual, and the app receives the file.
 //!
 //! Milestone 11: **Open and Save windows** (your answer, decision D35).
-//! Apps asking for one get Hub in its choosing mode
-//! (`meridian-hub --choose …`), with its sidebar and folders. Sharing the
+//! Apps asking for one get Nexus in its choosing mode
+//! (`meridian-nexus --choose …`), with its sidebar and folders. Sharing the
 //! screen joins with remote help.
 //!
 //! Started by D-Bus when xdg-desktop-portal first needs it (see
@@ -135,7 +135,7 @@ impl Access {
     }
 }
 
-/// The arguments for Hub's Open or Save window from a portal request.
+/// The arguments for Nexus's Open or Save window from a portal request.
 pub fn chooser_args(save: bool, title: &str, options: &HashMap<String, OwnedValue>) -> Vec<String> {
     let flag = |key: &str| matches!(options.get(key).map(|v| &**v), Some(Value::Bool(true)));
     let text = |key: &str| match options.get(key).map(|v| &**v) {
@@ -184,7 +184,7 @@ async fn choose(
     options: &HashMap<String, OwnedValue>,
 ) -> (u32, HashMap<String, OwnedValue>) {
     tracing::info!(app = %app_id, save, "an app asked for a file window");
-    let output = tokio::process::Command::new("meridian-hub")
+    let output = tokio::process::Command::new("meridian-nexus")
         .args(chooser_args(save, title, options))
         .output()
         .await;
@@ -207,14 +207,14 @@ async fn choose(
         }
         Ok(_) => CANCELLED,
         Err(err) => {
-            tracing::warn!("Hub did not start: {err}");
+            tracing::warn!("Nexus did not start: {err}");
             OTHER
         }
     };
     (response, results)
 }
 
-/// Open and Save windows for apps (Hub's choosing mode).
+/// Open and Save windows for apps (Nexus's choosing mode).
 struct FileChooser;
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.FileChooser")]

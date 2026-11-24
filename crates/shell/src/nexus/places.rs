@@ -1,4 +1,4 @@
-//! Hub's sidebar (your answer, decision D35): Home, Shared Drives, Storage
+//! Nexus's sidebar (your answer, decision D35): Home, Shared Drives, Storage
 //! Devices and Trash.
 
 use std::path::{Path, PathBuf};
@@ -64,7 +64,7 @@ pub fn gallery(home: &Path) -> PathBuf {
         .unwrap_or_else(|| home.join("Pictures"))
 }
 
-/// Where Hub is: a folder, the Trash, or a page for an online service.
+/// Where Nexus is: a folder, the Trash, or a page for an online service.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Location {
     Folder(PathBuf),
@@ -72,7 +72,7 @@ pub enum Location {
     Cloud(&'static str),
 }
 
-/// What Hub's sidebar shows for `location`'s folder: the Home folder it is
+/// What Nexus's sidebar shows for `location`'s folder: the Home folder it is
 /// in (to highlight it), if any.
 pub fn home_folder_of(location: &Location, folders: &[(&'static str, PathBuf)]) -> Option<usize> {
     let Location::Folder(path) = location else {

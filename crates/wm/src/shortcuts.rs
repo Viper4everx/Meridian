@@ -295,7 +295,7 @@ pub const PROTECTED: &[(&str, &str)] = &[
 // ------------------------------------------------------- custom shortcuts
 
 /// What a custom or IT shortcut opens (D28: Folder and Conversation come
-/// with Hub and Messages).
+/// with Nexus and Messages).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Opens {
     App,

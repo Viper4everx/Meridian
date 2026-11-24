@@ -813,7 +813,7 @@ impl Audit {
         meridian_config::protected::snapshot(&layers, purpose)
     }
 
-    /// Connects a network drive for the caller (Hub's Shared Drives,
+    /// Connects a network drive for the caller (Nexus's Shared Drives,
     /// decision D35) and answers where it is. Only the person signed in at
     /// the computer may (polkit). The password is handed to the mount in a
     /// private file that is deleted at once, and is never logged.

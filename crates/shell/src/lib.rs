@@ -6,7 +6,7 @@ pub mod apps;
 pub mod bar_style;
 pub mod dates;
 pub mod folders;
-pub mod hub;
+pub mod nexus;
 pub mod icon_packs;
 pub mod search;
 pub mod style;

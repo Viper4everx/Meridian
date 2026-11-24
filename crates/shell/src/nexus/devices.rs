@@ -1,4 +1,4 @@
-//! Storage Devices in Hub's sidebar (your answer, decision D35): USB
+//! Storage Devices in Nexus's sidebar (your answer, decision D35): USB
 //! sticks, memory cards, portable drives and players, while plugged in.
 //! They come from udisks2, the standard Linux drive service (not part of
 //! GNOME), which also opens (mounts) and ejects them.

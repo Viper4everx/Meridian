@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Hub
+Name=Nexus
 Comment=Documents and folders
-Exec=meridian-hub %f
-Icon=meridian-hub
-# Hub is part of the desktop, not an app (blueprint section 6): it is not
+Exec=meridian-nexus %f
+Icon=meridian-nexus
+# Nexus is part of the desktop, not an app (blueprint section 6): it is not
 # listed in the drawer, but it opens folders for every program.
 NoDisplay=true
 MimeType=inode/directory;

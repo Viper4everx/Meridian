@@ -48,9 +48,9 @@ pub enum Mode {
 enum Item {
     /// Opens the All apps drawer.
     Applications,
-    /// Opens Hub (Milestone 11; before it existed it was greyed out,
+    /// Opens Nexus (Milestone 11; before it existed it was greyed out,
     /// your answer of 2026-11-18).
-    Hub,
+    Nexus,
     /// The Cut / Copy / Paste row.
     Edit,
     ShowDesktop,
@@ -136,10 +136,10 @@ impl Menu {
         };
         match self.mode {
             // Blueprint 4.6, with your order of 2026-11-18: Applications,
-            // then Hub.
+            // then Nexus.
             Mode::Desktop => vec![
                 Item::Applications,
-                Item::Hub,
+                Item::Nexus,
                 Item::Edit,
                 Item::ShowDesktop,
                 Item::Arrange,
@@ -181,7 +181,7 @@ impl Menu {
         let shown = self.state.as_ref().is_some_and(|s| s.desktop_shown);
         match item {
             Item::Applications => "Applications".into(),
-            Item::Hub => "Hub".into(),
+            Item::Nexus => "Nexus".into(),
             Item::Edit => String::new(),
             Item::ShowDesktop if shown => "Show windows".into(),
             Item::ShowDesktop => "Show desktop".into(),
@@ -206,7 +206,7 @@ impl Menu {
     fn symbol(item: Item) -> Option<Symbol> {
         match item {
             Item::Applications => Some(Symbol::Apps),
-            Item::Hub => Some(Symbol::Folder),
+            Item::Nexus => Some(Symbol::Folder),
             Item::ShowDesktop => Some(Symbol::Screen),
             Item::Arrange => Some(Symbol::Arrange),
             Item::Screenshot => Some(Symbol::Camera),
@@ -251,7 +251,7 @@ impl Menu {
         } else {
             0.0
         };
-        // Two dividers: below Hub and below the Cut / Copy / Paste row.
+        // Two dividers: below Nexus and below the Cut / Copy / Paste row.
         let divider = if self.mode == Mode::Desktop {
             18.0
         } else {
@@ -275,8 +275,8 @@ impl Menu {
             return Task::none();
         }
         match item {
-            // Hub opens on this desktop (Milestone 11).
-            Item::Hub => Task::perform(desktops::launch(vec!["meridian-hub".into()], 0), |()| {
+            // Nexus opens on this desktop (Milestone 11).
+            Item::Nexus => Task::perform(desktops::launch(vec!["meridian-nexus".into()], 0), |()| {
                 Message::Done
             }),
             Item::Applications => Task::perform(desktops::call("ShowApps", ()), |()| Message::Done),
@@ -612,9 +612,9 @@ fn main_menu(m: &Menu) -> Element<'_, Message> {
             }
         };
         list = list.push(element);
-        // Dividers after the two "open" items (Applications and Hub) and
+        // Dividers after the two "open" items (Applications and Nexus) and
         // after the Cut / Copy / Paste row (your request of 2026-11-18).
-        if item == Item::Hub || item == Item::Edit {
+        if item == Item::Nexus || item == Item::Edit {
             list = list.push(
                 container(container(Space::new()).height(1).width(Length::Fill).style(
                     move |_: &Theme| container::Style {

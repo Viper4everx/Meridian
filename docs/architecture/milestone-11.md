@@ -1,18 +1,18 @@
-# Milestone 11 architecture: Hub, the share sheet, Gallery and Image Viewer
+# Milestone 11 architecture: Nexus, the share sheet, Gallery and Image Viewer
 
 The "Architect phase" record for Milestone 11 (blueprint section 6 and the
 Image Viewer in section 1), written before the code, with your answers of
 2026-11-23 (decision D35). Built in five parts, each tested before the next.
 
-## Part 1: Hub, Meridian's own file browser
+## Part 1: Nexus, Meridian's own file browser
 
 - **A normal window (your answer):** it moves, resizes, snaps and shows in
   the window switcher like any other, with Meridian's title bar. It is
   part of the desktop, not an app: it is not listed in the drawer, and opens
-  from **Show Hub** (desktop menu), the **Hub** entry in the app menu,
-  folders in Search, and custom shortcuts to a folder. One Hub program runs
-  per person; asking again opens a new Hub window or brings the existing one
-  forward. Built in Rust as `meridian-hub`, part of the meridian-shell
+  from **Show Nexus** (desktop menu), the **Nexus** entry in the app menu,
+  folders in Search, and custom shortcuts to a folder. One Nexus program runs
+  per person; asking again opens a new Nexus window or brings the existing one
+  forward. Built in Rust as `meridian-nexus`, part of the meridian-shell
   package.
 - **Sidebar (your answer):**
   - **Home:** Documents, Gallery (the Pictures folder), Music, Downloads.
@@ -95,7 +95,7 @@ Image Viewer in section 1), written before the code, with your answers of
 ## Part 5: Meridian's own Open and Save windows
 
 - **Your answer:** apps that ask the desktop for an Open or Save window
-  (Brave, and any app using the standard "portal") get Hub in a chooser
+  (Brave, and any app using the standard "portal") get Nexus in a chooser
   mode: the same sidebar and folders, with Open or Save buttons and a name
   field for Save.
 - Appearance Studio's "Use my own picture" and icon-pack folder use it

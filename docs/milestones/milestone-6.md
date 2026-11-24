@@ -8,7 +8,7 @@ SHA-256: `5efe349fbb06757f1f6db0c25274a98f0c7a098ff465ba9f513ea92e67705233`
 ## What works
 
 - **Right-click the empty desktop** for the desktop menu: Applications,
-  Hub (greyed out until Hub exists), the Cut / Copy / Paste row, Show
+  Nexus (greyed out until Nexus exists), the Cut / Copy / Paste row, Show
   desktop, Arrange windows and Clipboard, each with a small symbol (your
   changes after trying it, D24). Clipboard is greyed out until something
   has been copied. Arrow keys, Enter and Escape work too, and the menu always
@@ -50,7 +50,7 @@ SHA-256: `5efe349fbb06757f1f6db0c25274a98f0c7a098ff465ba9f513ea92e67705233`
 
 See `docs/known-gaps.md`, Milestone 6. The main ones:
 
-- "Show Hub" and "Take a screenshot" are hidden until those exist (your
+- "Show Nexus" and "Take a screenshot" are hidden until those exist (your
   answer).
 - In the Terminal, the menu's Copy presses Ctrl+C, which there means "stop
   the program" (terminals copy with Ctrl+Shift+C). Needs a decision later.

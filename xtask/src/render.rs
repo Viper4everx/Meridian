@@ -128,7 +128,7 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-greeter", "usr/bin/meridian-greeter"),
     ("meridian-session", "usr/bin/meridian-session"),
     ("meridian-shell", "usr/bin/meridian-shell"),
-    ("meridian-hub", "usr/bin/meridian-hub"),
+    ("meridian-nexus", "usr/bin/meridian-nexus"),
     ("meridian-shortcuts", "usr/bin/meridian-shortcuts"),
     ("meridian-audit-log", "usr/bin/meridian-audit-log"),
     ("meridian-terminal", "usr/bin/meridian-terminal"),
@@ -445,7 +445,7 @@ fn write_icon_theme(dir: &Path, tokens: &Tokens) -> Result<()> {
         directories.push((sub, px, "Applications"));
 
         // Folders and files for other programs' file windows (Milestone 11):
-        // the same purple folder and typed pages as Hub.
+        // the same purple folder and typed pages as Nexus.
         let sub = format!("{px}x{px}/places");
         let folder = dir.join(&sub);
         fs::create_dir_all(&folder)?;

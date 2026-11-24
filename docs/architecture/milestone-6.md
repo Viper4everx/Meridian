@@ -14,7 +14,7 @@ item with a small symbol before it:
 
 ```
   ▦  Applications             opens the All apps drawer
-  ▭  Hub                      opens the Hub folder; greyed out until Hub exists
+  ▭  Nexus                      opens the Nexus folder; greyed out until Nexus exists
   ─────────────
   [Cut] [Copy] [Paste]        icon row; acts on the last window you used
   ─────────────
@@ -23,8 +23,8 @@ item with a small symbol before it:
   ↺  Clipboard          ›     submenu; greyed out while nothing is copied
 ```
 
-- **Hub** (Milestone 11) is shown greyed out until it exists (your answer of
-  2026-11-18; it replaces "Show Hub"). **Take a screenshot** (Milestone 9)
+- **Nexus** (Milestone 11) is shown greyed out until it exists (your answer of
+  2026-11-18; it replaces "Show Nexus"). **Take a screenshot** (Milestone 9)
   stays hidden until it exists, then takes its place.
 - **Cut / Copy / Paste act on the window that was focused before the
   right-click** (your answer to B9): the compositor gives that window the

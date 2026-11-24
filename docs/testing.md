@@ -475,8 +475,8 @@ Live mode, UEFI unless noted, same set-up as before. Screenshots in
 
 | Test | Result | Screenshot |
 | :-- | :-- | :-- |
-| Menu reads Applications, then Hub, then the divider; a symbol before every text item | ✅ | `14` |
-| Hub is greyed out and does nothing | ✅ | `14` |
+| Menu reads Applications, then Nexus, then the divider; a symbol before every text item | ✅ | `14` |
+| Nexus is greyed out and does nothing | ✅ | `14` |
 | With nothing copied, Clipboard is greyed out; pointing at or clicking it opens nothing | ✅ | `14` |
 | After copying a word, Clipboard is active and opens the list | ✅ | `15` |
 | Arabic: the symbols sit on the right, after the words | ✅ | `16` |
@@ -759,7 +759,7 @@ Live mode, ThinkPad
 Anything else that looked wrong:
 ```
 
-## Milestone 11: Hub, Share in Messages, Gallery, Image Viewer
+## Milestone 11: Nexus, Share in Messages, Gallery, Image Viewer
 
 ISO: `distro-name-20261124-milestone-11-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-11.md`.
 
@@ -769,7 +769,7 @@ Live mode, UEFI unless noted; an organization computer for sharing, "Managed by 
 
 | Test | Result | Screenshot |
 | :-- | :-- | :-- |
-| Hub opens from the desktop menu: your sidebar (Home, Shared Drives, Storage Devices, Trash); icon and list views; "Managed by IT" | ✅ | `01` |
+| Nexus opens from the desktop menu: your sidebar (Home, Shared Drives, Storage Devices, Trash); icon and list views; "Managed by IT" | ✅ | `01` |
 | Gallery: real picture thumbnails | ✅ after fix 3 | `02`, `10` |
 | Right-click: Open on desktop shows each desktop's window count | ✅ | `03` |
 | Delete puts files in the Trash; Put back returns them | ✅ after fix 1 | `04` |
@@ -783,18 +783,20 @@ Live mode, UEFI unless noted; an organization computer for sharing, "Managed by 
 | Open window from Appearance Studio's "Choose…": Gallery pictures, Open, the picture becomes the wallpaper | ✅ | `17`, `18` |
 | Double-clicking a picture opens it in Image Viewer, once | ✅ after fix 6 | `19` |
 | Unit tests: file names and copies, Trash files, thumbnails (MD5, file names, cropping), access rules (labels, departments, exceptions), drive addresses (SMB and NFS forms, unsafe text refused), USB rules, Open/Save arguments | ✅ | |
-| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); Hub and Image Viewer installed; the boot disc is not listed under Storage Devices | ✅ | `20` to `23` |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); Nexus and Image Viewer installed; the boot disc is not listed under Storage Devices | ✅ | `20` to `23` |
+| Your changes after Milestone 11 (D36): Hub renamed Nexus; toolbar across the window under the title bar with a clear line below it; Back and Forward; Search narrows the folder as you type (Escape clears it); View menu (Icons, List); Rename and Delete faded until something is selected; Storage Devices hidden until a stick is plugged in; narrow window shows symbols only | ✅ after fix 7 | `24` to `27` |
 
 ### Problems found and fixed during these tests
 
 | # | Problem | Fixed by |
 | :-- | :-- | :-- |
-| 1 | On the live system every delete was permanent (the Trash check thought every file was on another drive) | Hub always tries the Trash first and only asks about deleting permanently when that really fails |
+| 1 | On the live system every delete was permanent (the Trash check thought every file was on another drive) | Nexus always tries the Trash first and only asks about deleting permanently when that really fails |
 | 2 | My first folder and file pictures did not use the blueprint's colours | The shared Meridian file icon and the theme's folder colours |
 | 3 | Gallery covers spilled out of their frames | Thumbnails are cut to size before they are drawn |
 | 4 | The live USB/DVD itself was listed under Storage Devices | The boot medium is left out |
 | 5 | A new folder's name box was not ready for typing | The name is selected and ready to type over |
 | 6 | One double-click opened two Image Viewer windows (two double-click detectors) | Only one remains |
+| 7 | Buttons that can't be used (Back, Rename, Delete, menu items) were not faded: symbols ignore see-through colours | Faded colours are blended into the background |
 
 ### Not tested yet
 

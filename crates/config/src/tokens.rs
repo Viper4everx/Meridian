@@ -319,7 +319,7 @@ mod tests {
     fn every_blueprint_tile_is_present() -> Result<(), ConfigError> {
         let tokens = shipped()?;
         for app in [
-            "hub",
+            "nexus",
             "messages",
             "contacts",
             "calendar",
@@ -357,8 +357,8 @@ mod tests {
     #[test]
     fn duplicate_tile_colors_are_caught() -> Result<(), ConfigError> {
         let mut tokens = shipped()?;
-        let hub = tokens.tiles["hub"];
-        tokens.tiles.insert("zzz_new_app".to_owned(), hub);
+        let nexus = tokens.tiles["nexus"];
+        tokens.tiles.insert("zzz_new_app".to_owned(), nexus);
         assert!(matches!(
             tokens.validate(),
             Err(ConfigError::DuplicateTileColor(..))

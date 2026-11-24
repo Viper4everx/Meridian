@@ -11,7 +11,7 @@ use iced::widget::{button, container, image, mouse_area, text, Column, Row, Spac
 use iced::{
     Alignment, Background, Border, Color, ContentFit, Element, Length, Subscription, Task, Theme,
 };
-use meridian_shell::hub::files;
+use meridian_shell::nexus::files;
 use meridian_shell::style::{self, Look};
 use meridian_shell::symbols::{self, Symbol};
 

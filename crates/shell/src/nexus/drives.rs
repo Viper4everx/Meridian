@@ -1,4 +1,4 @@
-//! Hub's network drives (Shared Drives, decision D35): the list a person
+//! Nexus's network drives (Shared Drives, decision D35): the list a person
 //! saved, remembered passwords (only if "Remember" was ticked, in a file
 //! only they can read, never logged), and asking the system service to
 //! connect or disconnect one.

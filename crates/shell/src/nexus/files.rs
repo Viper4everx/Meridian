@@ -1,7 +1,7 @@
-//! Files and folders for Hub (Milestone 11): listing a folder, what kind of
+//! Files and folders for Nexus (Milestone 11): listing a folder, what kind of
 //! file something is, sizes, safe new names, copying and moving.
 //!
-//! Plain logic with tests; the Hub window (`meridian-hub`) draws it.
+//! Plain logic with tests; the Nexus window (`meridian-nexus`) draws it.
 
 use std::cmp::Ordering;
 use std::io;
@@ -25,7 +25,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// Pictures Hub can show a real thumbnail of.
+    /// Pictures Nexus can show a real thumbnail of.
     pub fn has_thumbnail(self) -> bool {
         self == Kind::Image
     }
@@ -89,12 +89,12 @@ pub fn type_label(name: &str) -> String {
     ext.to_uppercase()
 }
 
-/// The program that opens `path` from Hub: folders in a new Hub window,
+/// The program that opens `path` from Nexus: folders in a new Nexus window,
 /// pictures in Image Viewer (Milestone 11), everything else with its usual
 /// app (`xdg-open`).
 pub fn opener_program(path: &Path, is_dir: bool) -> &'static str {
     if is_dir {
-        "meridian-hub"
+        "meridian-nexus"
     } else if matches!(
         extension(&path.to_string_lossy()).as_str(),
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp"
@@ -364,7 +364,7 @@ pub fn rename(path: &Path, new_name: &str) -> io::Result<PathBuf> {
 }
 
 /// The folders from the top down to `path`, for the clickable path along
-/// Hub's bottom: (name, folder). Below `home`, the path starts at "Home".
+/// Nexus's bottom: (name, folder). Below `home`, the path starts at "Home".
 pub fn breadcrumbs(path: &Path, home: &Path) -> Vec<(String, PathBuf)> {
     let mut crumbs = Vec::new();
     let (start, rest) = match path.strip_prefix(home) {
@@ -390,7 +390,7 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("meridian-hub-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("meridian-nexus-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::create_dir_all(&dir);
         dir
@@ -415,7 +415,7 @@ mod tests {
     fn folders_pictures_and_files_open_in_the_right_program() {
         assert_eq!(
             opener_program(Path::new("/h/Pictures"), true),
-            "meridian-hub"
+            "meridian-nexus"
         );
         assert_eq!(
             opener_program(Path::new("/h/Pictures/a b.JPG"), false),

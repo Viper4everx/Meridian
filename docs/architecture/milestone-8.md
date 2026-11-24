@@ -31,7 +31,7 @@ A normal app window, **Shortcuts**, in the All apps drawer under System
   In every app                 (for reference)
     Super: open all apps · F2: rename · Ctrl+X / C / V: cut, copy, paste ·
     Ctrl+Z: undo · Ctrl+A: select all · Alt+F4: close window ·
-    Alt+arrows: back and forward in Hub
+    Alt+arrows: back and forward in Nexus
 
                                          Reset all shortcuts
 ```
@@ -44,7 +44,7 @@ A normal app window, **Shortcuts**, in the All apps drawer under System
   (Milestones 9 and 12). Their keys stay reserved meanwhile. The blueprint's
   "Open the app menu" is left out: there is no app menu (D21).
 - **Custom shortcuts:** "Add a shortcut" opens a small form: **Opens** (App,
-  File or Web page; your answer: Folder and Conversation come with Hub and
+  File or Web page; your answer: Folder and Conversation come with Nexus and
   Messages), **Which one** (a list of apps, a file chooser, or a web
   address), **Keys** (recorded like above). Named automatically: "Open VLC",
   "Open report.pdf", "Open example.org". Each can be re-recorded or deleted.

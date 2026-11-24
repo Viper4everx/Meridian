@@ -1,12 +1,12 @@
-# Milestone 11 write-up: Hub, Share in Messages, Gallery and Image Viewer
+# Milestone 11 write-up: Nexus, Share in Messages, Gallery and Image Viewer
 
 Date: 2026-11-24. ISO: `distro-name-20261124-milestone-11-amd64.iso`.
 SHA-256: `dc9c2e025d25327569e35510db5921cdb5aef18523187c857a0e09e27cfae1ac` (1.23 GB).
 
 ## What works
 
-- **Hub, Meridian's own place for files**, as a normal window (your
-  answer, D35), opened from **Hub** in the desktop menu, folders in Search,
+- **Nexus, Meridian's own place for files**, as a normal window (your
+  answer, D35), opened from **Nexus** in the desktop menu, folders in Search,
   and any program asking to open a folder.
   - **Sidebar (your layout):** Home (Documents, Gallery, Music,
     Downloads), Shared Drives (Google Drive, Box, Dropbox, your NAS drives,
@@ -43,7 +43,7 @@ SHA-256: `dc9c2e025d25327569e35510db5921cdb5aef18523187c857a0e09e27cfae1ac` (1.2
   when plugged in, open with a click, and have **Eject**. IT's USB rule
   (read-only or blocked) is followed; plugging in and removing are
   recorded on organization computers.
-- **Meridian's Open and Save windows** for apps (your answer): Hub with
+- **Meridian's Open and Save windows** for apps (your answer): Nexus with
   Open or Save buttons. Appearance Studio's picture and icon-pack folder
   use it.
 
@@ -56,7 +56,7 @@ messages are tested) and Brave using the Open and Save windows.
 
 ## Your answers this milestone
 
-- D35: Hub is a normal window; our own Image Viewer; Hub's Open and Save
+- D35: Nexus is a normal window; our own Image Viewer; Nexus's Open and Save
   windows; your sidebar (Home, Shared Drives, Storage Devices, Trash); NAS
   drives connect for real; storage devices with IT's rule.
 

@@ -126,7 +126,7 @@ pub fn walk(home: &Path, limit: usize, depth: usize) -> Vec<PathBuf> {
                     continue;
                 };
                 if kind.is_dir() {
-                    // Folders are results too; they open in Hub
+                    // Folders are results too; they open in Nexus
                     // (Milestone 11).
                     files.push(entry.path());
                     next.push(entry.path());
@@ -200,7 +200,7 @@ struct Search {
     files: Vec<PathBuf>,
     tiles: HashMap<usize, image::Handle>,
     file_icons: HashMap<FileKind, image::Handle>,
-    /// Hub's folder (blueprint: the purple gradient).
+    /// Nexus's folder (blueprint: the purple gradient).
     folder_icon: Option<image::Handle>,
     query: String,
     hits: Vec<Hit>,
@@ -231,11 +231,11 @@ impl Search {
     fn open(&self, position: usize) -> Task<Message> {
         let argv = match self.hits.get(position) {
             Some(Hit::App(i)) => self.apps[*i].exec.clone(),
-            // Folders in Hub; files with their usual app, as chosen on
+            // Folders in Nexus; files with their usual app, as chosen on
             // this computer.
             Some(Hit::File(i)) => vec![
                 if self.files[*i].is_dir() {
-                    "meridian-hub".to_string()
+                    "meridian-nexus".to_string()
                 } else {
                     "xdg-open".to_string()
                 },
@@ -553,7 +553,7 @@ pub fn run() -> anyhow::Result<()> {
                         image::Handle::from_rgba(
                             ICON_PX,
                             ICON_PX,
-                            meridian_shell::hub::art::folder(
+                            meridian_shell::nexus::art::folder(
                                 ICON_PX,
                                 c(tokens.folder.top),
                                 c(tokens.folder.bottom),
@@ -728,7 +728,7 @@ mod tests {
                 })
                 .collect()
         };
-        // Closest to home first; folders too (they open in Hub); nothing
+        // Closest to home first; folders too (they open in Nexus); nothing
         // hidden.
         assert_eq!(
             names(walk(&root, 100, 6)),

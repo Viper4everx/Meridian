@@ -2,7 +2,7 @@
 //! (#F7F8FA) with a light grey folded corner (#D5D9E0), soft grey text lines,
 //! and a coloured badge for the type: XLSX #1E8A5A, DOCX #2F6FD6, PPTX
 //! #E0782B, PDF #D9443B, images #8E44AD; other types their own colours,
-//! never a blank page. The badge's type label (text) comes with Hub
+//! never a blank page. The badge's type label (text) comes with Nexus
 //! (Milestone 11); until then the colour alone shows the type.
 
 use tiny_skia::{
@@ -183,7 +183,7 @@ pub fn file_icon(kind: FileKind, px: u32) -> Option<Pixmap> {
 }
 
 /// Where the badge is, on the file icon's 24-unit grid: (x, y, width,
-/// height). Hub writes the type there (Milestone 11).
+/// height). Nexus writes the type there (Milestone 11).
 pub const BADGE: (f32, f32, f32, f32) = (2.5, 15.5, 13.0, 5.5);
 
 /// Folders (blueprint section 3): a flat, filled folder with a soft purple

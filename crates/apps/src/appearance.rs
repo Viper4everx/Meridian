@@ -242,7 +242,7 @@ enum Message {
     DeletePack(String),
     OwnPicture(String),
     UseOwnPicture,
-    /// Hub's Open window (Milestone 11): `true` for a picture, `false` for
+    /// Nexus's Open window (Milestone 11): `true` for a picture, `false` for
     /// an icon-pack folder.
     Browse(bool),
     Browsed(bool, Option<String>),
@@ -566,7 +566,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             }
             return Task::perform(
                 async move {
-                    let out = tokio::process::Command::new("meridian-hub")
+                    let out = tokio::process::Command::new("meridian-nexus")
                         .args(args)
                         .output()
                         .await
