@@ -149,10 +149,7 @@ pub fn hit_test(frame: Rect, style: FrameStyle, p: Point) -> Option<Hit> {
     }
 
     if style.title_bar && p.y < frame.y + style.title_h() {
-        if style.send_to
-            && !style.minimize_only
-            && (p.x - (frame.x + frame.w / 2)).abs() < BUTTON_W / 2
-        {
+        if style.send_to && (p.x - (frame.x + frame.w / 2)).abs() < BUTTON_W / 2 {
             return Some(Hit::Button(Button::SendTo));
         }
         // Buttons sit at the end of the title bar: the right end, or the
@@ -232,12 +229,12 @@ mod tests {
             ..NORMAL
         };
         let at = |x: i32| hit_test(FRAME, style, Point::new(x, 110));
-        // Where Close would be: Minimize; further in: just the title bar,
-        // and no Send to desktop in the middle.
+        // Where Close would be: Minimize; further in: just the title bar;
+        // Send to desktop in the middle, like every window (your request).
         assert_eq!(at(690), Some(Hit::Button(Button::Minimize)));
         assert_eq!(at(650), Some(Hit::TitleBar));
         assert_eq!(at(610), Some(Hit::TitleBar));
-        assert_eq!(at(400), Some(Hit::TitleBar));
+        assert_eq!(at(400), Some(Hit::Button(Button::SendTo)));
         assert!(is_messages("meridian-messages"));
         assert!(!is_messages("meridian-nexus"));
     }

@@ -832,6 +832,7 @@ Live mode, UEFI unless noted. Screenshots in `screenshots/milestone-12/`.
 | Window switcher (Ctrl+Alt+W) lists the terminal but not Messages | ✅ | `14` |
 | Unit tests: unread counting (announcements never count, badge = direct messages, reading clears), posting rules, sending and reading back across two programs, file cards, pretend replies, presence, times, colours, panel sizes, the chime, the compositor's minimize-only title bar | ✅ (414 tests in all) | |
 | Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); `meridian-messages` installed | ✅ | `15` to `17` |
+| Your changes after testing: one Active/Away button (Active, click, Away; the window shows the same); a clear border all round the drop-down; Send to desktop in the expanded window's title bar, sending it to Desktop 2 works | ✅ | `18` to `20` |
 
 ### Problems found and fixed during these tests
 

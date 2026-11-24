@@ -626,6 +626,11 @@ shell).
     the expanded window is open, a **sound** plays for new channel
     messages. One sound now; choosing it goes into Settings (Milestone 14).
   - **Pretend replies** from made-up people while testing the live system.
+  - **After testing (your requests):** Active/Away is **one button** that
+    switches between them; the drop-down has a **clear border all the way
+    round**; the expanded window keeps its single minimize button but also
+    has **Send to desktop** in the middle of its title bar, like every other
+    window.
 - **Differs from the blueprint:** the blueprint's badge counts unread
   messages generally (announcements never); here it counts direct messages
   only. The window's single minimize button and its absence from the

@@ -235,9 +235,23 @@ fn corner<'a>(look: Look) -> Element<'a, Message> {
 fn view(p: &PanelState) -> Element<'_, Message> {
     let look = p.look;
     let content = p.chat.view().map(Message::Chat);
+    // The border is drawn last, over the sidebar and the conversation, so
+    // it shows all the way round (your request).
+    let border =
+        container(Space::new().width(Length::Fill).height(Length::Fill)).style(move |_: &Theme| {
+            container::Style {
+                border: Border {
+                    color: meridian_shell::style::strong_line(look),
+                    width: 1.5,
+                    radius: look.radius.into(),
+                },
+                ..container::Style::default()
+            }
+        });
     let framed = container(stack![
         content,
         pin(corner(look)).position(Point::new(0.0, p.size.height - CORNER - 2.0)),
+        border,
     ])
     .width(p.size.width)
     .height(p.size.height)
@@ -245,12 +259,8 @@ fn view(p: &PanelState) -> Element<'_, Message> {
     .style(move |_: &Theme| container::Style {
         background: Some(Background::Color(look.surface)),
         border: Border {
-            color: Color {
-                a: 0.45,
-                ..look.accent
-            },
-            width: 1.0,
             radius: look.radius.into(),
+            ..Border::default()
         },
         text_color: Some(look.text),
         ..container::Style::default()

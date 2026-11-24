@@ -493,50 +493,47 @@ impl Chat {
     fn status_choice<'a>(&'a self, s: &'a MockSource) -> Element<'a, Msg> {
         let look = self.look;
         let mine = s.presence(&s.me().id);
-        let choice = |p: Presence, label: &'static str| -> Element<'a, Msg> {
-            let on = mine == p;
-            button(
-                row![presence_dot(look, p), text(label).size(13).color(look.text)]
-                    .spacing(6)
-                    .align_y(Alignment::Center),
-            )
-            .padding([5, 10])
-            .style(move |_, status| button::Style {
-                background: (on || status == button::Status::Hovered).then_some(Background::Color(
-                    Color {
-                        a: if on { 0.18 } else { 0.08 },
-                        ..if on { look.accent } else { look.ink }
-                    },
-                )),
-                text_color: look.text,
-                border: Border {
-                    radius: 14.0.into(),
-                    color: if on {
-                        Color {
-                            a: 0.5,
-                            ..look.accent
-                        }
-                    } else {
-                        look.line
-                    },
-                    width: 1.0,
-                },
-                ..button::Style::default()
-            })
-            .on_press(Msg::Presence(p))
-            .into()
+        // One button that switches between Active and Away (your request).
+        let (label, other) = match mine {
+            Presence::Active => ("Active", Presence::Away),
+            Presence::Away => ("Away", Presence::Active),
         };
-        let mut chips = vec![
-            choice(Presence::Active, "Active"),
-            choice(Presence::Away, "Away"),
+        let mut inside = vec![
+            presence_dot(look, mine),
+            text(label).size(13).color(look.text).into(),
         ];
         if self.rtl {
-            chips.reverse();
+            inside.reverse();
         }
+        let toggle: Element<'a, Msg> = button(
+            Row::with_children(inside)
+                .spacing(6)
+                .align_y(Alignment::Center),
+        )
+        .padding([5, 12])
+        .style(move |_, status| button::Style {
+            background: Some(Background::Color(Color {
+                a: if status == button::Status::Hovered {
+                    0.14
+                } else {
+                    0.07
+                },
+                ..look.ink
+            })),
+            text_color: look.text,
+            border: Border {
+                radius: 14.0.into(),
+                color: look.line,
+                width: 1.0,
+            },
+            ..button::Style::default()
+        })
+        .on_press(Msg::Presence(other))
+        .into();
         container(
             column![
                 text(s.me().name.clone()).size(12).color(look.text_2),
-                Row::with_children(chips).spacing(6)
+                toggle
             ]
             .spacing(6),
         )

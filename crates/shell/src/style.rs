@@ -262,6 +262,19 @@ pub fn appearance_changes() -> impl futures_util::Stream<Item = ()> {
 }
 
 /// An iced colour as the (r, g, b) the symbol drawing takes.
+/// A clearly visible line: the theme's line colour moved a third of the
+/// way toward the text colour, so it shows on every theme (Nexus's
+/// toolbar line, the Messages drop-down's border).
+pub fn strong_line(look: Look) -> Color {
+    let mix = |a: f32, b: f32| a + (b - a) * 0.35;
+    Color {
+        r: mix(look.line.r, look.text.r),
+        g: mix(look.line.g, look.text.g),
+        b: mix(look.line.b, look.text.b),
+        a: 1.0,
+    }
+}
+
 pub fn rgb(c: Color) -> (u8, u8, u8) {
     let v = |x: f32| (x * 255.0).round().clamp(0.0, 255.0) as u8;
     (v(c.r), v(c.g), v(c.b))

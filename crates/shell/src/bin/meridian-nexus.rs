@@ -2227,13 +2227,7 @@ fn separator<'a>(look: Look) -> Element<'a, Message> {
 /// The line under the toolbar: the theme's line colour, made stronger so it
 /// shows on every theme.
 fn toolbar_line(look: Look) -> Color {
-    let mix = |a: f32, b: f32| a + (b - a) * 0.35;
-    Color {
-        r: mix(look.line.r, look.text.r),
-        g: mix(look.line.g, look.text.g),
-        b: mix(look.line.b, look.text.b),
-        a: 1.0,
-    }
+    meridian_shell::style::strong_line(look)
 }
 
 /// The View button's menu: Icons or List.

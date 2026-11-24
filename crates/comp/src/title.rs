@@ -137,7 +137,7 @@ impl TitleRenderer {
         }
 
         // --- Send to desktop, in the middle
-        if key.send_to && !key.minimize_only {
+        if key.send_to {
             let x = (bar_w - BUTTON_W as f32) / 2.0;
             let area = Rect::from_xywh(x * s, 0.0, BUTTON_W as f32 * s, TITLE_H as f32 * s)?;
             let button = Button::SendTo;
@@ -163,7 +163,7 @@ impl TitleRenderer {
         let buttons = if key.minimize_only { 1 } else { button_count() };
         let to_buttons = bar_w - TITLE_PAD * 2.0 - (buttons * BUTTON_W) as f32;
         let to_middle = (bar_w - BUTTON_W as f32) / 2.0 - TITLE_PAD * 1.5;
-        let text_w = if key.send_to && !key.minimize_only {
+        let text_w = if key.send_to {
             to_buttons.min(to_middle)
         } else {
             to_buttons

@@ -34,7 +34,8 @@ home network (your answer: its own milestone, 16).
     Communications can post; everyone else sees "Only the leadership office
     and Communications can post here" in place of the composer.
     Announcements can't receive files (the share sheet's rule, reused).
-  - **Presence:** Active or Away, chosen at the bottom of the sidebar.
+  - **Presence:** Active or Away: one button at the bottom of the sidebar
+  that switches between them (your request after testing).
 - **Pretend replies for testing (your answer):** while testing the live
   system, a made-up person answers a few seconds after you send something
   (a short line, clearly test data), so the badge and the channel sound can
@@ -67,6 +68,8 @@ home network (your answer: its own milestone, 16).
   but (your answer) its title bar has **only a minimize button**, it
   **never appears in the window switcher**, and minimizing it **closes the
   window and opens the top-bar drop-down** so you can keep chatting there.
+  Send to desktop stays in the middle of its title bar (your request after
+  testing).
 - **Sidebar: Announcements, Channels (shared channels among them, with
   their badge) and Direct messages.**
 - **Sound (your answer):** while the expanded window is open, a soft sound
