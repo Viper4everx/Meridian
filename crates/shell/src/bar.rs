@@ -34,6 +34,10 @@ struct Bar {
     pointer_x: f32,
     /// Unread direct messages: the red badge on Messages (D40).
     unread: usize,
+    /// Remote help, as the service last told (Milestone 13).
+    remote: Option<meridian_remote::Status>,
+    /// The remote help question or summary, while it is showing.
+    remote_dialog: Option<std::process::Child>,
     /// Drawn symbols, kept so each is drawn once.
     icons: RefCell<HashMap<Symbol, image::Handle>>,
     /// The end and joint pieces of parallelogram islands, by (kind: 0/1
@@ -66,6 +70,8 @@ enum Message {
     Screenshot,
     /// Unread direct messages (Milestone 12).
     Unread(usize),
+    /// Remote help changed (Milestone 13).
+    Remote(meridian_remote::Status),
 }
 
 impl Bar {
@@ -119,6 +125,28 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
         Message::Battery(state) => bar.battery = state,
         Message::Clock(now) => bar.clock = now,
         Message::Unread(n) => bar.unread = n,
+        Message::Remote(status) => {
+            // A question from IT, or a session that just finished: make
+            // sure the dialog in the middle of the screen is showing.
+            let needs_dialog = matches!(
+                status.phase,
+                meridian_remote::Phase::AskingToView | meridian_remote::Phase::AskingToControl
+            ) || status.summary.is_some();
+            let running = bar
+                .remote_dialog
+                .as_mut()
+                .is_some_and(|c| matches!(c.try_wait(), Ok(None)));
+            if needs_dialog && !running {
+                match std::process::Command::new("/proc/self/exe")
+                    .arg("remote-help")
+                    .spawn()
+                {
+                    Ok(child) => bar.remote_dialog = Some(child),
+                    Err(err) => tracing::warn!("remote help dialog: {err}"),
+                }
+            }
+            bar.remote = Some(status);
+        }
         Message::Pointer(x) => bar.pointer_x = x,
         Message::Panel(kind) => {
             bar.close_menu();
@@ -252,11 +280,54 @@ fn view(bar: &Bar) -> Element<'_, Message> {
             .into()
         }
     };
-    let tools: Vec<Element<'_, Message>> = vec![
+    let mut tools: Vec<Element<'_, Message>> = Vec::new();
+    // Remote help: an orange, red or grey pill (Milestone 13).
+    if let Some(ind) = bar.remote.as_ref().and_then(|s| s.phase.indicator()) {
+        let colour = Color::from_rgb8(ind.rgb.0, ind.rgb.1, ind.rgb.2);
+        tools.push(
+            button(
+                row![
+                    container(Space::new().width(7).height(7)).style(|_: &Theme| {
+                        container::Style {
+                            background: Some(iced::Background::Color(Color::WHITE)),
+                            border: iced::Border {
+                                radius: 4.0.into(),
+                                ..iced::Border::default()
+                            },
+                            ..container::Style::default()
+                        }
+                    }),
+                    text(ind.label).size(12).color(Color::WHITE)
+                ]
+                .spacing(6)
+                .align_y(Alignment::Center),
+            )
+            .padding([3, 10])
+            .style(move |_, s| button::Style {
+                background: Some(iced::Background::Color(Color {
+                    a: if matches!(s, button::Status::Hovered | button::Status::Pressed) {
+                        0.85
+                    } else {
+                        1.0
+                    },
+                    ..colour
+                })),
+                text_color: Color::WHITE,
+                border: iced::Border {
+                    radius: 11.0.into(),
+                    ..iced::Border::default()
+                },
+                ..button::Style::default()
+            })
+            .on_press(Message::Panel("remote"))
+            .into(),
+        );
+    }
+    tools.extend([
         messages,
         bar_button(look, bar.icon(Symbol::Search), Message::Search),
         bar_button(look, bar.icon(Symbol::Camera), Message::Screenshot),
-    ];
+    ]);
     let mut status: Vec<Element<'_, Message>> = Vec::new();
     let net = bar.icon(match bar.net {
         NetState::Wifi(level) => Symbol::Wifi(level),
@@ -699,6 +770,7 @@ fn subscription(bar: &Bar) -> Subscription<Message> {
         Subscription::run(battery_feed).map(Message::Battery),
         Subscription::run(clock_feed).map(Message::Clock),
         Subscription::run(unread_feed).map(Message::Unread),
+        Subscription::run(meridian_shell::remote_help::feed).map(Message::Remote),
         Subscription::run(busy_feed),
         Subscription::run(crate::style::appearance_changes).map(|()| Message::Restyle),
     ];
@@ -723,6 +795,8 @@ pub fn run() -> anyhow::Result<()> {
             menu: None,
             pointer_x: 0.0,
             unread: 0,
+            remote: None,
+            remote_dialog: None,
             icons: RefCell::new(HashMap::new()),
             ends: RefCell::new(HashMap::new()),
         },

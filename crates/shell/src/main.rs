@@ -14,6 +14,7 @@
 //! meridian-shell search              universal search under the bar (Ctrl+Space)
 //! meridian-shell screenshot          the screenshot tool (Ctrl+Shift+S, the camera icon)
 //! meridian-shell cards               notification cards (started by the notifications service)
+//! meridian-shell remote-help         remote help's questions and summary (Milestone 13)
 //! meridian-shell icon-sheet FILE     writes every symbol at 16/24/32/48 px,
 //!                                    on dark and light, to a PNG (for checks)
 //! ```
@@ -25,6 +26,8 @@ mod battery_panel;
 mod cards;
 mod clock_panel;
 mod messages_panel;
+mod remote_dialog;
+mod remote_panel;
 use meridian_shell::dates;
 mod desktop_menu;
 mod desktops;
@@ -58,6 +61,7 @@ fn main() {
         Some("drawer") => drawer::run(),
         Some("switcher") => switcher::run(),
         Some("cards") => cards::run(),
+        Some("remote-help") => remote_dialog::run(),
         Some("search") => search_panel::run(),
         Some("screenshot") => {
             screenshot::run(args.get(1).map(String::as_str) == Some("--after-menu"))
@@ -73,6 +77,7 @@ fn main() {
                 Some("battery") => battery_panel::run(x),
                 Some("wifi") => wifi_panel::run_panel(x),
                 Some("messages") => messages_panel::run(x, args.get(3).cloned()),
+                Some("remote") => remote_panel::run(x),
                 _ => Err(anyhow::anyhow!("panel needs clock and an x position")),
             }
         }

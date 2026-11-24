@@ -9,6 +9,7 @@ pub mod dates;
 pub mod folders;
 pub mod icon_packs;
 pub mod nexus;
+pub mod remote_help;
 pub mod search;
 pub mod sounds;
 pub mod style;
