@@ -210,3 +210,12 @@ and can be rolled back.
 | No calls, no message editing or deleting, no reactions, no attachments other than Nexus's file cards | Calling is out of scope (blueprint); the rest is not in the blueprint | not planned |
 | Presence of other people is fixed in the mock (some Active, some Away) | The mock has no live presence | with real chat |
 
+## Milestone 13: Remote help
+
+| Gap | Why | Planned |
+| :-- | :-- | :-- |
+| No picture or input actually reaches IT: the consent flow, pill, frame, panel, summary and log are real, the connection isn't | The IT management system and the RustDesk server are out of scope for this build (blueprint section 1, D41); the place where the connection starts, pauses and stops is marked in the code | with the management system |
+| The pretend IT request comes from `sudo meridianctl remote-help` | Same reason | with the management system |
+| The past sessions aren't shown anywhere on screen yet | They're kept for Settings → Security | 14 |
+| No dimmed background or shadow behind the request dialog | See-through layers darken as the countdown redraws on the software renderer (testing.md, Milestone 13, fix 1) | visual pass |
+

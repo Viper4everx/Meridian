@@ -847,3 +847,38 @@ Live mode, UEFI unless noted. Screenshots in `screenshots/milestone-12/`.
 ### Not tested yet
 
 - Hearing the chime (the virtual machine has no speakers; the test shows it is played).
+
+## Milestone 13: Remote help (organization mode)
+
+ISO: `distro-name-20261124-milestone-13-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-13.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-24)
+
+Live mode, UEFI unless noted, organization computer. The pretend IT management system is `sudo meridianctl remote-help request | control | end`. Screenshots in `screenshots/milestone-13/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| IT asks to see the screen: "Sam Patel from your IT department wants to see your screen", Verified IT staff badge, team and ticket, problem, explanation, Decline / Allow viewing, countdown | ✅ after fix 1 | `01` |
+| Allow viewing: orange "IT is viewing" pill and thin orange frame round the screen | ✅ | `02` |
+| Separate control request ("asks to control your mouse and keyboard") while viewing goes on | ✅ | `03` |
+| Allow control: red pill and frame; the panel shows who, what they can do, the timer, Take back control, Pause, End session | ✅ | `04` |
+| Take back control: back to orange, control marked as not allowed | ✅ | `05` |
+| Pause: "Screen hidden", grey dashed frame; Resume shows the screen again (viewing only) | ✅ | `06` |
+| End session: summary with time viewed and controlled, ticket, "Ended by you"; frame and pill gone | ✅ | `07` |
+| Every step in the audit log (requests, answers, take back, hide, show, end with durations) | ✅ | `08` |
+| IT ends a session: summary "Ended by IT"; history lists every session, newest first | ✅ | `09` |
+| Personal computer: the request is refused ("remote help exists only on computers connected to an organization") | ✅ | `10` |
+| No answer: declined automatically after 60 seconds, with its summary | ✅ | `11` |
+| Unit tests: every allowed and refused move, both 60-second declines, durations (viewed, controlled, paused), audit lines, pill and frame per state, the frame's pieces, timer text | ✅ (426 tests in all) | |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot (`mokutil`: enabled); with Secure Boot, a request shows the dialog straight away | ✅ | `12` to `14` |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | The request dialog darkened every second (the see-through dimmed background, shadow and tints were painted over themselves at each countdown redraw) | The dialog and the panel use only solid colours; no dimmed background or shadow behind the dialog |
+
+### Not tested yet
+
+- A real connection (RustDesk, D41): needs the IT management system and server.
+

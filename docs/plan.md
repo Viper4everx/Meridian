@@ -1,6 +1,6 @@
 # Build plan
 
-Status: **in progress.** Milestones 1 to 12 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). Milestone 13 (Remote help) is next; the visual pass (D29) comes once every feature works.
+Status: **in progress.** Milestones 1 to 13 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). Milestone 14 (Calculator, Calendar and Settings) is next; the visual pass (D29) comes once every feature works.
 Written 2026-11-17 from the blueprint only.
 
 > **Important limitation.** The prototype (`test-desktop.html`) did not arrive
