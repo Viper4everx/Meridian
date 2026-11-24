@@ -268,14 +268,12 @@ fn view(state: &Login) -> Element<'_, Message> {
     .padding(0)
     .style(p.go())
     .on_press_maybe(ready.then_some(Message::Submit));
-    let password = container(
-        row![password, go]
-            .align_y(Alignment::Center)
-            .padding(iced::Padding {
-                right: 7.0,
-                ..iced::Padding::ZERO
-            }),
-    )
+    let password = container(row![password, go].align_y(Alignment::Center).padding(
+        iced::Padding {
+            right: 7.0,
+            ..iced::Padding::ZERO
+        },
+    ))
     .style(p.password_field(!state.password.is_empty()));
 
     // The space for a message is always kept, so the fields never move

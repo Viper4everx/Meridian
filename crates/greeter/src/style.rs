@@ -180,7 +180,10 @@ impl Palette {
     }
 
     fn soft_line(self) -> Color {
-        Color { a: 0.28, ..self.ink }
+        Color {
+            a: 0.28,
+            ..self.ink
+        }
     }
 
     /// The account chooser.
@@ -225,7 +228,11 @@ impl Palette {
         move |_| container::Style {
             background: Some(self.glass()),
             border: Border {
-                color: if active { self.accent } else { self.soft_line() },
+                color: if active {
+                    self.accent
+                } else {
+                    self.soft_line()
+                },
                 width: 1.0,
                 radius: FIELD_RADIUS.into(),
             },

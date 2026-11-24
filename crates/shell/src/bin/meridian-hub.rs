@@ -1,0 +1,1967 @@
+//! `meridian-hub [FOLDER-OR-FILE]`: Hub, Meridian's own place for files
+//! (blueprint section 6, Milestone 11, decision D35).
+//!
+//! A normal window, part of the desktop rather than an app: it opens from
+//! Show Hub, the app menu, folders in Search and shortcuts to a folder.
+//! The logic (listing, Trash, thumbnails, names) lives in
+//! `meridian_shell::hub` with its tests; this file draws it.
+
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime};
+
+use iced::keyboard::{key::Named, Key, Modifiers};
+use iced::widget::{
+    button, column, container, image, mouse_area, pin, row, scrollable, stack, text, text_input,
+    Column, Row, Space,
+};
+use iced::{
+    Alignment, Background, Border, Color, Element, Length, Point, Subscription, Task, Theme,
+};
+use meridian_icons::FileKind;
+use meridian_shell::hub::files::{self, Entry};
+use meridian_shell::hub::places::{self, Location};
+use meridian_shell::hub::trash::{self, Trash, Trashed};
+use meridian_shell::hub::{art, clipboard, thumbs};
+use meridian_shell::style::{self, Look};
+use meridian_shell::symbols::{self, Symbol};
+
+const RENAME_FIELD: &str = "hub-rename";
+/// Width of one item in the icon view, with its gap.
+const TILE_W: f32 = 112.0;
+const TILE_GAP: f32 = 8.0;
+const SIDEBAR_W: f32 = 210.0;
+/// Below this width the sidebar folds into a button (window-sizes.md).
+const NARROW: f32 = 620.0;
+/// The menu's width (for keeping it inside the window).
+const MENU_W: f32 = 236.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum View {
+    Icons,
+    List,
+}
+
+/// What a right-click opened.
+#[derive(Debug, Clone)]
+struct Menu {
+    at: Point,
+    /// The item right-clicked; None for the empty space of the folder.
+    target: Option<PathBuf>,
+    /// The "Open on desktop" list is open.
+    desktops_open: bool,
+}
+
+#[derive(Debug, Clone)]
+enum Dialog {
+    /// Move to Trash (false) or delete permanently (true).
+    Delete(Vec<PathBuf>, bool),
+    EmptyTrash,
+    Properties(Box<Entry>, Option<Trashed>),
+    Problem(String),
+}
+
+/// A drawn picture: (what, size in pixels, colour).
+type PictureKey = (u8, u32, (u8, u8, u8));
+
+struct Hub {
+    look: Look,
+    rtl: bool,
+    organization: bool,
+    home: PathBuf,
+    folders: Vec<(&'static str, PathBuf)>,
+    location: Location,
+    back: Vec<Location>,
+    entries: Vec<Entry>,
+    /// Items in the Trash, by their path inside it.
+    trashed: HashMap<PathBuf, Trashed>,
+    unreadable: Option<String>,
+    selected: BTreeSet<PathBuf>,
+    /// Where shift-selection starts, as an index into `entries`.
+    anchor: Option<usize>,
+    view: View,
+    thumbs: HashMap<PathBuf, Option<image::Handle>>,
+    menu: Option<Menu>,
+    pointer: Point,
+    size: iced::Size,
+    renaming: Option<(PathBuf, String, Option<&'static str>)>,
+    dialog: Option<Dialog>,
+    /// Windows on each desktop (for Open on desktop).
+    window_counts: Vec<u8>,
+    sidebar_open: bool,
+    last_click: Option<(PathBuf, Instant)>,
+    pictures: RefCell<HashMap<PictureKey, image::Handle>>,
+}
+
+#[derive(Debug, Clone)]
+enum Message {
+    Go(Location),
+    Back,
+    Up,
+    Refresh,
+    Listed(Location, Result<(Vec<Entry>, Vec<Trashed>), String>),
+    Thumb(PathBuf, Option<(u32, u32, Vec<u8>)>),
+    Click(PathBuf),
+    Activate(PathBuf),
+    BackgroundClick,
+    RightClick(Option<PathBuf>),
+    Pointer(Point),
+    Counts(Vec<u8>),
+    CloseMenu,
+    ToggleDesktops,
+    OpenOnDesktop(PathBuf, u8),
+    Cut,
+    Copy,
+    Paste,
+    StartRename(PathBuf),
+    RenameText(String),
+    RenameDone,
+    NewFolder,
+    Delete,
+    Confirm,
+    Cancel,
+    Properties(PathBuf),
+    Restore(PathBuf),
+    EmptyTrash,
+    SetView(View),
+    ToggleSidebar,
+    Key(Key, Modifiers),
+    Resized(iced::Size),
+    LookChanged,
+    Done(Result<(), String>),
+    /// These could not go to the Trash (another drive): ask first.
+    NotTrashable(Vec<PathBuf>),
+}
+
+fn home_dir() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"))
+}
+
+fn boot() -> (Hub, Task<Message>) {
+    let home = home_dir();
+    let folders = places::home_folders(&home);
+    let (purpose, _) = meridian_config::read_purpose(Path::new(meridian_config::PURPOSE_FILE));
+    // A folder or file given on the command line; otherwise Documents.
+    let arg = std::env::args_os().nth(1).map(PathBuf::from);
+    let (start, select) = match arg {
+        Some(p) if p.is_dir() => (p, None),
+        Some(p) if p.is_file() => (
+            p.parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| home.clone()),
+            Some(p),
+        ),
+        _ => (
+            folders
+                .first()
+                .map(|(_, p)| p.clone())
+                .filter(|p| p.is_dir())
+                .unwrap_or_else(|| home.clone()),
+            None,
+        ),
+    };
+    let location = Location::Folder(start);
+    let hub = Hub {
+        look: Look::load(),
+        rtl: style::is_rtl(),
+        organization: purpose.is_organization(),
+        home,
+        folders,
+        location: location.clone(),
+        back: Vec::new(),
+        entries: Vec::new(),
+        trashed: HashMap::new(),
+        unreadable: None,
+        selected: select.into_iter().collect(),
+        anchor: None,
+        view: View::Icons,
+        thumbs: HashMap::new(),
+        menu: None,
+        pointer: Point::ORIGIN,
+        size: iced::Size::new(960.0, 620.0),
+        renaming: None,
+        dialog: None,
+        window_counts: Vec::new(),
+        sidebar_open: false,
+        last_click: None,
+        pictures: RefCell::new(HashMap::new()),
+    };
+    (hub, load(location))
+}
+
+/// Reads a location in the background.
+fn load(location: Location) -> Task<Message> {
+    let at = location.clone();
+    Task::perform(
+        async move {
+            tokio::task::spawn_blocking(move || match &at {
+                Location::Folder(path) => files::list(path)
+                    .map(|e| (e, Vec::new()))
+                    .map_err(|e| reason(&e)),
+                Location::Trash => {
+                    let items = Trash::home().map(|t| t.list()).unwrap_or_default();
+                    let entries = items
+                        .iter()
+                        .filter_map(|t| {
+                            let mut e = Entry::of(&t.path).ok()?;
+                            e.name = t
+                                .original
+                                .file_name()
+                                .map(|n| n.to_string_lossy().into_owned())
+                                .unwrap_or_else(|| t.name.clone());
+                            Some(e)
+                        })
+                        .collect();
+                    Ok((entries, items))
+                }
+                Location::Cloud(_) => Ok((Vec::new(), Vec::new())),
+            })
+            .await
+            .unwrap_or_else(|e| Err(e.to_string()))
+        },
+        move |result| Message::Listed(location.clone(), result),
+    )
+}
+
+/// A problem in words for people.
+fn reason(e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::PermissionDenied => "You don't have permission to open this.".into(),
+        std::io::ErrorKind::NotFound => "This isn't there any more.".into(),
+        _ => {
+            let s = e.to_string();
+            // Strip the " (os error N)" ending.
+            s.split(" (os error").next().unwrap_or(&s).to_string()
+        }
+    }
+}
+
+// ------------------------------------------------------------------ D-Bus
+
+const DESKTOPS: (&str, &str, &str) = (
+    "org.meridian.Compositor",
+    "/org/meridian/Desktops",
+    "org.meridian.Desktops1",
+);
+
+async fn window_counts() -> Vec<u8> {
+    let Ok(conn) = zbus::Connection::session().await else {
+        return Vec::new();
+    };
+    let Ok(reply) = conn
+        .call_method(
+            Some(DESKTOPS.0),
+            DESKTOPS.1,
+            Some(DESKTOPS.2),
+            "WindowCounts",
+            &(),
+        )
+        .await
+    else {
+        return Vec::new();
+    };
+    reply.body().deserialize::<Vec<u8>>().unwrap_or_default()
+}
+
+/// Starts a program through the compositor, on `desktop` (0: the current
+/// one), so it opens where it should and is recorded like every app.
+async fn launch(argv: Vec<String>, desktop: u8) -> Result<(), String> {
+    let conn = zbus::Connection::session()
+        .await
+        .map_err(|e| e.to_string())?;
+    conn.call_method(
+        Some(DESKTOPS.0),
+        DESKTOPS.1,
+        Some(DESKTOPS.2),
+        "Launch",
+        &(argv, desktop),
+    )
+    .await
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+/// How a path is opened: folders in a new Hub, files with their usual app.
+fn opener(path: &Path) -> Vec<String> {
+    let program = if path.is_dir() {
+        "meridian-hub"
+    } else {
+        "xdg-open"
+    };
+    vec![program.into(), path.to_string_lossy().into_owned()]
+}
+
+// ----------------------------------------------------------------- update
+
+impl Hub {
+    fn index_of(&self, path: &Path) -> Option<usize> {
+        self.entries.iter().position(|e| e.path == path)
+    }
+
+    fn current_dir(&self) -> Option<&Path> {
+        match &self.location {
+            Location::Folder(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    fn go(&mut self, to: Location) -> Task<Message> {
+        if to != self.location {
+            self.back
+                .push(std::mem::replace(&mut self.location, to.clone()));
+        }
+        self.selected.clear();
+        self.anchor = None;
+        self.menu = None;
+        self.renaming = None;
+        self.sidebar_open = false;
+        self.entries.clear();
+        load(to)
+    }
+
+    /// Thumbnails still to make for pictures in view (a few hundred at most).
+    fn thumb_tasks(&mut self) -> Task<Message> {
+        let Some(cache) = thumbs::cache_dir() else {
+            return Task::none();
+        };
+        let wanted: Vec<PathBuf> = self
+            .entries
+            .iter()
+            .filter(|e| e.kind.has_thumbnail() && !self.thumbs.contains_key(&e.path))
+            .take(300)
+            .map(|e| e.path.clone())
+            .collect();
+        let tasks = wanted.into_iter().map(|path| {
+            self.thumbs.insert(path.clone(), None);
+            let cache = cache.clone();
+            Task::perform(
+                async move {
+                    let p = path.clone();
+                    let found = tokio::task::spawn_blocking(move || {
+                        thumbs::get(&cache, &p, thumbs::Size::Normal)
+                    })
+                    .await
+                    .ok()
+                    .flatten();
+                    (path, found)
+                },
+                |(path, found)| Message::Thumb(path, found),
+            )
+        });
+        Task::batch(tasks)
+    }
+
+    fn targets(&self) -> Vec<PathBuf> {
+        self.selected.iter().cloned().collect()
+    }
+
+    fn hold(&mut self, mode: clipboard::Mode) {
+        let paths = self.targets();
+        if paths.is_empty() || !matches!(self.location, Location::Folder(_)) {
+            return;
+        }
+        if let Some(file) = clipboard::location() {
+            let _ = clipboard::save(&file, &clipboard::Held { mode, paths });
+        }
+    }
+
+    fn columns(&self) -> usize {
+        let content = self.size.width
+            - if self.size.width < NARROW {
+                0.0
+            } else {
+                SIDEBAR_W
+            }
+            - 32.0;
+        ((content + TILE_GAP) / (TILE_W + TILE_GAP))
+            .floor()
+            .max(1.0) as usize
+    }
+}
+
+fn update(h: &mut Hub, message: Message) -> Task<Message> {
+    match message {
+        Message::Go(to) => return h.go(to),
+        Message::Back => {
+            if let Some(prev) = h.back.pop() {
+                h.location = prev.clone();
+                h.selected.clear();
+                h.entries.clear();
+                return load(prev);
+            }
+        }
+        Message::Up => {
+            if let Some(parent) = h.current_dir().and_then(Path::parent) {
+                let parent = parent.to_path_buf();
+                return h.go(Location::Folder(parent));
+            }
+        }
+        Message::Refresh => {
+            // Not while someone is typing a name or looking at a menu.
+            if h.renaming.is_none() && h.menu.is_none() {
+                return load(h.location.clone());
+            }
+        }
+        Message::Listed(at, result) => {
+            if at != h.location {
+                return Task::none();
+            }
+            match result {
+                Ok((entries, items)) => {
+                    h.unreadable = None;
+                    h.trashed = items.into_iter().map(|t| (t.path.clone(), t)).collect();
+                    // Forget selections of things that are gone.
+                    h.selected.retain(|p| entries.iter().any(|e| &e.path == p));
+                    h.entries = entries;
+                    return h.thumb_tasks();
+                }
+                Err(why) => {
+                    h.entries.clear();
+                    h.unreadable = Some(why);
+                }
+            }
+        }
+        Message::Thumb(path, found) => {
+            let handle = found.map(|(w, hh, px)| image::Handle::from_rgba(w, hh, px));
+            h.thumbs.insert(path, handle);
+        }
+        Message::Click(path) => {
+            h.menu = None;
+            let now = Instant::now();
+            let double = matches!(&h.last_click, Some((p, t)) if *p == path && now.duration_since(*t) < Duration::from_millis(450));
+            h.last_click = Some((path.clone(), now));
+            if double {
+                return update(h, Message::Activate(path));
+            }
+            h.selected.clear();
+            h.selected.insert(path.clone());
+            h.anchor = h.index_of(&path);
+        }
+        Message::Activate(path) => {
+            h.last_click = None;
+            if h.location == Location::Trash {
+                return update(h, Message::Properties(path));
+            }
+            if path.is_dir() {
+                return h.go(Location::Folder(path));
+            }
+            return Task::perform(launch(opener(&path), 0), Message::Done);
+        }
+        Message::BackgroundClick => {
+            h.menu = None;
+            h.selected.clear();
+        }
+        Message::RightClick(target) => {
+            if let Some(t) = &target {
+                if !h.selected.contains(t) {
+                    h.selected.clear();
+                    h.selected.insert(t.clone());
+                }
+            } else {
+                h.selected.clear();
+            }
+            h.menu = Some(Menu {
+                at: h.pointer,
+                target,
+                desktops_open: false,
+            });
+            return Task::perform(window_counts(), Message::Counts);
+        }
+        Message::Pointer(p) => h.pointer = p,
+        Message::Counts(c) => h.window_counts = c,
+        Message::CloseMenu => h.menu = None,
+        Message::ToggleDesktops => {
+            if let Some(m) = &mut h.menu {
+                m.desktops_open = !m.desktops_open;
+            }
+        }
+        Message::OpenOnDesktop(path, desktop) => {
+            h.menu = None;
+            return Task::perform(launch(opener(&path), desktop), Message::Done);
+        }
+        Message::Cut => {
+            h.menu = None;
+            h.hold(clipboard::Mode::Cut);
+        }
+        Message::Copy => {
+            h.menu = None;
+            h.hold(clipboard::Mode::Copy);
+        }
+        Message::Paste => {
+            h.menu = None;
+            let (Some(dir), Some(file)) = (
+                h.current_dir().map(Path::to_path_buf),
+                clipboard::location(),
+            ) else {
+                return Task::none();
+            };
+            let Some(held) = clipboard::load(&file) else {
+                return Task::none();
+            };
+            let at = h.location.clone();
+            return Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        let mut problems = Vec::new();
+                        for p in &held.paths {
+                            let result = match held.mode {
+                                clipboard::Mode::Copy => files::copy_into(p, &dir),
+                                clipboard::Mode::Cut => files::move_into(p, &dir),
+                            };
+                            if let Err(e) = result {
+                                problems.push(format!(
+                                    "{}: {}",
+                                    p.file_name()
+                                        .map(|n| n.to_string_lossy())
+                                        .unwrap_or_default(),
+                                    reason(&e)
+                                ));
+                            }
+                        }
+                        // Something cut can only be pasted once.
+                        if held.mode == clipboard::Mode::Cut {
+                            clipboard::clear(&file);
+                        }
+                        if problems.is_empty() {
+                            Ok(())
+                        } else {
+                            Err(format!(
+                                "Some items could not be pasted.\n{}",
+                                problems.join("\n")
+                            ))
+                        }
+                    })
+                    .await
+                    .unwrap_or_else(|e| Err(e.to_string()))
+                },
+                move |r| {
+                    let _ = &at;
+                    Message::Done(r)
+                },
+            );
+        }
+        Message::StartRename(path) => {
+            h.menu = None;
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            h.renaming = Some((path, name, None));
+            return Task::batch([
+                iced::widget::operation::focus(RENAME_FIELD),
+                iced::widget::operation::select_all(RENAME_FIELD),
+            ]);
+        }
+        Message::RenameText(t) => {
+            if let Some((_, name, problem)) = &mut h.renaming {
+                *problem = files::check_name(&t).err();
+                *name = t;
+            }
+        }
+        Message::RenameDone => {
+            if let Some((path, name, _)) = h.renaming.take() {
+                match files::rename(&path, name.trim()) {
+                    Ok(new) => {
+                        h.selected.clear();
+                        h.selected.insert(new);
+                    }
+                    Err(e) => {
+                        h.dialog =
+                            Some(Dialog::Problem(format!("Could not rename: {}", reason(&e))))
+                    }
+                }
+                return load(h.location.clone());
+            }
+        }
+        Message::NewFolder => {
+            h.menu = None;
+            if let Some(dir) = h.current_dir() {
+                let target = files::free_name(dir, "New folder");
+                match std::fs::create_dir(&target) {
+                    Ok(()) => {
+                        let name = target
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        h.selected.clear();
+                        h.selected.insert(target.clone());
+                        h.renaming = Some((target, name, None));
+                        return Task::batch([
+                            load(h.location.clone()),
+                            iced::widget::operation::focus(RENAME_FIELD),
+                            iced::widget::operation::select_all(RENAME_FIELD),
+                        ]);
+                    }
+                    Err(e) => {
+                        h.dialog = Some(Dialog::Problem(format!(
+                            "Could not make a folder: {}",
+                            reason(&e)
+                        )))
+                    }
+                }
+            }
+        }
+        Message::Delete => {
+            h.menu = None;
+            let paths = h.targets();
+            if paths.is_empty() {
+                return Task::none();
+            }
+            if h.location == Location::Trash {
+                h.dialog = Some(Dialog::Delete(paths, true));
+            } else {
+                // Moving to the Trash can be undone, so no question; items
+                // that can't go there are asked about afterwards.
+                return delete(paths, false, h.location.clone());
+            }
+        }
+        Message::NotTrashable(paths) => {
+            h.dialog = Some(Dialog::Delete(paths, true));
+            return load(h.location.clone());
+        }
+        Message::Confirm => match h.dialog.take() {
+            Some(Dialog::Delete(paths, permanent)) => {
+                return delete(paths, permanent, h.location.clone())
+            }
+            Some(Dialog::EmptyTrash) => {
+                return Task::perform(
+                    async {
+                        tokio::task::spawn_blocking(|| {
+                            Trash::home()
+                                .ok_or_else(|| "No Trash".to_string())?
+                                .empty()
+                                .map(|_| ())
+                                .map_err(|e| reason(&e))
+                        })
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()))
+                    },
+                    Message::Done,
+                );
+            }
+            _ => {}
+        },
+        Message::Cancel => {
+            h.dialog = None;
+            h.menu = None;
+            h.renaming = None;
+        }
+        Message::Properties(path) => {
+            h.menu = None;
+            if let Ok(e) = Entry::of(&path) {
+                let t = h.trashed.get(&path).cloned();
+                h.dialog = Some(Dialog::Properties(Box::new(e), t));
+            }
+        }
+        Message::Restore(path) => {
+            h.menu = None;
+            let name = h.trashed.get(&path).map(|t| t.name.clone());
+            if let (Some(trash), Some(name)) = (Trash::home(), name) {
+                if let Err(e) = trash.restore(&name) {
+                    h.dialog = Some(Dialog::Problem(format!(
+                        "Could not put it back: {}",
+                        reason(&e)
+                    )));
+                }
+            }
+            return load(h.location.clone());
+        }
+        Message::EmptyTrash => {
+            h.menu = None;
+            h.dialog = Some(Dialog::EmptyTrash);
+        }
+        Message::SetView(v) => h.view = v,
+        Message::ToggleSidebar => h.sidebar_open = !h.sidebar_open,
+        Message::Key(key, mods) => return keys(h, key, mods),
+        Message::Resized(s) => h.size = s,
+        Message::LookChanged => {
+            h.look = Look::load();
+            h.pictures.borrow_mut().clear();
+        }
+        Message::Done(result) => {
+            if let Err(why) = result {
+                h.dialog = Some(Dialog::Problem(why));
+            }
+            return load(h.location.clone());
+        }
+    }
+    Task::none()
+}
+
+fn delete(paths: Vec<PathBuf>, permanent: bool, at: Location) -> Task<Message> {
+    Task::perform(
+        async move {
+            tokio::task::spawn_blocking(move || {
+                let trash = Trash::home().ok_or_else(|| "No Trash".to_string())?;
+                let now = trash::now_local();
+                let mut elsewhere = Vec::new();
+                for p in &paths {
+                    let result = if permanent {
+                        match (&at, p.file_name()) {
+                            // In the Trash: forget its record too.
+                            (Location::Trash, Some(name)) => trash.erase(&name.to_string_lossy()),
+                            _ => match std::fs::symlink_metadata(p) {
+                                Ok(m) if m.is_dir() => std::fs::remove_dir_all(p),
+                                _ => std::fs::remove_file(p),
+                            },
+                        }
+                    } else {
+                        match trash.put(p, &now) {
+                            Err(e) if trash::is_other_drive(&e) => {
+                                elsewhere.push(p.clone());
+                                Ok(())
+                            }
+                            other => other.map(|_| ()),
+                        }
+                    };
+                    result.map_err(|e| format!("Could not delete: {}", reason(&e)))?;
+                }
+                Ok(elsewhere)
+            })
+            .await
+            .unwrap_or_else(|e| Err(e.to_string()))
+        },
+        |result| match result {
+            Ok(elsewhere) if !elsewhere.is_empty() => Message::NotTrashable(elsewhere),
+            Ok(_) => Message::Done(Ok(())),
+            Err(why) => Message::Done(Err(why)),
+        },
+    )
+}
+
+fn keys(h: &mut Hub, key: Key, mods: Modifiers) -> Task<Message> {
+    if h.renaming.is_some() {
+        if key == Key::Named(Named::Escape) {
+            h.renaming = None;
+        }
+        return Task::none();
+    }
+    if h.dialog.is_some() {
+        return match key {
+            Key::Named(Named::Escape) => update(h, Message::Cancel),
+            Key::Named(Named::Enter) => update(h, Message::Confirm),
+            _ => Task::none(),
+        };
+    }
+    if h.menu.is_some() && key == Key::Named(Named::Escape) {
+        h.menu = None;
+        return Task::none();
+    }
+    let ctrl = mods.control();
+    match key.as_ref() {
+        Key::Character("c") if ctrl => return update(h, Message::Copy),
+        Key::Character("x") if ctrl => return update(h, Message::Cut),
+        Key::Character("v") if ctrl => return update(h, Message::Paste),
+        Key::Character("a") if ctrl => {
+            h.selected = h.entries.iter().map(|e| e.path.clone()).collect();
+        }
+        Key::Character("n") if ctrl && mods.shift() => return update(h, Message::NewFolder),
+        Key::Named(Named::Delete) => return update(h, Message::Delete),
+        Key::Named(Named::F2) => {
+            if let Some(p) = h.selected.iter().next().cloned() {
+                if h.location != Location::Trash {
+                    return update(h, Message::StartRename(p));
+                }
+            }
+        }
+        Key::Named(Named::Enter) => {
+            if let Some(p) = h.selected.iter().next().cloned() {
+                return update(h, Message::Activate(p));
+            }
+        }
+        Key::Named(Named::Backspace) => return update(h, Message::Back),
+        Key::Named(Named::ArrowUp) if mods.alt() => return update(h, Message::Up),
+        Key::Named(Named::ArrowLeft) if mods.alt() => return update(h, Message::Back),
+        Key::Named(Named::Escape) => h.selected.clear(),
+        Key::Named(
+            n @ (Named::ArrowLeft | Named::ArrowRight | Named::ArrowUp | Named::ArrowDown),
+        ) => {
+            if h.entries.is_empty() {
+                return Task::none();
+            }
+            let cols = if h.view == View::Icons {
+                h.columns()
+            } else {
+                1
+            };
+            let current = h.selected.iter().next_back().and_then(|p| h.index_of(p));
+            let last = h.entries.len() - 1;
+            // Left and right swap in right-to-left languages.
+            let (left, right) = if h.rtl { (1i64, -1i64) } else { (-1, 1) };
+            let step = match n {
+                Named::ArrowLeft if h.view == View::Icons => left,
+                Named::ArrowRight if h.view == View::Icons => right,
+                Named::ArrowUp => -(cols as i64),
+                Named::ArrowDown => cols as i64,
+                _ => 0,
+            };
+            let next = match current {
+                None => 0,
+                Some(i) => (i as i64 + step).clamp(0, last as i64) as usize,
+            };
+            let path = h.entries[next].path.clone();
+            if mods.shift() {
+                let start = h.anchor.unwrap_or(next);
+                let (a, b) = if start <= next {
+                    (start, next)
+                } else {
+                    (next, start)
+                };
+                h.selected = h.entries[a..=b].iter().map(|e| e.path.clone()).collect();
+            } else {
+                h.selected.clear();
+                h.selected.insert(path);
+                h.anchor = Some(next);
+            }
+        }
+        _ => {}
+    }
+    Task::none()
+}
+
+// ------------------------------------------------------------------- view
+
+fn rgb(c: Color) -> (u8, u8, u8) {
+    style::rgb(c)
+}
+
+impl Hub {
+    /// A picture, made once: kind 0 a symbol, 1 a folder, 2 a file page
+    /// (`which` is the file kind's number then).
+    fn picture(&self, kind: u8, which: u8, px: u32, colour: (u8, u8, u8)) -> image::Handle {
+        let key = (kind * 64 + which, px, colour);
+        self.pictures
+            .borrow_mut()
+            .entry(key)
+            .or_insert_with(|| match kind {
+                1 => {
+                    let tokens = meridian_config::Tokens::installed_or_built_in();
+                    let c = |c: meridian_config::Color| (c.r, c.g, c.b);
+                    image::Handle::from_rgba(
+                        px,
+                        px,
+                        art::folder(px, c(tokens.folder.top), c(tokens.folder.bottom)),
+                    )
+                }
+                2 => {
+                    let file_kind = FileKind::all()[usize::from(which).min(9)];
+                    let pixels = meridian_icons::file_icon_rgba(file_kind, px)
+                        .unwrap_or_else(|| vec![0; (px * px * 4) as usize]);
+                    image::Handle::from_rgba(px, px, pixels)
+                }
+                _ => symbols::handle(SYMBOLS[usize::from(which)], px, colour),
+            })
+            .clone()
+    }
+
+    fn symbol(&self, s: Symbol, px: u32, colour: Color) -> Element<'_, Message> {
+        let which = SYMBOLS.iter().position(|x| *x == s).unwrap_or(0) as u8;
+        image(self.picture(0, which, px * 2, rgb(colour)))
+            .width(px as f32)
+            .height(px as f32)
+            .into()
+    }
+
+    /// The big picture of an entry: its thumbnail, a folder, or a page with
+    /// the type written on it.
+    fn item_picture(&self, e: &Entry, px: u32) -> Element<'_, Message> {
+        if let Some(Some(handle)) = self.thumbs.get(&e.path) {
+            return container(image(handle.clone()).content_fit(iced::ContentFit::Contain))
+                .width(px as f32)
+                .height(px as f32)
+                .center_x(px as f32)
+                .center_y(px as f32)
+                .into();
+        }
+        if e.is_dir {
+            return image(self.picture(1, 0, px * 2, (0, 0, 0)))
+                .width(px as f32)
+                .height(px as f32)
+                .into();
+        }
+        let file_kind = FileKind::from_name(&e.name);
+        let which = FileKind::all()
+            .iter()
+            .position(|k| *k == file_kind)
+            .unwrap_or(9) as u8;
+        let page = image(self.picture(2, which, px * 2, (0, 0, 0)))
+            .width(px as f32)
+            .height(px as f32);
+        if px < 32 {
+            return page.into();
+        }
+        // The type written on the badge (the blueprint: "a coloured badge
+        // naming the type").
+        let s = px as f32 / 24.0;
+        let (bx, by, bw, bh) = art::BADGE;
+        let label = container(
+            text(files::type_label(&e.name))
+                .size((bh * s * 0.62).max(9.0))
+                .color(Color::WHITE)
+                .font(iced::Font {
+                    weight: iced::font::Weight::Bold,
+                    ..self.look.font
+                }),
+        )
+        .width(bw * s)
+        .height(bh * s)
+        .center_x(bw * s)
+        .center_y(bh * s);
+        stack![page, pin(label).position(Point::new(bx * s, by * s))]
+            .width(px as f32)
+            .height(px as f32)
+            .into()
+    }
+}
+
+/// Every symbol Hub uses, so pictures can be remembered by number.
+const SYMBOLS: [Symbol; 24] = [
+    Symbol::Folder,
+    Symbol::Document,
+    Symbol::Picture,
+    Symbol::Music,
+    Symbol::Download,
+    Symbol::Cloud,
+    Symbol::Server,
+    Symbol::Usb,
+    Symbol::Trash,
+    Symbol::Grid,
+    Symbol::List,
+    Symbol::Back,
+    Symbol::Up,
+    Symbol::Plus,
+    Symbol::Cut,
+    Symbol::Copy,
+    Symbol::Paste,
+    Symbol::Pencil,
+    Symbol::Share,
+    Symbol::Info,
+    Symbol::Screen,
+    Symbol::Chevron,
+    Symbol::ChevronLeft,
+    Symbol::Eject,
+];
+
+fn shorten(name: &str, max: usize) -> String {
+    if name.chars().count() <= max {
+        return name.to_string();
+    }
+    let keep: String = name.chars().take(max.saturating_sub(1)).collect();
+    format!("{keep}…")
+}
+
+fn when(t: Option<SystemTime>, offset: i64) -> String {
+    use meridian_shell::dates::{local, MONTHS};
+    let Some(secs) = t
+        .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+    else {
+        return String::new();
+    };
+    let (day, minutes) = local(secs, offset);
+    format!(
+        "{} {} {}, {:02}:{:02}",
+        day.day,
+        &MONTHS[usize::from(day.month.max(1) - 1)][..3],
+        day.year,
+        minutes / 60,
+        minutes % 60
+    )
+}
+
+fn plain_button<'a>(
+    look: Look,
+    content: Element<'a, Message>,
+    active: bool,
+) -> button::Button<'a, Message> {
+    button(content).style(move |_, status| {
+        let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        button::Style {
+            background: (active || hover).then_some(Background::Color(Color {
+                a: if active { 0.16 } else { 0.08 },
+                ..if active { look.accent } else { look.ink }
+            })),
+            text_color: if status == button::Status::Disabled {
+                Color {
+                    a: 0.4,
+                    ..look.text
+                }
+            } else {
+                look.text
+            },
+            border: Border {
+                radius: 6.0.into(),
+                ..Border::default()
+            },
+            ..button::Style::default()
+        }
+    })
+}
+
+fn sidebar(h: &Hub) -> Element<'_, Message> {
+    let look = h.look;
+    let heading = |t: &'static str| -> Element<'_, Message> {
+        container(text(t).size(12).color(look.text_2))
+            .padding(iced::Padding {
+                top: 14.0,
+                bottom: 4.0,
+                left: 10.0,
+                right: 10.0,
+            })
+            .into()
+    };
+    let entry =
+        |sym: Symbol, label: String, to: Option<Location>, active: bool| -> Element<'_, Message> {
+            let mut b = plain_button(
+                look,
+                row![h.symbol(sym, 18, look.text), text(label).size(14)]
+                    .spacing(10)
+                    .align_y(Alignment::Center)
+                    .into(),
+                active,
+            )
+            .padding([6, 10])
+            .width(Length::Fill);
+            if let Some(to) = to {
+                b = b.on_press(Message::Go(to));
+            }
+            b.into()
+        };
+    let current_home = places::home_folder_of(&h.location, &h.folders);
+    let mut col = Column::new().spacing(2).push(heading("Home"));
+    for (i, (label, path)) in h.folders.iter().enumerate() {
+        let sym = match *label {
+            "Documents" => Symbol::Document,
+            "Gallery" => Symbol::Picture,
+            "Music" => Symbol::Music,
+            _ => Symbol::Download,
+        };
+        col = col.push(entry(
+            sym,
+            (*label).to_string(),
+            Some(Location::Folder(path.clone())),
+            current_home == Some(i),
+        ));
+    }
+    col = col.push(heading("Shared Drives"));
+    for (id, name) in places::CLOUD_SERVICES {
+        col = col.push(entry(
+            Symbol::Cloud,
+            name.to_string(),
+            Some(Location::Cloud(id)),
+            h.location == Location::Cloud(id),
+        ));
+    }
+    col = col.push(entry(Symbol::Plus, "Connect a drive…".into(), None, false));
+    col = col
+        .push(heading("Storage Devices"))
+        .push(container(text("Nothing plugged in").size(13).color(look.text_2)).padding([4, 12]))
+        .push(Space::new().height(Length::Fill))
+        .push(entry(
+            Symbol::Trash,
+            "Trash".into(),
+            Some(Location::Trash),
+            h.location == Location::Trash,
+        ));
+    container(col.padding(8))
+        .width(SIDEBAR_W)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface_2)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+fn title_of(h: &Hub) -> String {
+    match &h.location {
+        Location::Trash => "Trash".into(),
+        Location::Cloud(id) => places::CLOUD_SERVICES
+            .iter()
+            .find(|(k, _)| k == id)
+            .map(|(_, n)| (*n).to_string())
+            .unwrap_or_default(),
+        Location::Folder(p) => {
+            if let Some((label, _)) = h.folders.iter().find(|(_, f)| f == p) {
+                (*label).to_string()
+            } else if p == &h.home {
+                "Home".into()
+            } else {
+                p.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| p.to_string_lossy().into_owned())
+            }
+        }
+    }
+}
+
+fn toolbar(h: &Hub) -> Element<'_, Message> {
+    let look = h.look;
+    let icon_button = |s: Symbol, msg: Option<Message>, active: bool| -> Element<'_, Message> {
+        plain_button(look, h.symbol(s, 18, look.text), active)
+            .padding(7)
+            .on_press_maybe(msg)
+            .into()
+    };
+    let mut items: Vec<Element<'_, Message>> = Vec::new();
+    if h.size.width < NARROW {
+        items.push(icon_button(
+            Symbol::Grid,
+            Some(Message::ToggleSidebar),
+            h.sidebar_open,
+        ));
+    }
+    items.push(icon_button(
+        Symbol::Back,
+        (!h.back.is_empty()).then_some(Message::Back),
+        false,
+    ));
+    items.push(icon_button(
+        Symbol::Up,
+        h.current_dir().and_then(Path::parent).map(|_| Message::Up),
+        false,
+    ));
+    items.push(
+        text(title_of(h))
+            .size(18)
+            .color(look.text)
+            .width(Length::Fill)
+            .into(),
+    );
+    match h.location {
+        Location::Folder(_) => {
+            items.push(icon_button(Symbol::Plus, Some(Message::NewFolder), false));
+        }
+        Location::Trash => {
+            items.push(
+                plain_button(look, text("Empty Trash").size(13).into(), false)
+                    .padding([6, 12])
+                    .on_press_maybe((!h.entries.is_empty()).then_some(Message::EmptyTrash))
+                    .into(),
+            );
+        }
+        Location::Cloud(_) => {}
+    }
+    items.push(icon_button(
+        Symbol::Grid,
+        Some(Message::SetView(View::Icons)),
+        h.view == View::Icons,
+    ));
+    items.push(icon_button(
+        Symbol::List,
+        Some(Message::SetView(View::List)),
+        h.view == View::List,
+    ));
+    if h.rtl {
+        items.reverse();
+    }
+    Row::with_children(items)
+        .spacing(4)
+        .align_y(Alignment::Center)
+        .padding([10, 14])
+        .into()
+}
+
+/// One item in the icon view.
+fn tile<'a>(h: &'a Hub, e: &'a Entry) -> Element<'a, Message> {
+    let look = h.look;
+    let selected = h.selected.contains(&e.path);
+    let name: Element<'_, Message> = match &h.renaming {
+        Some((p, value, _)) if p == &e.path => text_input("", value)
+            .id(RENAME_FIELD)
+            .on_input(Message::RenameText)
+            .on_submit(Message::RenameDone)
+            .size(13)
+            .padding(3)
+            .into(),
+        _ => text(shorten(&e.name, 30))
+            .size(13)
+            .color(look.text)
+            .width(Length::Fill)
+            .align_x(iced::alignment::Horizontal::Center)
+            .into(),
+    };
+    let body = container(
+        column![
+            container(h.item_picture(e, 64)).center_x(Length::Fill),
+            name
+        ]
+        .spacing(6),
+    )
+    .width(TILE_W)
+    .height(126)
+    .padding(6)
+    .style(move |_: &Theme| container::Style {
+        background: selected.then_some(Background::Color(Color {
+            a: 0.22,
+            ..look.accent
+        })),
+        border: Border {
+            radius: 8.0.into(),
+            color: if selected {
+                Color {
+                    a: 0.6,
+                    ..look.accent
+                }
+            } else {
+                Color::TRANSPARENT
+            },
+            width: 1.0,
+        },
+        ..container::Style::default()
+    });
+    mouse_area(body)
+        .on_press(Message::Click(e.path.clone()))
+        .on_double_click(Message::Activate(e.path.clone()))
+        .on_right_press(Message::RightClick(Some(e.path.clone())))
+        .into()
+}
+
+fn list_row<'a>(h: &'a Hub, e: &'a Entry, offset: i64) -> Element<'a, Message> {
+    let look = h.look;
+    let selected = h.selected.contains(&e.path);
+    let name: Element<'_, Message> = match &h.renaming {
+        Some((p, value, _)) if p == &e.path => text_input("", value)
+            .id(RENAME_FIELD)
+            .on_input(Message::RenameText)
+            .on_submit(Message::RenameDone)
+            .size(14)
+            .padding(2)
+            .into(),
+        _ => text(e.name.clone()).size(14).color(look.text).into(),
+    };
+    let mut cells: Vec<Element<'_, Message>> = vec![
+        h.item_picture(e, 24),
+        container(name).width(Length::FillPortion(5)).into(),
+    ];
+    let wide = h.size.width >= 760.0;
+    let medium = h.size.width >= 560.0;
+    if h.location == Location::Trash {
+        if let Some(t) = h.trashed.get(&e.path) {
+            if medium {
+                cells.push(
+                    text(
+                        t.original
+                            .parent()
+                            .map(|p| p.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                    )
+                    .size(13)
+                    .color(look.text_2)
+                    .width(Length::FillPortion(4))
+                    .into(),
+                );
+            }
+            cells.push(
+                text(t.deleted.replace('T', " "))
+                    .size(13)
+                    .color(look.text_2)
+                    .width(Length::FillPortion(3))
+                    .into(),
+            );
+        }
+    } else {
+        if medium {
+            cells.push(
+                text(when(e.modified, offset))
+                    .size(13)
+                    .color(look.text_2)
+                    .width(Length::FillPortion(3))
+                    .into(),
+            );
+        }
+        cells.push(
+            text(if e.is_dir {
+                String::new()
+            } else {
+                files::human_size(e.size)
+            })
+            .size(13)
+            .color(look.text_2)
+            .width(Length::FillPortion(2))
+            .into(),
+        );
+        if wide {
+            cells.push(
+                text(e.kind.describe())
+                    .size(13)
+                    .color(look.text_2)
+                    .width(Length::FillPortion(2))
+                    .into(),
+            );
+        }
+    }
+    if h.rtl {
+        cells.reverse();
+    }
+    let body = container(
+        Row::with_children(cells)
+            .spacing(12)
+            .align_y(Alignment::Center),
+    )
+    .padding([5, 10])
+    .width(Length::Fill)
+    .style(move |_: &Theme| container::Style {
+        background: selected.then_some(Background::Color(Color {
+            a: 0.22,
+            ..look.accent
+        })),
+        border: Border {
+            radius: 6.0.into(),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    });
+    mouse_area(body)
+        .on_press(Message::Click(e.path.clone()))
+        .on_double_click(Message::Activate(e.path.clone()))
+        .on_right_press(Message::RightClick(Some(e.path.clone())))
+        .into()
+}
+
+fn content(h: &Hub) -> Element<'_, Message> {
+    let look = h.look;
+    if let Location::Cloud(id) = h.location {
+        let name = places::CLOUD_SERVICES
+            .iter()
+            .find(|(k, _)| *k == id)
+            .map(|(_, n)| *n)
+            .unwrap_or_default();
+        return container(
+            column![
+                h.symbol(Symbol::Cloud, 48, look.text_2),
+                text(name).size(22).color(look.text),
+                text(format!(
+                    "{name} connects once accounts come to Settings.\nUntil then, your files there can be opened in Brave."
+                ))
+                .size(14)
+                .color(look.text_2)
+                .align_x(iced::alignment::Horizontal::Center),
+            ]
+            .spacing(12)
+            .align_x(Alignment::Center),
+        )
+        .center(Length::Fill)
+        .into();
+    }
+    if let Some(why) = &h.unreadable {
+        return container(text(why.clone()).size(15).color(look.text_2))
+            .center(Length::Fill)
+            .into();
+    }
+    if h.entries.is_empty() {
+        let note = match h.location {
+            Location::Trash => "The Trash is empty.",
+            _ => "This folder is empty.",
+        };
+        return mouse_area(container(text(note).size(15).color(look.text_2)).center(Length::Fill))
+            .on_press(Message::BackgroundClick)
+            .on_right_press(Message::RightClick(None))
+            .into();
+    }
+    let offset = meridian_shell::dates::local_offset();
+    let items: Element<'_, Message> = match h.view {
+        View::Icons => {
+            let tiles: Vec<Element<'_, Message>> = h.entries.iter().map(|e| tile(h, e)).collect();
+            Row::with_children(tiles)
+                .spacing(TILE_GAP)
+                .wrap()
+                .vertical_spacing(TILE_GAP)
+                .into()
+        }
+        View::List => Column::with_children(
+            h.entries
+                .iter()
+                .map(|e| list_row(h, e, offset))
+                .collect::<Vec<_>>(),
+        )
+        .spacing(2)
+        .into(),
+    };
+    // Clicking the empty space below the items clears the selection; a
+    // right-click there opens the folder's own menu.
+    mouse_area(
+        scrollable(container(items).padding([8, 16]).width(Length::Fill))
+            .height(Length::Fill)
+            .width(Length::Fill),
+    )
+    .on_press(Message::BackgroundClick)
+    .on_right_press(Message::RightClick(None))
+    .into()
+}
+
+fn footer(h: &Hub) -> Element<'_, Message> {
+    let look = h.look;
+    let mut items: Vec<Element<'_, Message>> = Vec::new();
+    if let Location::Folder(p) = &h.location {
+        let crumbs = files::breadcrumbs(p, &h.home);
+        let last = crumbs.len().saturating_sub(1);
+        for (i, (name, path)) in crumbs.into_iter().enumerate() {
+            // Home folders by their sidebar names ("Gallery", not "Pictures").
+            let name = h
+                .folders
+                .iter()
+                .find(|(_, f)| *f == path)
+                .map(|(label, _)| (*label).to_string())
+                .unwrap_or(name);
+            if i > 0 {
+                items.push(h.symbol(
+                    if h.rtl {
+                        Symbol::ChevronLeft
+                    } else {
+                        Symbol::Chevron
+                    },
+                    12,
+                    look.text_2,
+                ));
+            }
+            items.push(
+                plain_button(look, text(name).size(13).into(), i == last)
+                    .padding([3, 8])
+                    .on_press(Message::Go(Location::Folder(path)))
+                    .into(),
+            );
+        }
+    }
+    items.push(Space::new().width(Length::Fill).into());
+    if !h.selected.is_empty() {
+        let n = h.selected.len();
+        items.push(
+            text(if n == 1 {
+                "1 selected".to_string()
+            } else {
+                format!("{n} selected")
+            })
+            .size(12)
+            .color(look.text_2)
+            .into(),
+        );
+    }
+    // On organization computers only (blueprint).
+    if h.organization {
+        items.push(text("Managed by IT").size(12).color(look.text_2).into());
+    }
+    if h.rtl {
+        items.reverse();
+    }
+    container(
+        Row::with_children(items)
+            .spacing(6)
+            .align_y(Alignment::Center),
+    )
+    .padding([6, 12])
+    .width(Length::Fill)
+    .style(move |_: &Theme| container::Style {
+        border: Border {
+            color: look.line,
+            width: 0.0,
+            radius: 0.0.into(),
+        },
+        background: Some(Background::Color(look.surface_2)),
+        ..container::Style::default()
+    })
+    .into()
+}
+
+fn menu_item<'a>(
+    h: &'a Hub,
+    s: Symbol,
+    label: &'a str,
+    msg: Option<Message>,
+) -> Element<'a, Message> {
+    let look = h.look;
+    let enabled = msg.is_some();
+    let colour = if enabled {
+        look.text
+    } else {
+        Color {
+            a: 0.4,
+            ..look.text
+        }
+    };
+    plain_button(
+        look,
+        row![h.symbol(s, 16, colour), text(label).size(14).color(colour)]
+            .spacing(10)
+            .align_y(Alignment::Center)
+            .into(),
+        false,
+    )
+    .padding([6, 10])
+    .width(Length::Fill)
+    .on_press_maybe(msg)
+    .into()
+}
+
+fn menu_card<'a>(look: Look, content: Element<'a, Message>) -> Element<'a, Message> {
+    container(content)
+        .padding(6)
+        .width(MENU_W)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface)),
+            border: Border {
+                radius: look.radius.into(),
+                color: look.line,
+                width: 1.0,
+            },
+            shadow: iced::Shadow {
+                color: Color::from_rgba(0.0, 0.0, 0.0, 0.35),
+                offset: iced::Vector::new(0.0, 4.0),
+                blur_radius: 14.0,
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+fn divider<'a>(look: Look) -> Element<'a, Message> {
+    container(Space::new())
+        .height(1)
+        .width(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.line)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+fn context_menu<'a>(h: &'a Hub, m: &'a Menu) -> Element<'a, Message> {
+    let look = h.look;
+    let in_trash = h.location == Location::Trash;
+    let mut col = Column::new().spacing(2);
+    match (&m.target, in_trash) {
+        (Some(t), true) => {
+            col = col
+                .push(menu_item(
+                    h,
+                    Symbol::Back,
+                    "Put back",
+                    Some(Message::Restore(t.clone())),
+                ))
+                .push(menu_item(
+                    h,
+                    Symbol::Trash,
+                    "Delete permanently",
+                    Some(Message::Delete),
+                ))
+                .push(divider(look))
+                .push(menu_item(
+                    h,
+                    Symbol::Info,
+                    "Properties",
+                    Some(Message::Properties(t.clone())),
+                ));
+        }
+        (Some(t), false) => {
+            // The icon row: Cut, Copy, Paste, Rename, Delete (blueprint).
+            let held = clipboard::location()
+                .and_then(|f| clipboard::load(&f))
+                .is_some();
+            let icon = |s: Symbol, msg: Option<Message>| -> Element<'_, Message> {
+                let colour = if msg.is_some() {
+                    look.text
+                } else {
+                    Color {
+                        a: 0.35,
+                        ..look.text
+                    }
+                };
+                plain_button(look, h.symbol(s, 18, colour), false)
+                    .padding(8)
+                    .on_press_maybe(msg)
+                    .into()
+            };
+            col = col.push(
+                row![
+                    icon(Symbol::Cut, Some(Message::Cut)),
+                    icon(Symbol::Copy, Some(Message::Copy)),
+                    icon(Symbol::Paste, held.then_some(Message::Paste)),
+                    icon(Symbol::Pencil, Some(Message::StartRename(t.clone()))),
+                    icon(Symbol::Trash, Some(Message::Delete)),
+                ]
+                .spacing(4),
+            );
+            col = col.push(divider(look));
+            let chevron = if h.rtl {
+                Symbol::ChevronLeft
+            } else {
+                Symbol::Chevron
+            };
+            col = col.push(
+                plain_button(
+                    look,
+                    row![
+                        h.symbol(Symbol::Screen, 16, look.text),
+                        text("Open on desktop").size(14).width(Length::Fill),
+                        h.symbol(chevron, 14, look.text_2)
+                    ]
+                    .spacing(10)
+                    .align_y(Alignment::Center)
+                    .into(),
+                    m.desktops_open,
+                )
+                .padding([6, 10])
+                .width(Length::Fill)
+                .on_press(Message::ToggleDesktops),
+            );
+            if m.desktops_open {
+                for (i, count) in h.window_counts.iter().enumerate() {
+                    let d = (i + 1) as u8;
+                    let label = match count {
+                        0 => format!("Desktop {d} · empty"),
+                        1 => format!("Desktop {d} · 1 window"),
+                        n => format!("Desktop {d} · {n} windows"),
+                    };
+                    col = col.push(
+                        container(
+                            plain_button(look, text(label).size(13).into(), false)
+                                .padding([5, 10])
+                                .width(Length::Fill)
+                                .on_press(Message::OpenOnDesktop(t.clone(), d)),
+                        )
+                        .padding(iced::Padding {
+                            left: 22.0,
+                            ..iced::Padding::ZERO
+                        }),
+                    );
+                }
+            }
+            // Share in Messages comes with part 2 of this milestone.
+            col = col
+                .push(menu_item(h, Symbol::Share, "Share in Messages", None))
+                .push(divider(look))
+                .push(menu_item(
+                    h,
+                    Symbol::Info,
+                    "Properties",
+                    Some(Message::Properties(t.clone())),
+                ));
+        }
+        (None, true) => {
+            col = col.push(menu_item(
+                h,
+                Symbol::Trash,
+                "Empty Trash",
+                (!h.entries.is_empty()).then_some(Message::EmptyTrash),
+            ));
+        }
+        (None, false) => {
+            let held = clipboard::location()
+                .and_then(|f| clipboard::load(&f))
+                .is_some();
+            col = col
+                .push(menu_item(
+                    h,
+                    Symbol::Plus,
+                    "New folder",
+                    Some(Message::NewFolder),
+                ))
+                .push(menu_item(
+                    h,
+                    Symbol::Paste,
+                    "Paste",
+                    held.then_some(Message::Paste),
+                ))
+                .push(divider(look))
+                .push(menu_item(
+                    h,
+                    if h.view == View::Icons {
+                        Symbol::List
+                    } else {
+                        Symbol::Grid
+                    },
+                    if h.view == View::Icons {
+                        "Show as list"
+                    } else {
+                        "Show as icons"
+                    },
+                    Some(Message::SetView(if h.view == View::Icons {
+                        View::List
+                    } else {
+                        View::Icons
+                    })),
+                ));
+        }
+    }
+    menu_card(look, col.into())
+}
+
+fn dialog_view<'a>(h: &'a Hub, d: &'a Dialog) -> Element<'a, Message> {
+    let look = h.look;
+    let action = |label: &'a str, msg: Message, primary: bool| -> Element<'a, Message> {
+        button(text(label).size(14))
+            .padding([8, 16])
+            .style(move |_, status| {
+                let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+                button::Style {
+                    background: Some(Background::Color(if primary {
+                        Color {
+                            a: if hover { 0.85 } else { 1.0 },
+                            ..look.accent
+                        }
+                    } else {
+                        Color {
+                            a: if hover { 0.14 } else { 0.08 },
+                            ..look.ink
+                        }
+                    })),
+                    text_color: if primary { look.on_accent } else { look.text },
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Border::default()
+                    },
+                    ..button::Style::default()
+                }
+            })
+            .on_press(msg)
+            .into()
+    };
+    let (title, body, buttons): (String, Element<'a, Message>, Vec<Element<'a, Message>>) = match d
+    {
+        Dialog::Delete(paths, _) => {
+            let what = if paths.len() == 1 {
+                format!(
+                    "\"{}\"",
+                    paths[0]
+                        .file_name()
+                        .map(|n| n.to_string_lossy())
+                        .unwrap_or_default()
+                )
+            } else {
+                format!("these {} items", paths.len())
+            };
+            (
+                format!("Delete {what} permanently?"),
+                text(if h.location == Location::Trash {
+                    "They can't be put back."
+                } else {
+                    "They're on a drive that has no Trash, so they can't be put back."
+                })
+                .size(14)
+                .color(look.text_2)
+                .into(),
+                vec![
+                    action("Cancel", Message::Cancel, false),
+                    action("Delete permanently", Message::Confirm, true),
+                ],
+            )
+        }
+        Dialog::EmptyTrash => (
+            "Empty the Trash?".into(),
+            text("Everything in it is deleted permanently.")
+                .size(14)
+                .color(look.text_2)
+                .into(),
+            vec![
+                action("Cancel", Message::Cancel, false),
+                action("Empty Trash", Message::Confirm, true),
+            ],
+        ),
+        Dialog::Problem(why) => (
+            "Something went wrong".into(),
+            text(why.clone()).size(14).color(look.text_2).into(),
+            vec![action("OK", Message::Cancel, true)],
+        ),
+        Dialog::Properties(e, t) => {
+            let line = |k: &'static str, v: String| -> Element<'a, Message> {
+                row![
+                    text(k).size(13).color(look.text_2).width(110),
+                    text(v).size(13).color(look.text)
+                ]
+                .spacing(10)
+                .into()
+            };
+            let mut col = Column::new().spacing(6);
+            col = col.push(line("Kind", e.kind.describe().to_string()));
+            if !e.is_dir {
+                col = col.push(line("Size", files::human_size(e.size)));
+            } else if let Ok(n) = std::fs::read_dir(&e.path).map(|d| d.count()) {
+                col = col.push(line(
+                    "Contains",
+                    if n == 1 {
+                        "1 item".into()
+                    } else {
+                        format!("{n} items")
+                    },
+                ));
+            }
+            match t {
+                Some(t) => {
+                    col = col
+                        .push(line(
+                            "Was in",
+                            t.original
+                                .parent()
+                                .map(|p| p.to_string_lossy().into_owned())
+                                .unwrap_or_default(),
+                        ))
+                        .push(line("Deleted", t.deleted.replace('T', " ")));
+                }
+                None => {
+                    col = col
+                        .push(line(
+                            "Where",
+                            e.path
+                                .parent()
+                                .map(|p| p.to_string_lossy().into_owned())
+                                .unwrap_or_default(),
+                        ))
+                        .push(line(
+                            "Modified",
+                            when(e.modified, meridian_shell::dates::local_offset()),
+                        ));
+                }
+            }
+            (
+                e.name.clone(),
+                col.into(),
+                vec![action("Close", Message::Cancel, true)],
+            )
+        }
+    };
+    let mut buttons_row = Row::with_children(buttons).spacing(8);
+    buttons_row = buttons_row.align_y(Alignment::Center);
+    let card = container(
+        column![
+            text(title).size(18).color(look.text),
+            body,
+            container(buttons_row).align_right(Length::Fill)
+        ]
+        .spacing(14),
+    )
+    .padding(22)
+    .max_width(460)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(look.surface)),
+        border: Border {
+            radius: look.radius.into(),
+            color: look.line,
+            width: 1.0,
+        },
+        ..container::Style::default()
+    });
+    // A dim layer that catches clicks outside.
+    mouse_area(
+        container(card)
+            .center(Length::Fill)
+            .style(|_: &Theme| container::Style {
+                background: Some(Background::Color(Color::from_rgba(0.0, 0.0, 0.0, 0.35))),
+                ..container::Style::default()
+            }),
+    )
+    .on_press(Message::Cancel)
+    .into()
+}
+
+fn view(h: &Hub) -> Element<'_, Message> {
+    let look = h.look;
+    let narrow = h.size.width < NARROW;
+    let main = column![toolbar(h), content(h), footer(h)]
+        .width(Length::Fill)
+        .height(Length::Fill);
+    let mut parts: Vec<Element<'_, Message>> = Vec::new();
+    if !narrow {
+        parts.push(sidebar(h));
+    }
+    parts.push(main.into());
+    if h.rtl {
+        parts.reverse();
+    }
+    let body = container(Row::with_children(parts).height(Length::Fill))
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface)),
+            text_color: Some(look.text),
+            ..container::Style::default()
+        });
+    let mut layers = stack![mouse_area(body).on_move(Message::Pointer)];
+    if narrow && h.sidebar_open {
+        layers = layers.push(
+            mouse_area(
+                container(sidebar(h))
+                    .height(Length::Fill)
+                    .width(Length::Fill)
+                    .align_x(if h.rtl {
+                        iced::alignment::Horizontal::Right
+                    } else {
+                        iced::alignment::Horizontal::Left
+                    }),
+            )
+            .on_press(Message::ToggleSidebar),
+        );
+    }
+    if let Some(m) = &h.menu {
+        // Keep the menu inside the window.
+        let height = 320.0;
+        let x = if h.rtl { m.at.x - MENU_W } else { m.at.x };
+        let x = x.clamp(4.0, (h.size.width - MENU_W - 4.0).max(4.0));
+        let y = m.at.y.clamp(4.0, (h.size.height - height).max(4.0));
+        layers = layers
+            .push(
+                mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
+                    .on_press(Message::CloseMenu)
+                    .on_right_press(Message::CloseMenu),
+            )
+            .push(pin(context_menu(h, m)).position(Point::new(x, y)));
+    }
+    if let Some(d) = &h.dialog {
+        layers = layers.push(dialog_view(h, d));
+    }
+    layers.into()
+}
+
+fn subscription(_: &Hub) -> Subscription<Message> {
+    let events = iced::event::listen_with(|event, status, _window| match event {
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. })
+            if status == iced::event::Status::Ignored
+                || matches!(key, Key::Named(Named::Escape)) =>
+        {
+            Some(Message::Key(key, modifiers))
+        }
+        iced::Event::Window(iced::window::Event::Resized(size)) => Some(Message::Resized(size)),
+        iced::Event::Window(iced::window::Event::Opened { size, .. }) => {
+            Some(Message::Resized(size))
+        }
+        _ => None,
+    });
+    Subscription::batch([
+        events,
+        // Folders change behind Hub's back (downloads, other programs).
+        iced::time::every(Duration::from_secs(2)).map(|_| Message::Refresh),
+        Subscription::run(style::appearance_changes).map(|()| Message::LookChanged),
+    ])
+}
+
+fn main() -> iced::Result {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn")),
+        )
+        .init();
+    let look = Look::load();
+    iced::application(boot, update, view)
+        .title(|h: &Hub| format!("{} — Hub", title_of(h)))
+        .theme(|h: &Hub| h.look.theme())
+        .style(|h: &Hub, _t: &Theme| iced::theme::Style {
+            background_color: h.look.surface,
+            text_color: h.look.text,
+        })
+        .default_font(look.font)
+        .subscription(subscription)
+        .window(iced::window::Settings {
+            size: iced::Size::new(960.0, 620.0),
+            // See docs/window-sizes.md: the sidebar folds away below 620.
+            min_size: Some(iced::Size::new(420.0, 360.0)),
+            platform_specific: iced::window::settings::PlatformSpecific {
+                application_id: "meridian-hub".into(),
+                ..Default::default()
+            },
+            ..iced::window::Settings::default()
+        })
+        .run()
+}

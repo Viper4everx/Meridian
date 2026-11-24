@@ -23,7 +23,7 @@ mod bar;
 mod battery_panel;
 mod cards;
 mod clock_panel;
-mod dates;
+use meridian_shell::dates;
 mod desktop_menu;
 mod desktops;
 mod drawer;

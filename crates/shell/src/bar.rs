@@ -292,24 +292,24 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         .into(),
     );
     // The clock opens the Clock panel (notifications and calendar).
-    let clock: Element<'_, Message> = 
-        button(label(bar.clock.clone(), look))
-            .padding(iced::Padding::from([3, 6]))
-            .style(move |_, s| button::Style {
-                background: matches!(s, button::Status::Hovered | button::Status::Pressed)
-                    .then_some(iced::Background::Color(Color {
-                        a: 0.14,
-                        ..look.white
-                    })),
-                text_color: look.white,
-                border: iced::Border {
-                    radius: 6.0.into(),
-                    ..iced::Border::default()
-                },
-                ..button::Style::default()
-            })
-            .on_press(Message::Panel("clock"))
-            .into();
+    let clock: Element<'_, Message> = button(label(bar.clock.clone(), look))
+        .padding(iced::Padding::from([3, 6]))
+        .style(move |_, s| button::Style {
+            background: matches!(s, button::Status::Hovered | button::Status::Pressed).then_some(
+                iced::Background::Color(Color {
+                    a: 0.14,
+                    ..look.white
+                }),
+            ),
+            text_color: look.white,
+            border: iced::Border {
+                radius: 6.0.into(),
+                ..iced::Border::default()
+            },
+            ..button::Style::default()
+        })
+        .on_press(Message::Panel("clock"))
+        .into();
 
     use meridian_config::appearance::{IslandShape, TopBarStyle};
     let filler = Space::new().width(Length::Fill);
@@ -462,13 +462,19 @@ impl Bar {
                 (false, true) => 3,
             };
             let width = if straight { STRAIGHT } else { SKEW };
-            picture((kind, colour_key(index), 0), width, &|| match (straight, edge) {
-                (true, _) => crate::bar_style::straight_end(left, h, rgb(fill), fill.a, edge.map(rgb)),
-                (false, Some(c)) => {
-                    crate::bar_style::slanted_end_outlined(left, h, rgb(fill), fill.a, rgb(c))
-                }
-                (false, None) => crate::bar_style::slanted_end(left, h, rgb(fill), fill.a),
-            })
+            picture(
+                (kind, colour_key(index), 0),
+                width,
+                &|| match (straight, edge) {
+                    (true, _) => {
+                        crate::bar_style::straight_end(left, h, rgb(fill), fill.a, edge.map(rgb))
+                    }
+                    (false, Some(c)) => {
+                        crate::bar_style::slanted_end_outlined(left, h, rgb(fill), fill.a, rgb(c))
+                    }
+                    (false, None) => crate::bar_style::slanted_end(left, h, rgb(fill), fill.a),
+                },
+            )
         };
         let joint = |a: usize, b: usize| {
             let side = |index: usize| Side {

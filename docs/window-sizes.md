@@ -32,3 +32,10 @@ past its minimum stopped at 240 × 140 with the title and both buttons intact.
 | :-- | :-- | :-- |
 | All apps drawer | fixed 440 × 540 | Never resizes; the list scrolls inside. Fits a 1366 × 768 screen at 100 % with the top bar. |
 | Battery indicator menu | 180 wide, height by content | Four rows at most. |
+
+## Milestone 11
+
+| Window | Minimum size | Breakpoints | Notes |
+| :-- | :-- | :-- | :-- |
+| Hub | 420 × 360 | Below 620 wide the sidebar folds into a button; the list view drops the Kind column below 760 and the Modified column below 560 | Icon view wraps to as many columns as fit |
+

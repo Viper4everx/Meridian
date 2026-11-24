@@ -48,7 +48,7 @@ pub enum Mode {
 enum Item {
     /// Opens the All apps drawer.
     Applications,
-    /// Opens the Hub folder. Greyed out until Hub exists (Milestone 11;
+    /// Opens Hub (Milestone 11; before it existed it was greyed out,
     /// your answer of 2026-11-18).
     Hub,
     /// The Cut / Copy / Paste row.
@@ -192,11 +192,10 @@ impl Menu {
         }
     }
 
-    /// Greyed-out items do nothing: Hub until it exists, Cut / Copy /
-    /// Paste with no window open, Clipboard with nothing copied yet.
+    /// Greyed-out items do nothing: Cut / Copy / Paste with no window
+    /// open, Clipboard with nothing copied yet.
     fn enabled(&self, item: Item) -> bool {
         match item {
-            Item::Hub => false,
             Item::Edit => self.has_windows(),
             Item::Clipboard => !self.clips().is_empty(),
             _ => true,
@@ -276,7 +275,10 @@ impl Menu {
             return Task::none();
         }
         match item {
-            Item::Hub => Task::none(),
+            // Hub opens on this desktop (Milestone 11).
+            Item::Hub => Task::perform(desktops::launch(vec!["meridian-hub".into()], 0), |()| {
+                Message::Done
+            }),
             Item::Applications => Task::perform(desktops::call("ShowApps", ()), |()| Message::Done),
             Item::Edit => self.edit(self.edit_col),
             Item::ShowDesktop => {

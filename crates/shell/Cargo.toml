@@ -11,6 +11,9 @@ rust-version.workspace = true
 # no text or fonts needed). Milestone 10.
 resvg = { version = "0.45", default-features = false }
 anyhow.workspace = true
+image.workspace = true
+percent-encoding = "2.3"
+png.workspace = true
 serde.workspace = true
 futures-util = { version = "0.3", default-features = false }
 # Same toolkit set-up as meridian-greeter (software drawing; see decisions).

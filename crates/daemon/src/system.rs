@@ -890,7 +890,6 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
     crate::wait_for_stop().await
 }
 
-
 /// The temporary name a file is written under before it replaces `path`:
 /// the whole name plus ".new", so no two files share one.
 fn new_name(path: &std::path::Path) -> std::path::PathBuf {

@@ -126,7 +126,8 @@ pub fn slanted_end_outlined(
                 out.extend_from_slice(&[0, 0, 0, 0]);
                 continue;
             }
-            let mix = |f: u8, e: u8| ((f32::from(f) * fill_a + f32::from(e) * line_a) / a).round() as u8;
+            let mix =
+                |f: u8, e: u8| ((f32::from(f) * fill_a + f32::from(e) * line_a) / a).round() as u8;
             out.extend_from_slice(&[
                 mix(fill.0, edge.0),
                 mix(fill.1, edge.1),
@@ -237,7 +238,8 @@ pub fn straight_end(
             let fill_a = alpha * (1.0 - line);
             let a = fill_a + line;
             let e = edge.unwrap_or(fill);
-            let mix = |f: u8, g: u8| ((f32::from(f) * fill_a + f32::from(g) * line) / a).round() as u8;
+            let mix =
+                |f: u8, g: u8| ((f32::from(f) * fill_a + f32::from(g) * line) / a).round() as u8;
             out.extend_from_slice(&[
                 mix(fill.0, e.0),
                 mix(fill.1, e.1),
@@ -323,7 +325,8 @@ mod tests {
     fn outlined_ends_draw_the_edge() {
         let h = 32;
         let px = slanted_end_outlined(true, h, (0, 0, 0), 0.5, (0, 255, 255));
-        let at = |x: u32, y: u32| &px[((y * SKEW + x) * 4) as usize..((y * SKEW + x) * 4 + 4) as usize];
+        let at =
+            |x: u32, y: u32| &px[((y * SKEW + x) * 4) as usize..((y * SKEW + x) * 4 + 4) as usize];
         // Along the bottom: the edge colour, solid.
         assert_eq!(at(SKEW - 1, h - 1)[1], 255);
         assert!(at(SKEW - 1, h - 1)[3] > 200);

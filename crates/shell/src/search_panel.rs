@@ -126,6 +126,9 @@ pub fn walk(home: &Path, limit: usize, depth: usize) -> Vec<PathBuf> {
                     continue;
                 };
                 if kind.is_dir() {
+                    // Folders are results too; they open in Hub
+                    // (Milestone 11).
+                    files.push(entry.path());
                     next.push(entry.path());
                 } else if kind.is_file() {
                     files.push(entry.path());
@@ -197,6 +200,8 @@ struct Search {
     files: Vec<PathBuf>,
     tiles: HashMap<usize, image::Handle>,
     file_icons: HashMap<FileKind, image::Handle>,
+    /// Hub's folder (blueprint: the purple gradient).
+    folder_icon: Option<image::Handle>,
     query: String,
     hits: Vec<Hit>,
     selected: usize,
@@ -226,9 +231,14 @@ impl Search {
     fn open(&self, position: usize) -> Task<Message> {
         let argv = match self.hits.get(position) {
             Some(Hit::App(i)) => self.apps[*i].exec.clone(),
-            // The file's usual app, as chosen on this computer.
+            // Folders in Hub; files with their usual app, as chosen on
+            // this computer.
             Some(Hit::File(i)) => vec![
-                "xdg-open".to_string(),
+                if self.files[*i].is_dir() {
+                    "meridian-hub".to_string()
+                } else {
+                    "xdg-open".to_string()
+                },
                 self.files[*i].to_string_lossy().into_owned(),
             ],
             None => return Task::none(),
@@ -416,7 +426,11 @@ fn result_row(s: &Search, p: usize, hit: Hit) -> Element<'_, Message> {
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let icon = match s.file_icons.get(&FileKind::from_name(&name)) {
+            let icon = match if path.is_dir() {
+                s.folder_icon.as_ref()
+            } else {
+                s.file_icons.get(&FileKind::from_name(&name))
+            } {
                 Some(h) => image(h.clone())
                     .width(ICON_PX as f32)
                     .height(ICON_PX as f32)
@@ -533,6 +547,19 @@ pub fn run() -> anyhow::Result<()> {
                     files: Vec::new(),
                     tiles,
                     file_icons,
+                    folder_icon: Some({
+                        let tokens = meridian_config::Tokens::installed_or_built_in();
+                        let c = |c: meridian_config::Color| (c.r, c.g, c.b);
+                        image::Handle::from_rgba(
+                            ICON_PX,
+                            ICON_PX,
+                            meridian_shell::hub::art::folder(
+                                ICON_PX,
+                                c(tokens.folder.top),
+                                c(tokens.folder.bottom),
+                            ),
+                        )
+                    }),
                     query: String::new(),
                     hits: Vec::new(),
                     selected: 0,
@@ -701,12 +728,19 @@ mod tests {
                 })
                 .collect()
         };
-        // Closest to home first; nothing hidden.
-        assert_eq!(names(walk(&root, 100, 6)), ["top.txt", "a.pdf", "b.pdf"]);
+        // Closest to home first; folders too (they open in Hub); nothing
+        // hidden.
+        assert_eq!(
+            names(walk(&root, 100, 6)),
+            ["Documents", "top.txt", "a.pdf", "deep", "b.pdf"]
+        );
         // Two levels deep only.
-        assert_eq!(names(walk(&root, 100, 2)), ["top.txt", "a.pdf"]);
+        assert_eq!(
+            names(walk(&root, 100, 2)),
+            ["Documents", "top.txt", "a.pdf", "deep"]
+        );
         // The limit counts everything looked at, hidden or not.
-        assert!(walk(&root, 2, 6).len() < 3);
+        assert!(walk(&root, 2, 6).len() <= 2);
         std::fs::remove_dir_all(&root)
     }
 }

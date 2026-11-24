@@ -123,7 +123,8 @@ impl TitleRenderer {
             // Two pixels, so it reads as a clear edge.
             let line = (2.0 * s).round();
             let left = border as f32 * s;
-            if let Some(area) = Rect::from_xywh(left, h as f32 - line, w as f32 - 2.0 * left, line) {
+            if let Some(area) = Rect::from_xywh(left, h as f32 - line, w as f32 - 2.0 * left, line)
+            {
                 pixmap.fill_rect(area, &paint(palette.text, 0.6), Transform::identity(), None);
             }
         }

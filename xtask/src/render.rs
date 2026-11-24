@@ -128,6 +128,7 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-greeter", "usr/bin/meridian-greeter"),
     ("meridian-session", "usr/bin/meridian-session"),
     ("meridian-shell", "usr/bin/meridian-shell"),
+    ("meridian-hub", "usr/bin/meridian-hub"),
     ("meridian-shortcuts", "usr/bin/meridian-shortcuts"),
     ("meridian-audit-log", "usr/bin/meridian-audit-log"),
     ("meridian-terminal", "usr/bin/meridian-terminal"),
@@ -336,6 +337,79 @@ const THEME_ICONS: &[(&str, meridian_icons::AppSymbol, Option<&str>)] = &[
     ),
 ];
 
+/// Folder names in the freedesktop icon naming standard; all get Meridian's
+/// folder.
+const FOLDER_ICONS: [&str; 9] = [
+    "folder",
+    "folder-documents",
+    "folder-pictures",
+    "folder-music",
+    "folder-download",
+    "folder-videos",
+    "user-home",
+    "inode-directory",
+    "folder-open",
+];
+
+/// File types in the freedesktop icon naming standard (the generic names
+/// apps fall back to, and the common exact ones).
+const FILE_ICONS: &[(meridian_icons::FileKind, &[&str])] = {
+    use meridian_icons::FileKind::*;
+    &[
+        (
+            Sheet,
+            &[
+                "x-office-spreadsheet",
+                "application-vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application-vnd.ms-excel",
+                "application-vnd.oasis.opendocument.spreadsheet",
+                "text-csv",
+            ],
+        ),
+        (
+            Document,
+            &[
+                "x-office-document",
+                "application-vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application-msword",
+                "application-vnd.oasis.opendocument.text",
+                "application-rtf",
+            ],
+        ),
+        (
+            Slides,
+            &[
+                "x-office-presentation",
+                "application-vnd.openxmlformats-officedocument.presentationml.presentation",
+                "application-vnd.ms-powerpoint",
+                "application-vnd.oasis.opendocument.presentation",
+            ],
+        ),
+        (Pdf, &["application-pdf"]),
+        (Image, &["image-x-generic"]),
+        (Audio, &["audio-x-generic"]),
+        (Video, &["video-x-generic"]),
+        (
+            Archive,
+            &[
+                "package-x-generic",
+                "application-zip",
+                "application-x-compressed-tar",
+            ],
+        ),
+        (Text, &["text-x-generic", "text-plain"]),
+        (Other, &["application-x-generic", "unknown"]),
+    ]
+};
+
+/// Saves straight RGBA pixels as a PNG.
+fn save_rgba(path: &Path, px: u32, pixels: &[u8]) -> Result<()> {
+    image::RgbaImage::from_raw(px, px, pixels.to_vec())
+        .context("wrong number of pixels")?
+        .save(path)
+        .with_context(|| format!("saving {}", path.display()))
+}
+
 /// Sizes of the icon theme, in pixels.
 const THEME_SIZES: [u32; 7] = [16, 24, 32, 48, 64, 128, 256];
 
@@ -362,15 +436,39 @@ fn write_icon_theme(dir: &Path, tokens: &Tokens) -> Result<()> {
             tile.save_png(folder.join(format!("{name}.png")))
                 .with_context(|| format!("saving {name}.png"))?;
         }
-        directories.push(sub);
+        directories.push((sub, px, "Applications"));
+
+        // Folders and files for other programs' file windows (Milestone 11):
+        // the same purple folder and typed pages as Hub.
+        let sub = format!("{px}x{px}/places");
+        let folder = dir.join(&sub);
+        fs::create_dir_all(&folder)?;
+        let c = |c: meridian_config::Color| (c.r, c.g, c.b);
+        let pixels = meridian_icons::folder_rgba(px, c(tokens.folder.top), c(tokens.folder.bottom));
+        for name in FOLDER_ICONS {
+            save_rgba(&folder.join(format!("{name}.png")), px, &pixels)?;
+        }
+        directories.push((sub, px, "Places"));
+        let sub = format!("{px}x{px}/mimetypes");
+        let folder = dir.join(&sub);
+        fs::create_dir_all(&folder)?;
+        for (kind, names) in FILE_ICONS {
+            let pixels = meridian_icons::file_icon_rgba(*kind, px)
+                .with_context(|| format!("drawing a file icon at {px}px"))?;
+            for name in *names {
+                save_rgba(&folder.join(format!("{name}.png")), px, &pixels)?;
+            }
+        }
+        directories.push((sub, px, "MimeTypes"));
     }
     let mut index = String::from(
-        "[Icon Theme]\nName=Meridian\nComment=Meridian's app tiles\nInherits=hicolor\n",
+        "[Icon Theme]\nName=Meridian\nComment=Meridian's app tiles, folders and files\nInherits=hicolor\n",
     );
-    index.push_str(&format!("Directories={}\n", directories.join(",")));
-    for (sub, px) in directories.iter().zip(THEME_SIZES) {
+    let names: Vec<&str> = directories.iter().map(|(s, _, _)| s.as_str()).collect();
+    index.push_str(&format!("Directories={}\n", names.join(",")));
+    for (sub, px, context) in &directories {
         index.push_str(&format!(
-            "\n[{sub}]\nSize={px}\nContext=Applications\nType=Fixed\n"
+            "\n[{sub}]\nSize={px}\nContext={context}\nType=Fixed\n"
         ));
     }
     fs::write(dir.join("index.theme"), index)?;

@@ -65,6 +65,28 @@ pub enum Symbol {
     /// The same for right-to-left languages: points left.
     ChevronLeft,
     Close,
+    /// Hub (Milestone 11): a waste bin (Trash, Delete), a pencil (Rename),
+    /// share (an arrow leaving a box), information (Properties), the two
+    /// view buttons, the Home folders (a page, a picture, a note, a down
+    /// arrow), Shared Drives (a cloud, a network drive), Storage Devices
+    /// (a USB plug), Eject, Back, Up and Add.
+    Trash,
+    Pencil,
+    Share,
+    Info,
+    Grid,
+    List,
+    Document,
+    Picture,
+    Music,
+    Download,
+    Cloud,
+    Server,
+    Usb,
+    Eject,
+    Back,
+    Up,
+    Plus,
 }
 
 impl Symbol {
@@ -104,6 +126,23 @@ impl Symbol {
             Symbol::Chevron,
             Symbol::ChevronLeft,
             Symbol::Close,
+            Symbol::Trash,
+            Symbol::Pencil,
+            Symbol::Share,
+            Symbol::Info,
+            Symbol::Grid,
+            Symbol::List,
+            Symbol::Document,
+            Symbol::Picture,
+            Symbol::Music,
+            Symbol::Download,
+            Symbol::Cloud,
+            Symbol::Server,
+            Symbol::Usb,
+            Symbol::Eject,
+            Symbol::Back,
+            Symbol::Up,
+            Symbol::Plus,
         ]);
         all
     }
@@ -601,6 +640,254 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.line_to(18.0, 18.0);
                 pb.move_to(18.0, 6.0);
                 pb.line_to(6.0, 18.0);
+            },
+            1.0,
+        ),
+        Symbol::Trash => c.stroke_path(
+            |pb| {
+                // A bin with a lid and a handle.
+                pb.move_to(4.0, 6.5);
+                pb.line_to(20.0, 6.5);
+                pb.move_to(9.5, 6.5);
+                pb.line_to(9.5, 4.5);
+                pb.line_to(14.5, 4.5);
+                pb.line_to(14.5, 6.5);
+                pb.move_to(6.0, 6.5);
+                pb.line_to(7.0, 19.0);
+                pb.cubic_to(7.1, 19.8, 7.7, 20.5, 8.5, 20.5);
+                pb.line_to(15.5, 20.5);
+                pb.cubic_to(16.3, 20.5, 16.9, 19.8, 17.0, 19.0);
+                pb.line_to(18.0, 6.5);
+                pb.move_to(10.2, 10.0);
+                pb.line_to(10.5, 17.0);
+                pb.move_to(13.8, 10.0);
+                pb.line_to(13.5, 17.0);
+            },
+            1.0,
+        ),
+        Symbol::Pencil => c.stroke_path(
+            |pb| {
+                pb.move_to(4.0, 20.0);
+                pb.line_to(5.0, 15.5);
+                pb.line_to(15.5, 5.0);
+                pb.cubic_to(16.3, 4.2, 17.7, 4.2, 18.5, 5.0);
+                pb.line_to(19.0, 5.5);
+                pb.cubic_to(19.8, 6.3, 19.8, 7.7, 19.0, 8.5);
+                pb.line_to(8.5, 19.0);
+                pb.close();
+                pb.move_to(13.5, 7.0);
+                pb.line_to(17.0, 10.5);
+            },
+            1.0,
+        ),
+        Symbol::Share => c.stroke_path(
+            |pb| {
+                // An arrow leaving an open box.
+                pb.move_to(12.0, 14.5);
+                pb.line_to(12.0, 3.5);
+                pb.move_to(8.0, 7.5);
+                pb.line_to(12.0, 3.5);
+                pb.line_to(16.0, 7.5);
+                pb.move_to(8.5, 10.5);
+                pb.line_to(6.5, 10.5);
+                pb.cubic_to(5.4, 10.5, 4.5, 11.4, 4.5, 12.5);
+                pb.line_to(4.5, 18.5);
+                pb.cubic_to(4.5, 19.6, 5.4, 20.5, 6.5, 20.5);
+                pb.line_to(17.5, 20.5);
+                pb.cubic_to(18.6, 20.5, 19.5, 19.6, 19.5, 18.5);
+                pb.line_to(19.5, 12.5);
+                pb.cubic_to(19.5, 11.4, 18.6, 10.5, 17.5, 10.5);
+                pb.line_to(15.5, 10.5);
+            },
+            1.0,
+        ),
+        Symbol::Info => {
+            c.stroke_path(
+                |pb| {
+                    circle(pb, 12.0, 12.0, 8.5);
+                    pb.move_to(12.0, 11.0);
+                    pb.line_to(12.0, 16.5);
+                },
+                1.0,
+            );
+            c.fill_path(|pb| circle(pb, 12.0, 7.8, 1.1), 1.0, BlendMode::SourceOver);
+        }
+        Symbol::Grid => c.stroke_path(
+            |pb| {
+                rounded(pb, 4.0, 4.0, 6.5, 6.5, 1.5);
+                rounded(pb, 13.5, 4.0, 6.5, 6.5, 1.5);
+                rounded(pb, 4.0, 13.5, 6.5, 6.5, 1.5);
+                rounded(pb, 13.5, 13.5, 6.5, 6.5, 1.5);
+            },
+            1.0,
+        ),
+        Symbol::List => c.stroke_path(
+            |pb| {
+                for y in [6.0, 12.0, 18.0] {
+                    pb.move_to(4.0, y);
+                    pb.line_to(5.0, y);
+                    pb.move_to(8.5, y);
+                    pb.line_to(20.0, y);
+                }
+            },
+            1.0,
+        ),
+        Symbol::Document => c.stroke_path(
+            |pb| {
+                // A page with a folded corner and two lines of text.
+                pb.move_to(14.0, 3.5);
+                pb.line_to(7.0, 3.5);
+                pb.cubic_to(5.9, 3.5, 5.0, 4.4, 5.0, 5.5);
+                pb.line_to(5.0, 18.5);
+                pb.cubic_to(5.0, 19.6, 5.9, 20.5, 7.0, 20.5);
+                pb.line_to(17.0, 20.5);
+                pb.cubic_to(18.1, 20.5, 19.0, 19.6, 19.0, 18.5);
+                pb.line_to(19.0, 8.5);
+                pb.close();
+                pb.move_to(14.0, 3.5);
+                pb.line_to(14.0, 8.5);
+                pb.line_to(19.0, 8.5);
+                pb.move_to(8.5, 13.0);
+                pb.line_to(15.5, 13.0);
+                pb.move_to(8.5, 16.5);
+                pb.line_to(13.5, 16.5);
+            },
+            1.0,
+        ),
+        Symbol::Picture => {
+            c.stroke_path(
+                |pb| {
+                    rounded(pb, 3.5, 4.5, 17.0, 15.0, 2.0);
+                    pb.move_to(4.0, 17.0);
+                    pb.line_to(9.0, 12.0);
+                    pb.line_to(13.0, 16.0);
+                    pb.line_to(15.5, 13.5);
+                    pb.line_to(20.0, 18.0);
+                },
+                1.0,
+            );
+            c.fill_path(|pb| circle(pb, 15.5, 9.0, 1.6), 1.0, BlendMode::SourceOver);
+        }
+        Symbol::Music => {
+            c.stroke_path(
+                |pb| {
+                    pb.move_to(9.5, 17.5);
+                    pb.line_to(9.5, 5.5);
+                    pb.line_to(19.0, 3.5);
+                    pb.line_to(19.0, 15.5);
+                    pb.move_to(9.5, 9.0);
+                    pb.line_to(19.0, 7.0);
+                },
+                1.0,
+            );
+            c.fill_path(
+                |pb| {
+                    circle(pb, 7.0, 17.5, 2.6);
+                    circle(pb, 16.5, 15.5, 2.6);
+                },
+                1.0,
+                BlendMode::SourceOver,
+            );
+        }
+        Symbol::Download => c.stroke_path(
+            |pb| {
+                pb.move_to(12.0, 3.5);
+                pb.line_to(12.0, 15.0);
+                pb.move_to(7.5, 10.5);
+                pb.line_to(12.0, 15.0);
+                pb.line_to(16.5, 10.5);
+                pb.move_to(4.5, 19.5);
+                pb.line_to(19.5, 19.5);
+            },
+            1.0,
+        ),
+        Symbol::Cloud => c.stroke_path(
+            |pb| {
+                pb.move_to(7.0, 18.5);
+                pb.cubic_to(4.5, 18.5, 3.0, 16.8, 3.0, 14.8);
+                pb.cubic_to(3.0, 12.9, 4.4, 11.4, 6.3, 11.2);
+                pb.cubic_to(6.8, 8.2, 9.2, 6.0, 12.2, 6.0);
+                pb.cubic_to(15.0, 6.0, 17.3, 7.9, 17.9, 10.6);
+                pb.cubic_to(19.8, 10.9, 21.2, 12.6, 21.0, 14.6);
+                pb.cubic_to(20.9, 16.8, 19.1, 18.5, 16.9, 18.5);
+                pb.close();
+            },
+            1.0,
+        ),
+        Symbol::Server => {
+            c.stroke_path(
+                |pb| {
+                    // A network drive: two stacked units.
+                    rounded(pb, 4.0, 4.0, 16.0, 7.0, 1.8);
+                    rounded(pb, 4.0, 13.0, 16.0, 7.0, 1.8);
+                    pb.move_to(11.5, 7.5);
+                    pb.line_to(16.5, 7.5);
+                    pb.move_to(11.5, 16.5);
+                    pb.line_to(16.5, 16.5);
+                },
+                1.0,
+            );
+            c.fill_path(
+                |pb| {
+                    circle(pb, 7.5, 7.5, 1.0);
+                    circle(pb, 7.5, 16.5, 1.0);
+                },
+                1.0,
+                BlendMode::SourceOver,
+            );
+        }
+        Symbol::Usb => c.stroke_path(
+            |pb| {
+                // A USB stick: body and plug.
+                rounded(pb, 7.0, 9.5, 10.0, 11.0, 2.0);
+                pb.move_to(9.0, 9.5);
+                pb.line_to(9.0, 3.5);
+                pb.line_to(15.0, 3.5);
+                pb.line_to(15.0, 9.5);
+                pb.move_to(11.0, 6.0);
+                pb.line_to(11.0, 6.5);
+                pb.move_to(13.0, 6.0);
+                pb.line_to(13.0, 6.5);
+            },
+            1.0,
+        ),
+        Symbol::Eject => c.stroke_path(
+            |pb| {
+                pb.move_to(12.0, 4.5);
+                pb.line_to(19.0, 13.5);
+                pb.line_to(5.0, 13.5);
+                pb.close();
+                pb.move_to(5.0, 18.5);
+                pb.line_to(19.0, 18.5);
+            },
+            1.0,
+        ),
+        Symbol::Back => c.stroke_path(
+            |pb| {
+                pb.move_to(19.5, 12.0);
+                pb.line_to(4.5, 12.0);
+                pb.move_to(10.5, 6.0);
+                pb.line_to(4.5, 12.0);
+                pb.line_to(10.5, 18.0);
+            },
+            1.0,
+        ),
+        Symbol::Up => c.stroke_path(
+            |pb| {
+                pb.move_to(12.0, 19.5);
+                pb.line_to(12.0, 4.5);
+                pb.move_to(6.0, 10.5);
+                pb.line_to(12.0, 4.5);
+                pb.line_to(18.0, 10.5);
+            },
+            1.0,
+        ),
+        Symbol::Plus => c.stroke_path(
+            |pb| {
+                pb.move_to(12.0, 5.0);
+                pb.line_to(12.0, 19.0);
+                pb.move_to(5.0, 12.0);
+                pb.line_to(19.0, 12.0);
             },
             1.0,
         ),

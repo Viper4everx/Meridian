@@ -170,7 +170,10 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
         // On the wallpaper itself, so always white (a light theme's dark
         // text would be lost on most pictures).
         text(&state.now).size(64).color(Color::WHITE),
-        text(&state.today).size(18).color(Color { a: 0.85, ..Color::WHITE }),
+        text(&state.today).size(18).color(Color {
+            a: 0.85,
+            ..Color::WHITE
+        }),
     ]
     .align_x(Alignment::Center)
     .spacing(4);

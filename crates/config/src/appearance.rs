@@ -546,12 +546,30 @@ mod tests {
     #[test]
     fn top_bar_transparency_is_chosen_and_limited() {
         assert_eq!(with(&[]).top_bar_transparency, 42);
-        assert_eq!(with(&[("top_bar_transparency", "auto")]).top_bar_transparency, 42);
-        assert_eq!(with(&[("top_bar_transparency", "0")]).top_bar_transparency, 0);
-        assert_eq!(with(&[("top_bar_transparency", "65")]).top_bar_transparency, 65);
-        assert_eq!(with(&[("top_bar_transparency", "100")]).top_bar_transparency, 80);
-        assert_eq!(with(&[("top_bar_transparency", "-3")]).top_bar_transparency, 0);
-        assert_eq!(with(&[("top_bar_transparency", "lots")]).top_bar_transparency, 42);
+        assert_eq!(
+            with(&[("top_bar_transparency", "auto")]).top_bar_transparency,
+            42
+        );
+        assert_eq!(
+            with(&[("top_bar_transparency", "0")]).top_bar_transparency,
+            0
+        );
+        assert_eq!(
+            with(&[("top_bar_transparency", "65")]).top_bar_transparency,
+            65
+        );
+        assert_eq!(
+            with(&[("top_bar_transparency", "100")]).top_bar_transparency,
+            80
+        );
+        assert_eq!(
+            with(&[("top_bar_transparency", "-3")]).top_bar_transparency,
+            0
+        );
+        assert_eq!(
+            with(&[("top_bar_transparency", "lots")]).top_bar_transparency,
+            42
+        );
     }
 
     #[test]

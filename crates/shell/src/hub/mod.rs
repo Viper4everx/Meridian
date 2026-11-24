@@ -1,0 +1,10 @@
+//! Hub, Meridian's own place for files (blueprint section 6, Milestone 11,
+//! decision D35): the logic, tested here; the window is `meridian-hub`.
+
+pub mod art;
+pub mod clipboard;
+pub mod files;
+pub mod md5;
+pub mod places;
+pub mod thumbs;
+pub mod trash;

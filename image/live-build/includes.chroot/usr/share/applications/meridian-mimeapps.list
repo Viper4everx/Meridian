@@ -1,0 +1,4 @@
+# Meridian's default programs (read when XDG_CURRENT_DESKTOP=Meridian).
+# Folders open in Hub (Milestone 11).
+[Default Applications]
+inode/directory=meridian-hub.desktop

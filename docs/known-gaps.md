@@ -40,7 +40,7 @@ every milestone.
 | The Clock panel's expand button (full Calendar) is hidden, and the mini calendar shows no events | The Calendar app does not exist yet | 14 |
 | Messages notifications have no panel of their own yet (they are kept out of the Clock panel, as the blueprint says) | Messages is Milestone 12 | 12 |
 | Search finds apps and files; not people or settings | Contacts and the Settings app do not exist yet | 11, 14 |
-| Search lists files, not folders | Folders open in Hub | 11 |
+| ~~Search lists files, not folders~~ | Done in Milestone 11: folders are listed and open in Hub | 11 |
 | The portal answers screenshots only; apps still use their own file dialogs, and screen sharing is not offered | File picking comes with Hub, screen sharing with remote help | 11, 13 |
 | An app that asks for full screen before its window first appears opens in a normal window (F11 afterwards works) | Rare; most apps ask once their window is shown | 15 |
 | Bluetooth limiting (IT setting) hides other devices in the panel but the Bluetooth service itself does not block them | Enforcing it belongs to hardening | 15 |
@@ -70,7 +70,7 @@ every milestone.
 
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
-| Hub is greyed out in the desktop menu; "Take a screenshot" is not there yet | Hub (11) and the screenshot tool (9) do not exist yet (your answers, D23 and D24) | 9, 11 |
+| ~~Hub is greyed out in the desktop menu~~ | Done in Milestone 11 | 11 |
 | The desktop menu's symbols are drawn by me | The prototype has not arrived (D24) | when the prototype arrives |
 | Cut / Copy / Paste press Ctrl+X / C / V for the last window; in the Terminal those keys mean something else (Ctrl+C stops a program) | Terminals use Ctrl+Shift+C / V for copying; the menu cannot know what each app expects | to decide |
 | Copies are kept out of the history only when the app marks them as passwords | Many apps do not mark them (browsers and password managers do). Text copied by hand from a password field of an unmarked app could be kept | stays (apps) |
@@ -186,3 +186,11 @@ Widgets are not designed. Nothing has been invented. Open questions:
 Not decided, not designed, not built. The question is whether the system
 should later become an image-based one where updates replace the whole system
 and can be rolled back.
+
+## Milestone 11
+
+| Gap | Why | When |
+| :-- | :-- | :-- |
+| The folder's exact shape is ours, not the prototype's (its colours are the blueprint's) | The prototype file has not arrived | when the prototype arrives |
+| Folder and file icons for other programs (the Meridian icon theme) have a coloured badge but no type written on it; Hub writes the type | Writing text needs a font in the image build | visual pass (D29) |
+

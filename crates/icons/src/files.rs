@@ -5,7 +5,10 @@
 //! never a blank page. The badge's type label (text) comes with Hub
 //! (Milestone 11); until then the colour alone shows the type.
 
-use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
+use tiny_skia::{
+    Color, FillRule, GradientStop, LinearGradient, Paint, PathBuilder, Pixmap, Point, Shader,
+    SpreadMode, Transform,
+};
 
 use crate::symbols::rounded;
 
@@ -172,11 +175,73 @@ pub fn file_icon(kind: FileKind, px: u32) -> Option<Pixmap> {
     // The type badge across the bottom left.
     fill(
         &mut pixmap,
-        |pb| rounded(pb, 2.5, 15.5, 13.0, 5.5, 1.5),
+        |pb| rounded(pb, BADGE.0, BADGE.1, BADGE.2, BADGE.3, 1.5),
         kind.color(),
         t,
     );
     Some(pixmap)
+}
+
+/// Where the badge is, on the file icon's 24-unit grid: (x, y, width,
+/// height). Hub writes the type there (Milestone 11).
+pub const BADGE: (f32, f32, f32, f32) = (2.5, 15.5, 13.0, 5.5);
+
+/// Folders (blueprint section 3): a flat, filled folder with a soft purple
+/// gradient from the tokens' `[folder] top` (`#9A94FF`) to `bottom`
+/// (`#6C63FF`), on a 48 × 40 grid; no outline, no 3D, no paper sticking
+/// out. The prototype's exact shape will replace this (known gaps).
+/// A folder `px` pixels wide (and `px` high, the 48 × 40 shape centred),
+/// as straight RGBA pixels.
+pub fn folder_rgba(px: u32, top: (u8, u8, u8), bottom: (u8, u8, u8)) -> Vec<u8> {
+    let Some(mut pm) = Pixmap::new(px, px) else {
+        return vec![0; (px * px * 4) as usize];
+    };
+    let s = px as f32 / 48.0;
+    // The 40-unit-high shape sits in the middle of the square.
+    let t = Transform::from_scale(s, s).pre_translate(0.0, 4.0);
+    let mut pb = PathBuilder::new();
+    // One flat shape: a tab at the top left, then the body.
+    pb.move_to(4.0, 6.0);
+    pb.quad_to(4.0, 2.0, 8.0, 2.0);
+    pb.line_to(17.5, 2.0);
+    pb.quad_to(19.5, 2.0, 20.8, 3.5);
+    pb.line_to(23.5, 6.5);
+    pb.line_to(40.0, 6.5);
+    pb.quad_to(44.0, 6.5, 44.0, 10.5);
+    pb.line_to(44.0, 34.0);
+    pb.quad_to(44.0, 38.0, 40.0, 38.0);
+    pb.line_to(8.0, 38.0);
+    pb.quad_to(4.0, 38.0, 4.0, 34.0);
+    pb.close();
+    let Some(path) = pb.finish() else {
+        return vec![0; (px * px * 4) as usize];
+    };
+    let shader = LinearGradient::new(
+        Point::from_xy(0.0, 2.0),
+        Point::from_xy(0.0, 38.0),
+        vec![
+            GradientStop::new(0.0, Color::from_rgba8(top.0, top.1, top.2, 255)),
+            GradientStop::new(1.0, Color::from_rgba8(bottom.0, bottom.1, bottom.2, 255)),
+        ],
+        SpreadMode::Pad,
+        Transform::identity(),
+    )
+    .unwrap_or(Shader::SolidColor(Color::from_rgba8(
+        bottom.0, bottom.1, bottom.2, 255,
+    )));
+    let paint = Paint {
+        shader,
+        anti_alias: true,
+        ..Paint::default()
+    };
+    pm.fill_path(&path, &paint, FillRule::Winding, t, None);
+    pm.pixels()
+        .iter()
+        .flat_map(|p| {
+            let c = p.demultiply();
+            [c.red(), c.green(), c.blue(), c.alpha()]
+        })
+        .collect()
 }
 
 /// Straight (not premultiplied) RGBA pixels, for iced.
@@ -197,6 +262,28 @@ pub fn file_icon_rgba(kind: FileKind, px: u32) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_folder_is_a_purple_gradient_without_outline() {
+        let px = 48;
+        let f = folder_rgba(px, (0x9A, 0x94, 0xFF), (0x6C, 0x63, 0xFF));
+        assert_eq!(f.len(), (px * px * 4) as usize);
+        let at = |x: u32, y: u32| {
+            let i = ((y * px + x) * 4) as usize;
+            [f[i], f[i + 1], f[i + 2], f[i + 3]]
+        };
+        // Transparent outside, solid inside.
+        assert_eq!(at(0, 0)[3], 0);
+        let high = at(24, 13);
+        let low = at(24, 40);
+        assert_eq!((high[3], low[3]), (255, 255));
+        // Lighter at the top, darker at the bottom; no darker rim at the
+        // edge (no outline).
+        assert!(high[0] > low[0]);
+        let edge = at(5, 30);
+        let inside = at(12, 30);
+        assert!((i32::from(edge[0]) - i32::from(inside[0])).abs() < 6);
+    }
 
     #[test]
     fn kinds_from_names() {
