@@ -45,6 +45,13 @@ struct PanelState {
     /// The panel's right edge, kept while resizing from the left.
     right: Option<f32>,
     resizing: bool,
+    /// Where the pointer is (the corner is found from this, not from what
+    /// the toolkit thinks is under the pointer, so a press on it always
+    /// counts). None until the pointer first moves over the panel: the
+    /// toolkit isn't told where it is when the panel opens.
+    pointer: Option<Point>,
+    /// The last press on the corner (two quickly: a double-click).
+    last_corner_press: Option<std::time::Instant>,
 }
 
 #[to_layer_message]
@@ -53,9 +60,11 @@ enum Message {
     Chat(chat::Msg),
     Resized(Size),
     Pointer(Point),
-    StartResize,
+    /// The left mouse button went down (anywhere).
+    Pressed,
     EndResize,
-    ToggleSize,
+    /// A click outside the panel.
+    Outside,
     Close,
     Nothing,
 }
@@ -114,6 +123,18 @@ impl PanelState {
         )
     }
 
+    /// The resize corner's area on screen (a little larger than its
+    /// picture, so it is easy to catch).
+    fn on_corner(&self, at: Option<Point>) -> bool {
+        let Some(at) = at else { return false };
+        let left = self.left();
+        let bottom = self.top() + self.size.height;
+        at.x >= left - 2.0
+            && at.x <= left + CORNER + 6.0
+            && at.y >= bottom - CORNER - 8.0
+            && at.y <= bottom + 2.0
+    }
+
     fn left(&self) -> f32 {
         match self.right {
             Some(r) => (r - self.size.width).max(panel::EDGE),
@@ -150,28 +171,47 @@ fn update(p: &mut PanelState, message: Message) -> Task<Message> {
             p.right = Some(p.place_left() + p.size.width);
             p.chat.width = p.size.width;
         }
-        Message::Pointer(at) if p.resizing => {
-            let right = p.right.unwrap_or(p.left() + p.size.width);
-            let wanted = Size::new(right - at.x, at.y - p.top());
-            p.size = fit(wanted, Size::new(right - panel::EDGE, p.room().height));
-            p.chat.width = p.size.width;
+        Message::Pointer(at) => {
+            p.pointer = Some(at);
+            if p.resizing {
+                let right = p.right.unwrap_or(p.left() + p.size.width);
+                let wanted = Size::new(right - at.x, at.y - p.top());
+                p.size = fit(wanted, Size::new(right - panel::EDGE, p.room().height));
+                p.chat.width = p.size.width;
+            }
         }
-        Message::StartResize => p.resizing = true,
+        Message::Pressed if p.on_corner(p.pointer) => {
+            let now = std::time::Instant::now();
+            let double = p
+                .last_corner_press
+                .is_some_and(|t| now.duration_since(t) < std::time::Duration::from_millis(400));
+            if double {
+                // Double-click: compact or large.
+                p.last_corner_press = None;
+                p.resizing = false;
+                let large = p.size.width >= (COMPACT.width + LARGE.width) / 2.0;
+                let right = p.right.unwrap_or(p.left() + p.size.width);
+                p.size = fit(
+                    if large { COMPACT } else { LARGE },
+                    Size::new(right - panel::EDGE, p.room().height),
+                );
+                p.chat.width = p.size.width;
+                save_size(p.size);
+            } else {
+                p.last_corner_press = Some(now);
+                p.resizing = true;
+            }
+        }
         Message::EndResize => {
             if p.resizing {
                 p.resizing = false;
                 save_size(p.size);
             }
         }
-        Message::ToggleSize => {
-            let large = p.size.width >= (COMPACT.width + LARGE.width) / 2.0;
-            let right = p.right.unwrap_or(p.left() + p.size.width);
-            p.size = fit(
-                if large { COMPACT } else { LARGE },
-                Size::new(right - panel::EDGE, p.room().height),
-            );
-            p.chat.width = p.size.width;
-            save_size(p.size);
+        // A click outside closes the panel, but never one on the corner,
+        // nor one before the panel has seen where the pointer is.
+        Message::Outside if p.pointer.is_some() && !p.resizing && !p.on_corner(p.pointer) => {
+            return iced::exit()
         }
         Message::Close => return iced::exit(),
         _ => {}
@@ -186,9 +226,8 @@ fn corner<'a>(look: Look) -> Element<'a, Message> {
         .height(CORNER)
         .center_x(CORNER)
         .center_y(CORNER);
+    // Presses on it are recognised from the pointer's position (update).
     mouse_area(grip)
-        .on_press(Message::StartResize)
-        .on_double_click(Message::ToggleSize)
         .interaction(iced::mouse::Interaction::ResizingDiagonallyDown)
         .into()
 }
@@ -221,7 +260,7 @@ fn view(p: &PanelState) -> Element<'_, Message> {
             .width(Length::Fill)
             .height(Length::Fill),
     )
-    .on_press(Message::Close);
+    .on_press(Message::Outside);
     stack![
         background,
         pin(mouse_area(framed).on_press(Message::Nothing)).position(Point::new(p.left(), p.top()))
@@ -239,6 +278,9 @@ fn subscription(_: &PanelState) -> Subscription<Message> {
         }) => Some(Message::Close),
         iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => {
             Some(Message::Pointer(position))
+        }
+        iced::Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Left)) => {
+            Some(Message::Pressed)
         }
         iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => {
             Some(Message::EndResize)
@@ -315,6 +357,8 @@ pub fn run(click_x: f32, conversation: Option<String>) -> anyhow::Result<()> {
                     size,
                     right: None,
                     resizing: false,
+                    pointer: None,
+                    last_corner_press: None,
                 },
                 iced::widget::operation::focus(chat::COMPOSER),
             )

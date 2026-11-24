@@ -38,4 +38,6 @@ past its minimum stopped at 240 × 140 with the title and both buttons intact.
 | Window | Minimum size | Breakpoints | Notes |
 | :-- | :-- | :-- | :-- |
 | Nexus | 420 × 360 | Below 760 wide the toolbar buttons show symbols without names; below 620 the sidebar folds into a button; the list view (a table with a header, D39) drops the Kind column below 760 and the Modified column below 560 | Icon view wraps to as many columns as fit |
+| Messages drop-down | 560 × 360 | Opens at 640 × 460 (compact) or 900 × 640 (large, double-click the corner); dragging the bottom-left corner never goes below the minimum or off screen | Text wraps; the resize corner always stays visible |
+| Messages window | 420 × 360 | Below 560 wide the sidebar and the conversation take turns (a back arrow returns to the list) | Text wraps; long names are cut at the edge of their row |
 | Image Viewer | 360 × 280 | Full screen hides the toolbar | The picture always fits (or shows at actual size, scrollable) |

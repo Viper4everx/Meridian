@@ -586,51 +586,60 @@ impl Chat {
             ConversationKind::Channel | ConversationKind::Shared => "# ",
             _ => "",
         };
-        parts.push(
-            text(format!("{prefix}{}", c.name))
-                .size(15)
-                .font(bold)
-                .color(look.text)
-                .wrapping(iced::widget::text::Wrapping::None)
-                .into(),
-        );
-        match c.kind {
-            ConversationKind::Direct => {
-                if let Some(p) = meridian_messages::other_person(s, c) {
-                    let presence = s.presence(&p.id);
-                    parts.push(
-                        row![
-                            presence_dot(look, presence),
-                            text(match presence {
-                                Presence::Active => "Active",
-                                Presence::Away => "Away",
-                            })
-                            .size(12)
-                            .color(look.text_2)
-                        ]
-                        .spacing(5)
-                        .align_y(Alignment::Center)
-                        .into(),
-                    );
+        let name = text(format!("{prefix}{}", c.name))
+            .size(15)
+            .font(bold)
+            .color(look.text)
+            .wrapping(iced::widget::text::Wrapping::None);
+        // A person's Active/Away, or a shared channel's badge.
+        let detail: Option<Element<'_, Msg>> = match c.kind {
+            ConversationKind::Direct => meridian_messages::other_person(s, c).map(|p| {
+                let presence = s.presence(&p.id);
+                row![
+                    presence_dot(look, presence),
+                    text(match presence {
+                        Presence::Active => "Active",
+                        Presence::Away => "Away",
+                    })
+                    .size(12)
+                    .color(look.text_2)
+                ]
+                .spacing(5)
+                .align_y(Alignment::Center)
+                .into()
+            }),
+            ConversationKind::Shared => c
+                .shared_with
+                .as_ref()
+                .map(|with| shared_badge(format!("Shared with {with}"))),
+            _ => None,
+        };
+        // Wide: all on one line. Narrower: the detail goes under the name,
+        // so the buttons on the right always keep their room; the name is
+        // cut at the edge if it has to be.
+        let title: Element<'_, Msg> = match detail {
+            Some(d) if self.width >= 760.0 => {
+                let mut line = vec![name.into(), d];
+                if self.rtl {
+                    line.reverse();
                 }
+                Row::with_children(line)
+                    .spacing(10)
+                    .align_y(Alignment::Center)
+                    .into()
             }
-            ConversationKind::Shared => {
-                if let Some(with) = &c.shared_with {
-                    parts.push(shared_badge(format!("Shared with {with}")));
-                }
-            }
-            _ => {}
-        }
-        parts.push(Space::new().width(Length::Fill).into());
-        parts.push(
-            row![
-                self.picture(Symbol::Padlock, 13, look.text_2),
-                text("Encrypted").size(12).color(look.text_2)
-            ]
+            Some(d) => column![name, d].spacing(4).into(),
+            None => name.into(),
+        };
+        parts.push(container(title).width(Length::Fill).clip(true).into());
+        // Narrow: the padlock alone, so the buttons keep their room.
+        let mut encrypted = row![self.picture(Symbol::Padlock, 13, look.text_2)]
             .spacing(4)
-            .align_y(Alignment::Center)
-            .into(),
-        );
+            .align_y(Alignment::Center);
+        if self.width >= 680.0 {
+            encrypted = encrypted.push(text("Encrypted").size(12).color(look.text_2));
+        }
+        parts.push(encrypted.into());
         if self.mode == Mode::Compact {
             parts.push(
                 plain(

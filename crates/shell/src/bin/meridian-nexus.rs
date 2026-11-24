@@ -3435,7 +3435,7 @@ fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Message> {
                 text(if to.is_empty() {
                     "Nothing was sent.".to_string()
                 } else {
-                    format!("Sent to {to}. The file card shows in the conversation once Messages arrives (Milestone 12); it opens the original, not a copy.")
+                    format!("Sent to {to}. It is in the conversation as a card that opens the original, not a copy.")
                 })
                 .size(14)
                 .color(look.text_2),

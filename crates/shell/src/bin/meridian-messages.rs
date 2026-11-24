@@ -130,7 +130,10 @@ fn main() -> iced::Result {
                 Mode::Expanded,
                 conversation.clone(),
             );
-            (Window { chat }, iced::widget::operation::focus(chat::COMPOSER))
+            (
+                Window { chat },
+                iced::widget::operation::focus(chat::COMPOSER),
+            )
         },
         update,
         view,
@@ -156,7 +159,8 @@ fn main() -> iced::Result {
     })
     .run();
     if let Some(file) = pid_file() {
-        if std::fs::read_to_string(&file).is_ok_and(|t| t.trim() == std::process::id().to_string()) {
+        if std::fs::read_to_string(&file).is_ok_and(|t| t.trim() == std::process::id().to_string())
+        {
             let _ = std::fs::remove_file(file);
         }
     }

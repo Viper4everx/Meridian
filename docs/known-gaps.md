@@ -38,7 +38,7 @@ every milestone.
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
 | The Clock panel's expand button (full Calendar) is hidden, and the mini calendar shows no events | The Calendar app does not exist yet | 14 |
-| Messages notifications have no panel of their own yet (they are kept out of the Clock panel, as the blueprint says) | Messages is Milestone 12 | 12 |
+| ~~Messages notifications have no panel of their own yet~~ | Done in Milestone 12 your way (D40): no pop-up cards; a red badge for direct messages; a sound for channel messages while the expanded window is open | 12 |
 | Search finds apps and files; not people or settings | Contacts and the Settings app do not exist yet | 11, 14 |
 | ~~Search lists files, not folders~~ | Done in Milestone 11: folders are listed and open in Nexus | 11 |
 | The portal does not offer screen sharing (Open and Save windows came with Nexus in Milestone 11) | Screen sharing comes with remote help | 13 |
@@ -50,9 +50,9 @@ every milestone.
 
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
-| Custom shortcuts cannot open a Folder or a Conversation | Folders: not built in Milestone 11 (Nexus opens folders from Search and the desktop menu); both come with Messages | 12 |
-| ~~Search and Take a screenshot are not listed~~ Messages is not listed | Hidden until it exists (your answer, D28); Search and the screenshot tool arrived in Milestone 9 | 12 |
-| The Shortcuts app's File choice lists files in Documents, Downloads, Pictures, Music and Videos (two folders deep, 400 at most), not Nexus's Open window | Not changed in Milestone 11 | 12 |
+| Custom shortcuts cannot open a Folder or a Conversation | Not built in Milestones 11 and 12 (Nexus opens folders from Search and the desktop menu; Messages opens from its icon and Ctrl+Alt+M) | 14 |
+| ~~Search, Take a screenshot and Open Messages are not listed~~ | Done: Search and the screenshot tool in Milestone 9, Messages (Ctrl+Alt+M) in Milestone 12 | 12 |
+| The Shortcuts app's File choice lists files in Documents, Downloads, Pictures, Music and Videos (two folders deep, 400 at most), not Nexus's Open window | Not changed in Milestones 11 and 12 | 14 |
 | The Shortcuts window's layout and keyboard tile are mine | The prototype has not arrived | when the prototype arrives |
 | Settings → Keyboard → "Keyboard shortcuts — Open Shortcuts" | The Settings app is Milestone 14 | 14 |
 
@@ -107,8 +107,8 @@ every milestone.
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
 | The bar's symbols are drawn by me, not exported from the prototype | The prototype has not arrived; they follow the blueprint's rules (24 × 24 grid, 1.7 px stroke, rounded) | when the prototype arrives |
-| Clicking Messages, Search, Screenshot, Wi-Fi, Sound, Battery or the clock does nothing | Their panels and tools are Milestones 9 and 12 | 9, 12 |
-| No red unread badge on Messages | Messages has no backend yet | 12 |
+| ~~Clicking Messages, Search, Screenshot, Wi-Fi, Sound, Battery or the clock does nothing~~ | Done in Milestones 9 and 12 | 9, 12 |
+| ~~No red unread badge on Messages~~ | Done in Milestone 12: unread direct messages (D40) | 12 |
 | No background blur behind the bar | Only the wallpaper is ever behind it (windows stop below the bar), and blurring a soft gradient changes nothing visible. Needed once full-screen apps can reveal the bar | 9 |
 | ~~Pills never pulse yet~~ | Done in Milestone 6 (Send to desktop) | 6 |
 | One top bar, on the screen that was active when the session started | A bar on every monitor needs a change in how the bar program starts | 9 |
@@ -124,7 +124,7 @@ every milestone.
 | The stand-in server runs on personal computers too (it stays empty there) | Starting it only for organization computers needs a little more plumbing; it listens on the computer itself only | before release |
 | Someone with administrator rights could rewrite the *whole* local log with fresh hashes | A hash chain cannot catch a complete rewrite; the copy on the central server can. That is why every record is forwarded at once | stays (by design) |
 | Not yet recorded: files, sharing, messages, clipboard, shortcuts, appearance, remote help, screenshots, Terminal commands | The features that produce them come later; their event kinds are already defined | 6 to 13 |
-| Apps opened are recorded by app name only, not with the file name | Nexus records files created, renamed, moved, deleted and shared; opening a file with its app still records the app only | 12 |
+| Apps opened are recorded by app name only, not with the file name | Nexus records files created, renamed, moved, deleted and shared; opening a file with its app still records the app only | 15 |
 | Reading the log asks for the administrator password, not a separate auditor password | The auditor role comes with the Audit Log app | 10 |
 | The installer's summary page does not repeat the Purpose choice | Calamares only lists software choices there | before release |
 | The installer's "Purpose" page uses Calamares' standard look, with no pictures | Pictures would have to be designed; waiting for the prototype | when the prototype arrives |
@@ -193,9 +193,20 @@ and can be rolled back.
 | :-- | :-- | :-- |
 | ~~The folder's exact shape is ours, not the prototype's~~ | Done after Milestone 11: drawn from your reference picture (D37) | 11 |
 | Folder and file icons for other programs (the Meridian icon theme) have a coloured badge but no type written on it; Nexus writes the type | Writing text needs a font in the image build | visual pass (D29) |
-| Share in Messages works on organization computers only, against a made-up (mock) directory; the file card shows in conversations once Messages exists | Messages is Milestone 12; a real directory comes with Settings (Account → Work or school) | 12, 14 |
+| Share in Messages works on organization computers only, against a made-up (mock) directory | File cards now show in conversations (Milestone 12); a real directory comes with Settings (Account → Work or school) | 14 |
 | Google Drive, Box and Dropbox are listed but don't connect yet | Accounts arrive with Settings (your answer, D35) | 14 |
 | IT's USB rule (read-only or blocked) is followed by Nexus, but other tools could still open a device | Enforcing it for the whole computer belongs with the hardening milestone | 15 |
 | Remembered NAS passwords are kept in a file only you can read, not in an encrypted keyring | Meridian has no keyring yet (GNOME's is not used) | 15 |
 | Image Viewer shows the first frame of animated GIFs | The toolkit draws still pictures only | visual pass (D29) |
+
+## Milestone 12: Messages
+
+| Gap | Why | Planned |
+| :-- | :-- | :-- |
+| Messages uses made-up (mock) people, conversations and messages; nothing is really sent anywhere | The blueprint asks for a mock with a clear interface this milestone; Matrix (organizations) and home-network chat (your answer, D40) plug into the same interface | Matrix: later; home network: 16 |
+| On home computers Messages only says that home-network chat comes later | Home-network chat is its own milestone (D40) | 16 |
+| Pretend replies (a made-up person answers a few seconds after you send) happen on the live system only | Test data, so the badge and the sound can be seen and heard (D40) | removed with real chat |
+| One chime for channel messages; it can't be changed yet | Choosing the sound goes into Settings (D40) | 14 |
+| No calls, no message editing or deleting, no reactions, no attachments other than Nexus's file cards | Calling is out of scope (blueprint); the rest is not in the blueprint | not planned |
+| Presence of other people is fixed in the mock (some Active, some Away) | The mock has no live presence | with real chat |
 
