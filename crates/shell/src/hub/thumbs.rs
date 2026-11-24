@@ -181,9 +181,46 @@ fn save(
     std::fs::rename(tmp, saved)
 }
 
+/// The middle of a picture cut to the shape `aspect` (width ÷ height), for
+/// the Gallery's photo grid: RGBA pixels in, (width, height, pixels) out.
+pub fn crop_to(w: u32, h: u32, pixels: &[u8], aspect: f32) -> (u32, u32, Vec<u8>) {
+    if w == 0 || h == 0 || pixels.len() < (w * h * 4) as usize || aspect <= 0.0 {
+        return (w, h, pixels.to_vec());
+    }
+    let (cw, ch) = if (w as f32 / h as f32) > aspect {
+        (((h as f32 * aspect).round() as u32).clamp(1, w), h)
+    } else {
+        (w, ((w as f32 / aspect).round() as u32).clamp(1, h))
+    };
+    let (x0, y0) = ((w - cw) / 2, (h - ch) / 2);
+    let mut out = Vec::with_capacity((cw * ch * 4) as usize);
+    for y in y0..y0 + ch {
+        let start = ((y * w + x0) * 4) as usize;
+        out.extend_from_slice(&pixels[start..start + (cw * 4) as usize]);
+    }
+    (cw, ch, out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crops_keep_the_middle() {
+        // 4 × 2, each pixel's red value is its x.
+        let px: Vec<u8> = (0..2)
+            .flat_map(|_| (0..4u8).flat_map(|x| [x, 0, 0, 255]))
+            .collect();
+        let (w, h, out) = crop_to(4, 2, &px, 1.0);
+        assert_eq!((w, h), (2, 2));
+        assert_eq!(out[0], 1);
+        assert_eq!(out[4], 2);
+        // Tall pictures lose top and bottom.
+        let (w, h, _) = crop_to(2, 8, &[0; 64], 1.0);
+        assert_eq!((w, h), (2, 2));
+        // Nothing to cut.
+        assert_eq!(crop_to(4, 3, &[0; 48], 4.0 / 3.0).0, 4);
+    }
 
     #[test]
     fn names_follow_the_standard() {

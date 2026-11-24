@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Image Viewer
+Comment=Look at pictures
+Exec=meridian-image-viewer %f
+Icon=meridian-image-viewer
+Categories=Graphics;Viewer;AudioVideo;
+Keywords=photo;picture;image;gallery;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;
+OnlyShowIn=Meridian;

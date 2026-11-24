@@ -149,6 +149,15 @@ const KNOWN: &[Known] = &[
         &[],
     ),
     known(
+        "meridian-image-viewer",
+        "Image Viewer",
+        Category::InternetMedia,
+        AppSymbol::Picture,
+        "image_viewer",
+        &[],
+        &[],
+    ),
+    known(
         "qps",
         "Task Manager",
         Category::System,

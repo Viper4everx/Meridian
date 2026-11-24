@@ -33,6 +33,9 @@ const RENAME_FIELD: &str = "hub-rename";
 /// Width of one item in the icon view, with its gap.
 const TILE_W: f32 = 112.0;
 const TILE_GAP: f32 = 8.0;
+/// A picture in the Gallery's photo grid: the thumbnail box and the tile.
+const PHOTO_W: f32 = 176.0;
+const PHOTO_H: f32 = 132.0;
 const SIDEBAR_W: f32 = 210.0;
 /// Below this width the sidebar folds into a button (window-sizes.md).
 const NARROW: f32 = 620.0;
@@ -84,6 +87,8 @@ struct Hub {
     anchor: Option<usize>,
     view: View,
     thumbs: HashMap<PathBuf, Option<image::Handle>>,
+    /// The same thumbnails cut to the photo grid's shape (Gallery).
+    covers: HashMap<PathBuf, image::Handle>,
     menu: Option<Menu>,
     pointer: Point,
     size: iced::Size,
@@ -210,6 +215,7 @@ fn boot() -> (Hub, Task<Message>) {
         anchor: None,
         view: View::Icons,
         thumbs: HashMap::new(),
+        covers: HashMap::new(),
         menu: None,
         pointer: Point::ORIGIN,
         size: iced::Size::new(960.0, 620.0),
@@ -319,12 +325,10 @@ async fn launch(argv: Vec<String>, desktop: u8) -> Result<(), String> {
 
 /// How a path is opened: folders in a new Hub, files with their usual app.
 fn opener(path: &Path) -> Vec<String> {
-    let program = if path.is_dir() {
-        "meridian-hub"
-    } else {
-        "xdg-open"
-    };
-    vec![program.into(), path.to_string_lossy().into_owned()]
+    vec![
+        files::opener_program(path, path.is_dir()).into(),
+        path.to_string_lossy().into_owned(),
+    ]
 }
 
 /// Records events in the audit log (organization computers keep them;
@@ -395,7 +399,7 @@ impl Hub {
                 async move {
                     let p = path.clone();
                     let found = tokio::task::spawn_blocking(move || {
-                        thumbs::get(&cache, &p, thumbs::Size::Normal)
+                        thumbs::get(&cache, &p, thumbs::Size::Large)
                     })
                     .await
                     .ok()
@@ -422,6 +426,20 @@ impl Hub {
         }
     }
 
+    /// Inside the Gallery folder, pictures show as a photo grid.
+    fn in_gallery(&self) -> bool {
+        let gallery = self.folders.iter().find(|(l, _)| *l == "Gallery");
+        matches!((&self.location, gallery), (Location::Folder(p), Some((_, g))) if p.starts_with(g))
+    }
+
+    fn tile_width(&self) -> f32 {
+        if self.in_gallery() {
+            PHOTO_W
+        } else {
+            TILE_W
+        }
+    }
+
     fn columns(&self) -> usize {
         let content = self.size.width
             - if self.size.width < NARROW {
@@ -430,7 +448,7 @@ impl Hub {
                 SIDEBAR_W
             }
             - 32.0;
-        ((content + TILE_GAP) / (TILE_W + TILE_GAP))
+        ((content + TILE_GAP) / (self.tile_width() + TILE_GAP))
             .floor()
             .max(1.0) as usize
     }
@@ -479,6 +497,11 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
             }
         }
         Message::Thumb(path, found) => {
+            if let Some((w, hh, px)) = &found {
+                let (cw, ch, cut) = thumbs::crop_to(*w, *hh, px, (PHOTO_W - 12.0) / PHOTO_H);
+                h.covers
+                    .insert(path.clone(), image::Handle::from_rgba(cw, ch, cut));
+            }
             let handle = found.map(|(w, hh, px)| image::Handle::from_rgba(w, hh, px));
             h.thumbs.insert(path, handle);
         }
@@ -1460,6 +1483,69 @@ fn tile<'a>(h: &'a Hub, e: &'a Entry) -> Element<'a, Message> {
         .into()
 }
 
+/// One picture in the Gallery's photo grid: a large thumbnail filling its
+/// box, the name below. Folders and other files keep their icon.
+fn photo_tile<'a>(h: &'a Hub, e: &'a Entry) -> Element<'a, Message> {
+    let look = h.look;
+    let selected = h.selected.contains(&e.path);
+    let picture: Element<'a, Message> = match h.covers.get(&e.path) {
+        // Already cut to the box's shape, so it fills it exactly.
+        Some(handle) => image(handle.clone())
+            .content_fit(iced::ContentFit::Fill)
+            .width(PHOTO_W - 12.0)
+            .height(PHOTO_H)
+            .into(),
+        None => container(h.item_picture(e, 64))
+            .width(PHOTO_W - 12.0)
+            .height(PHOTO_H)
+            .center_x(PHOTO_W - 12.0)
+            .center_y(PHOTO_H)
+            .into(),
+    };
+    let name: Element<'a, Message> = match &h.renaming {
+        Some((p, value, _)) if p == &e.path => text_input("", value)
+            .id(RENAME_FIELD)
+            .on_input(Message::RenameText)
+            .on_submit(Message::RenameDone)
+            .size(13)
+            .padding(3)
+            .into(),
+        _ => text(shorten(&e.name, 24))
+            .size(12)
+            .color(look.text_2)
+            .width(Length::Fill)
+            .align_x(iced::alignment::Horizontal::Center)
+            .into(),
+    };
+    let body = container(column![picture, name].spacing(6))
+        .width(PHOTO_W)
+        .padding(6)
+        .style(move |_: &Theme| container::Style {
+            background: selected.then_some(Background::Color(Color {
+                a: 0.22,
+                ..look.accent
+            })),
+            border: Border {
+                radius: 8.0.into(),
+                color: if selected {
+                    Color {
+                        a: 0.6,
+                        ..look.accent
+                    }
+                } else {
+                    Color::TRANSPARENT
+                },
+                width: 1.0,
+            },
+            ..container::Style::default()
+        });
+    mouse_area(body)
+        .on_press(Message::Click(e.path.clone()))
+        .on_double_click(Message::Activate(e.path.clone()))
+        .on_right_press(Message::RightClick(Some(e.path.clone())))
+        .into()
+}
+
 fn list_row<'a>(h: &'a Hub, e: &'a Entry, offset: i64) -> Element<'a, Message> {
     let look = h.look;
     let selected = h.selected.contains(&e.path);
@@ -1605,7 +1691,18 @@ fn content(h: &Hub) -> Element<'_, Message> {
     let offset = meridian_shell::dates::local_offset();
     let items: Element<'_, Message> = match h.view {
         View::Icons => {
-            let tiles: Vec<Element<'_, Message>> = h.entries.iter().map(|e| tile(h, e)).collect();
+            let gallery = h.in_gallery();
+            let tiles: Vec<Element<'_, Message>> = h
+                .entries
+                .iter()
+                .map(|e| {
+                    if gallery {
+                        photo_tile(h, e)
+                    } else {
+                        tile(h, e)
+                    }
+                })
+                .collect();
             Row::with_children(tiles)
                 .spacing(TILE_GAP)
                 .wrap()

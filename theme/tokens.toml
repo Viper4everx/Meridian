@@ -220,6 +220,7 @@ audit_log = "#1E3A5F"
 appearance = "#9B4DCA"
 pdf_reader = "#B4235A"
 task_manager = "#4D7C0F"
+image_viewer = "#C026D3"  # Milestone 11 (my choice; distinct from every other tile)
 
 # ------------------------------------------------------------- folder icons
 [folder]

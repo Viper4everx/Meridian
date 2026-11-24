@@ -30,12 +30,14 @@ pub enum AppSymbol {
     Shield,
     /// Appearance Studio: a paint palette.
     Palette,
+    /// Image Viewer: a picture with a hill and the sun (Milestone 11).
+    Picture,
     /// Any app Meridian has no symbol for: a window.
     Fallback,
 }
 
 impl AppSymbol {
-    pub fn all() -> [AppSymbol; 10] {
+    pub fn all() -> [AppSymbol; 11] {
         [
             AppSymbol::Document,
             AppSymbol::Envelope,
@@ -46,6 +48,7 @@ impl AppSymbol {
             AppSymbol::Keyboard,
             AppSymbol::Shield,
             AppSymbol::Palette,
+            AppSymbol::Picture,
             AppSymbol::Fallback,
         ]
     }
@@ -194,6 +197,18 @@ fn draw_symbol(c: &mut Canvas, symbol: AppSymbol) {
                 circle(pb, 11.5, 7.0, 1.3);
                 circle(pb, 15.5, 8.5, 1.3);
                 circle(pb, 8.0, 14.5, 1.3);
+            },
+            1.0,
+        ),
+        AppSymbol::Picture => c.stroke_path(
+            |pb| {
+                rounded(pb, 3.0, 4.5, 18.0, 15.0, 2.5);
+                pb.move_to(3.5, 17.0);
+                pb.line_to(9.0, 11.5);
+                pb.line_to(13.0, 15.5);
+                pb.line_to(15.5, 13.0);
+                pb.line_to(20.5, 18.0);
+                circle(pb, 15.5, 8.8, 1.6);
             },
             1.0,
         ),

@@ -89,6 +89,22 @@ pub fn type_label(name: &str) -> String {
     ext.to_uppercase()
 }
 
+/// The program that opens `path` from Hub: folders in a new Hub window,
+/// pictures in Image Viewer (Milestone 11), everything else with its usual
+/// app (`xdg-open`).
+pub fn opener_program(path: &Path, is_dir: bool) -> &'static str {
+    if is_dir {
+        "meridian-hub"
+    } else if matches!(
+        extension(&path.to_string_lossy()).as_str(),
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp"
+    ) {
+        "meridian-image-viewer"
+    } else {
+        "xdg-open"
+    }
+}
+
 /// One file or folder in a listing.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
@@ -393,6 +409,19 @@ mod tests {
         assert_eq!(type_label("README"), "FILE");
         assert_eq!(type_label("archive.tar.gz"), "GZ");
         assert_eq!(type_label("weird.toolongext"), "FILE");
+    }
+
+    #[test]
+    fn folders_pictures_and_files_open_in_the_right_program() {
+        assert_eq!(
+            opener_program(Path::new("/h/Pictures"), true),
+            "meridian-hub"
+        );
+        assert_eq!(
+            opener_program(Path::new("/h/Pictures/a b.JPG"), false),
+            "meridian-image-viewer"
+        );
+        assert_eq!(opener_program(Path::new("/h/x.pdf"), false), "xdg-open");
     }
 
     #[test]
