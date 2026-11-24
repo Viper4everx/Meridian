@@ -57,6 +57,46 @@ impl Phase {
     }
 }
 
+/// The colours of the pill and the frame around the screen.
+pub const ORANGE: (u8, u8, u8) = (0xF0, 0x8C, 0x2E);
+pub const RED: (u8, u8, u8) = (0xE5, 0x48, 0x4D);
+pub const GREY: (u8, u8, u8) = (0x8A, 0x8F, 0x98);
+
+/// How a phase is shown: the top bar pill's words and colour, and whether
+/// the frame around the screen is dashed (blueprint: orange while viewing,
+/// red while controlling, grey dashed while paused).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Indicator {
+    pub label: &'static str,
+    pub rgb: (u8, u8, u8),
+    pub dashed: bool,
+}
+
+impl Phase {
+    /// The pill and frame for this phase; None when nothing is shown (no
+    /// session, or IT is still only asking).
+    pub fn indicator(self) -> Option<Indicator> {
+        match self {
+            Phase::Idle | Phase::AskingToView => None,
+            Phase::Viewing | Phase::AskingToControl => Some(Indicator {
+                label: "IT is viewing",
+                rgb: ORANGE,
+                dashed: false,
+            }),
+            Phase::Controlling => Some(Indicator {
+                label: "IT is controlling",
+                rgb: RED,
+                dashed: false,
+            }),
+            Phase::Paused => Some(Indicator {
+                label: "Screen hidden",
+                rgb: GREY,
+                dashed: true,
+            }),
+        }
+    }
+}
+
 /// Who ended a session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum By {
@@ -544,6 +584,18 @@ mod tests {
         }
         assert!(all.iter().all(|l| l.contains("Sam Patel")));
         assert!(all[0].contains("ticket IT-2041"));
+    }
+
+    #[test]
+    fn pill_and_frame_follow_the_phase() {
+        assert_eq!(Phase::Idle.indicator(), None);
+        assert_eq!(Phase::AskingToView.indicator(), None);
+        let v = Phase::Viewing.indicator().unwrap_or_else(|| panic!());
+        assert_eq!((v.label, v.rgb, v.dashed), ("IT is viewing", ORANGE, false));
+        assert_eq!(Phase::AskingToControl.indicator(), Some(v));
+        assert_eq!(Phase::Controlling.indicator().map(|i| i.rgb), Some(RED));
+        let p = Phase::Paused.indicator().unwrap_or_else(|| panic!());
+        assert!(p.dashed && p.rgb == GREY);
     }
 
     #[test]

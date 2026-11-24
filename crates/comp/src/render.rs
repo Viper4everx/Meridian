@@ -43,6 +43,7 @@ smithay::backend::renderer::element::render_elements! {
     Surface=WaylandSurfaceRenderElement<GlesRenderer>,
     Shader=PixelShaderElement,
     Memory=MemoryRenderBufferRenderElement<GlesRenderer>,
+    Solid=smithay::backend::renderer::element::solid::SolidColorRenderElement,
 }
 
 /// The parts of the state needed to draw, borrowed separately from the
@@ -73,6 +74,8 @@ pub struct Scene<'a> {
     pub pressed: Option<PressedButton>,
     pub x11_popups: &'a [smithay::xwayland::X11Surface],
     pub bar_revealed: bool,
+    /// The remote help frame around the screen (Milestone 13).
+    pub remote_frame: &'a mut crate::remote_frame::RemoteFrame,
 }
 
 impl Meridian {
@@ -102,6 +105,7 @@ impl Meridian {
             pressed_button,
             x11_popups,
             bar_revealed,
+            remote_frame,
             ..
         } = self;
         (
@@ -129,6 +133,7 @@ impl Meridian {
                 pressed: *pressed_button,
                 x11_popups,
                 bar_revealed: *bar_revealed,
+                remote_frame,
             },
         )
     }
@@ -155,6 +160,20 @@ pub fn output_elements(
     // --- the pointer
     if output_geo.to_f64().contains(scene.pointer) {
         cursor_elements(renderer, scene, origin, scale, int_scale, &mut elements);
+    }
+
+    // --- the remote help frame, above everything but the pointer, the
+    // lock screen included (IT may still be viewing)
+    for (buffer, at) in scene.remote_frame.for_screen(output_geo.size) {
+        elements.push(MeridianElement::Solid(
+            smithay::backend::renderer::element::solid::SolidColorRenderElement::from_buffer(
+                buffer,
+                to_physical(*at, scale),
+                scale,
+                1.0,
+                Kind::Unspecified,
+            ),
+        ));
     }
 
     // --- the lock screen covers everything else

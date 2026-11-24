@@ -176,6 +176,8 @@ pub struct Meridian {
     /// A full-screen app is in front and the pointer went to the top edge:
     /// the top bar shows above it until the pointer leaves the bar.
     pub bar_revealed: bool,
+    /// The remote help frame around the screen (Milestone 13).
+    pub remote_frame: crate::remote_frame::RemoteFrame,
     pub pressed_button: Option<PressedButton>,
     pub last_title_click: Option<(WindowId, u32, Point)>,
 
@@ -368,6 +370,7 @@ impl Meridian {
             pointer_location: (0.0, 0.0).into(),
             hover: None,
             bar_revealed: false,
+            remote_frame: crate::remote_frame::RemoteFrame::default(),
             pressed_button: None,
             last_title_click: None,
             tokens,

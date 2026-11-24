@@ -11,6 +11,8 @@ anyhow.workspace = true
 cosmic-text.workspace = true
 meridian-audit = { path = "../audit" }
 meridian-config = { path = "../config" }
+meridian-remote = { path = "../remote" }
+serde_json.workspace = true
 meridian-wm = { path = "../wm" }
 thiserror.workspace = true
 tiny-skia.workspace = true

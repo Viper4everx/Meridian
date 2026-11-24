@@ -22,6 +22,7 @@ mod handlers;
 mod input;
 mod keyboard;
 mod lock;
+mod remote_frame;
 mod render;
 mod screenshot;
 mod shaders;

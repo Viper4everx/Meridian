@@ -141,6 +141,8 @@ pub enum Request {
     Capture(CaptureReply),
     /// The screenshot tool saved a picture (path, what was taken).
     ScreenshotTaken(String, String),
+    /// Remote help's phase changed (the frame around the screen).
+    RemotePhase(Option<meridian_remote::Phase>),
 }
 
 /// Where the main loop sends the captured screen. Shared, so `Request` can
@@ -374,6 +376,12 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                     }
                 }
                 Request::ScreenshotTaken(path, area) => state.screenshot_taken(&path, &area),
+                Request::RemotePhase(phase) => {
+                    if state.remote_frame.phase != phase {
+                        state.remote_frame.phase = phase;
+                        state.queue_redraw();
+                    }
+                }
             }
         }
     });
@@ -402,6 +410,8 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
             };
             let result: zbus::Result<()> = runtime.block_on(async move {
                 let requests_for_settings = requests.clone();
+                // Remote help (system bus): the frame around the screen.
+                tokio::spawn(watch_remote_help(requests.clone()));
                 let object = Desktops {
                     shared: Arc::clone(&shared),
                     requests,
@@ -466,6 +476,52 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
         });
     if let Err(err) = started {
         warn!("desktops service: {err}");
+    }
+}
+
+/// Follows the remote help service on the system bus and passes its phase
+/// on, so the frame around the screen matches it (Milestone 13). Keeps
+/// trying if the service isn't there yet.
+async fn watch_remote_help(requests: channel::Sender<Request>) {
+    use futures_util::StreamExt;
+    let phase_of = |text: &str| {
+        serde_json::from_str::<meridian_remote::Status>(text)
+            .ok()
+            .map(|s| s.phase)
+    };
+    loop {
+        let result: zbus::Result<()> = async {
+            let conn = zbus::Connection::system().await?;
+            let rule = zbus::MatchRule::builder()
+                .msg_type(zbus::message::Type::Signal)
+                .interface("org.meridian.RemoteHelp1")?
+                .member("Changed")?
+                .build();
+            let mut signals = zbus::MessageStream::for_match_rule(rule, &conn, Some(16)).await?;
+            // Where it stands now.
+            let reply = conn
+                .call_method(
+                    Some("org.meridian.Daemon"),
+                    "/org/meridian/RemoteHelp",
+                    Some("org.meridian.RemoteHelp1"),
+                    "Status",
+                    &(),
+                )
+                .await?;
+            let text: String = reply.body().deserialize()?;
+            let _ = requests.send(Request::RemotePhase(phase_of(&text)));
+            while let Some(Ok(message)) = signals.next().await {
+                if let Ok(text) = message.body().deserialize::<String>() {
+                    let _ = requests.send(Request::RemotePhase(phase_of(&text)));
+                }
+            }
+            Ok(())
+        }
+        .await;
+        if let Err(err) = result {
+            tracing::debug!("remote help not reachable yet: {err}");
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
     }
 }
 
