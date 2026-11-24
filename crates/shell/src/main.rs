@@ -40,7 +40,7 @@ mod screenshot;
 mod search_panel;
 mod snap;
 mod sound_panel;
-mod status;
+use meridian_shell::status;
 mod switcher;
 mod switcher_logic;
 mod wifi_panel;

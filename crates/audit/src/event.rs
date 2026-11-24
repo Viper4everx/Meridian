@@ -154,6 +154,11 @@ pub enum Event {
     LogExported {
         file: String,
     },
+    /// Settings → Security: the person said a recent sign-in was not them
+    /// (Milestone 14). `when` is the sign-in's time as shown.
+    SignInReported {
+        when: String,
+    },
 }
 
 /// The groups the Audit Log app (Milestone 10) filters by.
@@ -223,7 +228,7 @@ impl Event {
     pub fn category(&self) -> Category {
         use Event::*;
         match self {
-            SignedIn | SignedOut | Locked | Unlocked => Category::Session,
+            SignedIn | SignedOut | Locked | Unlocked | SignInReported { .. } => Category::Session,
             AppOpened { .. } | AppClosed { .. } => Category::Apps,
             DesktopSwitched { .. } | WindowMoved { .. } => Category::Desktop,
             AdminAccess { .. } | PurposeChanged { .. } => Category::Admin,
@@ -314,6 +319,7 @@ impl Event {
             RemoteHelp { stage } => vec![("stage", stage)],
             Screenshot { area } => vec![("area", area)],
             LogExported { file } => vec![("file", file)],
+            SignInReported { when } => vec![("when", when)],
         }
     }
 
@@ -407,6 +413,7 @@ impl Event {
             RemoteHelp { stage } => format!("Remote help: {stage}"),
             Screenshot { area } => format!("Took a screenshot ({area})"),
             LogExported { file } => format!("Exported the audit log to {file}"),
+            SignInReported { when } => format!("Reported the sign-in of {when} as not theirs"),
             TerminalOpened { password_required } => {
                 if *password_required {
                     "Opened Terminal (password required)".into()
@@ -513,6 +520,7 @@ impl Event {
                 user.clone(),
             ),
             LogExported { file } => (a("Exported the audit log"), file.clone()),
+            SignInReported { when } => (a("Reported a sign-in to IT"), when.clone()),
         }
     }
 }

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Account, network, sound, display, power, time, language and security
+Exec=meridian-settings
+Icon=meridian-settings
+Categories=Settings;System;
+Keywords=preferences;options;configuration;account;network;bluetooth;sound;display;power;security;
+OnlyShowIn=Meridian;

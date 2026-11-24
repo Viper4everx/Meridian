@@ -1,0 +1,2077 @@
+//! Settings (blueprint sections 7.6 and 8, Milestone 14, decision D42): a
+//! window with a sidebar of pages. See docs/architecture/milestone-14.md.
+//!
+//! - Choices are saved through the settings service (`org.meridian.Settings1`),
+//!   which applies IT's locks and records changes on organization computers.
+//! - Anything IT locked shows a padlock and "Managed", **on organization
+//!   computers only**; personal computers never show IT wording.
+//! - No appearance options here (your answer): they live in Appearance
+//!   Studio.
+//! - Changes that need the administrator password (Work or school, time
+//!   zone, language) are asked by the system's own password prompt.
+//!
+//! `meridian-settings --page security` opens at a page (Search uses this).
+
+mod settings_sys;
+
+use std::collections::HashSet;
+
+use iced::widget::{
+    button, column, container, image, row, scrollable, text, text_input, Column, Row, Space,
+};
+use iced::{
+    Alignment, Background, Border, Color, Element, Font, Length, Subscription, Task, Theme,
+};
+use meridian_config::settings::{Layers, SettingsDirs};
+use meridian_config::Purpose;
+use meridian_remote::{Outcome, Summary};
+use meridian_shell::settings_pages::{SettingsPage, PAGES};
+use meridian_shell::status::{battery, sound};
+use meridian_shell::style::Look;
+use meridian_shell::symbols::{self, Symbol};
+use settings_sys::{About, Clock, Language, Network};
+
+const SETTINGS_NAME: &str = "org.meridian.Settings";
+const SETTINGS_PATH: &str = "/org/meridian/Settings";
+const SETTINGS_IFACE: &str = "org.meridian.Settings1";
+const CONTENT_W: f32 = 700.0;
+const SIDEBAR_W: f32 = 230.0;
+/// Below this width the sidebar and the page take turns (window-sizes.md).
+const NARROW: f32 = 700.0;
+
+// ------------------------------------------------------------ pages
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Account,
+    Network,
+    Sound,
+    Display,
+    Power,
+    Notifications,
+    DateTime,
+    Language,
+    Keyboard,
+    Desktops,
+    Security,
+    OnlineAccounts,
+    About,
+}
+
+impl Page {
+    const ALL: [Page; 13] = [
+        Page::Account,
+        Page::Network,
+        Page::Sound,
+        Page::Display,
+        Page::Power,
+        Page::Notifications,
+        Page::DateTime,
+        Page::Language,
+        Page::Keyboard,
+        Page::Desktops,
+        Page::Security,
+        Page::OnlineAccounts,
+        Page::About,
+    ];
+
+    fn info(self) -> &'static SettingsPage {
+        &PAGES[Page::ALL.iter().position(|p| *p == self).unwrap_or(0)]
+    }
+
+    fn title(self) -> &'static str {
+        self.info().title
+    }
+
+    /// The name used by `--page` and by Search.
+    fn id(self) -> &'static str {
+        self.info().id
+    }
+
+    fn symbol(self) -> Symbol {
+        match self {
+            Page::Account => Symbol::Padlock,
+            Page::Network => Symbol::Wifi(3),
+            Page::Sound => Symbol::Speaker(2),
+            Page::Display | Page::Desktops => Symbol::Screen,
+            Page::Power => Symbol::Plug,
+            Page::Notifications => Symbol::Messages,
+            Page::DateTime => Symbol::History,
+            Page::Language => Symbol::Search,
+            Page::Keyboard => Symbol::Apps,
+            Page::Security => Symbol::Padlock,
+            Page::OnlineAccounts => Symbol::Folder,
+            Page::About => Symbol::Layers,
+        }
+    }
+
+    fn from_id(id: &str) -> Option<Page> {
+        Page::ALL.into_iter().find(|p| p.id() == id)
+    }
+
+    fn matches(self, query: &str) -> bool {
+        let q = query.trim().to_lowercase();
+        q.is_empty()
+            || self.title().to_lowercase().contains(&q)
+            || self.info().words.split(' ').any(|w| w.starts_with(&q))
+    }
+}
+
+// ------------------------------------------------------------ state
+
+/// What each page shows, read when the page opens.
+#[derive(Debug, Clone, Default)]
+struct Account {
+    user: String,
+    name: String,
+    organization_address: String,
+    auditors: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct Security {
+    sign_ins: Vec<i64>,
+    remote: Vec<Summary>,
+    lost: String,
+}
+
+#[derive(Debug, Clone)]
+enum Loaded {
+    Account(Account),
+    Network(Network),
+    Sound(sound::Devices),
+    Power(battery::Modes),
+    Clock(Clock),
+    Language(Language),
+    Security(Security),
+    About(About),
+}
+
+struct App {
+    look: Look,
+    rtl: bool,
+    width: f32,
+    page: Page,
+    /// Narrow windows: the page list is showing instead of a page.
+    list_open: bool,
+    query: String,
+    purpose: Purpose,
+    layers: Layers,
+    /// A message under the page title: text and whether it is good news.
+    note: Option<(String, bool)>,
+    busy: bool,
+    account: Account,
+    name_edit: String,
+    password: String,
+    password_again: String,
+    address: String,
+    network: Network,
+    devices: sound::Devices,
+    modes: battery::Modes,
+    clock: Clock,
+    zone_query: String,
+    language: Language,
+    layout_query: String,
+    security: Security,
+    reported: HashSet<i64>,
+    about: About,
+    dnd_from: String,
+    dnd_to: String,
+}
+
+#[derive(Debug, Clone)]
+enum Message {
+    Open(Page),
+    ShowList,
+    Query(String),
+    Loaded(Loaded),
+    /// Saves a setting: section, key and the value as TOML text.
+    Set(&'static str, &'static str, String),
+    /// The setting service answered, then the page reloads.
+    Saved(Result<(), String>),
+    /// Something outside the settings service finished: the result, and the
+    /// note to show when it worked.
+    Done(Result<(), String>, &'static str),
+    SettingsChanged,
+    Resized(f32),
+    NameEdit(String),
+    SaveName,
+    Password(String),
+    PasswordAgain(String),
+    SavePassword,
+    Address(String),
+    Connect,
+    Disconnect,
+    ForgetWifi(String),
+    VpnUp(String),
+    VpnDown(String),
+    ForgetBluetooth(String),
+    OutputDevice(u32),
+    InputDevice(u32),
+    PowerMode(String),
+    ZoneQuery(String),
+    Zone(String),
+    Automatic(bool),
+    LanguagePick(String),
+    FormatsPick(String),
+    LayoutQuery(String),
+    Layout(String),
+    DndFrom(String),
+    DndTo(String),
+    SaveSchedule,
+    Report(i64),
+    CopyLost,
+    OpenShortcuts,
+    OpenAppearance,
+}
+
+// ------------------------------------------------------------ D-Bus
+
+fn detail(e: zbus::Error) -> String {
+    match e {
+        zbus::Error::MethodError(_, Some(detail), _) => detail,
+        other => other.to_string(),
+    }
+}
+
+async fn call<B>(
+    system: bool,
+    (name, path, iface): (&str, &str, &str),
+    method: &str,
+    body: B,
+) -> Result<zbus::Message, String>
+where
+    B: serde::Serialize + zbus::zvariant::DynamicType + Send + Sync,
+{
+    let conn = if system {
+        zbus::Connection::system().await
+    } else {
+        zbus::Connection::session().await
+    }
+    .map_err(|e| e.to_string())?;
+    conn.call_method(Some(name), path, Some(iface), method, &body)
+        .await
+        .map_err(detail)
+}
+
+const AUDIT: (&str, &str, &str) = (
+    meridian_audit::client::BUS_NAME,
+    meridian_audit::client::AUDIT_PATH,
+    meridian_audit::client::AUDIT_INTERFACE,
+);
+const REMOTE: (&str, &str, &str) = (
+    meridian_audit::client::BUS_NAME,
+    "/org/meridian/RemoteHelp",
+    "org.meridian.RemoteHelp1",
+);
+const TIMEDATE: (&str, &str, &str) = (
+    "org.freedesktop.timedate1",
+    "/org/freedesktop/timedate1",
+    "org.freedesktop.timedate1",
+);
+const LOCALE: (&str, &str, &str) = (
+    "org.freedesktop.locale1",
+    "/org/freedesktop/locale1",
+    "org.freedesktop.locale1",
+);
+
+async fn system_unit<B>(target: (&str, &str, &str), method: &str, body: B) -> Result<(), String>
+where
+    B: serde::Serialize + zbus::zvariant::DynamicType + Send + Sync,
+{
+    call(true, target, method, body).await.map(|_| ())
+}
+
+async fn load(page: Page) -> Option<Loaded> {
+    Some(match page {
+        Page::Account => {
+            let user = settings_sys::user_name();
+            let organization_address = match call(true, AUDIT, "Organization", ()).await {
+                Ok(r) => r.body().deserialize().unwrap_or_default(),
+                Err(_) => String::new(),
+            };
+            let auditors = match call(true, AUDIT, "Auditors", ()).await {
+                Ok(r) => r.body().deserialize().unwrap_or_default(),
+                Err(_) => Vec::new(),
+            };
+            Loaded::Account(Account {
+                name: settings_sys::real_name(&user),
+                user,
+                organization_address,
+                auditors,
+            })
+        }
+        Page::Network => Loaded::Network(settings_sys::network().await),
+        Page::Sound => Loaded::Sound(sound::devices().await),
+        Page::Power => {
+            let conn = zbus::Connection::system().await.ok()?;
+            Loaded::Power(battery::modes(&conn).await)
+        }
+        Page::DateTime => Loaded::Clock(settings_sys::clock().await),
+        Page::Language | Page::Keyboard => Loaded::Language(settings_sys::language().await),
+        Page::Security => {
+            let sign_ins = match call(true, AUDIT, "SignIns", ()).await {
+                Ok(r) => r.body().deserialize().unwrap_or_default(),
+                Err(_) => Vec::new(),
+            };
+            let remote: Vec<String> = match call(true, REMOTE, "History", ()).await {
+                Ok(r) => r.body().deserialize().unwrap_or_default(),
+                Err(_) => Vec::new(),
+            };
+            let about = settings_sys::about().await;
+            Loaded::Security(Security {
+                sign_ins,
+                remote: remote
+                    .iter()
+                    .filter_map(|l| serde_json::from_str(l).ok())
+                    .take(10)
+                    .collect(),
+                lost: settings_sys::lost_device_details(&about),
+            })
+        }
+        Page::About => Loaded::About(settings_sys::about().await),
+        Page::Display | Page::Notifications | Page::Desktops | Page::OnlineAccounts => return None,
+    })
+}
+
+fn load_page(page: Page) -> Task<Message> {
+    Task::perform(load(page), |l| match l {
+        Some(l) => Message::Loaded(l),
+        None => Message::SettingsChanged,
+    })
+}
+
+// ------------------------------------------------------------ settings
+
+impl App {
+    fn reload_layers(&mut self) {
+        let (purpose, _) =
+            meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+        self.purpose = purpose;
+        self.layers = Layers::load(&SettingsDirs::installed(true), purpose);
+        self.dnd_from = self.text("notifications", "dnd_from");
+        self.dnd_to = self.text("notifications", "dnd_to");
+    }
+
+    fn organization(&self) -> bool {
+        self.purpose.is_organization()
+    }
+
+    fn value(&self, section: &str, key: &str) -> Option<toml::Value> {
+        self.layers.get(section, key).map(|e| e.value)
+    }
+
+    fn flag(&self, section: &str, key: &str) -> bool {
+        self.value(section, key)
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    }
+
+    fn number(&self, section: &str, key: &str) -> i64 {
+        self.value(section, key)
+            .and_then(|v| v.as_integer())
+            .unwrap_or(0)
+    }
+
+    fn text(&self, section: &str, key: &str) -> String {
+        match self.value(section, key) {
+            Some(toml::Value::String(s)) => s,
+            Some(other) => other.to_string(),
+            None => String::new(),
+        }
+    }
+
+    /// IT fixed this setting: shown as "Managed" (organization computers
+    /// only; personal computers never lock anything).
+    fn managed(&self, section: &str, key: &str) -> bool {
+        self.organization() && self.layers.get(section, key).is_some_and(|e| e.locked)
+    }
+
+    /// IT's maximum for this setting, if any.
+    fn limit(&self, section: &str, key: &str) -> Option<i64> {
+        if !self.organization() {
+            return None;
+        }
+        self.layers.get(section, key).and_then(|e| e.limit)
+    }
+}
+
+fn save(section: &'static str, key: &'static str, toml: String) -> Task<Message> {
+    Task::perform(
+        async move {
+            call(
+                false,
+                (SETTINGS_NAME, SETTINGS_PATH, SETTINGS_IFACE),
+                "Set",
+                (section, key, toml.as_str()),
+            )
+            .await
+            .map(|_| ())
+        },
+        Message::Saved,
+    )
+}
+
+fn quoted(s: &str) -> String {
+    format!("\"{}\"", s.replace(['\\', '"'], ""))
+}
+
+fn spawn(program: &str, args: &[&str]) {
+    if let Err(e) = std::process::Command::new(program).args(args).spawn() {
+        tracing::warn!("{program}: {e}");
+    }
+}
+
+/// Runs a command, then reloads the page.
+fn command(program: &'static str, args: Vec<String>, good: &'static str) -> Task<Message> {
+    Task::perform(
+        async move {
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            settings_sys::run(program, &args).await.map(|_| ())
+        },
+        move |r| Message::Done(r, good),
+    )
+}
+
+// ------------------------------------------------------------ update
+
+fn update(a: &mut App, message: Message) -> Task<Message> {
+    match message {
+        Message::Open(page) => {
+            a.page = page;
+            a.list_open = false;
+            a.note = None;
+            return load_page(page);
+        }
+        Message::ShowList => a.list_open = true,
+        Message::Query(q) => {
+            a.query = q;
+            // Typing in the search box opens the first page that matches.
+            if let Some(page) = Page::ALL.into_iter().find(|p| p.matches(&a.query)) {
+                if page != a.page && !a.query.trim().is_empty() {
+                    a.page = page;
+                    a.note = None;
+                    return load_page(page);
+                }
+            }
+        }
+        Message::Loaded(l) => {
+            a.busy = false;
+            match l {
+                Loaded::Account(acc) => {
+                    a.name_edit.clone_from(&acc.name);
+                    a.account = acc;
+                }
+                Loaded::Network(n) => a.network = n,
+                Loaded::Sound(d) => a.devices = d,
+                Loaded::Power(m) => a.modes = m,
+                Loaded::Clock(c) => a.clock = c,
+                Loaded::Language(l) => a.language = l,
+                Loaded::Security(s) => a.security = s,
+                Loaded::About(ab) => a.about = ab,
+            }
+        }
+        Message::Set(section, key, value) => return save(section, key, value),
+        Message::Saved(result) => {
+            a.reload_layers();
+            a.note = result.err().map(|e| (e, false));
+        }
+        Message::Done(result, good) => {
+            a.busy = false;
+            a.reload_layers();
+            a.note = Some(match result {
+                Ok(()) => (good.to_string(), true),
+                Err(e) if e.contains("Not authorized") || e.contains("dismissed") => (
+                    "Nothing was changed: the password was not given.".into(),
+                    false,
+                ),
+                Err(e) => (e, false),
+            });
+            return load_page(a.page);
+        }
+        Message::SettingsChanged => a.reload_layers(),
+        Message::Resized(w) => a.width = w,
+        Message::NameEdit(n) => a.name_edit = n,
+        Message::SaveName => {
+            let name = a.name_edit.clone();
+            a.busy = true;
+            return Task::perform(
+                async move { system_unit(AUDIT, "SetRealName", (name,)).await },
+                |r| Message::Done(r, "Your name was changed."),
+            );
+        }
+        Message::Password(p) => a.password = p,
+        Message::PasswordAgain(p) => a.password_again = p,
+        Message::SavePassword => {
+            if a.password != a.password_again {
+                a.note = Some(("The two passwords are not the same.".into(), false));
+                return Task::none();
+            }
+            if a.password.chars().count() < 8 {
+                a.note = Some(("Use at least 8 characters.".into(), false));
+                return Task::none();
+            }
+            let pw = std::mem::take(&mut a.password);
+            a.password_again.clear();
+            a.busy = true;
+            return Task::perform(
+                async move { system_unit(AUDIT, "SetPassword", (pw,)).await },
+                |r| Message::Done(r, "Your password was changed."),
+            );
+        }
+        Message::Address(t) => a.address = t,
+        Message::Connect => {
+            if let Err(e) = meridian_config::organization::check_address(&a.address) {
+                a.note = Some((e.to_string(), false));
+                return Task::none();
+            }
+            let address = a.address.trim().to_string();
+            a.busy = true;
+            return Task::perform(
+                async move { system_unit(AUDIT, "ConnectOrganization", (address,)).await },
+                |r| Message::Done(r, "Connected. This is now an organization computer."),
+            );
+        }
+        Message::Disconnect => {
+            a.busy = true;
+            return Task::perform(
+                async move { system_unit(AUDIT, "DisconnectOrganization", ()).await },
+                |r| Message::Done(r, "Disconnected. This is now a personal computer."),
+            );
+        }
+        Message::ForgetWifi(name) => {
+            return command(
+                "nmcli",
+                vec!["connection".into(), "delete".into(), "id".into(), name],
+                "The network was forgotten.",
+            )
+        }
+        Message::VpnUp(name) => {
+            return command(
+                "nmcli",
+                vec!["connection".into(), "up".into(), "id".into(), name],
+                "The VPN is connected.",
+            )
+        }
+        Message::VpnDown(name) => {
+            return command(
+                "nmcli",
+                vec!["connection".into(), "down".into(), "id".into(), name],
+                "The VPN is disconnected.",
+            )
+        }
+        Message::ForgetBluetooth(address) => {
+            return command(
+                "bluetoothctl",
+                vec!["remove".into(), address],
+                "The device was forgotten.",
+            )
+        }
+        Message::OutputDevice(id) | Message::InputDevice(id) => {
+            return Task::perform(
+                sound::wpctl(vec!["set-default".into(), id.to_string()]),
+                |()| Message::Open(Page::Sound),
+            );
+        }
+        Message::PowerMode(mode) => {
+            a.modes.active.clone_from(&mode);
+            return Task::perform(
+                async move {
+                    let conn = zbus::Connection::system()
+                        .await
+                        .map_err(|e| e.to_string())?;
+                    battery::set_mode(&conn, mode).await
+                },
+                |r| Message::Done(r, "The power mode was changed."),
+            );
+        }
+        Message::ZoneQuery(q) => a.zone_query = q,
+        Message::Zone(zone) => {
+            a.zone_query.clear();
+            return Task::perform(
+                async move { system_unit(TIMEDATE, "SetTimezone", (zone, true)).await },
+                |r| Message::Done(r, "The time zone was changed."),
+            );
+        }
+        Message::Automatic(on) => {
+            return Task::perform(
+                async move { system_unit(TIMEDATE, "SetNTP", (on, true)).await },
+                |r| Message::Done(r, "Saved."),
+            );
+        }
+        Message::LanguagePick(locale) => {
+            let formats = if a.language.formats.is_empty() {
+                a.language.language.clone()
+            } else {
+                a.language.formats.clone()
+            };
+            return set_locale(
+                locale,
+                formats,
+                "The language changes at your next sign-in.",
+            );
+        }
+        Message::FormatsPick(formats) => {
+            let lang = a.language.language.clone();
+            return set_locale(lang, formats, "Formats change at your next sign-in.");
+        }
+        Message::LayoutQuery(q) => a.layout_query = q,
+        Message::Layout(layout) => {
+            let layouts = settings_sys::toggle_layout(&a.language.layouts, &layout);
+            a.layout_query.clear();
+            return Task::perform(
+                async move {
+                    system_unit(LOCALE, "SetX11Keyboard", (layouts, "", "", "", true, true)).await
+                },
+                |r| Message::Done(r, "Keyboard layouts change at your next sign-in."),
+            );
+        }
+        Message::DndFrom(t) => a.dnd_from = t,
+        Message::DndTo(t) => a.dnd_to = t,
+        Message::SaveSchedule => {
+            if !settings_sys::check_hhmm(&a.dnd_from) || !settings_sys::check_hhmm(&a.dnd_to) {
+                a.note = Some(("Write the times like 22:00 and 07:00.".into(), false));
+                return Task::none();
+            }
+            return Task::batch([
+                save("notifications", "dnd_from", quoted(a.dnd_from.trim())),
+                save("notifications", "dnd_to", quoted(a.dnd_to.trim())),
+            ]);
+        }
+        Message::Report(when) => {
+            a.reported.insert(when);
+            let text = settings_sys::when(u64::try_from(when).unwrap_or(0));
+            return Task::perform(
+                async move { system_unit(AUDIT, "ReportSignIn", (text,)).await },
+                |r| Message::Done(r, "Reported. Your IT department will see it."),
+            );
+        }
+        Message::CopyLost => {
+            a.note = Some(("Copied.".into(), true));
+            return iced::clipboard::write(a.security.lost.clone());
+        }
+        Message::OpenShortcuts => spawn("meridian-shortcuts", &[]),
+        Message::OpenAppearance => spawn("meridian-appearance", &[]),
+    }
+    Task::none()
+}
+
+/// The language (LANG) and the formats (LC_TIME, LC_NUMERIC,
+/// LC_MONETARY, LC_PAPER, LC_MEASUREMENT).
+fn set_locale(lang: String, formats: String, good: &'static str) -> Task<Message> {
+    let mut list = vec![format!("LANG={lang}")];
+    if !formats.is_empty() && formats != lang {
+        for part in [
+            "LC_TIME",
+            "LC_NUMERIC",
+            "LC_MONETARY",
+            "LC_PAPER",
+            "LC_MEASUREMENT",
+        ] {
+            list.push(format!("{part}={formats}"));
+        }
+    }
+    Task::perform(
+        async move { system_unit(LOCALE, "SetLocale", (list, true)).await },
+        move |r| Message::Done(r, good),
+    )
+}
+
+// ------------------------------------------------------------ widgets
+
+fn bold() -> Font {
+    Font {
+        weight: iced::font::Weight::Bold,
+        ..Font::DEFAULT
+    }
+}
+
+type El<'a> = Element<'a, Message>;
+
+fn heading(look: Look, label: &str) -> El<'_> {
+    container(text(label).size(14).font(bold()).color(look.text))
+        .padding(iced::Padding::from([16, 0]).bottom(6))
+        .into()
+}
+
+/// A card holding rows, with lines between them.
+fn card<'a>(look: Look, rows: Vec<El<'a>>) -> El<'a> {
+    let mut col = Column::new();
+    let n = rows.len();
+    for (i, r) in rows.into_iter().enumerate() {
+        col = col.push(container(r).padding([10, 14]).width(Length::Fill));
+        if i + 1 < n {
+            col = col.push(container(Space::new()).width(Length::Fill).height(1).style(
+                move |_: &Theme| container::Style {
+                    background: Some(Background::Color(look.line)),
+                    ..container::Style::default()
+                },
+            ));
+        }
+    }
+    container(col).width(Length::Fill).style(look.card()).into()
+}
+
+/// The padlock and "Managed" (organization computers only).
+fn managed_badge(look: Look) -> El<'static> {
+    row![
+        image(symbols::handle(
+            Symbol::Padlock,
+            14,
+            meridian_shell::style::rgb(look.text_2)
+        ))
+        .width(14)
+        .height(14),
+        text("Managed").size(12).color(look.text_2)
+    ]
+    .spacing(4)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// A row: a label (and a line of explanation) with a control at the end.
+fn line<'a>(a: &App, label: &'a str, explain: Option<String>, control: El<'a>) -> El<'a> {
+    let look = a.look;
+    let mut words = Column::new()
+        .spacing(2)
+        .push(text(label).size(14).color(look.text));
+    if let Some(e) = explain {
+        words = words.push(text(e).size(12).color(look.text_2));
+    }
+    let mut items: Vec<El<'a>> = vec![container(words).width(Length::Fill).into(), control];
+    if a.rtl {
+        items.reverse();
+    }
+    Row::with_children(items)
+        .spacing(12)
+        .align_y(Alignment::Center)
+        .into()
+}
+
+/// A row whose control IT may have locked: the control, or "Managed".
+fn setting_line<'a>(
+    a: &App,
+    section: &str,
+    key: &str,
+    label: &'a str,
+    explain: Option<String>,
+    control: El<'a>,
+) -> El<'a> {
+    if a.managed(section, key) {
+        line(a, label, explain, managed_badge(a.look))
+    } else {
+        line(a, label, explain, control)
+    }
+}
+
+/// Side-by-side choices; the chosen one is filled with the accent.
+fn segments<'a>(look: Look, items: Vec<(String, bool, Option<Message>)>) -> El<'a> {
+    let mut r = Row::new().spacing(4);
+    for (label, chosen, press) in items {
+        r = r.push(
+            button(text(label).size(13))
+                .padding([5, 12])
+                .style(if chosen {
+                    Box::new(look.primary()) as Box<dyn Fn(&Theme, button::Status) -> button::Style>
+                } else {
+                    Box::new(look.secondary())
+                })
+                .on_press_maybe(if chosen { None } else { press }),
+        );
+    }
+    r.wrap().into()
+}
+
+/// On and Off.
+fn switch<'a>(look: Look, on: bool, section: &'static str, key: &'static str) -> El<'a> {
+    segments(
+        look,
+        vec![
+            (
+                "On".into(),
+                on,
+                Some(Message::Set(section, key, "true".into())),
+            ),
+            (
+                "Off".into(),
+                !on,
+                Some(Message::Set(section, key, "false".into())),
+            ),
+        ],
+    )
+}
+
+/// Minute choices (0 = never), with IT's maximum respected.
+fn minutes<'a>(
+    a: &App,
+    section: &'static str,
+    key: &'static str,
+    choices: &[i64],
+    never: bool,
+) -> El<'a> {
+    let now = a.number(section, key);
+    let limit = a.limit(section, key);
+    let mut items: Vec<(String, bool, Option<Message>)> = choices
+        .iter()
+        .map(|m| {
+            let allowed = limit.is_none_or(|l| *m <= l);
+            (
+                if *m >= 60 {
+                    format!("{} h", m / 60)
+                } else {
+                    format!("{m} min")
+                },
+                now == *m,
+                allowed.then(|| Message::Set(section, key, m.to_string())),
+            )
+        })
+        .collect();
+    if never && limit.is_none() {
+        items.push((
+            "Never".into(),
+            now == 0,
+            Some(Message::Set(section, key, "0".into())),
+        ));
+    }
+    segments(a.look, items)
+}
+
+fn small_button<'a>(look: Look, label: &'a str, press: Option<Message>) -> El<'a> {
+    button(text(label).size(13))
+        .padding([5, 12])
+        .style(look.secondary())
+        .on_press_maybe(press)
+        .into()
+}
+
+fn primary_button<'a>(look: Look, label: &'a str, press: Option<Message>) -> El<'a> {
+    button(text(label).size(13))
+        .padding([6, 14])
+        .style(look.primary())
+        .on_press_maybe(press)
+        .into()
+}
+
+fn note_text(look: Look, s: impl Into<String>) -> El<'static> {
+    text(s.into()).size(12).color(look.text_2).into()
+}
+
+fn input<'a>(
+    look: Look,
+    hint: &str,
+    value: &str,
+    on: fn(String) -> Message,
+) -> iced::widget::TextInput<'a, Message> {
+    let _ = look;
+    text_input(hint, value).on_input(on).padding(8).size(14)
+}
+
+// ------------------------------------------------------------ pages
+
+fn account_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let acc = &a.account;
+    let ready = !a.busy;
+    let mut out = vec![
+        heading(look, "You"),
+        card(
+            look,
+            vec![
+                line(
+                    a,
+                    "Account name",
+                    Some("Used to sign in. It cannot be changed.".into()),
+                    text(acc.user.clone()).size(14).color(look.text_2).into(),
+                ),
+                column![
+                    text("Your name").size(14).color(look.text),
+                    row![
+                        input(look, "Your name", &a.name_edit, Message::NameEdit)
+                            .on_submit(Message::SaveName),
+                        small_button(
+                            look,
+                            "Save",
+                            (ready && a.name_edit.trim() != acc.name).then_some(Message::SaveName)
+                        ),
+                    ]
+                    .spacing(8)
+                    .align_y(Alignment::Center),
+                ]
+                .spacing(6)
+                .into(),
+                column![
+                    text("Change password").size(14).color(look.text),
+                    note_text(
+                        look,
+                        "At least 8 characters. You will be asked for your current password."
+                    ),
+                    input(look, "New password", &a.password, Message::Password).secure(true),
+                    input(
+                        look,
+                        "New password again",
+                        &a.password_again,
+                        Message::PasswordAgain
+                    )
+                    .secure(true)
+                    .on_submit(Message::SavePassword),
+                    primary_button(
+                        look,
+                        "Change password",
+                        (ready && !a.password.is_empty()).then_some(Message::SavePassword)
+                    ),
+                ]
+                .spacing(6)
+                .into(),
+                line(
+                    a,
+                    "Fingerprint",
+                    Some("Comes with Hardening (Milestone 15).".into()),
+                    Space::new().into(),
+                ),
+            ],
+        ),
+        heading(look, "Work or school"),
+    ];
+    if a.organization() {
+        let mut rows = vec![line(
+            a,
+            "Connected to an organization",
+            Some(if acc.organization_address.is_empty() {
+                "This computer is managed by your organization.".into()
+            } else {
+                format!("Managed by {}.", acc.organization_address)
+            }),
+            small_button(look, "Disconnect", ready.then_some(Message::Disconnect)),
+        )];
+        rows.push(line(
+            a,
+            "Auditors",
+            Some(if acc.auditors.is_empty() {
+                "Nobody can read the audit log yet. IT chooses who can.".into()
+            } else {
+                format!("Can read the audit log: {}", acc.auditors.join(", "))
+            }),
+            Space::new().into(),
+        ));
+        out.push(card(look, rows));
+    } else {
+        out.push(card(
+            look,
+            vec![column![
+                text("Connect to an organization").size(14).color(look.text),
+                note_text(
+                    look,
+                    "For a computer from your work or school. Type the address IT gave you; \
+                     an administrator password is needed. Your organization can then manage \
+                     security settings and see an activity log."
+                ),
+                row![
+                    input(look, "organization.example", &a.address, Message::Address)
+                        .on_submit(Message::Connect),
+                    primary_button(
+                        look,
+                        "Connect",
+                        (ready && !a.address.trim().is_empty()).then_some(Message::Connect)
+                    ),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+            ]
+            .spacing(6)
+            .into()],
+        ));
+    }
+    out
+}
+
+fn network_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let n = &a.network;
+    let mut wifi: Vec<El<'_>> = n
+        .wifi
+        .iter()
+        .map(|name| {
+            line(
+                a,
+                name,
+                None,
+                small_button(look, "Forget", Some(Message::ForgetWifi(name.clone()))),
+            )
+        })
+        .collect();
+    if wifi.is_empty() {
+        wifi.push(note_text(
+            look,
+            "No saved networks. Join one from the Wi-Fi panel on the top bar.",
+        ));
+    }
+    let mut out = vec![heading(look, "Saved Wi-Fi networks"), card(look, wifi)];
+    if a.organization() {
+        let mut vpn: Vec<El<'_>> = n
+            .vpn
+            .iter()
+            .map(|name| {
+                line(
+                    a,
+                    name,
+                    None,
+                    row![
+                        small_button(look, "Connect", Some(Message::VpnUp(name.clone()))),
+                        small_button(look, "Disconnect", Some(Message::VpnDown(name.clone()))),
+                    ]
+                    .spacing(6)
+                    .into(),
+                )
+            })
+            .collect();
+        if vpn.is_empty() {
+            vpn.push(note_text(
+                look,
+                "Your organization has not set up a VPN on this computer.",
+            ));
+        }
+        out.push(heading(look, "VPN"));
+        out.push(card(look, vpn));
+    }
+    let mut bt: Vec<El<'_>> = n
+        .bluetooth
+        .iter()
+        .map(|(address, name)| {
+            line(
+                a,
+                if name.is_empty() { address } else { name },
+                None,
+                small_button(
+                    look,
+                    "Forget",
+                    Some(Message::ForgetBluetooth(address.clone())),
+                ),
+            )
+        })
+        .collect();
+    if bt.is_empty() {
+        bt.push(note_text(
+            look,
+            "No paired devices. Pair one from the Bluetooth panel on the top bar.",
+        ));
+    }
+    out.push(heading(look, "Paired Bluetooth devices"));
+    out.push(card(look, bt));
+    out
+}
+
+fn device_list<'a>(
+    a: &'a App,
+    devices: &'a [sound::Device],
+    pick: fn(u32) -> Message,
+    none: &'a str,
+) -> El<'a> {
+    let look = a.look;
+    if devices.is_empty() {
+        return note_text(look, none);
+    }
+    let items = devices
+        .iter()
+        .map(|d| (d.name.clone(), d.default, Some(pick(d.id))))
+        .collect();
+    let _ = look;
+    container(segments(a.look, items)).into()
+}
+
+fn sound_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    vec![
+        heading(look, "Devices"),
+        card(
+            look,
+            vec![
+                column![
+                    text("Output").size(14).color(look.text),
+                    device_list(a, &a.devices.outputs, Message::OutputDevice, "No speakers or headphones found."),
+                ]
+                .spacing(6)
+                .into(),
+                column![
+                    text("Input").size(14).color(look.text),
+                    device_list(a, &a.devices.inputs, Message::InputDevice, "No microphone found."),
+                ]
+                .spacing(6)
+                .into(),
+            ],
+        ),
+        heading(look, "Messages"),
+        card(
+            look,
+            vec![setting_line(
+                a,
+                "messages",
+                "chime",
+                "Group chat sound",
+                Some("Plays when a group message arrives while Messages is open. More sounds come later.".into()),
+                switch(look, a.flag("messages", "chime"), "messages", "chime"),
+            )],
+        ),
+    ]
+}
+
+fn display_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let scale = a.number("display", "scale");
+    let scales = [100, 125, 150]
+        .into_iter()
+        .map(|s| {
+            (
+                format!("{s}%"),
+                scale == s,
+                Some(Message::Set("display", "scale", s.to_string())),
+            )
+        })
+        .collect();
+    vec![
+        heading(look, "Screen"),
+        card(
+            look,
+            vec![
+                setting_line(
+                    a,
+                    "display",
+                    "scale",
+                    "Scaling",
+                    Some("Makes everything on the screen bigger.".into()),
+                    segments(look, scales),
+                ),
+                setting_line(
+                    a,
+                    "display",
+                    "screen_off_minutes",
+                    "Turn the screen off after",
+                    Some("When the computer is not used.".into()),
+                    minutes(
+                        a,
+                        "display",
+                        "screen_off_minutes",
+                        &[2, 5, 10, 15, 30],
+                        true,
+                    ),
+                ),
+            ],
+        ),
+        container(
+            row![
+                note_text(
+                    look,
+                    "Theme, colours and wallpaper are in Appearance Studio. "
+                ),
+                button(text("Open Appearance Studio").size(12))
+                    .padding(0)
+                    .style(move |_, _| button::Style {
+                        text_color: look.accent,
+                        ..button::Style::default()
+                    })
+                    .on_press(Message::OpenAppearance),
+            ]
+            .align_y(Alignment::Center)
+            .wrap(),
+        )
+        .padding(iced::Padding::from([10, 0]))
+        .into(),
+    ]
+}
+
+fn power_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let modes: Vec<(String, bool, Option<Message>)> = a
+        .modes
+        .available
+        .iter()
+        .map(|m| {
+            let name = battery::MODE_NAMES
+                .iter()
+                .find(|(id, _)| id == m)
+                .map_or(m.as_str(), |(_, n)| n);
+            (
+                name.to_string(),
+                a.modes.active == *m,
+                Some(Message::PowerMode(m.clone())),
+            )
+        })
+        .collect();
+    let lock_limit = a.limit("security", "lock_screen_timeout_minutes");
+    vec![
+        heading(look, "Power"),
+        card(
+            look,
+            vec![
+                line(
+                    a,
+                    "Power mode",
+                    None,
+                    if modes.is_empty() {
+                        note_text(look, "Not available on this computer.")
+                    } else {
+                        segments(look, modes)
+                    },
+                ),
+                setting_line(
+                    a,
+                    "power",
+                    "sleep_minutes",
+                    "Sleep after",
+                    Some("When the computer is not used.".into()),
+                    minutes(a, "power", "sleep_minutes", &[15, 30, 60, 120], true),
+                ),
+                setting_line(
+                    a,
+                    "security",
+                    "lock_screen_timeout_minutes",
+                    "Lock the screen after",
+                    lock_limit.map(|l| format!("Your organization allows at most {l} min.")),
+                    minutes(
+                        a,
+                        "security",
+                        "lock_screen_timeout_minutes",
+                        &[1, 2, 5, 10, 15, 30],
+                        true,
+                    ),
+                ),
+            ],
+        ),
+    ]
+}
+
+fn notifications_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let scheduled = a.flag("notifications", "dnd_schedule");
+    let mut rows = vec![
+        setting_line(
+            a,
+            "notifications",
+            "do_not_disturb",
+            "Do not disturb",
+            Some("Notifications wait quietly in the list.".into()),
+            switch(
+                look,
+                a.flag("notifications", "do_not_disturb"),
+                "notifications",
+                "do_not_disturb",
+            ),
+        ),
+        setting_line(
+            a,
+            "notifications",
+            "dnd_schedule",
+            "Turn on every day",
+            Some(format!(
+                "From {} to {}.",
+                a.text("notifications", "dnd_from"),
+                a.text("notifications", "dnd_to")
+            )),
+            switch(look, scheduled, "notifications", "dnd_schedule"),
+        ),
+    ];
+    if scheduled && !a.managed("notifications", "dnd_from") {
+        rows.push(
+            row![
+                text("From").size(13).color(look.text_2),
+                input(look, "22:00", &a.dnd_from, Message::DndFrom).width(90),
+                text("to").size(13).color(look.text_2),
+                input(look, "07:00", &a.dnd_to, Message::DndTo)
+                    .width(90)
+                    .on_submit(Message::SaveSchedule),
+                small_button(look, "Save", Some(Message::SaveSchedule)),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center)
+            .into(),
+        );
+    }
+    vec![heading(look, "Do not disturb"), card(look, rows)]
+}
+
+/// A searchable list: the first matches as buttons.
+fn picker<'a>(
+    look: Look,
+    query: &str,
+    on_query: fn(String) -> Message,
+    hint: &str,
+    all: &'a [String],
+    chosen: &[&str],
+    pick: fn(String) -> Message,
+) -> El<'a> {
+    let q = query.trim().to_lowercase();
+    let mut col = Column::new()
+        .spacing(6)
+        .push(input(look, hint, query, on_query));
+    if !q.is_empty() {
+        let found: Vec<(String, bool, Option<Message>)> = all
+            .iter()
+            .filter(|z| z.to_lowercase().contains(&q))
+            .take(12)
+            .map(|z| {
+                (
+                    z.clone(),
+                    chosen.contains(&z.as_str()),
+                    Some(pick(z.clone())),
+                )
+            })
+            .collect();
+        col = col.push(if found.is_empty() {
+            note_text(look, "Nothing matches.")
+        } else {
+            segments(look, found)
+        });
+    }
+    col.into()
+}
+
+fn datetime_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let h24 = a.flag("datetime", "clock_24h");
+    vec![
+        heading(look, "Time"),
+        card(
+            look,
+            vec![
+                line(
+                    a,
+                    "Set the time automatically",
+                    Some("From the internet.".into()),
+                    segments(
+                        look,
+                        vec![
+                            (
+                                "On".into(),
+                                a.clock.automatic,
+                                Some(Message::Automatic(true)),
+                            ),
+                            (
+                                "Off".into(),
+                                !a.clock.automatic,
+                                Some(Message::Automatic(false)),
+                            ),
+                        ],
+                    ),
+                ),
+                column![
+                    line(
+                        a,
+                        "Time zone",
+                        None,
+                        text(a.clock.timezone.replace('_', " "))
+                            .size(14)
+                            .color(look.text_2)
+                            .into(),
+                    ),
+                    picker(
+                        look,
+                        &a.zone_query,
+                        Message::ZoneQuery,
+                        "Search for a city or region",
+                        &a.clock.zones,
+                        &[a.clock.timezone.as_str()],
+                        Message::Zone,
+                    ),
+                ]
+                .spacing(8)
+                .into(),
+                setting_line(
+                    a,
+                    "datetime",
+                    "clock_24h",
+                    "24-hour clock",
+                    Some(if h24 {
+                        "14:05".into()
+                    } else {
+                        "2:05 PM".into()
+                    }),
+                    switch(look, h24, "datetime", "clock_24h"),
+                ),
+            ],
+        ),
+    ]
+}
+
+fn locale_choices<'a>(a: &'a App, now: &str, pick: fn(String) -> Message) -> El<'a> {
+    let items = a
+        .language
+        .locales
+        .iter()
+        .map(|l| {
+            (
+                settings_sys::locale_label(l).to_string(),
+                l == now,
+                Some(pick(l.clone())),
+            )
+        })
+        .collect();
+    segments(a.look, items)
+}
+
+fn language_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let lang = &a.language;
+    let formats = if lang.formats.is_empty() {
+        lang.language.as_str()
+    } else {
+        lang.formats.as_str()
+    };
+    vec![
+        heading(look, "Language"),
+        card(
+            look,
+            vec![
+                column![
+                    text("Language").size(14).color(look.text),
+                    note_text(look, "Right-to-left languages turn the desktop around. Changes apply at your next sign-in."),
+                    locale_choices(a, &lang.language, Message::LanguagePick),
+                ]
+                .spacing(6)
+                .into(),
+                column![
+                    text("Formats").size(14).color(look.text),
+                    note_text(look, "Dates, numbers, money and measurements."),
+                    locale_choices(a, formats, Message::FormatsPick),
+                ]
+                .spacing(6)
+                .into(),
+            ],
+        ),
+        heading(look, "Keyboard layouts"),
+        card(look, vec![layouts_block(a)]),
+    ]
+}
+
+fn layouts_block(a: &App) -> El<'_> {
+    let look = a.look;
+    let current: Vec<&str> = a
+        .language
+        .layouts
+        .split(',')
+        .filter(|s| !s.is_empty())
+        .collect();
+    let in_use: Vec<(String, bool, Option<Message>)> = current
+        .iter()
+        .map(|l| {
+            (
+                format!("{l}  \u{2715}"),
+                false,
+                (current.len() > 1).then(|| Message::Layout((*l).to_string())),
+            )
+        })
+        .collect();
+    column![
+        text("In use").size(14).color(look.text),
+        note_text(look, "Changes apply at your next sign-in."),
+        if in_use.is_empty() {
+            note_text(look, "us")
+        } else {
+            segments(look, in_use)
+        },
+        picker(
+            look,
+            &a.layout_query,
+            Message::LayoutQuery,
+            "Add a layout (for example fr or de)",
+            &a.language.all_layouts,
+            &current,
+            Message::Layout,
+        ),
+    ]
+    .spacing(6)
+    .into()
+}
+
+fn keyboard_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let style = a.text("switcher", "style");
+    vec![
+        heading(look, "Keyboard layouts"),
+        card(look, vec![layouts_block(a)]),
+        heading(look, "Window switcher"),
+        card(
+            look,
+            vec![
+                line(
+                    a,
+                    "Shown",
+                    Some("The switcher is always on.".into()),
+                    text("Always on").size(13).color(look.text_2).into(),
+                ),
+                setting_line(
+                    a,
+                    "switcher",
+                    "style",
+                    "Style",
+                    None,
+                    segments(
+                        look,
+                        vec![
+                            (
+                                "Icons".into(),
+                                style == "icons",
+                                Some(Message::Set("switcher", "style", quoted("icons"))),
+                            ),
+                            (
+                                "List".into(),
+                                style == "list",
+                                Some(Message::Set("switcher", "style", quoted("list"))),
+                            ),
+                        ],
+                    ),
+                ),
+                line(
+                    a,
+                    "Colors",
+                    Some("Button and border colors are in Appearance Studio.".into()),
+                    small_button(look, "Open", Some(Message::OpenAppearance)),
+                ),
+            ],
+        ),
+        heading(look, "Shortcuts"),
+        card(
+            look,
+            vec![line(
+                a,
+                "Keyboard shortcuts",
+                None,
+                small_button(look, "Open Shortcuts", Some(Message::OpenShortcuts)),
+            )],
+        ),
+    ]
+}
+
+fn desktops_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let count = a.number("desktops", "count");
+    let counts = (1..=9)
+        .map(|n| {
+            (
+                n.to_string(),
+                count == n,
+                Some(Message::Set("desktops", "count", n.to_string())),
+            )
+        })
+        .collect();
+    vec![
+        heading(look, "Desktops"),
+        card(
+            look,
+            vec![
+                setting_line(
+                    a,
+                    "desktops",
+                    "count",
+                    "Number of desktops",
+                    Some("Windows on a removed desktop move to the last one.".into()),
+                    segments(look, counts),
+                ),
+                setting_line(
+                    a,
+                    "desktops",
+                    "snapping",
+                    "Snapping",
+                    Some("Drag a window to a screen edge to fill that half.".into()),
+                    switch(look, a.flag("desktops", "snapping"), "desktops", "snapping"),
+                ),
+            ],
+        ),
+    ]
+}
+
+fn security_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let org = a.organization();
+    let later = || note_text(look, "Comes with Hardening");
+    let firewall = a.flag("security", "firewall");
+    let mut out = vec![
+        heading(look, "Protection"),
+        card(
+            look,
+            vec![
+                setting_line(
+                    a,
+                    "security",
+                    "firewall",
+                    "Firewall",
+                    Some("Blocks connections nobody asked for. Its rules arrive with Hardening (Milestone 15).".into()),
+                    switch(look, firewall, "security", "firewall"),
+                ),
+                line(a, "Malware protection", None, if org { managed_badge(look) } else { later() }),
+                line(a, "Safe browsing", None, if org { managed_badge(look) } else { later() }),
+                line(a, "Phishing warnings", None, if org { managed_badge(look) } else { later() }),
+            ],
+        ),
+        heading(look, "Recent sign-ins"),
+    ];
+    let mut sign_ins: Vec<El<'_>> = a
+        .security
+        .sign_ins
+        .iter()
+        .map(|t| {
+            let when = settings_sys::when(u64::try_from(*t).unwrap_or(0));
+            let control: El<'_> = if !org {
+                Space::new().into()
+            } else if a.reported.contains(t) {
+                text("Reported").size(12).color(look.text_2).into()
+            } else {
+                small_button(look, "Report to IT", Some(Message::Report(*t)))
+            };
+            line(a, "Signed in", Some(when), control)
+        })
+        .collect();
+    if sign_ins.is_empty() {
+        sign_ins.push(note_text(look, "No sign-ins recorded yet."));
+    } else if org {
+        sign_ins.insert(
+            0,
+            note_text(
+                look,
+                "Not you? Report it, and your IT department will look into it.",
+            ),
+        );
+    }
+    out.push(card(look, sign_ins));
+    out.push(heading(look, "Lost device"));
+    out.push(card(
+        look,
+        vec![column![
+            note_text(
+                look,
+                if org {
+                    "If this computer is lost or stolen, tell your IT department right away. \
+                     These details identify it:"
+                } else {
+                    "Keep these details somewhere safe: they identify this computer if it is \
+                     lost or stolen."
+                }
+            ),
+            text(a.security.lost.clone()).size(13).color(look.text),
+            small_button(look, "Copy details", Some(Message::CopyLost)),
+        ]
+        .spacing(8)
+        .into()],
+    ));
+    if org {
+        out.push(heading(look, "Remote help from IT"));
+        let mut rows: Vec<El<'_>> = vec![note_text(
+            look,
+            "Your IT department can ask to see your screen to help you. You are always asked \
+             first, you can pause or end it at any time, and your own mouse and keyboard keep \
+             working.",
+        )];
+        if a.security.remote.is_empty() {
+            rows.push(note_text(look, "No remote help sessions yet."));
+        }
+        for s in &a.security.remote {
+            let what = match s.outcome {
+                Outcome::Declined => "Declined".to_string(),
+                Outcome::DeclinedAutomatically => "Not answered".to_string(),
+                Outcome::Completed => {
+                    let mut t = format!("Viewed {}", meridian_remote::duration(s.viewed));
+                    if s.controlled > 0 {
+                        t.push_str(&format!(
+                            ", controlled {}",
+                            meridian_remote::duration(s.controlled)
+                        ));
+                    }
+                    t
+                }
+            };
+            rows.push(line(
+                a,
+                "Session",
+                Some(format!(
+                    "{} · {} ({}) · ticket {} · {what}",
+                    settings_sys::when(s.asked),
+                    s.request.staff,
+                    s.request.team,
+                    s.request.ticket
+                )),
+                Space::new().into(),
+            ));
+        }
+        out.push(card(look, rows));
+        out.push(heading(look, "Protected apps"));
+        let protected = meridian_config::protected::snapshot(&a.layers, a.purpose);
+        let rows = meridian_config::protected::ProtectedApp::ALL
+            .into_iter()
+            .map(|app| {
+                let name = match app {
+                    meridian_config::protected::ProtectedApp::Terminal => "Terminal",
+                    meridian_config::protected::ProtectedApp::AppearanceStudio => {
+                        "Appearance Studio"
+                    }
+                };
+                let state = match protected.get(app.key()).map(String::as_str) {
+                    Some("password") => "Administrator password needed",
+                    Some("hidden") => "Turned off",
+                    _ => "Opens normally",
+                };
+                line(a, name, Some(state.into()), managed_badge(look))
+            })
+            .collect();
+        out.push(card(look, rows));
+    }
+    out
+}
+
+fn online_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    vec![
+        heading(look, "Cloud drives"),
+        card(
+            look,
+            ["Google Drive", "Box", "Dropbox"]
+                .into_iter()
+                .map(|name| {
+                    line(
+                        a,
+                        name,
+                        Some("Signing in comes in a later update.".into()),
+                        Space::new().into(),
+                    )
+                })
+                .collect(),
+        ),
+    ]
+}
+
+fn about_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let ab = &a.about;
+    let item = |label: &'static str, value: &str| {
+        line(
+            a,
+            label,
+            None,
+            text(value.to_string()).size(14).color(look.text_2).into(),
+        )
+    };
+    vec![
+        heading(look, "This computer"),
+        card(
+            look,
+            vec![
+                item("System", &ab.system),
+                item("Version", &ab.version),
+                item("Computer name", &ab.computer),
+                item("Processor", &ab.processor),
+                item("Memory", &ab.memory),
+                item("Disk", &ab.disk),
+            ],
+        ),
+    ]
+}
+
+// ------------------------------------------------------------ window
+
+fn sidebar(a: &App, full: bool) -> El<'_> {
+    let look = a.look;
+    let mut col = Column::new().spacing(2).push(
+        container(
+            text_input("Search settings", &a.query)
+                .on_input(Message::Query)
+                .padding(8)
+                .size(14),
+        )
+        .padding(iced::Padding::from([0, 0]).bottom(8)),
+    );
+    let shown: Vec<Page> = Page::ALL
+        .into_iter()
+        .filter(|p| p.matches(&a.query))
+        .collect();
+    if shown.is_empty() {
+        col = col.push(note_text(look, "No settings match."));
+    }
+    for page in shown {
+        let chosen = page == a.page && !full;
+        let mut items: Vec<El<'_>> = vec![
+            image(symbols::handle(
+                page.symbol(),
+                16,
+                meridian_shell::style::rgb(if chosen { look.on_accent } else { look.text_2 }),
+            ))
+            .width(16)
+            .height(16)
+            .into(),
+            text(page.title()).size(14).into(),
+        ];
+        if a.rtl {
+            items.reverse();
+        }
+        col = col.push(
+            button(
+                Row::with_children(items)
+                    .spacing(10)
+                    .align_y(Alignment::Center),
+            )
+            .width(Length::Fill)
+            .padding([7, 10])
+            .style(move |_, status| {
+                let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+                button::Style {
+                    background: if chosen {
+                        Some(Background::Color(look.accent))
+                    } else if hover {
+                        Some(Background::Color(look.surface_2))
+                    } else {
+                        None
+                    },
+                    text_color: if chosen { look.on_accent } else { look.text },
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Border::default()
+                    },
+                    ..button::Style::default()
+                }
+            })
+            .on_press(Message::Open(page)),
+        );
+    }
+    let width = if full {
+        Length::Fill
+    } else {
+        Length::Fixed(SIDEBAR_W)
+    };
+    container(scrollable(col.padding(12)).height(Length::Fill))
+        .width(width)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+fn page_view(a: &App, narrow: bool) -> El<'_> {
+    let look = a.look;
+    let mut title: Vec<El<'_>> = Vec::new();
+    if narrow {
+        title.push(small_button(
+            look,
+            "\u{2039} All settings",
+            Some(Message::ShowList),
+        ));
+    }
+    title.push(
+        text(a.page.title())
+            .size(22)
+            .font(bold())
+            .color(look.text)
+            .into(),
+    );
+    if a.rtl {
+        title.reverse();
+    }
+    let mut col = Column::new().push(
+        Row::with_children(title)
+            .spacing(12)
+            .align_y(Alignment::Center),
+    );
+    if let Some((n, good)) = &a.note {
+        col = col.push(
+            container(
+                text(n.clone())
+                    .size(13)
+                    .color(if *good { look.green } else { look.red }),
+            )
+            .padding(iced::Padding::from([8, 0]).bottom(0)),
+        );
+    }
+    let sections = match a.page {
+        Page::Account => account_page(a),
+        Page::Network => network_page(a),
+        Page::Sound => sound_page(a),
+        Page::Display => display_page(a),
+        Page::Power => power_page(a),
+        Page::Notifications => notifications_page(a),
+        Page::DateTime => datetime_page(a),
+        Page::Language => language_page(a),
+        Page::Keyboard => keyboard_page(a),
+        Page::Desktops => desktops_page(a),
+        Page::Security => security_page(a),
+        Page::OnlineAccounts => online_page(a),
+        Page::About => about_page(a),
+    };
+    for s in sections {
+        col = col.push(s);
+    }
+    col = col.push(Space::new().height(24));
+    scrollable(
+        container(col.max_width(CONTENT_W))
+            .center_x(Length::Fill)
+            .padding(20),
+    )
+    .height(Length::Fill)
+    .into()
+}
+
+fn view(a: &App) -> El<'_> {
+    let look = a.look;
+    let narrow = a.width < NARROW;
+    let body: El<'_> = if narrow {
+        if a.list_open {
+            sidebar(a, true)
+        } else {
+            page_view(a, true)
+        }
+    } else {
+        let divider =
+            container(Space::new())
+                .width(1)
+                .height(Length::Fill)
+                .style(move |_: &Theme| container::Style {
+                    background: Some(Background::Color(meridian_shell::style::strong_line(look))),
+                    ..container::Style::default()
+                });
+        let mut items: Vec<El<'_>> = vec![sidebar(a, false), divider.into(), page_view(a, false)];
+        if a.rtl {
+            items.reverse();
+        }
+        Row::with_children(items).height(Length::Fill).into()
+    };
+    container(body)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.dark)),
+            text_color: Some(look.text),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// Settings changed elsewhere (another window, IT): read them again.
+fn setting_changes() -> impl futures_util::Stream<Item = Message> {
+    iced::stream::channel(4, async |mut out| {
+        use futures_util::StreamExt;
+        let Ok(conn) = zbus::Connection::session().await else {
+            return;
+        };
+        let rule = zbus::MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .interface(SETTINGS_IFACE)
+            .and_then(|b| b.member("Changed"))
+            .map(|b| b.build());
+        let Ok(rule) = rule else { return };
+        let Ok(mut signals) = zbus::MessageStream::for_match_rule(rule, &conn, Some(16)).await
+        else {
+            return;
+        };
+        while let Some(Ok(_)) = signals.next().await {
+            let _ = out.try_send(Message::SettingsChanged);
+        }
+    })
+}
+
+fn subscription(_: &App) -> Subscription<Message> {
+    let resize = iced::event::listen_with(|event, _, _| match event {
+        iced::Event::Window(
+            iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
+        ) => Some(Message::Resized(size.width)),
+        _ => None,
+    });
+    Subscription::batch([resize, Subscription::run(setting_changes)])
+}
+
+/// `--page NAME`, if given and known.
+fn page_argument() -> Option<Page> {
+    let args: Vec<String> = std::env::args().collect();
+    let i = args.iter().position(|a| a == "--page")?;
+    Page::from_id(args.get(i + 1)?)
+}
+
+fn main() -> iced::Result {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
+    let look = Look::load();
+    let first = page_argument().unwrap_or(Page::Account);
+    iced::application(
+        move || {
+            let mut app = App {
+                look,
+                rtl: meridian_shell::style::is_rtl(),
+                width: 900.0,
+                page: first,
+                list_open: false,
+                query: String::new(),
+                purpose: Purpose::Personal,
+                layers: Layers::default(),
+                note: None,
+                busy: false,
+                account: Account::default(),
+                name_edit: String::new(),
+                password: String::new(),
+                password_again: String::new(),
+                address: String::new(),
+                network: Network::default(),
+                devices: sound::Devices::default(),
+                modes: battery::Modes::default(),
+                clock: Clock::default(),
+                zone_query: String::new(),
+                language: Language::default(),
+                layout_query: String::new(),
+                security: Security::default(),
+                reported: HashSet::new(),
+                about: About::default(),
+                dnd_from: String::new(),
+                dnd_to: String::new(),
+            };
+            app.reload_layers();
+            (app, load_page(first))
+        },
+        update,
+        view,
+    )
+    .title(|_: &App| "Settings".to_string())
+    .theme(|a: &App| a.look.theme())
+    .style(|_: &App, t: &Theme| iced::theme::Style {
+        background_color: Color::TRANSPARENT,
+        text_color: t.palette().text,
+    })
+    .default_font(look.font)
+    .subscription(subscription)
+    .window(iced::window::Settings {
+        size: iced::Size::new(940.0, 680.0),
+        // Never smaller than its content needs (window-sizes.md).
+        min_size: Some(iced::Size::new(420.0, 480.0)),
+        platform_specific: iced::window::settings::PlatformSpecific {
+            application_id: "meridian-settings".into(),
+            ..Default::default()
+        },
+        ..iced::window::Settings::default()
+    })
+    .run()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Page;
+
+    #[test]
+    fn page_search_finds_titles_and_words() {
+        assert!(Page::Network.matches("blue"));
+        assert!(Page::Security.matches("phishing"));
+        assert!(Page::DateTime.matches("Date"));
+        assert!(!Page::About.matches("bluetooth"));
+        assert!(Page::ALL.into_iter().all(|p| p.matches("")));
+    }
+
+    #[test]
+    fn the_shared_list_matches_the_pages() {
+        assert_eq!(super::PAGES.len(), Page::ALL.len());
+        assert_eq!(Page::Security.title(), "Security");
+        assert_eq!(Page::About.id(), "about");
+    }
+
+    #[test]
+    fn every_page_has_a_unique_name_for_search() {
+        for p in Page::ALL {
+            assert_eq!(Page::from_id(p.id()), Some(p));
+        }
+    }
+}

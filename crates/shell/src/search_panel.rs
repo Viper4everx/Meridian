@@ -23,6 +23,7 @@ use crate::apps::App;
 use crate::search;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
+use meridian_shell::settings_pages::PAGES;
 
 const WIDTH: f32 = 560.0;
 const ROW_H: f32 = 40.0;
@@ -48,7 +49,12 @@ const APP_BONUS: u32 = 100;
 pub enum Hit {
     App(usize),
     File(usize),
+    /// A Settings page (Milestone 14), index into `settings_pages::PAGES`.
+    Setting(usize),
 }
+
+/// At most this many Settings pages among the results.
+const MAX_SETTINGS: usize = 3;
 
 /// A file's name as words, so "tax-return_2025.pdf" is found by "return":
 /// dashes, underscores and dots become spaces.
@@ -77,6 +83,18 @@ pub fn rank(query: &str, apps: &[App], files: &[PathBuf]) -> Vec<Hit> {
     app_hits.sort_by(|a, b| b.0.cmp(&a.0).then(a.2.cmp(b.2)));
     app_hits.truncate(MAX_APPS);
 
+    // Settings pages, by their title and words; after apps on a tie.
+    let mut setting_hits: Vec<(u32, Hit, &str)> = PAGES
+        .iter()
+        .enumerate()
+        .filter_map(|(i, page)| {
+            let s = search::best_score(query, page.names());
+            (s > 0).then_some((s + APP_BONUS / 2, Hit::Setting(i), page.title))
+        })
+        .collect();
+    setting_hits.sort_by(|a, b| b.0.cmp(&a.0).then(a.2.cmp(b.2)));
+    setting_hits.truncate(MAX_SETTINGS);
+
     let mut file_hits: Vec<(u32, Hit, &str)> = files
         .iter()
         .enumerate()
@@ -90,6 +108,7 @@ pub fn rank(query: &str, apps: &[App], files: &[PathBuf]) -> Vec<Hit> {
     file_hits.truncate(MAX_FILES);
 
     let mut all = app_hits;
+    all.extend(setting_hits);
     all.extend(file_hits);
     // A stable sort keeps apps first among equals.
     all.sort_by_key(|h| std::cmp::Reverse(h.0));
@@ -240,6 +259,11 @@ impl Search {
                     "xdg-open".to_string()
                 },
                 self.files[*i].to_string_lossy().into_owned(),
+            ],
+            Some(Hit::Setting(i)) => vec![
+                "meridian-settings".to_string(),
+                "--page".to_string(),
+                PAGES[*i].id.to_string(),
             ],
             None => return Task::none(),
         };
@@ -438,6 +462,22 @@ fn result_row(s: &Search, p: usize, hit: Hit) -> Element<'_, Message> {
                 None => Space::new().width(ICON_PX as f32).into(),
             };
             (icon, name, folder_label(path, &s.home))
+        }
+        Hit::Setting(i) => {
+            // Settings' own tile.
+            let icon = match s
+                .apps
+                .iter()
+                .position(|a| a.id == "meridian-settings.desktop")
+                .and_then(|i| s.tiles.get(&i))
+            {
+                Some(h) => image(h.clone())
+                    .width(ICON_PX as f32)
+                    .height(ICON_PX as f32)
+                    .into(),
+                None => Space::new().width(ICON_PX as f32).into(),
+            };
+            (icon, PAGES[i].title.to_string(), "Settings".to_string())
         }
     };
     // The 2 px accent bar on the highlighted row's leading edge, as in the
@@ -647,6 +687,17 @@ mod tests {
         .iter()
         .map(PathBuf::from)
         .collect()
+    }
+
+    #[test]
+    fn settings_pages_are_found_by_name_and_words() {
+        let hits = rank("bluetooth", &catalogue(), &files());
+        assert!(hits.contains(&Hit::Setting(1)), "{hits:?}");
+        let hits = rank("firewall", &catalogue(), &files());
+        assert_eq!(hits.first(), Some(&Hit::Setting(10)));
+        // An app still comes before a Settings page with the same name.
+        let hits = rank("shortcuts", &catalogue(), &files());
+        assert_eq!(hits.first(), Some(&Hit::App(1)));
     }
 
     #[test]

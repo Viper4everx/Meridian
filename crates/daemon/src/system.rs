@@ -523,13 +523,19 @@ impl Audit {
         // daemon itself; nobody may send those events.
         if matches!(
             event,
-            Event::PurposeChanged { .. } | Event::LogViewed | Event::IntegrityChecked { .. }
+            Event::PurposeChanged { .. }
+                | Event::LogViewed
+                | Event::IntegrityChecked { .. }
+                | Event::SignInReported { .. }
         ) {
             return Err(zbus::fdo::Error::AccessDenied(
                 "only the audit service records this kind of event".into(),
             ));
         }
         let caller = identify(conn, &header).await?;
+        if matches!(event, Event::SignedIn) {
+            keep_sign_in(&self.paths.state_dir.join(SIGN_INS_FILE), &caller.user);
+        }
         let sender = Sender {
             user: caller.user,
             uid: caller.uid,
@@ -602,6 +608,41 @@ impl Audit {
         .map_err(failed)
     }
 
+    /// Settings → Security: your own recent sign-ins, newest first, as
+    /// seconds since 1970 (kept on every computer, the last 100 in all).
+    async fn sign_ins(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+    ) -> zbus::fdo::Result<Vec<i64>> {
+        let caller = identify(conn, &header).await?;
+        let text =
+            std::fs::read_to_string(self.paths.state_dir.join(SIGN_INS_FILE)).unwrap_or_default();
+        Ok(own_sign_ins(&text, &caller.user, 10))
+    }
+
+    /// Settings → Security → Report to IT (organization computers): the
+    /// person says a sign-in was not them. Recorded for IT.
+    async fn report_sign_in(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        when: String,
+    ) -> zbus::fdo::Result<()> {
+        let caller = identify(conn, &header).await?;
+        if !self.is_organization().await {
+            return Err(zbus::fdo::Error::AccessDenied(
+                "only organization computers report to IT".into(),
+            ));
+        }
+        self.add(
+            &daemon_sender(&caller.user, caller.uid),
+            Event::SignInReported { when },
+        )
+        .await?;
+        Ok(())
+    }
+
     /// The connected organization's address ("" on personal computers).
     async fn organization(&self) -> String {
         if !self.state.lock().await.purpose.is_organization() {
@@ -654,7 +695,10 @@ impl Audit {
         check_password(&password).map_err(zbus::fdo::Error::InvalidArgs)?;
         let caller = identify(conn, &header).await?;
         authorize(conn, &caller, ACTION_ACCOUNT_CHANGE).await?;
-        if !change_password(&caller.user, &password).await.map_err(failed)? {
+        if !change_password(&caller.user, &password)
+            .await
+            .map_err(failed)?
+        {
             return Err(failed("the password could not be changed"));
         }
         self.add(
@@ -1203,6 +1247,33 @@ fn new_name(path: &std::path::Path) -> std::path::PathBuf {
     std::path::PathBuf::from(name)
 }
 
+const SIGN_INS_FILE: &str = "sign-ins.txt";
+
+/// Notes a sign-in: one line "seconds user", the last 100 kept.
+fn keep_sign_in(file: &std::path::Path, user: &str) {
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    let line = format!("{} {user}", meridian_audit::time::now_secs());
+    let mut lines: Vec<&str> = text.lines().collect();
+    lines.push(&line);
+    let start = lines.len().saturating_sub(100);
+    let out = lines[start..].join("\n") + "\n";
+    if let Err(e) = std::fs::write(file, out) {
+        tracing::warn!("sign-ins: {e}");
+    }
+}
+
+/// `user`'s sign-ins in the file's text, newest first, at most `count`.
+pub fn own_sign_ins(text: &str, user: &str, count: usize) -> Vec<i64> {
+    text.lines()
+        .rev()
+        .filter_map(|l| {
+            let (secs, who) = l.split_once(' ')?;
+            (who == user).then(|| secs.parse().ok())?
+        })
+        .take(count)
+        .collect()
+}
+
 /// A person's display name: one line, no ':' or ',' (they separate the
 /// account database's fields), at most 64 characters.
 pub fn check_real_name(name: &str) -> Result<String, String> {
@@ -1288,7 +1359,14 @@ impl Audit {
 
 #[cfg(test)]
 mod account_tests {
-    use super::{check_password, check_real_name};
+    use super::{check_password, check_real_name, own_sign_ins};
+
+    #[test]
+    fn only_your_own_sign_ins_newest_first() {
+        let text = "100 ana\n200 lee\n300 ana\nbroken\n400 ana\n";
+        assert_eq!(own_sign_ins(text, "ana", 2), vec![400, 300]);
+        assert_eq!(own_sign_ins(text, "lee", 10), vec![200]);
+    }
 
     #[test]
     fn names_and_passwords() {

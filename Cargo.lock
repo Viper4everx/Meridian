@@ -2523,11 +2523,13 @@ name = "meridian-apps"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "futures-util",
  "iced",
  "image",
  "meridian-audit",
  "meridian-config",
  "meridian-icons",
+ "meridian-remote",
  "meridian-shell",
  "meridian-wm",
  "serde",
