@@ -27,10 +27,10 @@ every milestone.
 | Other apps pick up a new theme or icon pack only when they next open | GTK and Qt apps read their colours at start | — |
 | Terminal's own text area stays dark in light themes | foot's colours are its own; theming it is part of the visual pass | after 14 |
 | Terminal commands are recorded through Meridian's shell settings; a person can turn that off inside their own Terminal session | Locking it down is hardening work | 15 |
-| Uploaded icon packs are chosen by typing a folder path | The file chooser comes with Hub | 11 |
+| ~~Uploaded icon packs are chosen by typing a folder path~~ | Done in Milestone 11: "Choose…" opens Hub's Open window | 11 |
 | The Audit Log shows the newest 5,000 records at once (all are kept, checked and exported) | Keeps the window fast; paging older records can come later | — |
 | ~~The sign-in and lock screens keep the plain grey, not the chosen wallpaper~~ | Done after Milestone 10 (your request): they show the person's chosen wallpaper, with Navy cards. Note: a person's own picture is visible on the sign-in screen to anyone at the computer | 10 |
-| "Use my own picture" takes a typed path | The file chooser comes with Hub | 11 |
+| ~~"Use my own picture" takes a typed path~~ | Done in Milestone 11: "Choose…" opens Hub's Open window | 11 |
 | The Custom theme sets only colours, not shapes or sizes | Shapes belong to the visual pass | after 14 |
 
 ## Milestone 9
@@ -41,7 +41,7 @@ every milestone.
 | Messages notifications have no panel of their own yet (they are kept out of the Clock panel, as the blueprint says) | Messages is Milestone 12 | 12 |
 | Search finds apps and files; not people or settings | Contacts and the Settings app do not exist yet | 11, 14 |
 | ~~Search lists files, not folders~~ | Done in Milestone 11: folders are listed and open in Hub | 11 |
-| The portal answers screenshots only; apps still use their own file dialogs, and screen sharing is not offered | File picking comes with Hub, screen sharing with remote help | 11, 13 |
+| The portal does not offer screen sharing (Open and Save windows came with Hub in Milestone 11) | Screen sharing comes with remote help | 13 |
 | An app that asks for full screen before its window first appears opens in a normal window (F11 afterwards works) | Rare; most apps ask once their window is shown | 15 |
 | Bluetooth limiting (IT setting) hides other devices in the panel but the Bluetooth service itself does not block them | Enforcing it belongs to hardening | 15 |
 | The look is unchanged (Inter, motion, depth, richer highlights approved) | Your answer D29: one visual pass once every feature works | after 14 |
@@ -50,9 +50,9 @@ every milestone.
 
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
-| Custom shortcuts cannot open a Folder or a Conversation | Hub and Messages do not exist yet (your answer, D28) | 11, 12 |
+| Custom shortcuts cannot open a Folder or a Conversation | Folders: not built in Milestone 11 (Hub opens folders from Search and the desktop menu); both come with Messages | 12 |
 | ~~Search and Take a screenshot are not listed~~ Messages is not listed | Hidden until it exists (your answer, D28); Search and the screenshot tool arrived in Milestone 9 | 12 |
-| The File choice lists files in Documents, Downloads, Pictures, Music and Videos (two folders deep, 400 at most), not a full file chooser | A full chooser comes with Hub | 11 |
+| The Shortcuts app's File choice lists files in Documents, Downloads, Pictures, Music and Videos (two folders deep, 400 at most), not Hub's Open window | Not changed in Milestone 11 | 12 |
 | The Shortcuts window's layout and keyboard tile are mine | The prototype has not arrived | when the prototype arrives |
 | Settings → Keyboard → "Keyboard shortcuts — Open Shortcuts" | The Settings app is Milestone 14 | 14 |
 
@@ -124,7 +124,7 @@ every milestone.
 | The stand-in server runs on personal computers too (it stays empty there) | Starting it only for organization computers needs a little more plumbing; it listens on the computer itself only | before release |
 | Someone with administrator rights could rewrite the *whole* local log with fresh hashes | A hash chain cannot catch a complete rewrite; the copy on the central server can. That is why every record is forwarded at once | stays (by design) |
 | Not yet recorded: files, sharing, messages, clipboard, shortcuts, appearance, remote help, screenshots, Terminal commands | The features that produce them come later; their event kinds are already defined | 6 to 13 |
-| Apps opened are recorded by app name only, not with the file name | The blueprint wants the file name; it has to come from the app (Hub, Milestone 11), not the window title, which can contain message text | 11 |
+| Apps opened are recorded by app name only, not with the file name | Hub records files created, renamed, moved, deleted and shared; opening a file with its app still records the app only | 12 |
 | Reading the log asks for the administrator password, not a separate auditor password | The auditor role comes with the Audit Log app | 10 |
 | The installer's summary page does not repeat the Purpose choice | Calamares only lists software choices there | before release |
 | The installer's "Purpose" page uses Calamares' standard look, with no pictures | Pictures would have to be designed; waiting for the prototype | when the prototype arrives |
@@ -193,4 +193,9 @@ and can be rolled back.
 | :-- | :-- | :-- |
 | The folder's exact shape is ours, not the prototype's (its colours are the blueprint's) | The prototype file has not arrived | when the prototype arrives |
 | Folder and file icons for other programs (the Meridian icon theme) have a coloured badge but no type written on it; Hub writes the type | Writing text needs a font in the image build | visual pass (D29) |
+| Share in Messages works on organization computers only, against a made-up (mock) directory; the file card shows in conversations once Messages exists | Messages is Milestone 12; a real directory comes with Settings (Account → Work or school) | 12, 14 |
+| Google Drive, Box and Dropbox are listed but don't connect yet | Accounts arrive with Settings (your answer, D35) | 14 |
+| IT's USB rule (read-only or blocked) is followed by Hub, but other tools could still open a device | Enforcing it for the whole computer belongs with the hardening milestone | 15 |
+| Remembered NAS passwords are kept in a file only you can read, not in an encrypted keyring | Meridian has no keyring yet (GNOME's is not used) | 15 |
+| Image Viewer shows the first frame of animated GIFs | The toolkit draws still pictures only | visual pass (D29) |
 
