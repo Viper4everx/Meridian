@@ -6,5 +6,6 @@ pub mod clipboard;
 pub mod files;
 pub mod md5;
 pub mod places;
+pub mod share;
 pub mod thumbs;
 pub mod trash;

@@ -15,10 +15,13 @@ image.workspace = true
 percent-encoding = "2.3"
 png.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 futures-util = { version = "0.3", default-features = false }
 # Same toolkit set-up as meridian-greeter (software drawing; see decisions).
 iced = { version = "0.14", default-features = false, features = ["tiny-skia", "crisp", "wayland", "image", "tokio", "advanced"] }
 iced_layershell = "0.19"
+meridian-access = { path = "../access" }
+meridian-audit = { path = "../audit" }
 meridian-config = { path = "../config" }
 meridian-icons = { path = "../icons" }
 meridian-wm = { path = "../wm" }

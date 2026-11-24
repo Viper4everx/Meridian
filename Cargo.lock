@@ -2511,6 +2511,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "meridian-access"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "meridian-apps"
 version = "0.1.0"
 dependencies = [
@@ -2653,6 +2661,8 @@ dependencies = [
  "iced",
  "iced_layershell",
  "image",
+ "meridian-access",
+ "meridian-audit",
  "meridian-config",
  "meridian-icons",
  "meridian-wm",
@@ -2660,6 +2670,7 @@ dependencies = [
  "png 0.17.16",
  "resvg",
  "serde",
+ "serde_json",
  "tiny-skia",
  "tokio",
  "tracing",

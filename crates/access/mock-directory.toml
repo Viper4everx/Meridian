@@ -1,0 +1,138 @@
+# Meridian's mock directory (blueprint section 6), used until a real
+# directory is connected: people, departments, conversations, and the
+# sensitivity labels of a few example files. Everything here is made up.
+
+organization = "Northwind City Council"
+me = "amina"
+current = "budget-team"
+recent = ["budget-team", "dm-ravi", "project-atlas", "dm-lena", "announcements", "partners"]
+
+[[people]]
+id = "amina"
+name = "Amina Haddad"
+department = "Budget"
+
+[[people]]
+id = "ravi"
+name = "Ravi Menon"
+department = "Budget"
+
+[[people]]
+id = "sofia"
+name = "Sofia Alvarez"
+department = "Budget"
+
+[[people]]
+id = "lena"
+name = "Lena Fischer"
+department = "Engineering"
+
+[[people]]
+id = "tom"
+name = "Tom Okafor"
+department = "Engineering"
+
+[[people]]
+id = "grace"
+name = "Grace Liu"
+department = "Communications"
+director = true
+
+[[people]]
+id = "omar"
+name = "Omar Siddiqui"
+department = "Legal"
+
+[[people]]
+id = "partner"
+name = "Jordan Blake"
+department = "Harbor Consulting"
+external = true
+
+[[conversations]]
+id = "budget-team"
+name = "Budget team"
+kind = "channel"
+members = ["amina", "ravi", "sofia"]
+
+[[conversations]]
+id = "project-atlas"
+name = "Project Atlas"
+kind = "channel"
+members = ["amina", "ravi", "lena"]
+
+[[conversations]]
+id = "announcements"
+name = "Announcements"
+kind = "announcements"
+members = ["amina", "ravi", "sofia", "lena", "tom", "grace", "omar"]
+
+[[conversations]]
+id = "partners"
+name = "Harbor Consulting"
+kind = "shared"
+members = ["amina", "grace", "partner"]
+
+[[conversations]]
+id = "dm-ravi"
+name = "Ravi Menon"
+kind = "direct"
+members = ["amina", "ravi"]
+
+[[conversations]]
+id = "dm-sofia"
+name = "Sofia Alvarez"
+kind = "direct"
+members = ["amina", "sofia"]
+
+[[conversations]]
+id = "dm-lena"
+name = "Lena Fischer"
+kind = "direct"
+members = ["amina", "lena"]
+
+[[conversations]]
+id = "dm-tom"
+name = "Tom Okafor"
+kind = "direct"
+members = ["amina", "tom"]
+
+[[conversations]]
+id = "dm-grace"
+name = "Grace Liu"
+kind = "direct"
+members = ["amina", "grace"]
+
+[[conversations]]
+id = "dm-omar"
+name = "Omar Siddiqui"
+kind = "direct"
+members = ["amina", "omar"]
+
+[[conversations]]
+id = "dm-partner"
+name = "Jordan Blake"
+kind = "direct"
+members = ["amina", "partner"]
+
+# Example files and their labels (by name, mock data). Files not listed are
+# Internal, owned by the sender's department.
+
+[[files]]
+name = "Budget 2026.xlsx"
+label = "confidential"
+department = "Budget"
+owner = "amina"
+
+[[files]]
+name = "Lease.pdf"
+label = "restricted"
+department = "Legal"
+owner = "omar"
+
+[[files]]
+name = "Quarterly review.pptx"
+label = "internal"
+department = "Budget"
+owner = "amina"
+access = ["lena"]

@@ -7,7 +7,7 @@
 //! `meridian_shell::hub` with its tests; this file draws it.
 
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -19,6 +19,8 @@ use iced::widget::{
 use iced::{
     Alignment, Background, Border, Color, Element, Length, Point, Subscription, Task, Theme,
 };
+use meridian_access::{Decision, Directory, FileInfo, Grant, Label};
+use meridian_audit::Event;
 use meridian_icons::FileKind;
 use meridian_shell::hub::files::{self, Entry};
 use meridian_shell::hub::places::{self, Location};
@@ -92,6 +94,25 @@ struct Hub {
     sidebar_open: bool,
     last_click: Option<(PathBuf, Instant)>,
     pictures: RefCell<HashMap<PictureKey, image::Handle>>,
+    /// The organization's directory (mock data; organization computers).
+    directory: Option<Directory>,
+    share: Option<ShareSheet>,
+}
+
+/// The "Share in Messages" sheet (blueprint section 6).
+#[derive(Debug, Clone)]
+struct ShareSheet {
+    path: PathBuf,
+    name: String,
+    info: FileInfo,
+    query: String,
+    /// Chosen conversations, with View only / Can edit for those without
+    /// access yet.
+    chosen: BTreeMap<String, Option<Grant>>,
+    /// Conversations an exception was asked for.
+    asked: BTreeSet<String>,
+    /// Once sent: who it went to.
+    sent: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -130,8 +151,18 @@ enum Message {
     Resized(iced::Size),
     LookChanged,
     Done(Result<(), String>),
-    /// These could not go to the Trash (another drive): ask first.
-    NotTrashable(Vec<PathBuf>),
+    /// Deleting finished: items that could not go to the Trash, and what
+    /// to record.
+    Deleted(Vec<PathBuf>, Vec<Event>),
+    Pasted(Result<(), String>, Vec<Event>),
+    Share(PathBuf),
+    ShareQuery(String),
+    ShareToggle(String),
+    ShareGrant(String, Grant),
+    ShareAsk(String),
+    ShareSend,
+    ShareClose,
+    Recorded,
 }
 
 fn home_dir() -> PathBuf {
@@ -188,6 +219,8 @@ fn boot() -> (Hub, Task<Message>) {
         sidebar_open: false,
         last_click: None,
         pictures: RefCell::new(HashMap::new()),
+        directory: purpose.is_organization().then(Directory::load),
+        share: None,
     };
     (hub, load(location))
 }
@@ -292,6 +325,27 @@ fn opener(path: &Path) -> Vec<String> {
         "xdg-open"
     };
     vec![program.into(), path.to_string_lossy().into_owned()]
+}
+
+/// Records events in the audit log (organization computers keep them;
+/// personal computers drop them). Never blocks the window.
+fn record(events: Vec<Event>) -> Task<Message> {
+    Task::perform(
+        async move {
+            if let Ok(client) = meridian_audit::AuditClient::connect().await {
+                for e in &events {
+                    if let Err(err) = client.record(e).await {
+                        tracing::warn!("audit: {err}");
+                    }
+                }
+            }
+        },
+        |()| Message::Recorded,
+    )
+}
+
+fn shown(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
 }
 
 // ----------------------------------------------------------------- update
@@ -501,46 +555,54 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
             let Some(held) = clipboard::load(&file) else {
                 return Task::none();
             };
-            let at = h.location.clone();
             return Task::perform(
                 async move {
                     tokio::task::spawn_blocking(move || {
                         let mut problems = Vec::new();
+                        let mut events = Vec::new();
                         for p in &held.paths {
                             let result = match held.mode {
                                 clipboard::Mode::Copy => files::copy_into(p, &dir),
                                 clipboard::Mode::Cut => files::move_into(p, &dir),
                             };
-                            if let Err(e) = result {
-                                problems.push(format!(
+                            match result {
+                                Ok(target) => events.push(match held.mode {
+                                    clipboard::Mode::Copy => Event::FileCreated {
+                                        path: shown(&target),
+                                    },
+                                    // A move is recorded as a rename of the path.
+                                    clipboard::Mode::Cut => Event::FileRenamed {
+                                        from: shown(p),
+                                        to: shown(&target),
+                                    },
+                                }),
+                                Err(e) => problems.push(format!(
                                     "{}: {}",
                                     p.file_name()
                                         .map(|n| n.to_string_lossy())
                                         .unwrap_or_default(),
                                     reason(&e)
-                                ));
+                                )),
                             }
                         }
                         // Something cut can only be pasted once.
                         if held.mode == clipboard::Mode::Cut {
                             clipboard::clear(&file);
                         }
-                        if problems.is_empty() {
+                        let result = if problems.is_empty() {
                             Ok(())
                         } else {
                             Err(format!(
                                 "Some items could not be pasted.\n{}",
                                 problems.join("\n")
                             ))
-                        }
+                        };
+                        (result, events)
                     })
                     .await
-                    .unwrap_or_else(|e| Err(e.to_string()))
+                    .unwrap_or_else(|e| (Err(e.to_string()), Vec::new()))
                 },
-                move |r| {
-                    let _ = &at;
-                    Message::Done(r)
-                },
+                |(result, events)| Message::Pasted(result, events),
             );
         }
         Message::StartRename(path) => {
@@ -566,7 +628,16 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
                 match files::rename(&path, name.trim()) {
                     Ok(new) => {
                         h.selected.clear();
-                        h.selected.insert(new);
+                        h.selected.insert(new.clone());
+                        if new != path {
+                            return Task::batch([
+                                load(h.location.clone()),
+                                record(vec![Event::FileRenamed {
+                                    from: shown(&path),
+                                    to: shown(&new),
+                                }]),
+                            ]);
+                        }
                     }
                     Err(e) => {
                         h.dialog =
@@ -588,8 +659,11 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
                             .unwrap_or_default();
                         h.selected.clear();
                         h.selected.insert(target.clone());
-                        h.renaming = Some((target, name, None));
+                        h.renaming = Some((target.clone(), name, None));
                         return Task::batch([
+                            record(vec![Event::FileCreated {
+                                path: shown(&target),
+                            }]),
                             load(h.location.clone()),
                             iced::widget::operation::focus(RENAME_FIELD),
                             iced::widget::operation::select_all(RENAME_FIELD),
@@ -618,9 +692,17 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
                 return delete(paths, false, h.location.clone());
             }
         }
-        Message::NotTrashable(paths) => {
-            h.dialog = Some(Dialog::Delete(paths, true));
-            return load(h.location.clone());
+        Message::Deleted(elsewhere, events) => {
+            if !elsewhere.is_empty() {
+                h.dialog = Some(Dialog::Delete(elsewhere, true));
+            }
+            return Task::batch([record(events), load(h.location.clone())]);
+        }
+        Message::Pasted(result, events) => {
+            if let Err(why) = result {
+                h.dialog = Some(Dialog::Problem(why));
+            }
+            return Task::batch([record(events), load(h.location.clone())]);
         }
         Message::Confirm => match h.dialog.take() {
             Some(Dialog::Delete(paths, permanent)) => {
@@ -675,6 +757,133 @@ fn update(h: &mut Hub, message: Message) -> Task<Message> {
         }
         Message::SetView(v) => h.view = v,
         Message::ToggleSidebar => h.sidebar_open = !h.sidebar_open,
+        Message::Share(path) => {
+            h.menu = None;
+            let Some(dir) = &h.directory else {
+                return Task::none();
+            };
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let info = dir.file_info(&name);
+            let mut chosen = BTreeMap::new();
+            // The current conversation, preselected when it may receive it.
+            if let Some(c) = dir.conversation(&dir.current) {
+                if meridian_access::for_conversation(&info, c, dir).allowed() {
+                    chosen.insert(c.id.clone(), None);
+                }
+            }
+            h.share = Some(ShareSheet {
+                path,
+                name,
+                info,
+                query: String::new(),
+                chosen,
+                asked: BTreeSet::new(),
+                sent: None,
+            });
+        }
+        Message::ShareQuery(q) => {
+            if let Some(sh) = &mut h.share {
+                sh.query = q;
+            }
+        }
+        Message::ShareToggle(id) => {
+            if let (Some(sh), Some(dir)) = (&mut h.share, &h.directory) {
+                if sh.chosen.remove(&id).is_none() {
+                    let decision = dir
+                        .conversation(&id)
+                        .map(|c| meridian_access::for_conversation(&sh.info, c, dir));
+                    match decision {
+                        Some(Decision::Allowed) => {
+                            sh.chosen.insert(id, None);
+                        }
+                        // Someone without access: View only unless changed.
+                        Some(Decision::NeedsGrant) => {
+                            sh.chosen.insert(id, Some(Grant::ViewOnly));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        Message::ShareGrant(id, grant) => {
+            if let Some(sh) = &mut h.share {
+                if let Some(slot) = sh.chosen.get_mut(&id) {
+                    *slot = Some(grant);
+                }
+            }
+        }
+        Message::ShareAsk(id) => {
+            if let (Some(sh), Some(dir)) = (&mut h.share, &h.directory) {
+                let reason = dir
+                    .conversation(&id)
+                    .map(|c| meridian_access::for_conversation(&sh.info, c, dir))
+                    .and_then(|d| match d {
+                        Decision::Denied { reason, .. } => Some(reason),
+                        _ => None,
+                    })
+                    .unwrap_or_default();
+                let request = meridian_shell::hub::share::ExceptionRequest {
+                    conversation: id.clone(),
+                    path: sh.path.clone(),
+                    owner: sh.info.owner.clone(),
+                    reason,
+                    asked: meridian_shell::dates::now_secs(),
+                };
+                if let Some(store) = meridian_shell::hub::share::store_dir() {
+                    if let Err(e) = meridian_shell::hub::share::ask_exception(&store, &request) {
+                        tracing::warn!("exception request not saved: {e}");
+                    }
+                }
+                sh.asked.insert(id);
+            }
+        }
+        Message::ShareSend => {
+            let (Some(sh), Some(dir)) = (&mut h.share, &h.directory) else {
+                return Task::none();
+            };
+            let Some(store) = meridian_shell::hub::share::store_dir() else {
+                return Task::none();
+            };
+            let now = meridian_shell::dates::now_secs();
+            let mut names = Vec::new();
+            let mut events = Vec::new();
+            for (id, grant) in &sh.chosen {
+                let Some(c) = dir.conversation(id) else {
+                    continue;
+                };
+                // Checked again at sending: the rules decide, not the sheet.
+                if !meridian_access::for_conversation(&sh.info, c, dir).allowed() {
+                    continue;
+                }
+                let card = meridian_shell::hub::share::Card {
+                    conversation: id.clone(),
+                    path: sh.path.clone(),
+                    name: sh.name.clone(),
+                    label: sh.info.label,
+                    department: sh.info.department.clone(),
+                    grant: *grant,
+                    sent: now,
+                };
+                if let Err(e) = meridian_shell::hub::share::send(&store, &card) {
+                    h.dialog = Some(Dialog::Problem(format!("Could not share: {e}")));
+                    return Task::none();
+                }
+                names.push(c.name.clone());
+                events.push(Event::FileShared {
+                    path: shown(&sh.path),
+                    recipient: c.name.clone(),
+                    label: sh.info.label.name().to_string(),
+                    access: grant.map(|g| g.name()).unwrap_or("Has access").to_string(),
+                });
+            }
+            sh.sent = Some(names.join(", "));
+            return record(events);
+        }
+        Message::ShareClose => h.share = None,
+        Message::Recorded => {}
         Message::Key(key, mods) => return keys(h, key, mods),
         Message::Resized(s) => h.size = s,
         Message::LookChanged => {
@@ -698,6 +907,7 @@ fn delete(paths: Vec<PathBuf>, permanent: bool, at: Location) -> Task<Message> {
                 let trash = Trash::home().ok_or_else(|| "No Trash".to_string())?;
                 let now = trash::now_local();
                 let mut elsewhere = Vec::new();
+                let mut events = Vec::new();
                 for p in &paths {
                     let result = if permanent {
                         match (&at, p.file_name()) {
@@ -718,21 +928,49 @@ fn delete(paths: Vec<PathBuf>, permanent: bool, at: Location) -> Task<Message> {
                         }
                     };
                     result.map_err(|e| format!("Could not delete: {}", reason(&e)))?;
+                    if !elsewhere.contains(p) {
+                        // In the Trash, the original place is what matters.
+                        let original = match &at {
+                            Location::Trash => p
+                                .file_name()
+                                .and_then(|n| {
+                                    trash
+                                        .list()
+                                        .into_iter()
+                                        .find(|t| t.name == n.to_string_lossy())
+                                })
+                                .map(|t| t.original)
+                                .unwrap_or_else(|| p.clone()),
+                            _ => p.clone(),
+                        };
+                        events.push(if permanent {
+                            Event::FileDeleted {
+                                path: shown(&original),
+                            }
+                        } else {
+                            Event::FileTrashed { path: shown(p) }
+                        });
+                    }
                 }
-                Ok(elsewhere)
+                Ok((elsewhere, events))
             })
             .await
             .unwrap_or_else(|e| Err(e.to_string()))
         },
         |result| match result {
-            Ok(elsewhere) if !elsewhere.is_empty() => Message::NotTrashable(elsewhere),
-            Ok(_) => Message::Done(Ok(())),
+            Ok((elsewhere, events)) => Message::Deleted(elsewhere, events),
             Err(why) => Message::Done(Err(why)),
         },
     )
 }
 
 fn keys(h: &mut Hub, key: Key, mods: Modifiers) -> Task<Message> {
+    if h.share.is_some() {
+        if key == Key::Named(Named::Escape) {
+            h.share = None;
+        }
+        return Task::none();
+    }
     if h.renaming.is_some() {
         if key == Key::Named(Named::Escape) {
             h.renaming = None;
@@ -890,7 +1128,9 @@ impl Hub {
         let page = image(self.picture(2, which, px * 2, (0, 0, 0)))
             .width(px as f32)
             .height(px as f32);
-        if px < 32 {
+        // Small icons show the badge colour alone; the type is written
+        // from 48 pixels up, where it fits.
+        if px < 48 {
             return page.into();
         }
         // The type written on the badge (the blueprint: "a coloured badge
@@ -1629,9 +1869,15 @@ fn context_menu<'a>(h: &'a Hub, m: &'a Menu) -> Element<'a, Message> {
                     );
                 }
             }
-            // Share in Messages comes with part 2 of this milestone.
+            // Organization computers (they have a directory); files only.
+            let shareable = h.directory.is_some() && !t.is_dir();
             col = col
-                .push(menu_item(h, Symbol::Share, "Share in Messages", None))
+                .push(menu_item(
+                    h,
+                    Symbol::Share,
+                    "Share in Messages",
+                    shareable.then(|| Message::Share(t.clone())),
+                ))
                 .push(divider(look))
                 .push(menu_item(
                     h,
@@ -1856,6 +2102,339 @@ fn dialog_view<'a>(h: &'a Hub, d: &'a Dialog) -> Element<'a, Message> {
     .into()
 }
 
+/// A round badge with someone's initials.
+fn avatar<'a>(name: &str, seed: &str) -> Element<'a, Message> {
+    const COLOURS: [(u8, u8, u8); 6] = [
+        (0x2F, 0x6F, 0xD6),
+        (0x1E, 0x8A, 0x5A),
+        (0xC0, 0x26, 0x6D),
+        (0xE0, 0x78, 0x2B),
+        (0x6C, 0x63, 0xFF),
+        (0x0F, 0x76, 0x6E),
+    ];
+    let pick = seed.bytes().fold(0usize, |a, b| {
+        a.wrapping_mul(31).wrapping_add(usize::from(b))
+    });
+    let (r, g, b) = COLOURS[pick % COLOURS.len()];
+    let initials: String = name
+        .split_whitespace()
+        .filter_map(|w| w.chars().find(|c| c.is_alphanumeric()))
+        .take(2)
+        .collect::<String>()
+        .to_uppercase();
+    container(text(initials).size(12).color(Color::WHITE))
+        .width(30)
+        .height(30)
+        .center_x(30)
+        .center_y(30)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(Color::from_rgb8(r, g, b))),
+            border: Border {
+                radius: 15.0.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// The label chip: Internal, Confidential (amber), Restricted (red).
+fn label_chip<'a>(look: Look, label: Label) -> Element<'a, Message> {
+    let colour = match label {
+        Label::Internal => look.accent,
+        Label::Confidential => look.amber,
+        Label::Restricted => look.red,
+    };
+    container(text(label.name()).size(12).color(colour))
+        .padding([2, 8])
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(Color { a: 0.14, ..colour })),
+            border: Border {
+                radius: 10.0.into(),
+                color: Color { a: 0.5, ..colour },
+                width: 1.0,
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+fn share_view<'a>(h: &'a Hub, sh: &'a ShareSheet) -> Element<'a, Message> {
+    let look = h.look;
+    let Some(dir) = &h.directory else {
+        return Space::new().into();
+    };
+    let small_button =
+        |label: &'a str, msg: Option<Message>, primary: bool| -> Element<'a, Message> {
+            button(text(label).size(14))
+                .padding([8, 16])
+                .style(move |_, status| {
+                    let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+                    let disabled = status == button::Status::Disabled;
+                    button::Style {
+                        background: Some(Background::Color(if primary && !disabled {
+                            Color {
+                                a: if hover { 0.85 } else { 1.0 },
+                                ..look.accent
+                            }
+                        } else {
+                            Color {
+                                a: if hover { 0.14 } else { 0.08 },
+                                ..look.ink
+                            }
+                        })),
+                        text_color: if disabled {
+                            Color {
+                                a: 0.4,
+                                ..look.text
+                            }
+                        } else if primary {
+                            look.on_accent
+                        } else {
+                            look.text
+                        },
+                        border: Border {
+                            radius: 6.0.into(),
+                            ..Border::default()
+                        },
+                        ..button::Style::default()
+                    }
+                })
+                .on_press_maybe(msg)
+                .into()
+        };
+    // The file, its label and department.
+    let entry = Entry::of(&sh.path).ok();
+    let mut head = Row::new().spacing(12).align_y(Alignment::Center);
+    if let Some(e) = &entry {
+        head = head.push(h.item_picture(e, 40));
+    }
+    head = head.push(
+        column![
+            text(sh.name.clone()).size(16).color(look.text),
+            row![
+                label_chip(look, sh.info.label),
+                text(format!("{} department", sh.info.department))
+                    .size(12)
+                    .color(look.text_2)
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center)
+        ]
+        .spacing(4),
+    );
+    let mut col = Column::new()
+        .spacing(12)
+        .push(text("Share in Messages").size(18).color(look.text))
+        .push(head);
+
+    if let Some(to) = &sh.sent {
+        col = col
+            .push(
+                text(if to.is_empty() {
+                    "Nothing was sent.".to_string()
+                } else {
+                    format!("Sent to {to}. The file card shows in the conversation once Messages arrives (Milestone 12); it opens the original, not a copy.")
+                })
+                .size(14)
+                .color(look.text_2),
+            )
+            .push(container(small_button("Done", Some(Message::ShareClose), true)).align_right(Length::Fill));
+        return sheet_frame(look, col.into());
+    }
+    if sh.info.label == Label::Restricted {
+        col = col
+            .push(
+                text(meridian_access::RESTRICTED_EXPLAINED)
+                    .size(14)
+                    .color(look.text_2),
+            )
+            .push(
+                container(small_button("Close", Some(Message::ShareClose), true))
+                    .align_right(Length::Fill),
+            );
+        return sheet_frame(look, col.into());
+    }
+
+    col = col.push(
+        text_input("Search people and conversations", &sh.query)
+            .on_input(Message::ShareQuery)
+            .padding(9)
+            .size(14),
+    );
+    let row_for = |c: &'a meridian_access::Conversation| -> Element<'a, Message> {
+        let decision = meridian_access::for_conversation(&sh.info, c, dir);
+        let chosen = sh.chosen.get(&c.id);
+        let denied = !decision.allowed();
+        let name_colour = if denied {
+            Color {
+                a: 0.45,
+                ..look.text
+            }
+        } else {
+            look.text
+        };
+        let mut info = Column::new()
+            .spacing(2)
+            .push(text(c.name.clone()).size(14).color(name_colour))
+            .push(text(dir.detail(c)).size(12).color(Color {
+                a: if denied { 0.5 } else { 1.0 },
+                ..look.text_2
+            }));
+        if let Decision::Denied { reason, exception } = &decision {
+            info = info.push(text(reason.clone()).size(12).color(look.amber));
+            if *exception {
+                if sh.asked.contains(&c.id) {
+                    info = info.push(
+                        text("Exception asked of the file's owner")
+                            .size(12)
+                            .color(look.text_2),
+                    );
+                } else {
+                    info = info.push(
+                        button(text("Ask for exception").size(12).color(look.accent))
+                            .padding(0)
+                            .style(|_, _| button::Style::default())
+                            .on_press(Message::ShareAsk(c.id.clone())),
+                    );
+                }
+            }
+        }
+        // A filled circle when chosen, an empty ring otherwise.
+        let tick: Element<'a, Message> = container(Space::new())
+            .width(18)
+            .height(18)
+            .style(move |_: &Theme| container::Style {
+                background: chosen.is_some().then_some(Background::Color(look.accent)),
+                border: Border {
+                    radius: 9.0.into(),
+                    color: if denied {
+                        Color {
+                            a: 0.25,
+                            ..look.text
+                        }
+                    } else {
+                        look.text_2
+                    },
+                    width: if chosen.is_some() { 0.0 } else { 1.5 },
+                },
+                ..container::Style::default()
+            })
+            .into();
+        let mut line = Row::new()
+            .spacing(10)
+            .align_y(Alignment::Center)
+            .push(tick)
+            .push(avatar(&c.name, &c.id))
+            .push(info.width(Length::Fill));
+        // Someone without access: View only or Can edit, this file only.
+        if let Some(Some(grant)) = chosen {
+            for g in [Grant::ViewOnly, Grant::CanEdit] {
+                line = line.push(
+                    plain_button(look, text(g.name()).size(12).into(), *grant == g)
+                        .padding([4, 8])
+                        .on_press(Message::ShareGrant(c.id.clone(), g)),
+                );
+            }
+        }
+        let mut b = button(line)
+            .padding([6, 8])
+            .width(Length::Fill)
+            .style(move |_, status| button::Style {
+                background: matches!(status, button::Status::Hovered).then_some(Background::Color(
+                    Color {
+                        a: 0.06,
+                        ..look.ink
+                    },
+                )),
+                text_color: look.text,
+                border: Border {
+                    radius: 6.0.into(),
+                    ..Border::default()
+                },
+                ..button::Style::default()
+            });
+        if !denied {
+            b = b.on_press(Message::ShareToggle(c.id.clone()));
+        }
+        b.into()
+    };
+    let heading = |t: &'a str| -> Element<'a, Message> {
+        container(text(t).size(12).color(look.text_2))
+            .padding(iced::Padding {
+                top: 6.0,
+                ..iced::Padding::ZERO
+            })
+            .into()
+    };
+    let mut list = Column::new().spacing(2);
+    if sh.query.trim().is_empty() {
+        if let Some(c) = dir.conversation(&dir.current) {
+            list = list.push(heading("Current conversation")).push(row_for(c));
+        }
+        list = list.push(heading("Recent"));
+        for id in dir.recent.iter().filter(|id| **id != dir.current) {
+            if let Some(c) = dir.conversation(id) {
+                list = list.push(row_for(c));
+            }
+        }
+    } else {
+        let found = dir.search(&sh.query);
+        if found.is_empty() {
+            list = list.push(text("No one found.").size(13).color(look.text_2));
+        }
+        for c in found {
+            list = list.push(row_for(c));
+        }
+    }
+    let count = sh.chosen.len();
+    col = col
+        .push(
+            scrollable(container(list).padding(iced::Padding {
+                right: 14.0,
+                ..iced::Padding::ZERO
+            }))
+            .height(Length::Fixed(300.0)),
+        )
+        .push(
+            container(
+                row![
+                    small_button("Cancel", Some(Message::ShareClose), false),
+                    small_button(
+                        if count > 1 { "Send to all" } else { "Send" },
+                        (count > 0).then_some(Message::ShareSend),
+                        true
+                    ),
+                ]
+                .spacing(8),
+            )
+            .align_right(Length::Fill),
+        );
+    sheet_frame(look, col.into())
+}
+
+fn sheet_frame<'a>(look: Look, content: Element<'a, Message>) -> Element<'a, Message> {
+    let card = container(content)
+        .padding(20)
+        .width(Length::Fixed(520.0))
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface)),
+            border: Border {
+                radius: look.radius.into(),
+                color: look.line,
+                width: 1.0,
+            },
+            ..container::Style::default()
+        });
+    container(card)
+        .center(Length::Fill)
+        .style(|_: &Theme| container::Style {
+            background: Some(Background::Color(Color::from_rgba(0.0, 0.0, 0.0, 0.35))),
+            ..container::Style::default()
+        })
+        .into()
+}
+
 fn view(h: &Hub) -> Element<'_, Message> {
     let look = h.look;
     let narrow = h.size.width < NARROW;
@@ -1907,6 +2486,9 @@ fn view(h: &Hub) -> Element<'_, Message> {
                     .on_right_press(Message::CloseMenu),
             )
             .push(pin(context_menu(h, m)).position(Point::new(x, y)));
+    }
+    if let Some(sh) = &h.share {
+        layers = layers.push(share_view(h, sh));
     }
     if let Some(d) = &h.dialog {
         layers = layers.push(dialog_view(h, d));

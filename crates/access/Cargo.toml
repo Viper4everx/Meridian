@@ -1,0 +1,14 @@
+[package]
+name = "meridian-access"
+version = "0.1.0"
+description = "Who may receive a file (blueprint section 6, Share in Messages): the access rules in one place, and the mock directory they are tested against."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+toml.workspace = true
+
+[lints]
+workspace = true
