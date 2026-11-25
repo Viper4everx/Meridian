@@ -1,7 +1,7 @@
 # Milestone 14 write-up: Calculator, Calendar and Settings
 
 Date: 2026-11-25. ISO: `amana-20261125-milestone-14-amd64.iso`.
-SHA-256: `549187a8802b5f5ae648400f76eafaa0af167f50ae38cb8500b075fb7bcc2466` (1.26 GB).
+SHA-256: `ac475f3c5f1bc239e0f125433d3bfe8ef28b11b5264ec2cbd965b82bece3f83a` (1.26 GB).
 
 ## What works
 

@@ -911,6 +911,7 @@ Live mode, UEFI unless noted, personal computer. Screenshots in `screenshots/mil
 | Appearance Studio: the window switcher's button colour; a yellow button gets dark icons by itself | ✅ after fix 3 | `24` |
 | Amana: the boot menu, the pixel-style logo on the startup screen, the logo on the sign-in screen, "You are trying Amana" | ✅ | `25` to `27` |
 | Final ISO boots to the Amana desktop in legacy BIOS, UEFI, and UEFI with Secure Boot | ✅ | `28` to `30` |
+| Settings → Mouse & touchpad (D45): tap to click, natural scrolling, pointer speed and the three-finger gestures listed; Search "touchpad" opens it. Gestures themselves need a real touchpad | ✅ (screen only) | `31` |
 | Unit tests: calculator rules, events, live settings, DND schedule, Light/Dark/Auto, sign-ins, name and password checks, Settings readings, page search, Search results, sounds, the logo picture | ✅ (458 tests in all) | |
 
 ### Problems found and fixed during these tests
