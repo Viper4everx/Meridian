@@ -806,10 +806,11 @@ shell).
 
 - **Date:** 2026-11-25
 - **Your answers:** Featured is a list you choose; Popular, New and
-  Recently updated stay as Flathub's. The list, in order: Joplin, Blender,
-  OBS Studio, Spotify, Steam, Visual Studio Code, Podman Desktop (Docker
-  Desktop isn't on Flathub), 1Password, Bitwarden, Dropbox, Todoist,
-  Obsidian, LibreOffice, Firefox, Zotero, GIMP, Inkscape, Discord.
+  Recently updated stay as Flathub's. The list, **in alphabetical order**
+  (your request): 1Password, Bitwarden, Blender, Discord, Dropbox,
+  Firefox, GIMP, Inkscape, Joplin, LibreOffice, OBS Studio, Obsidian,
+  Podman Desktop (Docker Desktop isn't on Flathub), Spotify, Steam,
+  Todoist, Visual Studio Code, Zotero.
 - **Left out (your answers):** DaVinci Resolve (not on Flathub), Adobe
   Reader (Flathub only has version 9.5.5 from 2013, with no security
   fixes), "Task Manager TMOG" (not on Flathub; Amana already ships a Task

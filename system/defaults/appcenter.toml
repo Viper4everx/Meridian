@@ -1,22 +1,23 @@
-# App Center's Featured apps (your list, after Milestone 15), in this order.
-# Flathub app IDs. Popular, New and Recently updated come from Flathub.
+# App Center's Featured apps (your list, after Milestone 15), shown in this
+# order (alphabetical, your request). Flathub app IDs. Popular, New and
+# Recently updated come from Flathub.
 featured = [
-  "net.cozic.joplin_desktop",        # Joplin
-  "org.blender.Blender",             # Blender
-  "com.obsproject.Studio",           # OBS Studio
-  "com.spotify.Client",              # Spotify
-  "com.valvesoftware.Steam",         # Steam
-  "com.visualstudio.code",           # Visual Studio Code
-  "io.podman_desktop.PodmanDesktop", # Podman Desktop (Docker Desktop isn't on Flathub)
   "com.onepassword.OnePassword",     # 1Password
   "com.bitwarden.desktop",           # Bitwarden
+  "org.blender.Blender",             # Blender
+  "com.discordapp.Discord",          # Discord
   "com.dropbox.Client",              # Dropbox
-  "com.todoist.Todoist",             # Todoist
-  "md.obsidian.Obsidian",            # Obsidian
-  "org.libreoffice.LibreOffice",     # LibreOffice
   "org.mozilla.firefox",             # Firefox
-  "org.zotero.Zotero",               # Zotero
   "org.gimp.GIMP",                   # GIMP
   "org.inkscape.Inkscape",           # Inkscape
-  "com.discordapp.Discord",          # Discord
+  "net.cozic.joplin_desktop",        # Joplin
+  "org.libreoffice.LibreOffice",     # LibreOffice
+  "com.obsproject.Studio",           # OBS Studio
+  "md.obsidian.Obsidian",            # Obsidian
+  "io.podman_desktop.PodmanDesktop", # Podman Desktop (Docker Desktop isn't on Flathub)
+  "com.spotify.Client",              # Spotify
+  "com.valvesoftware.Steam",         # Steam
+  "com.todoist.Todoist",             # Todoist
+  "com.visualstudio.code",           # Visual Studio Code
+  "org.zotero.Zotero",               # Zotero
 ]
