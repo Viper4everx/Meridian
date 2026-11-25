@@ -176,6 +176,15 @@ const KNOWN: &[Known] = &[
         &[],
     ),
     known(
+        "meridian-app-center",
+        "App Center",
+        Category::System,
+        AppSymbol::Bag,
+        "app_center",
+        &[],
+        &[],
+    ),
+    known(
         "meridian-settings",
         "Settings",
         Category::System,

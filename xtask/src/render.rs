@@ -139,6 +139,7 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-calculator", "usr/bin/meridian-calculator"),
     ("meridian-calendar", "usr/bin/meridian-calendar"),
     ("meridian-settings", "usr/bin/meridian-settings"),
+    ("meridian-app-center", "usr/bin/meridian-app-center"),
     ("live-persistence-setup", "usr/sbin/live-persistence-setup"),
     ("meridian-daemon", "usr/bin/meridian-daemon"),
     ("meridian-portal", "usr/bin/meridian-portal"),
@@ -373,6 +374,11 @@ const THEME_ICONS: &[(&str, meridian_icons::AppSymbol, Option<&str>)] = &[
         "meridian-settings",
         meridian_icons::AppSymbol::Sliders,
         Some("settings"),
+    ),
+    (
+        "meridian-app-center",
+        meridian_icons::AppSymbol::Bag,
+        Some("app_center"),
     ),
     ("foot", meridian_icons::AppSymbol::Prompt, Some("terminal")),
     // Meridian's fallback for apps without an icon of their own.

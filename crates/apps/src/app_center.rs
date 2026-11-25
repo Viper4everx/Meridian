@@ -1,0 +1,1060 @@
+//! App Center (Milestone 15, decision D46): our own app store for Flathub
+//! apps only. Discover, Categories, Search, an app page with screenshots
+//! and permissions in plain words, Installed and Updates.
+//!
+//! The catalogue comes from Flathub's website API (`meridian-appcenter`);
+//! installing, removing and updating are done for the whole computer by
+//! meridian-daemon (`org.meridian.Apps1`), which asks for the administrator
+//! password on organization computers.
+//!
+//! `meridian-app-center --updates` opens on Updates (the update notice).
+
+use std::collections::{HashMap, HashSet};
+
+use iced::widget::{
+    button, column, container, image, row, scrollable, text, text_input, Column, Row, Space,
+};
+use iced::{
+    Alignment, Background, Border, Color, Element, Font, Length, Subscription, Task, Theme,
+};
+use meridian_appcenter::catalogue::{self, AppDetails, AppSummary, Collection, CATEGORIES};
+use meridian_appcenter::flatpak::{self, Installed};
+use meridian_shell::style::{over, solid, Look};
+
+const DAEMON: &str = "org.meridian.Daemon";
+const APPS_PATH: &str = "/org/meridian/Apps";
+const APPS_IFACE: &str = "org.meridian.Apps1";
+const CARD_W: f32 = 270.0;
+const CONTENT_W: f32 = 1120.0;
+/// Below this width the tabs show without the search box beside them.
+const NARROW: f32 = 760.0;
+const DISCOVER: [Collection; 4] = [
+    Collection::Trending,
+    Collection::Popular,
+    Collection::New,
+    Collection::Updated,
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Discover,
+    Categories,
+    Search,
+    Installed,
+    Updates,
+}
+
+/// A running job: the app (or "all"), percent (-1 unknown) and stage.
+#[derive(Debug, Clone)]
+struct Job {
+    app: String,
+    percent: i32,
+    stage: String,
+}
+
+struct App {
+    look: Look,
+    width: f32,
+    tab: Tab,
+    query: String,
+    discover: HashMap<&'static str, Vec<AppSummary>>,
+    category: Option<(&'static str, Vec<AppSummary>)>,
+    results: Option<Vec<AppSummary>>,
+    installed: Vec<Installed>,
+    updates: Option<Vec<String>>,
+    page: Option<AppDetails>,
+    loading: bool,
+    /// Pictures by address (icons and screenshots), and those asked for.
+    pictures: HashMap<String, image::Handle>,
+    asked: HashSet<String>,
+    job: Option<Job>,
+    note: Option<(String, bool)>,
+}
+
+#[derive(Debug, Clone)]
+enum Message {
+    Tab(Tab),
+    Query(String),
+    Search,
+    Listed(&'static str, Result<Vec<AppSummary>, String>),
+    Searched(Result<Vec<AppSummary>, String>),
+    Category(&'static str),
+    CategoryListed(&'static str, Result<Vec<AppSummary>, String>),
+    Open(String),
+    Details(Result<Box<AppDetails>, String>),
+    Back,
+    Picture(String, Option<Vec<u8>>),
+    Installed(Vec<Installed>),
+    Updates(Vec<String>),
+    Install(String),
+    Remove(String),
+    Update(String),
+    Launch(String),
+    Finished(&'static str, String, Result<(), String>),
+    Progress(String, i32, String),
+    Resized(f32),
+    Retry,
+}
+
+// ------------------------------------------------------------ work
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    tokio::task::spawn_blocking(f).await.ok()
+}
+
+fn list(which: Collection) -> Task<Message> {
+    let key = which.title();
+    Task::perform(
+        blocking(move || catalogue::collection(which, 12).map_err(|e| e.to_string())),
+        move |r| Message::Listed(key, r.unwrap_or_else(|| Err("stopped".into()))),
+    )
+}
+
+fn load_installed() -> Task<Message> {
+    Task::perform(blocking(flatpak::installed), |r| {
+        Message::Installed(r.unwrap_or_default())
+    })
+}
+
+fn load_updates() -> Task<Message> {
+    Task::perform(blocking(flatpak::updates), |r| {
+        Message::Updates(r.unwrap_or_default())
+    })
+}
+
+fn fetch_pictures(a: &mut App, urls: Vec<String>) -> Task<Message> {
+    let tasks: Vec<Task<Message>> = urls
+        .into_iter()
+        .filter(|u| a.asked.insert(u.clone()))
+        .map(|u| {
+            let url = u.clone();
+            Task::perform(blocking(move || catalogue::picture(&url).ok()), move |b| {
+                Message::Picture(u.clone(), b.flatten())
+            })
+        })
+        .collect();
+    Task::batch(tasks)
+}
+
+fn icons_of(apps: &[AppSummary]) -> Vec<String> {
+    apps.iter().filter_map(|a| a.icon.clone()).collect()
+}
+
+/// Asks meridian-daemon to install, remove or update.
+async fn job(method: &'static str, app: String) -> Result<(), String> {
+    let conn = zbus::Connection::system()
+        .await
+        .map_err(|e| e.to_string())?;
+    conn.call_method(Some(DAEMON), APPS_PATH, Some(APPS_IFACE), method, &(app,))
+        .await
+        .map(|_| ())
+        .map_err(|e| match e {
+            zbus::Error::MethodError(name, Some(detail), _) => {
+                if name.as_str().contains("NotAuthorized") || detail.contains("Not authorized") {
+                    "Nothing was changed: the administrator password was not given.".into()
+                } else {
+                    detail
+                }
+            }
+            other => other.to_string(),
+        })
+}
+
+fn start_job(a: &mut App, method: &'static str, app: String, stage: &str) -> Task<Message> {
+    a.job = Some(Job {
+        app: if app.is_empty() {
+            "all".into()
+        } else {
+            app.clone()
+        },
+        percent: 0,
+        stage: stage.into(),
+    });
+    a.note = None;
+    let label = app.clone();
+    Task::perform(job(method, app), move |r| {
+        Message::Finished(method, label.clone(), r)
+    })
+}
+
+impl App {
+    fn is_installed(&self, app_id: &str) -> bool {
+        self.installed.iter().any(|i| i.app_id == app_id)
+    }
+
+    fn has_update(&self, app_id: &str) -> bool {
+        self.updates
+            .as_ref()
+            .is_some_and(|u| u.iter().any(|x| x == app_id))
+    }
+
+    fn name_of(&self, app_id: &str) -> String {
+        self.installed
+            .iter()
+            .find(|i| i.app_id == app_id)
+            .map(|i| i.name.clone())
+            .or_else(|| {
+                self.page
+                    .as_ref()
+                    .filter(|p| p.app_id == app_id)
+                    .map(|p| p.name.clone())
+            })
+            .unwrap_or_else(|| app_id.to_string())
+    }
+}
+
+fn update(a: &mut App, message: Message) -> Task<Message> {
+    match message {
+        Message::Tab(tab) => {
+            a.tab = tab;
+            a.page = None;
+            a.note = None;
+            match tab {
+                Tab::Installed => return load_installed(),
+                Tab::Updates if a.updates.is_none() => return load_updates(),
+                Tab::Categories => a.category = None,
+                _ => {}
+            }
+        }
+        Message::Query(q) => a.query = q,
+        Message::Search => {
+            let q = a.query.trim().to_string();
+            if q.is_empty() {
+                return Task::none();
+            }
+            a.tab = Tab::Search;
+            a.page = None;
+            a.results = None;
+            a.loading = true;
+            return Task::perform(
+                blocking(move || catalogue::search(&q).map_err(|e| e.to_string())),
+                |r| Message::Searched(r.unwrap_or_else(|| Err("stopped".into()))),
+            );
+        }
+        Message::Listed(key, result) => match result {
+            Ok(apps) => {
+                let urls = icons_of(&apps);
+                a.discover.insert(key, apps);
+                return fetch_pictures(a, urls);
+            }
+            Err(e) => a.note = Some((format!("Flathub can't be reached right now. ({e})"), false)),
+        },
+        Message::Searched(result) => {
+            a.loading = false;
+            match result {
+                Ok(apps) => {
+                    let urls = icons_of(&apps);
+                    a.results = Some(apps);
+                    return fetch_pictures(a, urls);
+                }
+                Err(e) => a.note = Some((format!("Search didn't work: {e}"), false)),
+            }
+        }
+        Message::Category(id) => {
+            a.category = Some((id, Vec::new()));
+            a.loading = true;
+            return Task::perform(
+                blocking(move || catalogue::category(id, 1, 48).map_err(|e| e.to_string())),
+                move |r| Message::CategoryListed(id, r.unwrap_or_else(|| Err("stopped".into()))),
+            );
+        }
+        Message::CategoryListed(id, result) => {
+            a.loading = false;
+            match result {
+                Ok(apps) => {
+                    let urls = icons_of(&apps);
+                    a.category = Some((id, apps));
+                    return fetch_pictures(a, urls);
+                }
+                Err(e) => {
+                    a.note = Some((format!("Flathub can't be reached right now. ({e})"), false))
+                }
+            }
+        }
+        Message::Open(app_id) => {
+            a.loading = true;
+            a.note = None;
+            return Task::perform(
+                blocking(move || {
+                    catalogue::details(&app_id)
+                        .map(Box::new)
+                        .map_err(|e| e.to_string())
+                }),
+                |r| Message::Details(r.unwrap_or_else(|| Err("stopped".into()))),
+            );
+        }
+        Message::Details(result) => {
+            a.loading = false;
+            match result {
+                Ok(d) => {
+                    let mut urls = d.screenshots.clone();
+                    urls.extend(d.icon.clone());
+                    a.page = Some(*d);
+                    return fetch_pictures(a, urls);
+                }
+                Err(e) => a.note = Some((format!("This app's page can't be opened: {e}"), false)),
+            }
+        }
+        Message::Back => a.page = None,
+        Message::Picture(url, bytes) => {
+            if let Some(b) = bytes {
+                a.pictures.insert(url, image::Handle::from_bytes(b));
+            }
+        }
+        Message::Installed(list) => a.installed = list,
+        Message::Updates(list) => a.updates = Some(list),
+        Message::Install(id) => {
+            if a.job.is_none() {
+                return start_job(a, "Install", id, "Installing");
+            }
+        }
+        Message::Remove(id) => {
+            if a.job.is_none() {
+                return start_job(a, "Remove", id, "Removing");
+            }
+        }
+        Message::Update(id) => {
+            if a.job.is_none() {
+                return start_job(a, "Update", id, "Updating");
+            }
+        }
+        Message::Launch(id) => {
+            if let Err(e) = flatpak::open(&id) {
+                a.note = Some((format!("It didn't open: {e}"), false));
+            }
+        }
+        Message::Finished(method, app, result) => {
+            a.job = None;
+            let name = if app.is_empty() {
+                "Your apps".to_string()
+            } else {
+                a.name_of(&app)
+            };
+            a.note = Some(match result {
+                Ok(()) => (
+                    match method {
+                        "Install" => format!("{name} is installed. It's in the All apps drawer."),
+                        "Remove" => format!("{name} was removed."),
+                        _ => format!("{name} updated."),
+                    },
+                    true,
+                ),
+                Err(e) => (e, false),
+            });
+            if method == "Update" {
+                a.updates = None;
+                return Task::batch([load_installed(), load_updates()]);
+            }
+            return load_installed();
+        }
+        Message::Progress(app, percent, stage) => {
+            if let Some(j) = a.job.as_mut() {
+                if j.app == app || app == "all" || j.app == "all" {
+                    j.percent = percent;
+                    j.stage = stage;
+                }
+            }
+        }
+        Message::Resized(w) => a.width = w,
+        Message::Retry => {
+            a.note = None;
+            return Task::batch(DISCOVER.map(list));
+        }
+    }
+    Task::none()
+}
+
+// ------------------------------------------------------------ view
+
+type El<'a> = Element<'a, Message>;
+
+fn bold() -> Font {
+    Font {
+        weight: iced::font::Weight::Bold,
+        ..Font::DEFAULT
+    }
+}
+
+fn icon<'a>(a: &'a App, url: Option<&String>, px: f32) -> El<'a> {
+    match url.and_then(|u| a.pictures.get(u)) {
+        Some(h) => image(h.clone()).width(px).height(px).into(),
+        None => container(Space::new())
+            .width(px)
+            .height(px)
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(a.look.surface_3)),
+                border: Border {
+                    radius: (px / 5.0).into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            })
+            .into(),
+    }
+}
+
+fn verified_badge(look: Look) -> El<'static> {
+    text("\u{2713} Verified").size(11).color(look.green).into()
+}
+
+fn app_card<'a>(a: &'a App, app: &'a AppSummary) -> El<'a> {
+    let look = a.look;
+    let mut name = row![text(app.name.clone())
+        .size(14)
+        .font(bold())
+        .color(look.text)]
+    .spacing(6)
+    .align_y(Alignment::Center);
+    if app.verified() {
+        name = name.push(verified_badge(look));
+    }
+    let mut summary = app.summary.clone();
+    if summary.chars().count() > 70 {
+        summary = summary.chars().take(68).collect::<String>() + "…";
+    }
+    let body = row![
+        icon(a, app.icon.as_ref(), 48.0),
+        column![name, text(summary).size(12).color(look.text_2)].spacing(3),
+    ]
+    .spacing(12)
+    .align_y(Alignment::Center);
+    button(container(body).padding(12).width(CARD_W).height(84))
+        .padding(0)
+        .style(move |_, status| {
+            let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+            button::Style {
+                background: Some(Background::Color(if hover {
+                    look.surface_3
+                } else {
+                    look.surface
+                })),
+                text_color: look.text,
+                border: Border {
+                    color: look.line,
+                    width: 1.0,
+                    radius: look.radius.into(),
+                },
+                ..button::Style::default()
+            }
+        })
+        .on_press(Message::Open(app.app_id.clone()))
+        .into()
+}
+
+fn grid<'a>(a: &'a App, apps: &'a [AppSummary]) -> El<'a> {
+    let mut r = Row::new().spacing(12);
+    for app in apps {
+        r = r.push(app_card(a, app));
+    }
+    r.wrap().vertical_spacing(12).into()
+}
+
+fn heading(look: Look, label: &str) -> El<'_> {
+    container(text(label).size(16).font(bold()).color(look.text))
+        .padding(iced::Padding::from([18, 0]).bottom(10))
+        .into()
+}
+
+fn small_button<'a>(look: Look, label: &'a str, press: Option<Message>) -> El<'a> {
+    button(text(label).size(13))
+        .padding([6, 14])
+        .style(look.secondary())
+        .on_press_maybe(press)
+        .into()
+}
+
+fn primary_button<'a>(look: Look, label: &'a str, press: Option<Message>) -> El<'a> {
+    button(text(label).size(14))
+        .padding([8, 20])
+        .style(look.primary())
+        .on_press_maybe(press)
+        .into()
+}
+
+fn loading(look: Look) -> El<'static> {
+    text("Loading…").size(14).color(look.text_2).into()
+}
+
+/// The running job, as a bar with words.
+fn job_bar(a: &App) -> Option<El<'_>> {
+    let look = a.look;
+    let j = a.job.as_ref()?;
+    let pct = j.percent.clamp(0, 100) as f32 / 100.0;
+    let bar = container(
+        container(Space::new())
+            .width(Length::FillPortion(((pct * 1000.0) as u16).max(1)))
+            .height(6)
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(look.accent)),
+                border: Border {
+                    radius: 3.0.into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            }),
+    )
+    .width(220)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(look.surface_3)),
+        border: Border {
+            radius: 3.0.into(),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    });
+    let words = if j.percent > 0 {
+        format!("{}… {}%", j.stage, j.percent)
+    } else {
+        format!("{}…", j.stage)
+    };
+    Some(
+        column![text(words).size(13).color(look.text_2), bar]
+            .spacing(6)
+            .into(),
+    )
+}
+
+fn top_bar(a: &App) -> El<'_> {
+    let look = a.look;
+    let tab = |label: String, t: Tab| -> El<'_> {
+        let chosen = a.tab == t && a.page.is_none();
+        button(text(label).size(14))
+            .padding([7, 14])
+            .style(move |_, status| {
+                let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+                button::Style {
+                    background: if chosen {
+                        Some(Background::Color(look.accent))
+                    } else if hover {
+                        Some(Background::Color(look.surface_3))
+                    } else {
+                        None
+                    },
+                    text_color: if chosen { look.on_accent } else { look.text },
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Border::default()
+                    },
+                    ..button::Style::default()
+                }
+            })
+            .on_press(Message::Tab(t))
+            .into()
+    };
+    let updates = match a.updates.as_ref().map(Vec::len) {
+        Some(n) if n > 0 => format!("Updates ({n})"),
+        _ => "Updates".to_string(),
+    };
+    let tabs = row![
+        tab("Discover".into(), Tab::Discover),
+        tab("Categories".into(), Tab::Categories),
+        tab("Installed".into(), Tab::Installed),
+        tab(updates, Tab::Updates),
+    ]
+    .spacing(4)
+    .wrap();
+    let search = text_input("Search Flathub", &a.query)
+        .on_input(Message::Query)
+        .on_submit(Message::Search)
+        .padding(8)
+        .size(14)
+        .width(if a.width < NARROW {
+            Length::Fill
+        } else {
+            Length::Fixed(280.0)
+        });
+    let bar: El<'_> = if a.width < NARROW {
+        column![tabs, search].spacing(8).into()
+    } else {
+        row![tabs, Space::new().width(Length::Fill), search]
+            .align_y(Alignment::Center)
+            .into()
+    };
+    container(bar)
+        .padding([10, 16])
+        .width(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(solid(look.surface))),
+            border: Border {
+                color: meridian_shell::style::strong_line(look),
+                width: 0.0,
+                radius: 0.0.into(),
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+fn discover(a: &App) -> El<'_> {
+    let look = a.look;
+    let mut col = Column::new();
+    for which in DISCOVER {
+        col = col.push(heading(look, which.title()));
+        col = col.push(match a.discover.get(which.title()) {
+            Some(apps) => grid(a, apps),
+            None => loading(look),
+        });
+    }
+    col.into()
+}
+
+fn categories(a: &App) -> El<'_> {
+    let look = a.look;
+    if let Some((id, apps)) = &a.category {
+        let name = CATEGORIES
+            .iter()
+            .find(|(c, _)| c == id)
+            .map_or("", |(_, n)| n);
+        return column![
+            row![
+                small_button(
+                    look,
+                    "\u{2039} Categories",
+                    Some(Message::Tab(Tab::Categories))
+                ),
+                text(name).size(18).font(bold()).color(look.text),
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center),
+            Space::new().height(12),
+            if apps.is_empty() && a.loading {
+                loading(look)
+            } else {
+                grid(a, apps)
+            },
+        ]
+        .into();
+    }
+    let mut r = Row::new().spacing(12);
+    for (id, name) in CATEGORIES {
+        r = r.push(
+            button(
+                container(text(name).size(15).font(bold()))
+                    .padding(18)
+                    .width(200)
+                    .center_x(Length::Fixed(200.0)),
+            )
+            .padding(0)
+            .style(move |_, status| {
+                let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+                button::Style {
+                    background: Some(Background::Color(over(
+                        look.accent,
+                        if hover { 0.30 } else { 0.16 },
+                        solid(look.surface),
+                    ))),
+                    text_color: look.text,
+                    border: Border {
+                        color: look.line,
+                        width: 1.0,
+                        radius: look.radius.into(),
+                    },
+                    ..button::Style::default()
+                }
+            })
+            .on_press(Message::Category(id)),
+        );
+    }
+    column![heading(look, "Categories"), r.wrap().vertical_spacing(12)].into()
+}
+
+fn search_view(a: &App) -> El<'_> {
+    let look = a.look;
+    let body: El<'_> = match &a.results {
+        None => loading(look),
+        Some(r) if r.is_empty() => text(format!(
+            "Nothing on Flathub matches \u{201c}{}\u{201d}.",
+            a.query.trim()
+        ))
+        .size(14)
+        .color(look.text_2)
+        .into(),
+        Some(r) => grid(a, r),
+    };
+    column![heading(look, "Search results"), body].into()
+}
+
+/// Install / Open / Remove / Update for one app, or the running job.
+fn actions<'a>(a: &'a App, app_id: &str) -> El<'a> {
+    if let Some(j) = &a.job {
+        if j.app == app_id || j.app == "all" {
+            return job_bar(a).unwrap_or_else(|| Space::new().into());
+        }
+    }
+    let look = a.look;
+    let free = a.job.is_none();
+    let id = app_id.to_string();
+    if a.is_installed(app_id) {
+        let mut r = Row::new().spacing(8).align_y(Alignment::Center);
+        if a.has_update(app_id) {
+            r = r.push(primary_button(
+                look,
+                "Update",
+                free.then(|| Message::Update(id.clone())),
+            ));
+        }
+        r = r
+            .push(small_button(
+                look,
+                "Open",
+                Some(Message::Launch(id.clone())),
+            ))
+            .push(small_button(
+                look,
+                "Remove",
+                free.then_some(Message::Remove(id)),
+            ));
+        r.into()
+    } else {
+        primary_button(look, "Install", free.then_some(Message::Install(id)))
+    }
+}
+
+fn app_page<'a>(a: &'a App, d: &'a AppDetails) -> El<'a> {
+    let look = a.look;
+    let mut who = row![text(if d.developer.is_empty() {
+        d.app_id.clone()
+    } else {
+        d.developer.clone()
+    })
+    .size(13)
+    .color(look.text_2)]
+    .spacing(8)
+    .align_y(Alignment::Center);
+    if d.verified {
+        who = who.push(verified_badge(look));
+    }
+    let header = row![
+        icon(a, d.icon.as_ref(), 96.0),
+        column![
+            text(d.name.clone()).size(24).font(bold()).color(look.text),
+            who,
+            text(d.summary.clone()).size(14).color(look.text),
+            Space::new().height(6),
+            actions(a, &d.app_id),
+        ]
+        .spacing(4),
+    ]
+    .spacing(18)
+    .align_y(Alignment::Center);
+
+    let mut shots = Row::new().spacing(12);
+    for url in &d.screenshots {
+        shots = shots.push(match a.pictures.get(url) {
+            Some(h) => El::from(image(h.clone()).height(300)),
+            None => container(loading(look))
+                .width(420)
+                .height(300)
+                .center(Length::Fixed(420.0))
+                .into(),
+        });
+    }
+    let mut col = Column::new()
+        .push(small_button(look, "\u{2039} Back", Some(Message::Back)))
+        .push(Space::new().height(14))
+        .push(header);
+    if !d.screenshots.is_empty() {
+        col = col.push(Space::new().height(18)).push(
+            scrollable(shots)
+                .direction(scrollable::Direction::Horizontal(
+                    scrollable::Scrollbar::default(),
+                ))
+                .height(316),
+        );
+    }
+    col = col.push(heading(look, "About"));
+    for p in &d.description {
+        col = col.push(
+            container(text(p.clone()).size(14).color(look.text))
+                .padding(iced::Padding::from([0, 0]).bottom(8)),
+        );
+    }
+    col = col.push(heading(look, "Permissions"));
+    let mut perms = Column::new().spacing(6);
+    for p in &d.permissions {
+        perms = perms.push(
+            row![
+                text(if p.important { "\u{26A0}" } else { "\u{2022}" })
+                    .size(14)
+                    .color(if p.important { look.amber } else { look.text_2 })
+                    .width(18),
+                text(p.text.clone()).size(14).color(if p.important {
+                    look.amber
+                } else {
+                    look.text
+                }),
+            ]
+            .spacing(6),
+        );
+    }
+    if d.permissions.is_empty() {
+        perms = perms.push(text("Not known.").size(14).color(look.text_2));
+    }
+    col = col.push(perms);
+    col = col.push(heading(look, "Details"));
+    let detail = |label: &'static str, value: String| -> El<'_> {
+        row![
+            text(label).size(13).color(look.text_2).width(150),
+            text(value).size(13).color(look.text)
+        ]
+        .into()
+    };
+    let mut details = Column::new().spacing(6);
+    if let Some(v) = &d.version {
+        details = details.push(detail("Version", v.clone()));
+    }
+    if let Some(s) = d.download_text() {
+        details = details.push(detail("Download size", s));
+    }
+    if let Some(s) = d.installed_text() {
+        details = details.push(detail("Installed size", s));
+    }
+    details = details.push(detail(
+        "Licence",
+        if d.free_licence {
+            format!("{} (free software)", d.licence)
+        } else if d.licence.starts_with("LicenseRef-proprietary") {
+            "Proprietary".to_string()
+        } else {
+            d.licence.clone()
+        },
+    ));
+    if let Some(h) = &d.homepage {
+        details = details.push(detail("Website", h.clone()));
+    }
+    details = details.push(detail("Flathub ID", d.app_id.clone()));
+    col.push(details).into()
+}
+
+fn installed_view(a: &App) -> El<'_> {
+    let look = a.look;
+    let mut col = Column::new().push(heading(look, "Installed apps"));
+    if a.installed.is_empty() {
+        return col
+            .push(
+                text("No apps from Flathub yet. Find some on Discover.")
+                    .size(14)
+                    .color(look.text_2),
+            )
+            .into();
+    }
+    for i in &a.installed {
+        col = col.push(
+            container(
+                row![
+                    column![
+                        text(i.name.clone()).size(14).font(bold()).color(look.text),
+                        text(format!("{} · {}", i.version, i.size))
+                            .size(12)
+                            .color(look.text_2),
+                    ]
+                    .spacing(2)
+                    .width(Length::Fill),
+                    actions(a, &i.app_id),
+                ]
+                .align_y(Alignment::Center),
+            )
+            .padding([10, 14])
+            .style(look.card()),
+        );
+        col = col.push(Space::new().height(8));
+    }
+    col.into()
+}
+
+fn updates_view(a: &App) -> El<'_> {
+    let look = a.look;
+    let mut col = Column::new();
+    let Some(list) = &a.updates else {
+        return column![
+            heading(look, "Updates"),
+            text("Checking for updates…").size(14).color(look.text_2)
+        ]
+        .into();
+    };
+    let title = if list.is_empty() {
+        "Everything is up to date".to_string()
+    } else if list.len() == 1 {
+        "1 update".to_string()
+    } else {
+        format!("{} updates", list.len())
+    };
+    let mut head = row![text(title).size(16).font(bold()).color(look.text)]
+        .spacing(12)
+        .align_y(Alignment::Center);
+    if !list.is_empty() {
+        head = head.push(Space::new().width(Length::Fill));
+        head = head.push(match &a.job {
+            Some(j) if j.app == "all" => job_bar(a).unwrap_or_else(|| Space::new().into()),
+            _ => primary_button(
+                look,
+                "Update all",
+                a.job.is_none().then(|| Message::Update(String::new())),
+            ),
+        });
+    }
+    col = col.push(container(head).padding(iced::Padding::from([18, 0]).bottom(10)));
+    for id in list {
+        col = col.push(
+            container(
+                row![
+                    text(a.name_of(id))
+                        .size(14)
+                        .font(bold())
+                        .color(look.text)
+                        .width(Length::Fill),
+                    actions(a, id),
+                ]
+                .align_y(Alignment::Center),
+            )
+            .padding([10, 14])
+            .style(look.card()),
+        );
+        col = col.push(Space::new().height(8));
+    }
+    col.into()
+}
+
+fn view(a: &App) -> El<'_> {
+    let look = a.look;
+    let body: El<'_> = if let Some(d) = &a.page {
+        app_page(a, d)
+    } else if a.loading && a.tab != Tab::Search && a.tab != Tab::Categories {
+        loading(look)
+    } else {
+        match a.tab {
+            Tab::Discover => discover(a),
+            Tab::Categories => categories(a),
+            Tab::Search => search_view(a),
+            Tab::Installed => installed_view(a),
+            Tab::Updates => updates_view(a),
+        }
+    };
+    let mut page = Column::new();
+    if let Some((n, good)) = &a.note {
+        let mut line =
+            row![text(n.clone())
+                .size(13)
+                .color(if *good { look.green } else { look.red })]
+            .spacing(10)
+            .align_y(Alignment::Center);
+        if !good && a.discover.is_empty() {
+            line = line.push(small_button(look, "Try again", Some(Message::Retry)));
+        }
+        page = page.push(container(line).padding(iced::Padding::from([12, 0]).bottom(0)));
+    }
+    page = page.push(body).push(Space::new().height(24));
+    let content = scrollable(
+        container(page.max_width(CONTENT_W))
+            .center_x(Length::Fill)
+            .padding([0, 20]),
+    )
+    .height(Length::Fill);
+    container(column![top_bar(a), content])
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.dark)),
+            text_color: Some(look.text),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+// ------------------------------------------------------------ events
+
+/// The install service's progress, from the system bus.
+fn progress_feed() -> impl futures_util::Stream<Item = Message> {
+    iced::stream::channel(16, async |mut out| {
+        use futures_util::StreamExt;
+        let Ok(conn) = zbus::Connection::system().await else {
+            return;
+        };
+        let rule = zbus::MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .interface(APPS_IFACE)
+            .and_then(|b| b.member("Progress"))
+            .map(|b| b.build());
+        let Ok(rule) = rule else { return };
+        let Ok(mut signals) = zbus::MessageStream::for_match_rule(rule, &conn, Some(32)).await
+        else {
+            return;
+        };
+        while let Some(Ok(m)) = signals.next().await {
+            if let Ok((app, pct, stage)) = m.body().deserialize::<(String, i32, String)>() {
+                let _ = out.try_send(Message::Progress(app, pct, stage));
+            }
+        }
+    })
+}
+
+fn subscription(_: &App) -> Subscription<Message> {
+    let resize = iced::event::listen_with(|event, _, _| match event {
+        iced::Event::Window(
+            iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
+        ) => Some(Message::Resized(size.width)),
+        _ => None,
+    });
+    Subscription::batch([resize, Subscription::run(progress_feed)])
+}
+
+fn main() -> iced::Result {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn")),
+        )
+        .init();
+    let look = Look::load();
+    let start_on_updates = std::env::args().any(|a| a == "--updates");
+    iced::application(
+        move || {
+            let app = App {
+                look,
+                width: 1100.0,
+                tab: if start_on_updates {
+                    Tab::Updates
+                } else {
+                    Tab::Discover
+                },
+                query: String::new(),
+                discover: HashMap::new(),
+                category: None,
+                results: None,
+                installed: Vec::new(),
+                updates: None,
+                page: None,
+                loading: false,
+                pictures: HashMap::new(),
+                asked: HashSet::new(),
+                job: None,
+                note: None,
+            };
+            let mut first: Vec<Task<Message>> = DISCOVER.map(list).into();
+            first.push(load_installed());
+            first.push(load_updates());
+            (app, Task::batch(first))
+        },
+        update,
+        view,
+    )
+    .title(|_: &App| "App Center".to_string())
+    .theme(|a: &App| a.look.theme())
+    .style(|_: &App, t: &Theme| iced::theme::Style {
+        background_color: Color::TRANSPARENT,
+        text_color: t.palette().text,
+    })
+    .default_font(look.font)
+    .subscription(subscription)
+    .window(iced::window::Settings {
+        size: iced::Size::new(1180.0, 760.0),
+        // Never smaller than its content needs (window-sizes.md).
+        min_size: Some(iced::Size::new(480.0, 480.0)),
+        platform_specific: iced::window::settings::PlatformSpecific {
+            application_id: "meridian-app-center".into(),
+            ..Default::default()
+        },
+        ..iced::window::Settings::default()
+    })
+    .run()
+}

@@ -228,6 +228,8 @@ pub async fn run() -> anyhow::Result<()> {
     tokio::spawn(publish_login_colors());
     // Storage devices plugged in and removed (organization computers).
     tokio::spawn(crate::storage_watch::watch());
+    // App Center's quiet update notice (Milestone 15).
+    tokio::spawn(crate::app_updates::watch(connection.clone()));
     // Light/Dark/Auto: Auto changes the look at 7:00 and 19:00.
     tokio::spawn(auto_theme(connection.clone()));
     // Notifications live in the same service (blueprint, meridian-daemon).

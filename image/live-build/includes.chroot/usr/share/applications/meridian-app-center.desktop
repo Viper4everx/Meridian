@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=App Center
+Comment=Find, install and update apps from Flathub
+Exec=meridian-app-center
+Icon=meridian-app-center
+Categories=System;PackageManager;
+Keywords=store;software;apps;install;flathub;flatpak;update;
+OnlyShowIn=Meridian;

@@ -38,6 +38,10 @@ path = "src/calendar.rs"
 name = "meridian-settings"
 path = "src/settings.rs"
 
+[[bin]]
+name = "meridian-app-center"
+path = "src/app_center.rs"
+
 [dependencies]
 tiny-skia.workspace = true
 image.workspace = true
@@ -50,6 +54,7 @@ meridian-audit = { path = "../audit" }
 meridian-config = { path = "../config" }
 meridian-shell = { path = "../shell" }
 meridian-remote = { path = "../remote" }
+meridian-appcenter = { path = "../appcenter" }
 meridian-wm = { path = "../wm" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "process"] }
 serde_json.workspace = true

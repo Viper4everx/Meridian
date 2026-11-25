@@ -221,6 +221,7 @@ appearance = "#9B4DCA"
 pdf_reader = "#B4235A"
 task_manager = "#4D7C0F"
 image_viewer = "#C026D3"  # Milestone 11 (my choice; distinct from every other tile)
+app_center = "#0F766E"    # Milestone 15 (my choice: a deep teal no other tile uses)
 
 # ------------------------------------------------------------- folder icons
 [folder]

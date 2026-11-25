@@ -38,12 +38,14 @@ pub enum AppSymbol {
     Calendar,
     /// Settings: three sliders.
     Sliders,
+    /// App Center: a shopping bag (Milestone 15).
+    Bag,
     /// Any app Meridian has no symbol for: a window.
     Fallback,
 }
 
 impl AppSymbol {
-    pub fn all() -> [AppSymbol; 14] {
+    pub fn all() -> [AppSymbol; 15] {
         [
             AppSymbol::Document,
             AppSymbol::Envelope,
@@ -58,6 +60,7 @@ impl AppSymbol {
             AppSymbol::Calculator,
             AppSymbol::Calendar,
             AppSymbol::Sliders,
+            AppSymbol::Bag,
             AppSymbol::Fallback,
         ]
     }
@@ -277,6 +280,21 @@ fn draw_symbol(c: &mut Canvas, symbol: AppSymbol) {
                     pb.line_to(20.0, y);
                     circle(pb, knob, y, 2.0);
                 }
+            },
+            1.0,
+        ),
+        AppSymbol::Bag => c.stroke_path(
+            |pb| {
+                // The bag, slightly wider at the bottom, and its handle.
+                pb.move_to(5.5, 8.0);
+                pb.line_to(18.5, 8.0);
+                pb.line_to(19.5, 20.0);
+                pb.line_to(4.5, 20.0);
+                pb.close();
+                pb.move_to(9.0, 10.5);
+                pb.line_to(9.0, 7.0);
+                pb.cubic_to(9.0, 3.0, 15.0, 3.0, 15.0, 7.0);
+                pb.line_to(15.0, 10.5);
             },
             1.0,
         ),

@@ -8,6 +8,7 @@
 //!
 //! See `docs/architecture/milestone-3.md`.
 
+mod app_updates;
 mod apps;
 mod caller;
 mod notifications;
