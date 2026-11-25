@@ -979,6 +979,7 @@ ISO: `out/visual-pass/amana-20261125-milestone-15-amd64.iso` (the Milestone 15 I
 | Remote help dialog: dimmed screen behind it, no darkening as the countdown redraws (15 s compared) | ✅ | `03` |
 | After choosing 150 %, the open Settings window shrinks and moves to fit the screen | ✅ after fix 2 | `05` |
 | Image Viewer plays animated GIFs (unit test with a two-frame GIF) | ✅ | |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot: the new look from the first sign-in (SHA-256 `b0cd746ad0a82f069677f3d61fb2f1bdf40549c5ab113f05ba127b22730f0aa0`) | ✅ | `06` to `08` |
 | Unit tests: hover colours, motion timing and which surfaces move, panel boxes from pictures, windows fitting after scaling, GIF frames | ✅ (491 tests in all) | |
 
 ### Problems found and fixed during these tests
