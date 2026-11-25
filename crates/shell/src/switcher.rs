@@ -139,6 +139,8 @@ enum Message {
     Windows(Vec<WindowInfo>, Vec<u8>),
     /// Ctrl+Alt+W.
     OpenByKeyboard,
+    /// The next/previous window shortcut (+1 or -1).
+    CycleBy(i32),
     ButtonPressed,
     Moved(Point),
     Released,
@@ -206,6 +208,10 @@ async fn follow(send: &mut impl FnMut(Message)) -> zbus::Result<()> {
                 send(Message::Desktop(current));
             }
             Some("OpenSwitcher") => send(Message::OpenByKeyboard),
+            Some("CycleByKeyboard") => {
+                let step: i32 = message.body().deserialize()?;
+                send(Message::CycleBy(step));
+            }
             _ => {}
         }
     }
@@ -612,6 +618,26 @@ fn act_on(m: &mut Switcher, outcome: Outcome) -> Task<Message> {
 
 // ------------------------------------------------------------ updating
 
+/// Brings the next (`step` 1) or previous (-1) window forward and shows the
+/// "Title, 3 of 6" label: scrolling over the button, or the next/previous
+/// window shortcut.
+fn cycle(m: &mut Switcher, step: i32) -> Task<Message> {
+    let len = m.windows.len();
+    let next = match m.focused_row() {
+        Some(f) => (f as i32 + step).rem_euclid(len as i32) as usize,
+        None if step > 0 => 0,
+        None => len - 1,
+    };
+    let title = m.windows.get(next).map_or("", |w| w.1.as_str());
+    let label = cycle_label(title, next as u32 + 1, len as u32);
+    m.timer += 1;
+    Task::batch([
+        Task::perform(call("Cycle", (step,)), |()| Message::Nothing),
+        reshape(m, Shape::Label(label)),
+        fold_later(m),
+    ])
+}
+
 fn update(m: &mut Switcher, message: Message) -> Task<Message> {
     match message {
         Message::Restyle => {
@@ -759,20 +785,13 @@ fn update(m: &mut Switcher, message: Message) -> Task<Message> {
             // Down or towards you: the next window.
             let step: i32 = if m.scroll < 0.0 { 1 } else { -1 };
             m.scroll = 0.0;
-            let len = m.windows.len();
-            let next = match m.focused_row() {
-                Some(f) => (f as i32 + step).rem_euclid(len as i32) as usize,
-                None if step > 0 => 0,
-                None => len - 1,
-            };
-            let title = m.windows.get(next).map_or("", |w| w.1.as_str());
-            let label = cycle_label(title, next as u32 + 1, len as u32);
-            m.timer += 1;
-            return Task::batch([
-                Task::perform(call("Cycle", (step,)), |()| Message::Nothing),
-                reshape(m, Shape::Label(label)),
-                fold_later(m),
-            ]);
+            return cycle(m, step);
+        }
+        Message::CycleBy(step) => {
+            if m.open || m.windows.is_empty() {
+                return Task::none();
+            }
+            return cycle(m, step);
         }
         Message::Key(key) => {
             if !m.open {

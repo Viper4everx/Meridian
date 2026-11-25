@@ -824,6 +824,20 @@ shell).
 
 ---
 
+## D48. Next / previous window shortcuts
+
+- **Date:** 2026-11-25
+- **Your answers:** a shortcut cycles through the windows: each press brings
+  the next window on this desktop forward (with the small "Title, 3 of 6"
+  label, like scrolling over the window switcher's button); people choose
+  the keys in the Shortcuts app.
+- **Starting keys:** Alt+Right (next) and Alt+Left (previous), as you first
+  asked. Note: browsers and Nexus use Alt+Left/Right for Back/Forward, and
+  while these shortcuts are set those apps don't get them (their own Back
+  buttons and the mouse's back button still work).
+
+---
+
 ## Decisions still to come
 
 | Decision | When |

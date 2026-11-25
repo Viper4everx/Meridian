@@ -35,6 +35,11 @@ pub struct KeyCombo {
 pub enum Action {
     NextDesktop,
     PreviousDesktop,
+    /// Bring the next (or previous) window on this desktop forward, like
+    /// scrolling over the window switcher's button (your request after
+    /// Milestone 15).
+    NextWindow,
+    PreviousWindow,
     Lock,
     SnapLeft,
     SnapRight,
@@ -186,6 +191,20 @@ pub const CATALOGUE: &[SystemShortcut] = &[
         "Previous desktop",
         "Ctrl+Alt+Left",
         Action::PreviousDesktop,
+        true,
+    ),
+    sys(
+        "next_window",
+        "Bring the next window forward",
+        "Alt+Right",
+        Action::NextWindow,
+        true,
+    ),
+    sys(
+        "previous_window",
+        "Bring the previous window forward",
+        "Alt+Left",
+        Action::PreviousWindow,
         true,
     ),
     sys(
@@ -723,6 +742,8 @@ mod tests {
             Some(Action::NextDesktop)
         );
         assert_eq!(s.lookup(&combo("Super+L")), Some(Action::Lock));
+        assert_eq!(s.lookup(&combo("Alt+Right")), Some(Action::NextWindow));
+        assert_eq!(s.lookup(&combo("Alt+Left")), Some(Action::PreviousWindow));
         assert_eq!(s.lookup(&combo("Ctrl+K")), Some(Action::Search));
         assert_eq!(s.lookup(&combo("Ctrl+Alt+Shift+Right")), None);
         assert_eq!(s.lookup(&combo("Ctrl+C")), None);

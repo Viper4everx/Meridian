@@ -385,6 +385,15 @@ impl Meridian {
             Action::WindowSwitcher => self
                 .desktops_bus
                 .send(crate::desktops_bus::Update::OpenSwitcher),
+            // The switcher does the same as when scrolling over its button,
+            // label included.
+            Action::NextWindow | Action::PreviousWindow => {
+                if !self.lock.is_locked() && self.mode == SessionMode::Desktop {
+                    let step = if action == Action::NextWindow { 1 } else { -1 };
+                    self.desktops_bus
+                        .send(crate::desktops_bus::Update::CycleByKeyboard(step));
+                }
+            }
         }
     }
 

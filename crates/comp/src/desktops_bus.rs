@@ -46,6 +46,9 @@ pub enum Update {
     Windows(Vec<WindowInfo>, Vec<u8>),
     /// Ctrl+Alt+W: the switcher should open.
     OpenSwitcher,
+    /// The next/previous window shortcut: the switcher brings that window
+    /// forward and shows its label (+1 next, -1 previous).
+    CycleByKeyboard(i32),
 }
 
 /// One window as the switcher shows it: (id, title, app, focused,
@@ -340,6 +343,10 @@ impl Desktops {
     #[zbus(signal)]
     async fn open_switcher(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
+    /// The next/previous window shortcut was pressed (+1 or -1).
+    #[zbus(signal)]
+    async fn cycle_by_keyboard(emitter: &SignalEmitter<'_>, step: i32) -> zbus::Result<()>;
+
     #[zbus(signal)]
     async fn changed(emitter: &SignalEmitter<'_>, current: u8, count: u8) -> zbus::Result<()>;
 
@@ -468,6 +475,9 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                         }
                         Update::OpenSwitcher => {
                             Desktops::open_switcher(emitter).await?;
+                        }
+                        Update::CycleByKeyboard(step) => {
+                            Desktops::cycle_by_keyboard(emitter, step).await?;
                         }
                     }
                 }

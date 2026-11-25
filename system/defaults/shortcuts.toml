@@ -9,3 +9,8 @@ clipboard = "Ctrl+Alt+V"
 screenshot = "Ctrl+Shift+S"
 next_desktop = "Ctrl+Alt+Right"
 previous_desktop = "Ctrl+Alt+Left"
+# Bring the next / previous window forward (after Milestone 15). Note:
+# browsers and Nexus use Alt+Left/Right for Back/Forward; people can change
+# these in the Shortcuts app.
+next_window = "Alt+Right"
+previous_window = "Alt+Left"
