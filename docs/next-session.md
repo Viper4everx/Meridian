@@ -14,6 +14,12 @@ Everything below is saved on GitHub (branch `main`).
 2. Should the window switcher's default shortcut change from Ctrl+Alt+W?
    (People can already choose their own in Shortcuts.)
 
+## Hardening answers already given (D50)
+- Fingerprint works as the admin password on personal computers; organization
+  computers need the password for admin prompts.
+- Restarts after updates: always ask.
+- Firewall: best practices (details in D50 for you to check).
+
 ## Next in the plan
 - Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
   firewall, automatic security updates, no admin rights for regular users.

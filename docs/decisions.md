@@ -860,3 +860,28 @@ shell).
 | :-- | :-- |
 | PDF Reader, Task Manager, Terminal, Mail choices (none GNOME-specific) | Milestone 5 |
 | Notes, Contacts: existing or built in Rust | Milestone 5 (Image Viewer: ours, D35) |
+
+## D50. Hardening: fingerprint, update restarts, firewall
+
+- **Date:** 2026-11-25
+- **Fingerprint as the admin password (your answer):** on personal
+  computers, a fingerprint can be used wherever the admin password is asked
+  (sign-in and admin prompts). On organization computers, admin prompts
+  always need the password; the fingerprint can still be used to sign in.
+- **Restarts after updates (your answer):** always ask, never restart on
+  their own. Security updates still download and install automatically;
+  when one needs a restart, a notice offers "Restart now" or "Later".
+- **Firewall (your answer: best practices, details are my choices, please
+  check):** nftables, written by Meridian (no extra firewall program).
+  - Incoming: blocked by default. Allowed: replies to connections this
+    computer started, loopback, the ICMP/ICMPv6 messages networks need
+    (ping replies, IPv6 neighbour discovery, "too big" messages), and DHCP
+    replies.
+  - Outgoing: allowed (normal for desktops).
+  - Home computers: nothing else is open. Milestone 17 (home-network chat)
+    will open only what it needs, on the local network only, when you turn
+    it on.
+  - Organization computers: IT policy can add rules; people cannot turn the
+    firewall off.
+  - Settings shows that the firewall is on; turning it off needs the admin
+    password, and is not possible on organization computers.
