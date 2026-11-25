@@ -908,3 +908,12 @@ shell).
   chooses otherwise.
 - **Fingerprint setup (your answer):** offered in both places: during
   first-start setup (can be skipped) and in Settings → Account.
+
+## D52. Roles are given to people in Contacts
+
+- **Date:** 2026-11-25
+- **Your answer:** roles for people in a network are added in the Contacts
+  app. This applies to both home networks (the home-network chat,
+  Milestone 17) and organization networks.
+- **Still open:** which roles there are (a fixed list or free text), and
+  what each role allows. Contacts itself is not built yet (planned in Rust).

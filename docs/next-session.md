@@ -29,6 +29,10 @@ Everything below is saved on GitHub (branch `main`).
   first-start setup and Settings → Account.
 - Milestone 16 is ready to build.
 
+## Contacts and roles (D52)
+- Roles for people are given in the Contacts app, on home and organization
+  networks. Still to ask: which roles, and what each one allows.
+
 ## Next in the plan
 - Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
   firewall, automatic security updates, no admin rights for regular users.
