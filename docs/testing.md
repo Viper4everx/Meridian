@@ -949,6 +949,7 @@ Live mode, UEFI unless noted. The test VM reaches Flathub only through the build
 | "Also needs": the shared runtime and its size on the app page | ✅ | `15` |
 | Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot: App Center opens; without internet it says so plainly, with Try again | ✅ | `17` to `19` |
 | After the milestone (D47): Featured shows our own list of 18 apps in order, with icons and Verified badges | ✅ | `20` |
+| After the milestone (D48): Alt+Right / Alt+Left bring the next / previous window forward with its label; both listed (and changeable) in Shortcuts | ✅ | `21`, `22` |
 | Unit tests: Flathub's answers, descriptions, permissions in plain words, flatpak's lists, app ID checks, who may install, progress and stage words, update notice titles, audit records (plus a live test against Flathub) | ✅ (477 tests in all) | |
 
 ### Problems found and fixed during these tests
