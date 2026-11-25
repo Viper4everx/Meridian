@@ -35,9 +35,11 @@ pub fn classify(state: u32, kind: &str, strength: Option<u8>) -> NetState {
     match kind {
         "802-11-wireless" => NetState::Wifi(arcs(strength.unwrap_or(0))),
         "" => NetState::Offline,
-        // Cable, and anything else that connects (USB tethering, VPN on a
-        // cable) shows the cable symbol.
-        _ => NetState::Wired,
+        // Only a real cable shows the cable symbol.
+        "802-3-ethernet" => NetState::Wired,
+        // Wi-Fi is the default symbol: anything else that connects (phone
+        // tethering, mobile data, VPN) shows Wi-Fi at full strength.
+        _ => NetState::Wifi(3),
     }
 }
 
@@ -111,6 +113,9 @@ mod tests {
         assert_eq!(classify(70, "802-3-ethernet", None), NetState::Wired);
         assert_eq!(classify(20, "802-3-ethernet", None), NetState::Offline);
         assert_eq!(classify(70, "", None), NetState::Offline);
+        // Wi-Fi is the default symbol for other connection types.
+        assert_eq!(classify(70, "vpn", None), NetState::Wifi(3));
+        assert_eq!(classify(70, "gsm", None), NetState::Wifi(3));
     }
 
     #[test]
