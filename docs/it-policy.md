@@ -62,7 +62,7 @@ A complete example for a government deployment is in
 | USB storage | `[security] usb_storage` | `"allow"`, `"read-only"`, `"block"` |
 | Bluetooth device kinds | `[security] bluetooth_device_classes` | list of `"audio"`, `"mouse"`, `"keyboard"`, `"hearing-aid"` |
 | Password for Terminal | `[security.protected_apps] terminal` | `true` / `false` |
-| Password for Appearance Studio | `[security.protected_apps] appearance_studio` | `true` / `false` |
+| Password for Appearance Studio (it can't be hidden, D43) | `[security.protected_apps] appearance_studio` | `true` / `false` |
 | Central log server | `[audit] server` | `"host:port"`; default: the stand-in server on the computer, `127.0.0.1:5140` |
 | How long the computer keeps audit records | `[audit] retention_days` | days; default 1825 (5 years) |
 

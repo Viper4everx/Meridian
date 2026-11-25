@@ -1,6 +1,7 @@
 //! Protected apps (blueprint 7.2 and 7.3, Milestone 10): IT decides, per
 //! app, whether Terminal and Appearance Studio open directly, ask for the
-//! administrator password first, or are hidden.
+//! administrator password first, or are hidden. Appearance Studio can
+//! never be hidden, only password-protected (your answer, D43).
 //!
 //! The settings, in `security.toml` (defaults) and IT's policy files:
 //!
@@ -11,7 +12,6 @@
 //!
 //! [hidden_apps]        # not shown, and refused when started
 //! terminal = false
-//! appearance_studio = false
 //! ```
 //!
 //! Only on organization computers: personal computers always open both
@@ -31,6 +31,12 @@ pub enum ProtectedApp {
 }
 
 impl ProtectedApp {
+    /// Whether IT may hide the app altogether. Appearance Studio is too
+    /// important to hide (D43): IT can only ask for the password.
+    pub fn can_be_hidden(self) -> bool {
+        self != ProtectedApp::AppearanceStudio
+    }
+
     pub const ALL: [ProtectedApp; 2] = [ProtectedApp::Terminal, ProtectedApp::AppearanceStudio];
 
     /// The key in `[protected_apps]` and `[hidden_apps]`.
@@ -100,7 +106,7 @@ pub fn access(layers: &Layers, purpose: Purpose, app: ProtectedApp) -> Access {
     decide(
         purpose,
         flag(layers, "protected_apps", app),
-        flag(layers, "hidden_apps", app),
+        app.can_be_hidden() && flag(layers, "hidden_apps", app),
     )
 }
 
@@ -163,6 +169,12 @@ mod tests {
         assert_eq!(decide(Purpose::Organization, true, true), Access::Hidden);
         assert_eq!(decide(Purpose::Organization, true, false), Access::Password);
         assert_eq!(decide(Purpose::Organization, false, false), Access::Open);
+    }
+
+    #[test]
+    fn appearance_studio_can_only_be_password_protected() {
+        assert!(!ProtectedApp::AppearanceStudio.can_be_hidden());
+        assert!(ProtectedApp::Terminal.can_be_hidden());
     }
 
     #[test]

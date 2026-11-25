@@ -723,6 +723,8 @@ shell).
     to remove it.**
   - **Administrators can still password-protect it** (organization
     computers, `[protected_apps] appearance_studio`, from Milestone 10).
+  - **IT can't hide it** ("no need to hide it, just password protect"):
+    the hide option was removed for Appearance Studio; Terminal keeps it.
   - Appearance Studio says **"Window transparency"** and **"Top bar
     transparency"** instead of "See-through", to sound professional.
 
