@@ -1,7 +1,7 @@
 # Milestone 15 write-up: App Center (decision D46)
 
 Date: 2026-11-25. ISO: `amana-20261125-milestone-15-amd64.iso`.
-SHA-256: see the `.sha256` file next to the ISO.
+SHA-256: `8efbd3ab9196ef84806431241e2152dd750feea1aeb20f3d1ba2ea9031098303` (1.27 GB).
 
 ## What works
 
