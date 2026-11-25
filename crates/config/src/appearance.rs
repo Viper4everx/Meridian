@@ -133,10 +133,11 @@ impl Wallpaper {
 /// The theme when nothing is chosen (decision D34).
 pub const DEFAULT_THEME: &str = "navy";
 
-/// The fonts people may choose (D33): key, name shown, font family.
+/// The fonts people may choose (D33): key, name shown, font family. The
+/// first is the default: Inter since the visual pass (D29).
 pub const FONTS: [(&str, &str, &str); 4] = [
-    ("dejavu", "DejaVu Sans", "DejaVu Sans"),
     ("inter", "Inter", "Inter Variable"),
+    ("dejavu", "DejaVu Sans", "DejaVu Sans"),
     ("noto", "Noto Sans", "Noto Sans"),
     ("atkinson", "Atkinson Hyperlegible", "Atkinson Hyperlegible"),
 ];
@@ -549,7 +550,7 @@ mod tests {
         assert_eq!(g.colors.title_bar, t.dark.surface_2);
         assert_eq!(a.panel_opacity, 1.0);
         assert_eq!(a.top_bar, TopBarStyle::Full);
-        assert_eq!(a.font_family, "DejaVu Sans");
+        assert_eq!(a.font_family, "Inter Variable");
         assert!(!a.light);
     }
 
@@ -677,7 +678,7 @@ mod tests {
             with(&[("font", "atkinson")]).font_family,
             "Atkinson Hyperlegible"
         );
-        assert_eq!(with(&[("font", "comic")]).font, "dejavu");
+        assert_eq!(with(&[("font", "comic")]).font, "inter");
         let a = with(&[("top_bar", "islands"), ("island_shape", "parallelogram")]);
         assert_eq!(
             (a.top_bar, a.island_shape),

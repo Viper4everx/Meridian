@@ -396,6 +396,8 @@ fn view(d: &Drawer) -> Element<'_, Message> {
         });
 
     let body = column![
+        // The accent glow along the top edge (the visual pass, D29).
+        container(look.glow_edge()).padding([0.0, look.radius + 2.0]),
         scrollable(list)
             .id(LIST_ID)
             .height(Length::Fill)
@@ -410,7 +412,7 @@ fn view(d: &Drawer) -> Element<'_, Message> {
             .width(Length::Fill)
             .height(Length::Fill)
             .style(move |_: &Theme| container::Style {
-                background: Some(Background::Color(look.surface)),
+                background: Some(look.depth()),
                 border: Border {
                     color: Color {
                         a: 0.55,

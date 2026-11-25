@@ -181,11 +181,16 @@ fn card(look: Look, r: &NoteRow) -> Element<'_, Message> {
         .height(CARD_H as f32)
         .padding(iced::Padding::from([8, 12]))
         .style(move |_, status| button::Style {
-            background: Some(Background::Color(if status == button::Status::Hovered {
-                look.surface_3
+            // Depth, and an accent-tinted hover (the visual pass, D29).
+            background: Some(if status == button::Status::Hovered {
+                Background::Color(meridian_shell::style::over(
+                    look.accent,
+                    0.18,
+                    meridian_shell::style::solid(look.surface),
+                ))
             } else {
-                look.surface
-            })),
+                look.depth()
+            }),
             text_color: look.text,
             border: Border {
                 color: Color {

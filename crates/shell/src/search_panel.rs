@@ -396,21 +396,28 @@ fn view(s: &Search) -> Element<'_, Message> {
         body = body.push(scrollable(list).id(LIST_ID));
     }
 
-    let card = container(body)
-        .width(WIDTH)
-        .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.surface)),
-            border: Border {
-                color: Color {
-                    a: 0.55,
-                    ..look.accent
-                },
-                width: 1.0,
-                radius: look.radius.into(),
+    // The accent glow along the top edge (the visual pass, D29).
+    let card = container(
+        column![
+            container(look.glow_edge()).padding([0.0, look.radius + 2.0]),
+            body
+        ]
+        .width(Length::Fill),
+    )
+    .width(WIDTH)
+    .style(move |_: &Theme| container::Style {
+        background: Some(look.depth()),
+        border: Border {
+            color: Color {
+                a: 0.55,
+                ..look.accent
             },
-            text_color: Some(look.text),
-            ..container::Style::default()
-        });
+            width: 1.0,
+            radius: look.radius.into(),
+        },
+        text_color: Some(look.text),
+        ..container::Style::default()
+    });
 
     // A see-through background that closes the search when clicked, and
     // the box centred under the bar.

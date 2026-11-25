@@ -6,8 +6,8 @@
 //! where the icon was clicked. It covers the screen with a see-through
 //! layer, so any click outside the panel reaches it and closes it.
 
-use iced::widget::{container, mouse_area, pin, stack, Space};
-use iced::{Background, Border, Color, Element, Length, Point, Theme};
+use iced::widget::{column, container, mouse_area, pin, stack, Space};
+use iced::{Element, Length, Point};
 use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer};
 use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
 
@@ -23,25 +23,20 @@ pub fn left(click_x: f32, width: f32, screen_w: f32) -> f32 {
     (click_x - width / 2.0).clamp(EDGE, (screen_w - width - EDGE).max(EDGE))
 }
 
-/// The panel box in the shared menu style.
+/// The panel box in the shared menu style: depth, the accent border and the
+/// accent glow along the top edge (the visual pass, D29).
 pub fn frame<'a, M: 'a>(look: Look, content: Element<'a, M>, width: f32) -> Element<'a, M> {
-    container(content)
-        .width(width)
-        .padding(12)
-        .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.surface)),
-            border: Border {
-                color: Color {
-                    a: 0.45,
-                    ..look.accent
-                },
-                width: 1.0,
-                radius: look.radius.into(),
-            },
-            text_color: Some(look.text),
-            ..container::Style::default()
-        })
-        .into()
+    container(
+        column![
+            container(look.glow_edge()).padding([0.0, look.radius + 2.0]),
+            container(content).padding(iced::Padding::from(12).top(11.0)),
+        ]
+        // Full width, or the glow line (which fills its row) would have none.
+        .width(Length::Fill),
+    )
+    .width(width)
+    .style(look.panel())
+    .into()
 }
 
 /// The whole layer: a see-through background that closes the panel when

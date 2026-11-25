@@ -12,7 +12,7 @@
 use std::path::PathBuf;
 
 use iced::widget::{container, mouse_area, pin, stack, text, Space};
-use iced::{Background, Border, Color, Element, Length, Point, Size, Subscription, Task, Theme};
+use iced::{Border, Color, Element, Length, Point, Size, Subscription, Task, Theme};
 use iced_layershell::to_layer_message;
 use serde::{Deserialize, Serialize};
 
@@ -257,7 +257,7 @@ fn view(p: &PanelState) -> Element<'_, Message> {
     .height(p.size.height)
     .clip(true)
     .style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(look.surface)),
+        background: Some(look.depth()),
         border: Border {
             radius: look.radius.into(),
             ..Border::default()

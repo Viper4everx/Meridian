@@ -488,7 +488,7 @@ fn panel<'a>(look: Look, content: Element<'a, Message>, width: f32) -> Element<'
         .width(width)
         .padding(5)
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.surface)),
+            background: Some(look.depth()),
             border: Border {
                 color: Color {
                     a: 0.45,

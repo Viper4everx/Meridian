@@ -460,7 +460,7 @@ fn view(s: &Shot) -> Element<'_, Message> {
     )
     .padding(5)
     .style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(look.surface)),
+        background: Some(look.depth()),
         border: Border {
             color: Color {
                 a: 0.45,

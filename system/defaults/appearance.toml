@@ -36,7 +36,7 @@ custom_background = "#2C2E33"
 transparency = "auto"
 
 # dejavu, inter, noto, atkinson.
-font = "dejavu"
+font = "inter"
 
 # full, floating, islands; island_shape: rounded, rectangle,
 # parallelogram. island_outline: on or off (glowing coloured edges).

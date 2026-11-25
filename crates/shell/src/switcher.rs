@@ -870,7 +870,7 @@ fn panel<'a>(look: Look, content: Element<'a, Message>, width: f32) -> Element<'
         .width(width)
         .padding(5)
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.surface)),
+            background: Some(look.depth()),
             border: Border {
                 color: Color {
                     a: 0.45,
@@ -1112,7 +1112,7 @@ fn label_view<'a>(look: Look, label: &str) -> Element<'a, Message> {
     .width(Switcher::label_width(label))
     .padding(iced::Padding::from([7, 14]))
     .style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(look.surface)),
+        background: Some(look.depth()),
         border: Border {
             color: Color {
                 a: 0.45,

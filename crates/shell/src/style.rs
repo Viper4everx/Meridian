@@ -34,8 +34,9 @@ pub struct Look {
     pub red: Color,
     pub amber: Color,
     pub line: Color,
-    /// The colour hover highlights are made of: white on dark themes,
-    /// black on light ones (use with a small alpha).
+    /// The colour hover highlights are made of (use with a small alpha):
+    /// white on dark themes, black on light ones, tinted with the accent
+    /// (the visual pass's richer highlights, D29).
     pub ink: Color,
     pub radius: f32,
     /// How solid menus, panels and windows are (Appearance Studio).
@@ -87,7 +88,7 @@ impl Look {
                 a: c.line_strong_opacity as f32,
                 ..color(c.line)
             },
-            ink: color(c.line),
+            ink: accent_tint(color(c.line), color(c.accent)),
             radius: tokens.menu.radius_px as f32,
             opacity,
             light: a.light,
@@ -175,7 +176,8 @@ impl Look {
     /// The live notice card.
     pub fn card(self) -> impl Fn(&Theme) -> container::Style {
         move |_| container::Style {
-            background: Some(Background::Color(self.surface)),
+            // Depth (D29), like the panels.
+            background: Some(self.depth()),
             border: Border {
                 color: self.line,
                 width: 1.0,
@@ -211,7 +213,10 @@ impl Look {
     pub fn secondary(self) -> impl Fn(&Theme, button::Status) -> button::Style {
         move |_, status| button::Style {
             background: Some(Background::Color(match status {
-                button::Status::Hovered | button::Status::Pressed => self.surface_3,
+                // Richer highlights (D29): an accent-tinted hover.
+                button::Status::Hovered | button::Status::Pressed => {
+                    over(self.accent, 0.22, solid(self.surface_2))
+                }
                 _ => self.surface_2,
             })),
             // Unavailable buttons are faded.
@@ -223,13 +228,83 @@ impl Look {
             } else {
                 self.text
             },
+            // A gentle accent glow on hover: the edge lights up.
             border: Border {
-                color: self.line,
+                color: if matches!(status, button::Status::Hovered | button::Status::Pressed) {
+                    over(self.accent, 0.75, solid(self.surface_2))
+                } else {
+                    self.line
+                },
                 width: 1.0,
                 radius: 6.0.into(),
             },
             ..button::Style::default()
         }
+    }
+
+    /// Depth on panels (D29): the surface, a touch lighter at the top.
+    pub fn depth(self) -> Background {
+        let top = Color {
+            a: self.surface.a,
+            ..over(Color::WHITE, 0.06, solid(self.surface))
+        };
+        Background::Gradient(iced::Gradient::Linear(
+            // π: from the top edge to the bottom edge.
+            iced::gradient::Linear::new(iced::Radians(std::f32::consts::PI))
+                .add_stop(0.0, top)
+                .add_stop(1.0, self.surface),
+        ))
+    }
+
+    /// The shared panel box: depth, the accent border, rounded corners.
+    pub fn panel(self) -> impl Fn(&Theme) -> container::Style {
+        move |_| container::Style {
+            background: Some(self.depth()),
+            border: Border {
+                color: Color {
+                    a: 0.45,
+                    ..self.accent
+                },
+                width: 1.0,
+                radius: self.radius.into(),
+            },
+            text_color: Some(self.text),
+            ..container::Style::default()
+        }
+    }
+
+    /// The faint accent glow along a panel's top edge (D29): a line that
+    /// is brightest in the middle and fades out towards the corners.
+    pub fn glow_edge<'a, M: 'a>(self) -> iced::Element<'a, M> {
+        let glow = Color {
+            a: 0.75,
+            ..self.accent
+        };
+        let clear = Color { a: 0.0, ..glow };
+        container(iced::widget::Space::new())
+            .width(iced::Length::Fill)
+            .height(1)
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Gradient(iced::Gradient::Linear(
+                    // π/2: from the left edge to the right edge.
+                    iced::gradient::Linear::new(iced::Radians(std::f32::consts::FRAC_PI_2))
+                        .add_stop(0.0, clear)
+                        .add_stop(0.5, glow)
+                        .add_stop(1.0, clear),
+                ))),
+                ..container::Style::default()
+            })
+            .padding(0)
+            .into()
+    }
+}
+
+/// The hover colour: the theme's light-or-dark ink, a third of the way to
+/// the accent, so hover and selection carry the accent's hue.
+pub fn accent_tint(ink: Color, accent: Color) -> Color {
+    Color {
+        a: 1.0,
+        ..over(accent, 0.35, ink)
     }
 }
 
@@ -348,5 +423,27 @@ mod tests {
             );
             assert_eq!(found, rtl, "{lang}");
         }
+    }
+}
+
+#[cfg(test)]
+mod visual_tests {
+    use super::*;
+
+    #[test]
+    fn hover_ink_leans_toward_the_accent() {
+        let white = Color::WHITE;
+        let blue = Color::from_rgb8(0x5B, 0x9B, 0xFF);
+        let ink = accent_tint(white, blue);
+        // Still light (it is a highlight on a dark theme)...
+        assert!(ink.r > 0.7 && ink.g > 0.8 && ink.b > 0.95);
+        // ...but bluer than plain white.
+        assert!(ink.r < white.r && ink.b >= ink.r);
+    }
+
+    #[test]
+    fn solid_mixing() {
+        let c = over(Color::WHITE, 0.5, Color::BLACK);
+        assert!((c.r - 0.5).abs() < 1e-6 && c.a == 1.0);
     }
 }
