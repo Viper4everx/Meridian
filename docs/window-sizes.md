@@ -41,3 +41,11 @@ past its minimum stopped at 240 × 140 with the title and both buttons intact.
 | Messages drop-down | 560 × 360 | Opens at 640 × 460 (compact) or 900 × 640 (large, double-click the corner); dragging the bottom-left corner never goes below the minimum or off screen | Text wraps; the resize corner always stays visible |
 | Messages window | 420 × 360 | Below 560 wide the sidebar and the conversation take turns (a back arrow returns to the list) | Text wraps; long names are cut at the edge of their row |
 | Image Viewer | 360 × 280 | Full screen hides the toolbar | The picture always fits (or shows at actual size, scrollable) |
+
+## Milestone 14
+
+| Window | Minimum size | Breakpoints | Notes |
+| :-- | :-- | :-- | :-- |
+| Calculator | 300 × 440 | Below 560 wide the tape moves under the keypad | Keys grow with the window |
+| Calendar | 420 × 560 | Below 760 wide the day panel moves under the month | Long event names wrap |
+| Settings | 420 × 480 | Below 700 wide the page list and the page take turns ("‹ All settings" goes back) | Choices wrap onto more lines; pages scroll |

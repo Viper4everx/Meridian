@@ -232,5 +232,6 @@ and can be rolled back.
 | "Report to IT" and "Connect" use a made-up organization: the report is kept in the audit log, nobody is told | There is no management system yet | later |
 | Lost device: Settings shows the details that identify the computer; there is no "find my computer" | Needs the management system | later |
 | Auto (Light/Dark) switches at 7:00 and 19:00, not at sunrise and sunset | Sunrise needs the computer's location (my choice; tell me if you prefer otherwise) | — |
+| After changing the scaling, windows already open keep their size and can hang over the screen's edge (the top bar and panels adjust) | Moving and resizing open windows to fit belongs with the visual pass | after 14 |
 | Custom shortcuts still can't open a Folder or a Conversation, and the File choice is still a list | Not part of the Milestone 14 plan; listed for 14 by mistake earlier | your call |
 

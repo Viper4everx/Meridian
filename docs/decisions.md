@@ -691,6 +691,24 @@ shell).
     management system exists).
   - **Calendar events are kept on this computer**; online calendars later.
   - **Google Drive, Box and Dropbox sign-ins come after Hardening**.
+- **My choices (please check):**
+  - **Light / Dark / Auto:** each theme card counts as light or dark.
+    Light uses your last light card (Daylight at first), Dark your last
+    dark card (Navy at first); **Auto** uses the light one from 7:00 to
+    19:00 and the dark one at night (sunrise and sunset would need your
+    location).
+  - **Messages sound:** Chime (the Milestone 12 one), Bell, Pop, Rising or
+    Off, made in code so no sound files or packages are needed; a Play
+    button lets you hear it.
+  - **Settings is also in the battery indicator's menu** (as D21 said, once
+    Settings exists).
+  - **Security page:** Malware protection, Safe browsing and Phishing
+    warnings say "Comes with Hardening" until Milestone 15 provides them;
+    recent sign-ins are kept on every computer (the last 100); "Report to
+    IT" appears on organization computers; "Lost device" shows the details
+    that identify the computer, with Copy.
+  - New passwords need at least 8 characters.
+  - Language, formats and keyboard layouts apply at the next sign-in.
 
 ---
 
