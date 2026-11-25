@@ -1,6 +1,8 @@
-//! Three-finger swipe left or right to change desktop (blueprint 4.5).
+//! Three-finger swipes (blueprint 4.5, and your answer after Milestone 14):
+//! left or right changes desktop, up arranges the windows into tiles, down
+//! minimizes them all.
 
-/// How far (in touchpad points) the fingers must travel sideways.
+/// How far (in touchpad points) the fingers must travel.
 pub const SWIPE_DISTANCE: f64 = 120.0;
 
 /// What a finished swipe asks for.
@@ -10,6 +12,10 @@ pub enum SwipeResult {
     Next,
     /// Fingers moved right: show the desktop to the left.
     Previous,
+    /// Fingers moved up: arrange the windows into tiles.
+    Up,
+    /// Fingers moved down: minimize every window.
+    Down,
     None,
 }
 
@@ -48,14 +54,22 @@ impl SwipeTracker {
         if !was_active || cancelled {
             return SwipeResult::None;
         }
-        // Mostly sideways, and far enough.
-        if self.dx.abs() < SWIPE_DISTANCE || self.dx.abs() < self.dy.abs() {
-            return SwipeResult::None;
-        }
-        if self.dx < 0.0 {
-            SwipeResult::Next
+        // Mostly in one direction, and far enough that way.
+        if self.dx.abs() >= self.dy.abs() {
+            if self.dx.abs() < SWIPE_DISTANCE {
+                SwipeResult::None
+            } else if self.dx < 0.0 {
+                SwipeResult::Next
+            } else {
+                SwipeResult::Previous
+            }
+        } else if self.dy.abs() < SWIPE_DISTANCE {
+            SwipeResult::None
+        } else if self.dy < 0.0 {
+            // Touchpads count down as positive: negative is up.
+            SwipeResult::Up
         } else {
-            SwipeResult::Previous
+            SwipeResult::Down
         }
     }
 
@@ -90,9 +104,20 @@ mod tests {
     }
 
     #[test]
-    fn too_short_or_too_vertical_does_nothing() {
+    fn up_and_down() {
+        assert_eq!(
+            swipe(3, &[(5.0, -90.0), (0.0, -60.0)], false),
+            SwipeResult::Up
+        );
+        assert_eq!(swipe(3, &[(-10.0, 140.0)], false), SwipeResult::Down);
+        // Mostly up, though a little sideways too.
+        assert_eq!(swipe(3, &[(-150.0, -200.0)], false), SwipeResult::Up);
+    }
+
+    #[test]
+    fn too_short_does_nothing() {
         assert_eq!(swipe(3, &[(-100.0, 0.0)], false), SwipeResult::None);
-        assert_eq!(swipe(3, &[(-150.0, 200.0)], false), SwipeResult::None);
+        assert_eq!(swipe(3, &[(0.0, -100.0)], false), SwipeResult::None);
     }
 
     #[test]

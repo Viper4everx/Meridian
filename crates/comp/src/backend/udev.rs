@@ -36,7 +36,7 @@ use smithay::output::{Mode as WlMode, Output, PhysicalProperties};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::{EventLoop, RegistrationToken};
 use smithay::reexports::drm::control::{connector, crtc, ModeTypeFlags};
-use smithay::reexports::input::{DeviceCapability, Libinput};
+use smithay::reexports::input::Libinput;
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::DeviceFd;
@@ -152,16 +152,9 @@ pub fn init(
         .handle()
         .insert_source(input_backend, move |mut event, _, state| {
             if let InputEvent::DeviceAdded { device } = &mut event {
-                // Tap-to-click and natural scrolling as most laptop users
-                // expect; Settings will make these choices in Milestone 14.
-                if device.config_tap_finger_count() > 0 {
-                    let _ = device.config_tap_set_enabled(true);
-                }
-                if device.has_capability(DeviceCapability::Pointer)
-                    && device.config_scroll_has_natural_scroll()
-                {
-                    let _ = device.config_scroll_set_natural_scroll_enabled(false);
-                }
+                // Tap to click, natural scrolling and pointer speed as
+                // chosen in Settings → Mouse & touchpad.
+                state.add_input_device(device.clone());
             }
             state.process_input_event(event);
         })

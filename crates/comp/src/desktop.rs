@@ -242,6 +242,24 @@ impl Meridian {
         self.sync_space();
     }
 
+    /// Three-finger swipe down: every window is minimized (the desktop
+    /// shows). Swiping up brings them back, arranged.
+    pub fn minimize_all(&mut self) {
+        if !self.layout.desktop_shown() {
+            self.layout.show_desktop();
+            self.sync_space();
+        }
+    }
+
+    /// Three-finger swipe up: the windows arranged into tiles (windows
+    /// minimized by a swipe down come back first).
+    pub fn swipe_up(&mut self) {
+        if self.layout.desktop_shown() {
+            self.layout.show_windows();
+        }
+        self.arrange_windows();
+    }
+
     pub fn arrange_windows(&mut self) {
         let area = self.area_at(self.pointer_location);
         let ids: Vec<WindowId> = self.layout.visible().map(|r| r.id).collect();

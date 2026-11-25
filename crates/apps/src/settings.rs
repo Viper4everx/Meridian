@@ -52,6 +52,7 @@ enum Page {
     DateTime,
     Language,
     Keyboard,
+    Touchpad,
     Desktops,
     Security,
     OnlineAccounts,
@@ -59,7 +60,7 @@ enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 13] = [
+    const ALL: [Page; 14] = [
         Page::Account,
         Page::Network,
         Page::Sound,
@@ -69,6 +70,7 @@ impl Page {
         Page::DateTime,
         Page::Language,
         Page::Keyboard,
+        Page::Touchpad,
         Page::Desktops,
         Page::Security,
         Page::OnlineAccounts,
@@ -99,6 +101,7 @@ impl Page {
             Page::DateTime => Symbol::History,
             Page::Language => Symbol::Search,
             Page::Keyboard => Symbol::Apps,
+            Page::Touchpad => Symbol::Arrange,
             Page::Security => Symbol::Padlock,
             Page::OnlineAccounts => Symbol::Folder,
             Page::About => Symbol::Layers,
@@ -177,6 +180,8 @@ struct App {
     about: About,
     dnd_from: String,
     dnd_to: String,
+    /// Pointer speed, -100 to 100, while the slider moves.
+    speed: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -224,6 +229,9 @@ enum Message {
     OpenShortcuts,
     OpenAppearance,
     PlaySound(String),
+    /// The pointer speed slider while dragged, and let go (saved then).
+    Speed(f32),
+    SpeedDone,
 }
 
 // ------------------------------------------------------------ D-Bus
@@ -331,7 +339,11 @@ async fn load(page: Page) -> Option<Loaded> {
             })
         }
         Page::About => Loaded::About(settings_sys::about().await),
-        Page::Display | Page::Notifications | Page::Desktops | Page::OnlineAccounts => return None,
+        Page::Display
+        | Page::Notifications
+        | Page::Touchpad
+        | Page::Desktops
+        | Page::OnlineAccounts => return None,
     })
 }
 
@@ -352,6 +364,7 @@ impl App {
         self.layers = Layers::load(&SettingsDirs::installed(true), purpose);
         self.dnd_from = self.text("notifications", "dnd_from");
         self.dnd_to = self.text("notifications", "dnd_to");
+        self.speed = self.number("touchpad", "pointer_speed") as f32;
     }
 
     fn organization(&self) -> bool {
@@ -653,6 +666,14 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         }
         Message::OpenShortcuts => spawn("meridian-shortcuts", &[]),
         Message::PlaySound(name) => meridian_shell::sounds::play(&name),
+        Message::Speed(v) => a.speed = v,
+        Message::SpeedDone => {
+            return save(
+                "touchpad",
+                "pointer_speed",
+                (a.speed.round() as i64).clamp(-100, 100).to_string(),
+            )
+        }
         Message::OpenAppearance => spawn("meridian-appearance", &[]),
     }
     Task::none()
@@ -1590,6 +1611,80 @@ fn keyboard_page(a: &App) -> Vec<El<'_>> {
     ]
 }
 
+fn touchpad_page(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let speed: El<'_> = row![
+        text("Slow").size(12).color(look.text_2),
+        iced::widget::slider(-100.0..=100.0, a.speed, Message::Speed)
+            .step(5.0_f32)
+            .on_release(Message::SpeedDone)
+            .width(220),
+        text("Fast").size(12).color(look.text_2),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)
+    .into();
+    let gesture = |label: &'static str, what: &'static str| {
+        line(
+            a,
+            label,
+            None,
+            text(what).size(13).color(look.text_2).into(),
+        )
+    };
+    vec![
+        heading(look, "Touchpad"),
+        card(
+            look,
+            vec![
+                setting_line(
+                    a,
+                    "touchpad",
+                    "tap_to_click",
+                    "Tap to click",
+                    Some("Tap the touchpad instead of pressing it.".into()),
+                    switch(
+                        look,
+                        a.flag("touchpad", "tap_to_click"),
+                        "touchpad",
+                        "tap_to_click",
+                    ),
+                ),
+                setting_line(
+                    a,
+                    "touchpad",
+                    "natural_scrolling",
+                    "Natural scrolling",
+                    Some("Content moves with your fingers, like on a phone.".into()),
+                    switch(
+                        look,
+                        a.flag("touchpad", "natural_scrolling"),
+                        "touchpad",
+                        "natural_scrolling",
+                    ),
+                ),
+                setting_line(
+                    a,
+                    "touchpad",
+                    "pointer_speed",
+                    "Pointer speed",
+                    Some("For the touchpad and mice.".into()),
+                    speed,
+                ),
+            ],
+        ),
+        heading(look, "Three-finger gestures"),
+        card(
+            look,
+            vec![
+                gesture("Swipe left or right", "Next or previous desktop"),
+                gesture("Swipe up", "Arrange windows into tiles"),
+                gesture("Swipe down", "Minimize all windows"),
+            ],
+        ),
+    ]
+}
+
 fn desktops_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let count = a.number("desktops", "count");
@@ -1938,6 +2033,7 @@ fn page_view(a: &App, narrow: bool) -> El<'_> {
         Page::DateTime => datetime_page(a),
         Page::Language => language_page(a),
         Page::Keyboard => keyboard_page(a),
+        Page::Touchpad => touchpad_page(a),
         Page::Desktops => desktops_page(a),
         Page::Security => security_page(a),
         Page::OnlineAccounts => online_page(a),
@@ -2070,6 +2166,7 @@ fn main() -> iced::Result {
                 about: About::default(),
                 dnd_from: String::new(),
                 dnd_to: String::new(),
+                speed: 0.0,
             };
             app.reload_layers();
             (app, load_page(first))

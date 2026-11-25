@@ -213,6 +213,10 @@ pub struct Meridian {
     pub scale: f64,
     /// Asked to sleep after inactivity (not again until there's activity).
     pub slept: bool,
+    /// Touchpad and mouse choices (Settings → Mouse & touchpad), and the
+    /// input devices they apply to (real hardware only).
+    pub touch: crate::live_settings::Touch,
+    pub input_devices: Vec<smithay::reexports::input::Device>,
     pub lock_program_started: Option<Instant>,
     /// Sleep waiting for the screen to be covered (see `sleep.rs`).
     pub sleep_gate: crate::sleep::SleepGate,
@@ -406,6 +410,8 @@ impl Meridian {
             snapping: true,
             scale: 1.0,
             slept: false,
+            touch: crate::live_settings::Touch::default(),
+            input_devices: Vec::new(),
             lock_program_started: None,
             sleep_gate: crate::sleep::SleepGate::default(),
             audit: crate::audit::AuditSender::start(mode == SessionMode::Desktop),
@@ -776,8 +782,20 @@ impl Meridian {
 
     /// Reads the live settings again (at start, and when Settings changes
     /// them) and applies what changed.
+    /// A touchpad or mouse was plugged in: it follows the choices.
+    pub fn add_input_device(&mut self, mut device: smithay::reexports::input::Device) {
+        apply_touch(&mut device, self.touch);
+        self.input_devices.push(device);
+    }
+
     pub fn reload_settings(&mut self) {
         let live = crate::live_settings::load();
+        if live.touch != self.touch {
+            self.touch = live.touch;
+            for device in &mut self.input_devices {
+                apply_touch(device, live.touch);
+            }
+        }
         self.idle_lock_after = live.lock_after;
         self.screen_off_after = live.screen_off_after;
         self.sleep_after = live.sleep_after;
@@ -1212,6 +1230,25 @@ pub fn layers_below(full_screen_in_front: bool, bar_revealed: bool) -> &'static 
         &[Layer::Top, Layer::Bottom, Layer::Background]
     } else {
         &[Layer::Bottom, Layer::Background]
+    }
+}
+
+/// Tap to click and natural scrolling (touchpads), and the pointer speed
+/// (touchpads and mice).
+fn apply_touch(device: &mut smithay::reexports::input::Device, touch: crate::live_settings::Touch) {
+    use smithay::reexports::input::DeviceCapability;
+    if !device.has_capability(DeviceCapability::Pointer) {
+        return;
+    }
+    let touchpad = device.config_tap_finger_count() > 0;
+    if touchpad {
+        let _ = device.config_tap_set_enabled(touch.tap_to_click);
+        if device.config_scroll_has_natural_scroll() {
+            let _ = device.config_scroll_set_natural_scroll_enabled(touch.natural_scrolling);
+        }
+    }
+    if device.config_accel_is_available() {
+        let _ = device.config_accel_set_speed(touch.speed);
     }
 }
 

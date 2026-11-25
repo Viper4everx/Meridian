@@ -552,7 +552,7 @@ async fn watch_settings(connection: zbus::Connection, requests: channel::Sender<
         if section == "appearance" {
             let _ = requests.send(Request::Restyle);
         }
-        if ["desktops", "security", "display", "power"].contains(&section.as_str()) {
+        if ["desktops", "security", "display", "power", "touchpad"].contains(&section.as_str()) {
             let _ = requests.send(Request::ReloadSettings);
         }
     }

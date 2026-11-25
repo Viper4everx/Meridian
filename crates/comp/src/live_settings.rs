@@ -5,7 +5,9 @@
 //! - `desktops.count` (1 to 9) and `desktops.snapping`;
 //! - `security.lock_screen_timeout_minutes` (IT may cap it),
 //!   `display.screen_off_minutes` and `power.sleep_minutes`;
-//! - `display.scale`: 100, 125 or 150 percent.
+//! - `display.scale`: 100, 125 or 150 percent;
+//! - `touchpad.tap_to_click`, `touchpad.natural_scrolling` and
+//!   `touchpad.pointer_speed` (-100 to 100).
 
 use std::time::Duration;
 
@@ -21,6 +23,26 @@ pub struct Live {
     pub sleep_after: Option<Duration>,
     /// 1.0, 1.25 or 1.5.
     pub scale: f64,
+    pub touch: Touch,
+}
+
+/// Touchpad and mouse choices.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Touch {
+    pub tap_to_click: bool,
+    pub natural_scrolling: bool,
+    /// libinput's speed, -1.0 to 1.0.
+    pub speed: f64,
+}
+
+impl Default for Touch {
+    fn default() -> Self {
+        Self {
+            tap_to_click: true,
+            natural_scrolling: false,
+            speed: 0.0,
+        }
+    }
 }
 
 fn minutes(layers: &Layers, section: &str, key: &str) -> Option<Duration> {
@@ -53,7 +75,22 @@ pub fn from_layers(layers: &Layers) -> Live {
         Some(150) => 1.5,
         _ => 1.0,
     };
+    let flag = |key: &str, default: bool| {
+        layers
+            .get("touchpad", key)
+            .and_then(|e| e.value.as_bool())
+            .unwrap_or(default)
+    };
+    let touch = Touch {
+        tap_to_click: flag("tap_to_click", true),
+        natural_scrolling: flag("natural_scrolling", false),
+        speed: layers
+            .get("touchpad", "pointer_speed")
+            .and_then(|e| e.value.as_integer())
+            .map_or(0.0, |n| (n.clamp(-100, 100) as f64) / 100.0),
+    };
     Live {
+        touch,
         desktops,
         snapping,
         lock_after: minutes(layers, "security", "lock_screen_timeout_minutes"),
@@ -90,6 +127,24 @@ mod tests {
         let d: Vec<(&str, toml::Table)> = d.iter().map(|(k, t)| (k.as_str(), t.clone())).collect();
         let u: Vec<(&str, toml::Table)> = u.iter().map(|(k, t)| (k.as_str(), t.clone())).collect();
         Layers::from_tables(&d, None, &u)
+    }
+
+    #[test]
+    fn touchpad_choices() {
+        let d = "[touchpad]\ntap_to_click = true\nnatural_scrolling = false\npointer_speed = 0\n";
+        assert_eq!(from_layers(&layers(d, "")).touch, Touch::default());
+        let mine = from_layers(&layers(
+            d,
+            "[touchpad]\ntap_to_click = false\nnatural_scrolling = true\npointer_speed = 250\n",
+        ));
+        assert_eq!(
+            mine.touch,
+            Touch {
+                tap_to_click: false,
+                natural_scrolling: true,
+                speed: 1.0
+            }
+        );
     }
 
     #[test]

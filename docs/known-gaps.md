@@ -234,4 +234,4 @@ and can be rolled back.
 | Auto (Light/Dark) switches at 7:00 and 19:00, not at sunrise and sunset | Sunrise needs the computer's location (my choice; tell me if you prefer otherwise) | — |
 | After changing the scaling, windows already open keep their size and can hang over the screen's edge (the top bar and panels adjust) | Moving and resizing open windows to fit belongs with the visual pass | after 14 |
 | Custom shortcuts still can't open a Folder or a Conversation, and the File choice is still a list | Not part of the Milestone 14 plan; listed for 14 by mistake earlier | your call |
-
+| Three-finger swipes and the Mouse & touchpad settings haven't been tried on a real touchpad | The test VM has no touchpad; they are on your ThinkPad checklist (testing.md) | your hardware test |

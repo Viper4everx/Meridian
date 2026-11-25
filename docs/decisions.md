@@ -754,6 +754,22 @@ shell).
 
 ---
 
+## D45. Touchpad gestures and Mouse & touchpad settings
+
+- **Date:** 2026-11-25
+- **Your answers:**
+  - **Three-finger swipes:** left or right changes desktop (blueprint);
+    **up arranges all windows into tiles**; **down minimizes all
+    windows**. (Up and down are additions to the blueprint.)
+  - **Settings → Mouse & touchpad:** Tap to click, Natural scrolling and
+    Pointer speed, applied at once.
+- **My choices (please check):** swiping up after swiping down brings the
+  minimized windows back, arranged; the defaults stay as before (tap to click
+  on, natural scrolling off, normal speed); the pointer speed also applies
+  to mice; the page lists the three gestures.
+
+---
+
 ## Decisions still to come
 
 | Decision | When |

@@ -109,6 +109,8 @@ impl Meridian {
                     match self.swipe.end(event.cancelled()) {
                         SwipeResult::Next => self.run_action(Action::NextDesktop),
                         SwipeResult::Previous => self.run_action(Action::PreviousDesktop),
+                        SwipeResult::Up => self.swipe_up(),
+                        SwipeResult::Down => self.minimize_all(),
                         SwipeResult::None => {}
                     }
                 } else if let Some(p) = self.seat.get_pointer() {

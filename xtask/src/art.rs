@@ -89,7 +89,11 @@ impl Image {
                     for x in bx..x1 {
                         let alpha = if block > 1 {
                             // Pixel style: each block is on or off.
-                            if cover >= 0.45 { 255 } else { 0 }
+                            if cover >= 0.45 {
+                                255
+                            } else {
+                                0
+                            }
                         } else {
                             m.get_pixel(x, y)[1]
                         };
@@ -205,5 +209,4 @@ mod tests {
         let b = Image::radial(64, 64, CENTER, EDGE);
         assert_eq!(a.pixels, b.pixels);
     }
-
 }

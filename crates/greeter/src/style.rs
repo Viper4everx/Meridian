@@ -462,4 +462,3 @@ pub fn logo() -> Option<iced::widget::image::Handle> {
     })
     .clone()
 }
-

@@ -238,6 +238,10 @@ Live mode (spare computer and ThinkPad)
   Double-click the title bar: fills the screen; again: back:
   Ctrl+Alt+Right / Ctrl+Alt+Left switch desktops:
   Three-finger swipe left / right on the touchpad switches desktops:
+  Three-finger swipe up arranges the windows into tiles (Milestone 14, D45):
+  Three-finger swipe down minimizes all windows; swipe up brings them back:
+  Settings → Mouse & touchpad: tap to click off/on, natural scrolling,
+    pointer speed slider all take effect at once:
   External monitor: windows can be dragged onto it:
 
 Installed (ONLY on a computer whose disk may be erased)

@@ -13,7 +13,7 @@ const fn page(id: &'static str, title: &'static str, words: &'static str) -> Set
 }
 
 /// In the sidebar's order.
-pub const PAGES: [SettingsPage; 13] = [
+pub const PAGES: [SettingsPage; 14] = [
     page(
         "account",
         "Account",
@@ -58,6 +58,11 @@ pub const PAGES: [SettingsPage; 13] = [
         "keyboard",
         "Keyboard",
         "layouts window switcher shortcuts keys",
+    ),
+    page(
+        "touchpad",
+        "Mouse & touchpad",
+        "mouse touchpad trackpad tap click natural scrolling pointer speed gestures swipe",
     ),
     page(
         "desktops",

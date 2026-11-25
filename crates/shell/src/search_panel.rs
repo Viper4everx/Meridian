@@ -694,7 +694,7 @@ mod tests {
         let hits = rank("bluetooth", &catalogue(), &files());
         assert!(hits.contains(&Hit::Setting(1)), "{hits:?}");
         let hits = rank("firewall", &catalogue(), &files());
-        assert_eq!(hits.first(), Some(&Hit::Setting(10)));
+        assert_eq!(hits.first(), Some(&Hit::Setting(11)));
         // An app still comes before a Settings page with the same name.
         let hits = rank("shortcuts", &catalogue(), &files());
         assert_eq!(hits.first(), Some(&Hit::App(1)));

@@ -1,0 +1,7 @@
+# Settings → Mouse & touchpad (your answer after Milestone 14).
+# Tap the touchpad to click.
+tap_to_click = true
+# Content follows your fingers, like a phone.
+natural_scrolling = false
+# How fast the pointer moves: -100 (slowest) to 100 (fastest); 0 is normal.
+pointer_speed = 0
