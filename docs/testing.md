@@ -883,3 +883,41 @@ Live mode, UEFI unless noted, organization computer. The pretend IT management s
 
 - A real connection (RustDesk, D41): needs the IT management system and server.
 
+
+## Milestone 14: Calculator, Calendar and Settings
+
+ISO: `amana-20261125-milestone-14-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-14.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-24 and 25)
+
+Live mode, UEFI unless noted, personal computer. Screenshots in `screenshots/milestone-14/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Calculator by keyboard: 200 + 10% = 220, separators, 0.1 + 0.2 = 0.3, divide by zero shows Error; the tape keeps finished calculations | ✅ after fix 1 | `01`, `02` |
+| Calendar: add an event and an all-day event; the day panel lists them | ✅ | `03`, `04` |
+| Clock panel: dots on days with events, the chosen day's events, the expand button opens Calendar | ✅ | `05`, `06` |
+| Settings opens from the drawer and from the battery menu's new Settings button; every page draws | ✅ | `07`, `09` to `15`, `17` to `19` |
+| Account: changing your name saves it; the sign-in screen shows the new name | ✅ | `08` |
+| Desktops & windows: 5 desktops appear at once on the top bar | ✅ | `16` |
+| Display: 125% scaling at once; the top bar and panels fit the new size | ✅ after fix 2 | `20` |
+| Search (Ctrl+Space) finds Settings pages: "firewall" opens Security | ✅ | `21` |
+| Security: recent sign-ins and lost-device details | ✅ | `17` |
+| Appearance Studio: Light (Daylight), a light card becomes the light theme, Auto at night uses the dark theme | ✅ | `22`, `23` |
+| Appearance Studio: the window switcher's button colour; a yellow button gets dark icons by itself | ✅ after fix 3 | `24` |
+| Amana: the boot menu, the pixel-style logo on the startup screen, the logo on the sign-in screen, "You are trying Amana" | ✅ | `25` to `27` |
+| Final ISO boots to the Amana desktop in legacy BIOS, UEFI, and UEFI with Secure Boot | ✅ | `28` to `30` |
+| Unit tests: calculator rules, events, live settings, DND schedule, Light/Dark/Auto, sign-ins, name and password checks, Settings readings, page search, Search results, sounds, the logo picture | ✅ (458 tests in all) | |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | Calculator ignored keys typed with Shift (%, +, *) | Reading the key as typed, with Shift |
+| 2 | After 125% scaling the top bar kept its old width and the clock was cut off | The top bar and panels are laid out again after a scaling change |
+| 3 | Chosen buttons in Settings and Appearance Studio looked faded; "C" was listed as a language; Version said "Unknown"; the colour editor for the switcher was titled "Custom theme color" | Fixed each |
+
+### Not tested yet
+
+- The password prompts for name, password, Connect, time zone and language: the live user may change these without a password, so the prompts don't appear in live mode. They need an installed system.
+- Connect / Disconnect (organization mode) on an installed system.

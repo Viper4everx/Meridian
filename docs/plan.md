@@ -1,6 +1,6 @@
 # Build plan
 
-Status: **in progress.** Milestones 1 to 13 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). Milestone 14 (Calculator, Calendar and Settings) is next; the visual pass (D29) comes once every feature works.
+Status: **in progress.** Milestones 1 to 14 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). The operating system is named **Amana** (D44). The visual pass (D29) is next, then Milestone 15 (Hardening) and 16 (home-network chat).
 Written 2026-11-17 from the blueprint only.
 
 > **Important limitation.** The prototype (`test-desktop.html`) did not arrive
