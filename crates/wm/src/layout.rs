@@ -659,6 +659,24 @@ impl Layout {
     }
 }
 
+impl Layout {
+    /// The screen got smaller in points (a bigger scaling, the visual
+    /// pass): like [`Layout::area_changed`], but floating windows are also
+    /// made to fit entirely: shrunk if too big (never below their minimum
+    /// size) and moved inside.
+    pub fn fit_all(&mut self, area: Rect) {
+        self.area_changed(area);
+        for w in &mut self.windows {
+            if w.placement == Placement::Floating {
+                let width = w.frame.w.min(area.w).max(w.min_size.w);
+                let height = w.frame.h.min(area.h).max(w.min_size.h);
+                let sized = Rect::new(w.frame.x, w.frame.y, width, height);
+                w.frame = fit_inside(sized, area);
+            }
+        }
+    }
+}
+
 fn check_count(count: u8) -> Result<(), WmError> {
     if (1..=MAX_DESKTOPS).contains(&count) {
         Ok(())
@@ -741,6 +759,33 @@ mod tests {
         assert!(l.send_to_desktop(c, 2).is_ok());
         assert_eq!(l.listed_on(1), vec![a, b]);
         assert_eq!(l.listed_on(2), vec![c]);
+    }
+
+    #[test]
+    fn after_scaling_up_windows_fit_the_screen() {
+        let mut l = layout();
+        let big = l.add_window(Size::new(400, 300), Size::new(1200, 700), AREA);
+        assert!(l.move_to(big, Point::new(150, 40), AREA).is_ok());
+        let max = open(&mut l, 600, 400);
+        assert!(l.maximize(max, AREA).is_ok());
+        // 125 %: the screen is now 1093 × 582 points below the bar.
+        let small = Rect::new(0, 26, 1093, 588);
+        l.fit_all(small);
+        let f = l.get(big).map(|w| w.frame).unwrap_or_default();
+        assert!(f.w <= small.w && f.h <= small.h, "{f:?}");
+        assert!(f.x >= small.x && f.right() <= small.right(), "{f:?}");
+        assert!(f.y >= small.y && f.bottom() <= small.bottom(), "{f:?}");
+        assert_eq!(l.get(max).map(|w| w.frame), Some(small));
+    }
+
+    #[test]
+    fn fitting_never_goes_below_the_minimum_size() {
+        let mut l = layout();
+        let w = l.add_window(Size::new(800, 500), Size::new(900, 600), AREA);
+        l.fit_all(Rect::new(0, 26, 700, 400));
+        let f = l.get(w).map(|w| w.frame).unwrap_or_default();
+        assert_eq!((f.w, f.h), (800, 500));
+        assert_eq!((f.x, f.y), (0, 26), "top-left kept reachable");
     }
 
     #[test]

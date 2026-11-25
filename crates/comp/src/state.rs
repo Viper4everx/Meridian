@@ -834,6 +834,14 @@ impl Meridian {
             for output in self.space.outputs().cloned().collect::<Vec<_>>() {
                 layer_map_for_output(&output).arrange();
             }
+            // Open windows fit the new screen size (the visual pass).
+            let area = self.area_at(self.pointer_location);
+            self.layout.fit_all(area);
+            let ids: Vec<_> = self.windows.iter().map(|m| m.id).collect();
+            for id in ids {
+                self.apply(id);
+            }
+            self.sync_space();
             for m in &mut self.windows {
                 m.title_buffer = None;
                 m.frame_element = None;

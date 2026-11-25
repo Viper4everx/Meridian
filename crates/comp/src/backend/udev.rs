@@ -423,7 +423,14 @@ fn screen_connected(state: &mut Meridian, connector: connector::Info, crtc: crtc
         .unwrap_or(0);
     let _global = output.create_global::<Meridian>(&state.display_handle);
     output.set_preferred(wl_mode);
-    output.change_current_state(Some(wl_mode), None, None, Some((x, 0).into()));
+    // The scaling chosen in Settings → Display (read at start, before
+    // the screen existed).
+    output.change_current_state(
+        Some(wl_mode),
+        None,
+        Some(smithay::output::Scale::Fractional(state.scale)),
+        Some((x, 0).into()),
+    );
     state.space.map_output(&output, (x, 0));
     if state.space.outputs().count() == 1 {
         // Start with the pointer in the middle of the first screen.

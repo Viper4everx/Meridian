@@ -950,7 +950,7 @@ fn account_page(a: &App) -> Vec<El<'_>> {
                 line(
                     a,
                     "Fingerprint",
-                    Some("Comes with Hardening (Milestone 15).".into()),
+                    Some("Comes with Hardening (Milestone 16).".into()),
                     Space::new().into(),
                 ),
             ],
@@ -1753,7 +1753,7 @@ fn security_page(a: &App) -> Vec<El<'_>> {
                     "security",
                     "firewall",
                     "Firewall",
-                    Some("Blocks connections nobody asked for. Its rules arrive with Hardening (Milestone 15).".into()),
+                    Some("Blocks connections nobody asked for. Its rules arrive with Hardening (Milestone 16).".into()),
                     switch(look, firewall, "security", "firewall"),
                 ),
                 line(a, "Malware protection", None, if org { managed_badge(look) } else { later() }),

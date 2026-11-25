@@ -26,7 +26,7 @@ every milestone.
 | Theme colours are my proposal (approved), not the prototype's | The prototype has not arrived; fine-tuned in the visual pass (D29) | after 14 |
 | Other apps pick up a new theme or icon pack only when they next open | GTK and Qt apps read their colours at start | — |
 | Terminal's own text area stays dark in light themes | foot's colours are its own; theming it is part of the visual pass | after 14 |
-| Terminal commands are recorded through Meridian's shell settings; a person can turn that off inside their own Terminal session | Locking it down is hardening work | 15 |
+| Terminal commands are recorded through Meridian's shell settings; a person can turn that off inside their own Terminal session | Locking it down is hardening work | 16 (Hardening) |
 | ~~Uploaded icon packs are chosen by typing a folder path~~ | Done in Milestone 11: "Choose…" opens Nexus's Open window | 11 |
 | The Audit Log shows the newest 5,000 records at once (all are kept, checked and exported) | Keeps the window fast; paging older records can come later | — |
 | ~~The sign-in and lock screens keep the plain grey, not the chosen wallpaper~~ | Done after Milestone 10 (your request): they show the person's chosen wallpaper, with Navy cards. Note: a person's own picture is visible on the sign-in screen to anyone at the computer | 10 |
@@ -42,8 +42,8 @@ every milestone.
 | Search finds apps, files and Settings pages; not people | Contacts does not exist yet (Settings pages were added in Milestone 14) | later |
 | ~~Search lists files, not folders~~ | Done in Milestone 11: folders are listed and open in Nexus | 11 |
 | The portal does not offer screen sharing (Open and Save windows came with Nexus in Milestone 11) | Screen sharing comes with remote help | 13 |
-| An app that asks for full screen before its window first appears opens in a normal window (F11 afterwards works) | Rare; most apps ask once their window is shown | 15 |
-| Bluetooth limiting (IT setting) hides other devices in the panel but the Bluetooth service itself does not block them | Enforcing it belongs to hardening | 15 |
+| An app that asks for full screen before its window first appears opens in a normal window (F11 afterwards works) | Rare; most apps ask once their window is shown | 16 (Hardening) |
+| Bluetooth limiting (IT setting) hides other devices in the panel but the Bluetooth service itself does not block them | Enforcing it belongs to hardening | 16 (Hardening) |
 | ~~The look is unchanged (Inter, motion, depth, richer highlights approved)~~ | Done in the visual pass (D29, D49) | visual pass |
 
 ## Milestone 8
@@ -124,7 +124,7 @@ every milestone.
 | The stand-in server runs on personal computers too (it stays empty there) | Starting it only for organization computers needs a little more plumbing; it listens on the computer itself only | before release |
 | Someone with administrator rights could rewrite the *whole* local log with fresh hashes | A hash chain cannot catch a complete rewrite; the copy on the central server can. That is why every record is forwarded at once | stays (by design) |
 | Not yet recorded: files, sharing, messages, clipboard, shortcuts, appearance, remote help, screenshots, Terminal commands | The features that produce them come later; their event kinds are already defined | 6 to 13 |
-| Apps opened are recorded by app name only, not with the file name | Nexus records files created, renamed, moved, deleted and shared; opening a file with its app still records the app only | 15 |
+| Apps opened are recorded by app name only, not with the file name | Nexus records files created, renamed, moved, deleted and shared; opening a file with its app still records the app only | 16 (Hardening) |
 | Reading the log asks for the administrator password, not a separate auditor password | The auditor role comes with the Audit Log app | 10 |
 | The installer's summary page does not repeat the Purpose choice | Calamares only lists software choices there | before release |
 | The installer's "Purpose" page uses Calamares' standard look, with no pictures | Pictures would have to be designed; waiting for the prototype | when the prototype arrives |
@@ -146,7 +146,7 @@ every milestone.
 | ~~Older X11 apps do not run~~ | Done in Milestone 5 (decision D22) | 5 |
 | Dialogs (for example the installer's "are you sure?" box) also get a maximize button | Apps tell the compositor which windows are dialogs; Meridian does not treat them differently yet | 6 |
 | The nested development mode crashed in the VM | Only matters for development; real sessions are unaffected | — |
-| Text consoles still greet with "Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY" | That message is Debian's /etc/motd | 15 |
+| Text consoles still greet with "Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY" | That message is Debian's /etc/motd | 16 (Hardening) |
 
 ## Milestone 1
 
@@ -157,16 +157,16 @@ every milestone.
 | ~~Installed system signs in at a text prompt~~ | Done in Milestone 2 | 2 |
 | ~~The installer has no distro logo; it shows a plain accent-colored square~~ | Done after Milestone 14: your Amana logo (D44) | 14 |
 | Installer is styled with our colors but is Calamares' own layout | Third-party app; we theme it, we do not redraw it | stays |
-| TPM unlock of the encrypted disk is not offered yet | Planned for the hardening milestone | 15 |
+| TPM unlock of the encrypted disk is not offered yet | Planned for the hardening milestone | 16 (Hardening) |
 | Firmware boot list shows the installed system as "debian" (the boot menu itself shows the distro name) | Needed for Secure Boot with Debian's signed boot loader (question E3) | 15, if wanted |
-| Sound, brightness keys, touchpad gestures, fingerprint, and external monitors have no controls | Their panels and settings come later; the hardware drivers and firmware are on the ISO | 9, 14, 15 |
+| Brightness keys, fingerprint and external-monitor arrangement have no controls (sound came in 9, touchpad gestures and settings after 15) | The hardware drivers and firmware are on the ISO; fingerprint comes with Hardening | 16 (Hardening) / later |
 | ~~Brave and the other apps are not on the ISO~~ | Done in Milestone 5 (decision D20) | 5 |
 | Default settings and policy files are on the ISO but nothing reads them | `meridian-daemon` is Milestone 3 | 3 |
 | Proprietary NVIDIA drivers are not included | The blueprint forbids unsigned kernel modules | stays |
 | The installed system still contains the installer's Qt libraries | Removing the installer package leaves its libraries behind; harmless, costs disk space | 5 |
 | The installer's final "are you sure?" box does not repeat the disk's name and size | Calamares' box has fixed wording. The disk and size are on the summary page directly behind it. A box of our own needs a small change to Calamares or our own installer step | before release |
-| On an installed computer the encryption passphrase is asked on a plain text screen with a technical disk ID | The boot loader (GRUB) unlocks the disk itself, before our splash can start. Moving to an unencrypted boot area and LUKS2 lets our splash ask instead, and is also needed for TPM unlock | 15 |
-| The first account created by the installer can act as administrator | Normal for a personal computer. The blueprint's "no admin rights for regular users" is part of hardening and organization mode | 15 |
+| On an installed computer the encryption passphrase is asked on a plain text screen with a technical disk ID | The boot loader (GRUB) unlocks the disk itself, before our splash can start. Moving to an unencrypted boot area and LUKS2 lets our splash ask instead, and is also needed for TPM unlock | 16 (Hardening) |
+| The first account created by the installer can act as administrator | Normal for a personal computer. The blueprint's "no admin rights for regular users" is part of hardening and organization mode | 16 (Hardening) |
 | "Try with saved changes" starts more slowly and needs 4 GB of memory | It loads the system into memory first, which is what lets the stick's storage area be used | stays |
 
 ## Open design questions the blueprint asks me to list
@@ -194,9 +194,9 @@ and can be rolled back.
 | ~~The folder's exact shape is ours, not the prototype's~~ | Done after Milestone 11: drawn from your reference picture (D37) | 11 |
 | Folder and file icons for other programs (the Meridian icon theme) have a coloured badge but no type written on it; Nexus writes the type | Writing text needs a font in the image build | visual pass (D29) |
 | Share in Messages works on organization computers only, against a made-up (mock) directory | Settings → Account → Work or school → Connect now turns organization mode on (Milestone 14); the organization behind it is still made up until a real management system exists | later |
-| Google Drive, Box and Dropbox are listed but don't connect yet | Settings → Online accounts lists them; sign-ins come after Hardening (your answer, D42) | after 15 |
-| IT's USB rule (read-only or blocked) is followed by Nexus, but other tools could still open a device | Enforcing it for the whole computer belongs with the hardening milestone | 15 |
-| Remembered NAS passwords are kept in a file only you can read, not in an encrypted keyring | Meridian has no keyring yet (GNOME's is not used) | 15 |
+| Google Drive, Box and Dropbox are listed but don't connect yet | Settings → Online accounts lists them; sign-ins come after Hardening (your answer, D42) | after 16 |
+| IT's USB rule (read-only or blocked) is followed by Nexus, but other tools could still open a device | Enforcing it for the whole computer belongs with the hardening milestone | 16 (Hardening) |
+| Remembered NAS passwords are kept in a file only you can read, not in an encrypted keyring | Meridian has no keyring yet (GNOME's is not used) | 16 (Hardening) |
 | Image Viewer shows the first frame of animated GIFs | The toolkit draws still pictures only | visual pass (D29) |
 
 ## Milestone 12: Messages
@@ -223,9 +223,9 @@ and can be rolled back.
 
 | Gap | Why | Comes in |
 | :-- | :-- | :-- |
-| The firewall switch is saved but no firewall rules exist yet | Firewall rules are part of Hardening | 15 |
-| Malware protection, Safe browsing and Phishing warnings show "Comes with Hardening" (personal) or "Managed" (organization) | Nothing provides them yet | 15 |
-| Fingerprint sign-in shows "Comes with Hardening" | fprintd is part of Hardening | 15 |
+| The firewall switch is saved but no firewall rules exist yet | Firewall rules are part of Hardening | 16 (Hardening) |
+| Malware protection, Safe browsing and Phishing warnings show "Comes with Hardening" (personal) or "Managed" (organization) | Nothing provides them yet | 16 (Hardening) |
+| Fingerprint sign-in shows "Comes with Hardening" | fprintd is part of Hardening | 16 (Hardening) |
 | Language, formats and keyboard layouts change at the next sign-in, not at once | The desktop reads them when it starts | later |
 | Settings → Language lists only the languages installed on the computer (the live system has English) | Installing more languages is the installer's job | later |
 | The VPN list (organization computers) shows VPNs already set up on the computer; IT can't send one yet | There is no management system yet | later |
