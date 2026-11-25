@@ -63,6 +63,10 @@ struct Viewer {
     info: Result<(u32, u32), String>,
     zoom: Zoom,
     full_screen: bool,
+    /// An animated GIF's frames and how long each shows (the visual pass);
+    /// empty for still pictures.
+    frames: Vec<(image::Handle, std::time::Duration)>,
+    frame: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -75,6 +79,8 @@ enum Message {
     LeaveFullScreen,
     Key(Key),
     LookChanged,
+    /// The next frame of an animated GIF.
+    NextFrame,
 }
 
 impl Viewer {
@@ -97,6 +103,60 @@ impl Viewer {
             Err(_) => Err("This picture can't be shown.".into()),
         };
         self.handle = self.info.is_ok().then(|| image::Handle::from_path(&path));
+        self.frames = if self.info.is_ok() {
+            gif_frames(&path)
+        } else {
+            Vec::new()
+        };
+        self.frame = 0;
+        if let Some((first, _)) = self.frames.first() {
+            self.handle = Some(first.clone());
+        }
+    }
+}
+
+/// Most memory an animation's frames may take; bigger ones show their
+/// first frame only.
+const MAX_ANIMATION_BYTES: usize = 256 * 1024 * 1024;
+
+/// An animated GIF's frames, each with how long it shows (at least 20 ms,
+/// as browsers do). Empty for still pictures, other formats, or animations
+/// too big to keep in memory.
+fn gif_frames(path: &std::path::Path) -> Vec<(image::Handle, std::time::Duration)> {
+    use ::image::AnimationDecoder;
+    let is_gif = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("gif"));
+    if !is_gif {
+        return Vec::new();
+    }
+    let Ok(file) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let Ok(decoder) = ::image::codecs::gif::GifDecoder::new(std::io::BufReader::new(file)) else {
+        return Vec::new();
+    };
+    let mut frames = Vec::new();
+    let mut bytes = 0usize;
+    for frame in decoder.into_frames() {
+        let Ok(frame) = frame else { break };
+        let (num, den) = frame.delay().numer_denom_ms();
+        let ms = num.checked_div(den).map_or(100, |ms| ms.max(20));
+        let buffer = frame.into_buffer();
+        let (w, h) = buffer.dimensions();
+        bytes += buffer.len();
+        if bytes > MAX_ANIMATION_BYTES {
+            return Vec::new();
+        }
+        frames.push((
+            image::Handle::from_rgba(w, h, buffer.into_raw()),
+            std::time::Duration::from_millis(u64::from(ms)),
+        ));
+    }
+    if frames.len() > 1 {
+        frames
+    } else {
+        Vec::new()
     }
 }
 
@@ -115,6 +175,8 @@ fn boot() -> (Viewer, Task<Message>) {
         info: Err(String::new()),
         zoom: Zoom::Fit,
         full_screen: false,
+        frames: Vec::new(),
+        frame: 0,
     };
     v.load();
     (v, Task::none())
@@ -131,6 +193,12 @@ fn set_full_screen(on: bool) -> Task<Message> {
 
 fn update(v: &mut Viewer, message: Message) -> Task<Message> {
     match message {
+        Message::NextFrame => {
+            if !v.frames.is_empty() {
+                v.frame = (v.frame + 1) % v.frames.len();
+                v.handle = Some(v.frames[v.frame].0.clone());
+            }
+        }
         Message::Step(step) => {
             let last = v.pictures.len().saturating_sub(1) as i64;
             let next = (v.at as i64 + step).clamp(0, last) as usize;
@@ -359,17 +427,22 @@ fn view(v: &Viewer) -> Element<'_, Message> {
         .into()
 }
 
-fn subscription(_: &Viewer) -> Subscription<Message> {
+fn subscription(v: &Viewer) -> Subscription<Message> {
     let keys = iced::event::listen_with(|event, _status, _| match event {
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, .. }) => {
             Some(Message::Key(key))
         }
         _ => None,
     });
-    Subscription::batch([
+    let mut subs = vec![
         keys,
         Subscription::run(style::appearance_changes).map(|()| Message::LookChanged),
-    ])
+    ];
+    // An animated GIF plays (each frame for its own time).
+    if let Some((_, delay)) = v.frames.get(v.frame) {
+        subs.push(iced::time::every(*delay).map(|_| Message::NextFrame));
+    }
+    Subscription::batch(subs)
 }
 
 fn main() -> iced::Result {
@@ -409,6 +482,37 @@ fn main() -> iced::Result {
 
 #[cfg(test)]
 mod tests {
+
+    /// A tiny two-frame GIF made here, written to a temporary file.
+    fn two_frame_gif(dir: &std::path::Path) -> std::path::PathBuf {
+        use ::image::codecs::gif::GifEncoder;
+        use ::image::{Delay, Frame, RgbaImage};
+        let path = dir.join("blink.gif");
+        let file = std::fs::File::create(&path).unwrap_or_else(|e| panic!("{e}"));
+        let mut enc = GifEncoder::new(file);
+        for colour in [[255u8, 0, 0, 255], [0, 0, 255, 255]] {
+            let img = RgbaImage::from_pixel(4, 4, ::image::Rgba(colour));
+            let frame = Frame::from_parts(img, 0, 0, Delay::from_numer_denom_ms(150, 1));
+            enc.encode_frame(frame).unwrap_or_else(|e| panic!("{e}"));
+        }
+        path
+    }
+
+    #[test]
+    fn animated_gifs_have_their_frames_and_timing() {
+        let dir = std::env::temp_dir().join(format!("viewer-gif-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let frames = gif_frames(&two_frame_gif(&dir));
+        assert_eq!(frames.len(), 2);
+        assert_eq!(frames[0].1, std::time::Duration::from_millis(150));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn other_pictures_are_still() {
+        assert!(gif_frames(std::path::Path::new("/nonexistent/photo.png")).is_empty());
+    }
+
     use super::*;
 
     #[test]

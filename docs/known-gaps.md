@@ -192,12 +192,12 @@ and can be rolled back.
 | Gap | Why | When |
 | :-- | :-- | :-- |
 | ~~The folder's exact shape is ours, not the prototype's~~ | Done after Milestone 11: drawn from your reference picture (D37) | 11 |
-| Folder and file icons for other programs (the Meridian icon theme) have a coloured badge but no type written on it; Nexus writes the type | Writing text needs a font in the image build | visual pass (D29) |
+| Folder and file icons for other programs (the Meridian icon theme) have a coloured badge but no type written on it; Nexus writes the type | Writing text needs a font in the image build; left for later (only other programs' file dialogs show these) | later |
 | Share in Messages works on organization computers only, against a made-up (mock) directory | Settings → Account → Work or school → Connect now turns organization mode on (Milestone 14); the organization behind it is still made up until a real management system exists | later |
 | Google Drive, Box and Dropbox are listed but don't connect yet | Settings → Online accounts lists them; sign-ins come after Hardening (your answer, D42) | after 16 |
 | IT's USB rule (read-only or blocked) is followed by Nexus, but other tools could still open a device | Enforcing it for the whole computer belongs with the hardening milestone | 16 (Hardening) |
 | Remembered NAS passwords are kept in a file only you can read, not in an encrypted keyring | Meridian has no keyring yet (GNOME's is not used) | 16 (Hardening) |
-| Image Viewer shows the first frame of animated GIFs | The toolkit draws still pictures only | visual pass (D29) |
+| ~~Image Viewer shows the first frame of animated GIFs~~ | Done in the visual pass: GIFs play, each frame for its own time | visual pass |
 
 ## Milestone 12: Messages
 
