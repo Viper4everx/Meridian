@@ -159,6 +159,18 @@ pub enum Event {
     SignInReported {
         when: String,
     },
+    /// App Center (Milestone 15): a Flathub app installed or removed for
+    /// the whole computer, or apps updated (their IDs, comma-separated, or
+    /// "all").
+    AppInstalled {
+        app: String,
+    },
+    AppRemoved {
+        app: String,
+    },
+    AppsUpdated {
+        apps: String,
+    },
 }
 
 /// The groups the Audit Log app (Milestone 10) filters by.
@@ -229,7 +241,11 @@ impl Event {
         use Event::*;
         match self {
             SignedIn | SignedOut | Locked | Unlocked | SignInReported { .. } => Category::Session,
-            AppOpened { .. } | AppClosed { .. } => Category::Apps,
+            AppOpened { .. }
+            | AppClosed { .. }
+            | AppInstalled { .. }
+            | AppRemoved { .. }
+            | AppsUpdated { .. } => Category::Apps,
             DesktopSwitched { .. } | WindowMoved { .. } => Category::Desktop,
             AdminAccess { .. } | PurposeChanged { .. } => Category::Admin,
             SettingChanged { .. } | ShortcutChanged { .. } => Category::Settings,
@@ -320,6 +336,8 @@ impl Event {
             Screenshot { area } => vec![("area", area)],
             LogExported { file } => vec![("file", file)],
             SignInReported { when } => vec![("when", when)],
+            AppInstalled { app } | AppRemoved { app } => vec![("app", app)],
+            AppsUpdated { apps } => vec![("apps", apps)],
         }
     }
 
@@ -414,6 +432,9 @@ impl Event {
             Screenshot { area } => format!("Took a screenshot ({area})"),
             LogExported { file } => format!("Exported the audit log to {file}"),
             SignInReported { when } => format!("Reported the sign-in of {when} as not theirs"),
+            AppInstalled { app } => format!("Installed {app} from Flathub"),
+            AppRemoved { app } => format!("Removed {app}"),
+            AppsUpdated { apps } => format!("Updated apps: {apps}"),
             TerminalOpened { password_required } => {
                 if *password_required {
                     "Opened Terminal (password required)".into()
@@ -521,6 +542,9 @@ impl Event {
             ),
             LogExported { file } => (a("Exported the audit log"), file.clone()),
             SignInReported { when } => (a("Reported a sign-in to IT"), when.clone()),
+            AppInstalled { app } => (a("Installed an app"), app.clone()),
+            AppRemoved { app } => (a("Removed an app"), app.clone()),
+            AppsUpdated { apps } => (a("Updated apps"), apps.clone()),
         }
     }
 }

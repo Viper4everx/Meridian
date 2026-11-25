@@ -54,7 +54,7 @@ fn now() -> u64 {
 
 /// The user of the active session on the computer's seat: the person at
 /// the screen.
-async fn person_at_screen(conn: &zbus::Connection) -> Option<u32> {
+pub(crate) async fn person_at_screen(conn: &zbus::Connection) -> Option<u32> {
     let seat = zbus::Proxy::new(
         conn,
         "org.freedesktop.login1",

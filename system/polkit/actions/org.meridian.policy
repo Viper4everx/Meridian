@@ -28,6 +28,18 @@
     </defaults>
   </action>
 
+  <action id="org.meridian.apps.manage">
+    <description>Install, remove or update apps</description>
+    <message>Installing, removing or updating apps needs the administrator password. This is recorded.</message>
+    <defaults>
+      <!-- Asked on organization computers only (personal computers don't
+           ask: meridian-daemon decides, D46). -->
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
   <action id="org.meridian.audit.read">
     <description>Read the audit log</description>
     <message>Opening the audit log needs an auditor's password. This is recorded in the log.</message>

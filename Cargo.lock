@@ -2748,6 +2748,7 @@ dependencies = [
  "anyhow",
  "futures-util",
  "image",
+ "meridian-appcenter",
  "meridian-audit",
  "meridian-config",
  "meridian-remote",
