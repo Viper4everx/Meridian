@@ -1,0 +1,40 @@
+{
+ "hits": [
+  {
+   "name": "Sober",
+   "summary": "Play, chat & explore on Roblox",
+   "app_id": "org.vinegarhq.Sober",
+   "icon": "https://dl.flathub.org/media/org/vinegarhq/Sober/c03b22f4ee6abe2a92b5ab30186843ca/icons/128x128/org.vinegarhq.Sober.png",
+   "main_categories": "game",
+   "developer_name": "VinegarHQ & Sober contributors",
+   "verification_verified": true,
+   "installs_last_month": 233376
+  },
+  {
+   "name": "Firefox",
+   "summary": "Fast, Private & Safe Web Browser",
+   "app_id": "org.mozilla.firefox",
+   "icon": "https://dl.flathub.org/media/icons/128x128/org.mozilla.firefox.png",
+   "main_categories": "network",
+   "developer_name": "Mozilla",
+   "verification_verified": true,
+   "installs_last_month": 212785
+  },
+  {
+   "name": "Google Chrome",
+   "summary": "The browser built to be yours",
+   "app_id": "com.google.Chrome",
+   "icon": "https://dl.flathub.org/media/com/google/Chrome/7461438e484f2abc7555c89a7224d2e7/icons/128x128/com.google.Chrome.png",
+   "main_categories": "network",
+   "developer_name": "Google",
+   "verification_verified": false,
+   "installs_last_month": 176176
+  }
+ ],
+ "query": "",
+ "processingTimeMs": 1,
+ "hitsPerPage": 3,
+ "page": 1,
+ "totalPages": 1133,
+ "totalHits": 3399
+}

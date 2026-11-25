@@ -1,0 +1,91 @@
+{
+ "id": "org.gnome.Calculator",
+ "name": "Calculator",
+ "summary": "Perform arithmetic, scientific or financial calculations",
+ "description": "<p>\n      Calculator is an application that solves mathematical equations.\n      Though it at first appears to be a simple calculator with only basic\n      arithmetic operations, you can switch into Advanced, Financial, or\n      Programming mode to find a surprising set of capabilities.\n    </p>\n      <p>\n      The Advanced calculator supports many operations, including:\n      logarithms, factorials, trigonometric and hyperbolic functions,\n      modulus division, complex numbers, random number generation and prime\n      factorization.\n    </p>\n      <p>\n      Financial mode supports several computations, including periodic interest\n      rate, present and future value, double declining and straight line\n      depreciation, and many others.\n    </p>\n      <p>\n      Programming mode supports calculations using common bases (binary, octal,\n      decimal, and hexadecimal), bitwise operations, two\u2019s complement,\n      character to character code conversion, and more.\n    </p>\n      <p>\n      Conversion mode supports conversions between common units, currencies and\n      number bases.\n    </p>\n    ",
+ "developer_name": "The GNOME Project",
+ "icon": "https://dl.flathub.org/media/org/gnome/Calculator/e38157e4387ef6a0aef6faed3debf861/icons/128x128/org.gnome.Calculator.png",
+ "project_license": "GPL-3.0-or-later",
+ "is_free_license": true,
+ "urls": {
+  "contribute": null,
+  "bugtracker": "https://gitlab.gnome.org/GNOME/gnome-calculator/-/work_items",
+  "homepage": "https://apps.gnome.org/Calculator",
+  "help": "https://help.gnome.org/users/gnome-calculator/stable/",
+  "donation": "https://www.gnome.org/donate/",
+  "translate": "https://l10n.gnome.org/module/gnome-calculator/",
+  "faq": null,
+  "contact": null,
+  "vcs_browser": "https://gitlab.gnome.org/GNOME/gnome-calculator"
+ },
+ "metadata": {
+  "flathub::verification::verified": true,
+  "flathub::verification::method": "website",
+  "flathub::verification::login_is_organization": false,
+  "flathub::verification::login_name": null,
+  "flathub::verification::timestamp": "1713431760",
+  "flathub::verification::login_provider": null,
+  "flathub::verification::website": "gnome.org",
+  "flathub::manifest": null
+ },
+ "screenshots": [
+  {
+   "sizes": [
+    {
+     "scale": "1x",
+     "src": "https://dl.flathub.org/media/org/gnome/Calculator/e38157e4387ef6a0aef6faed3debf861/screenshots/image-1_orig.png",
+     "width": "410",
+     "height": "666"
+    },
+    {
+     "scale": "1x",
+     "src": "https://dl.flathub.org/media/org/gnome/Calculator/e38157e4387ef6a0aef6faed3debf861/screenshots/image-1_224x363@1.png",
+     "width": "224",
+     "height": "363"
+    }
+   ],
+   "caption": "Basic Mode",
+   "default": true
+  },
+  {
+   "sizes": [
+    {
+     "scale": "1x",
+     "src": "https://dl.flathub.org/media/org/gnome/Calculator/e38157e4387ef6a0aef6faed3debf861/screenshots/image-2_orig.png",
+     "width": "750",
+     "height": "666"
+    },
+    {
+     "scale": "1x",
+     "src": "https://dl.flathub.org/media/org/gnome/Calculator/e38157e4387ef6a0aef6faed3debf861/screenshots/image-2_624x554@1.png",
+     "width": "624",
+     "height": "554"
+    },
+    {
+     "scale": "1x",
+     "src": "https://dl.flathub.org/media/org/gnome/Calculator/e38157e4387ef6a0aef6faed3debf861/screenshots/image-2_224x198@1.png",
+     "width": "224",
+     "height": "198"
+    }
+   ],
+   "caption": "Advanced Mode",
+   "default": null
+  }
+ ],
+ "releases": [
+  {
+   "date_eol": null,
+   "timestamp": "1791590400",
+   "description": "<ul>\n            <li>Updated translations</li>\n          </ul>\n        ",
+   "version": "51.1",
+   "urgency": null,
+   "url": null,
+   "type": "stable",
+   "date": null
+  }
+ ],
+ "categories": [
+  "Utility",
+  "Calculator"
+ ]
+}

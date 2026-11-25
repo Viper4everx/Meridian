@@ -1,0 +1,66 @@
+{
+ "branch": "stable",
+ "installed_size": 5081088,
+ "branches": {
+  "stable": {
+   "download_size": 1955737,
+   "installed_size": 5081088
+  }
+ },
+ "metadata": {
+  "runtime": "org.gnome.Platform/x86_64/51",
+  "sdk": "org.gnome.Sdk/x86_64/51",
+  "built-extensions": [
+   "org.gnome.Calculator.Locale",
+   "org.gnome.Calculator.Debug",
+   "org.gnome.Calculator.Sources"
+  ],
+  "builtExtensions": null,
+  "extraData": null,
+  "runtimeIsEol": false,
+  "runtimeInstalledSize": 1118895616,
+  "tags": null,
+  "runtimeName": "GNOME Application Platform version 51",
+  "command": "gnome-calculator",
+  "name": "org.gnome.Calculator",
+  "extensions": {
+   "org.gnome.Calculator.Debug": {
+    "directory": "lib/debug",
+    "autodelete": "true",
+    "noAutodownload": null,
+    "version": null,
+    "no-autodownload": "true",
+    "versions": null
+   },
+   "org.gnome.Calculator.Locale": {
+    "directory": "share/runtime/locale",
+    "autodelete": "true",
+    "noAutodownload": null,
+    "version": null,
+    "locale-subset": "true",
+    "versions": null
+   }
+  },
+  "permissions": {
+   "session-bus": null,
+   "sockets": [
+    "fallback-x11",
+    "wayland"
+   ],
+   "devices": [
+    "dri"
+   ],
+   "filesystems": null,
+   "shared": [
+    "ipc",
+    "network"
+   ]
+  }
+ },
+ "timestamp": 1791804806,
+ "arches": [
+  "x86_64",
+  "aarch64"
+ ],
+ "download_size": 1955737
+}

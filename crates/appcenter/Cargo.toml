@@ -1,0 +1,17 @@
+[package]
+name = "meridian-appcenter"
+version = "0.1.0"
+description = "App Center's catalogue (Milestone 15, D46): Flathub's apps, their permissions in plain words, and what Flatpak has installed."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Fetching Flathub's catalogue (pure Rust; the computer's own certificates).
+ureq = { version = "2.10", default-features = false, features = ["tls", "native-certs", "json"] }
+
+[lints]
+workspace = true
