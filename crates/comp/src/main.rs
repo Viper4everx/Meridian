@@ -24,6 +24,7 @@ mod keyboard;
 mod live_settings;
 mod lock;
 mod motion;
+mod panel_shadow;
 mod remote_frame;
 mod render;
 mod screenshot;

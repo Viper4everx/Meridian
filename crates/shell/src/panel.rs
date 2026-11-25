@@ -56,6 +56,7 @@ pub fn layer<'a, M: Clone + 'a>(
     )
     .on_press(close);
     let y = look.bar_bottom + GAP;
+    // The shadow is drawn by the compositor (the visual pass).
     stack![
         background,
         pin(mouse_area(panel).on_press(nothing)).position(Point::new(x, y))

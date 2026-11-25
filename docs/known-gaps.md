@@ -44,7 +44,7 @@ every milestone.
 | The portal does not offer screen sharing (Open and Save windows came with Nexus in Milestone 11) | Screen sharing comes with remote help | 13 |
 | An app that asks for full screen before its window first appears opens in a normal window (F11 afterwards works) | Rare; most apps ask once their window is shown | 15 |
 | Bluetooth limiting (IT setting) hides other devices in the panel but the Bluetooth service itself does not block them | Enforcing it belongs to hardening | 15 |
-| The look is unchanged (Inter, motion, depth, richer highlights approved) | Your answer D29: one visual pass once every feature works | after 14 |
+| ~~The look is unchanged (Inter, motion, depth, richer highlights approved)~~ | Done in the visual pass (D29, D49) | visual pass |
 
 ## Milestone 8
 
@@ -95,7 +95,7 @@ every milestone.
 | The drawer's outline uses the accent colour, not yet the separate "Window highlight" setting | Nothing reads that setting until Appearance Studio | 10 |
 | ~~"Open on desktop": if another app opens a window within 15 seconds, that window may land on the chosen desktop instead~~ | Done in Milestone 5 (matched by the app's own process) | 6 |
 | The battery menu lines up with the indicator by an estimate | The bar cannot yet ask exactly where its indicator is drawn | 9 |
-| Menus and the drawer have no drop shadow | iced's software renderer drew shadows over the content (Milestone 2) | 9 (with the top bar panels) |
+| ~~Menus and the drawer have no drop shadow~~ | Done in the visual pass: the compositor finds each panel's box and draws the window shadow under it | visual pass |
 | Opening the drawer starts a small program each time (a brief delay on slow computers) | Simplest reliable design; can become always-running later | if needed |
 | ~~An X11 app (VLC) started in the first few seconds after sign-in does not open~~ | Done in Milestone 6: apps asked for while XWayland starts wait for it (at most 10 seconds) | 6 |
 | Apps whose toolkit cannot hand the title bar to Meridian (GTK 3 apps) show their own title bar and buttons | They do not support the Wayland title-bar arrangement; we theme apps, we do not change them (question C1) | stays |
@@ -217,7 +217,7 @@ and can be rolled back.
 | No picture or input actually reaches IT: the consent flow, pill, frame, panel, summary and log are real, the connection isn't | The IT management system and the RustDesk server are out of scope for this build (blueprint section 1, D41); the place where the connection starts, pauses and stops is marked in the code | with the management system |
 | The pretend IT request comes from `sudo meridianctl remote-help` | Same reason | with the management system |
 | ~~The past sessions aren't shown anywhere on screen yet~~ | Done in Milestone 14 (Settings → Security) | 14 |
-| No dimmed background or shadow behind the request dialog | See-through layers darken as the countdown redraws on the software renderer (testing.md, Milestone 13, fix 1) | visual pass |
+| ~~No dimmed background or shadow behind the request dialog~~ | Done in the visual pass: the compositor dims the screen and draws the shadow, so nothing darkens as the countdown redraws | visual pass |
 
 ## Milestone 14
 

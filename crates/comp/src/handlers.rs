@@ -143,6 +143,22 @@ impl CompositorHandler for Meridian {
                 if !initial {
                     layer.layer_surface().send_configure();
                 }
+                // Where the panel is inside its see-through surface, for
+                // its shadow (the visual pass, D29).
+                if crate::motion::animates(layer.namespace()) {
+                    let id = surface.id();
+                    let size = map
+                        .layer_geometry(&layer)
+                        .map_or((0, 0), |g| (g.size.w, g.size.h));
+                    match crate::panel_shadow::surface_box(surface, size) {
+                        Some(b) => {
+                            self.panel_boxes.insert(id, b);
+                        }
+                        None => {
+                            self.panel_boxes.remove(&id);
+                        }
+                    }
+                }
                 layer_changed = true;
             }
         }
@@ -461,6 +477,8 @@ impl WlrLayerShellHandler for Meridian {
 
     fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
         self.motion.closed(&surface.wl_surface().id());
+        self.panel_boxes.remove(&surface.wl_surface().id());
+        self.panel_shadows.forget(&surface.wl_surface().id());
         for output in self.space.outputs().cloned().collect::<Vec<_>>() {
             let mut map = layer_map_for_output(&output);
             let found = map

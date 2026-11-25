@@ -80,6 +80,132 @@ pub struct Scene<'a> {
     pub screen_dark: bool,
     /// Menus and panels opening (the visual pass, D29).
     pub motion: &'a crate::motion::Motion,
+    /// Panels' boxes and their shadows.
+    pub panel_boxes: &'a crate::panel_shadow::PanelBoxes,
+    pub panel_shadows: &'a mut PanelShadows,
+}
+
+/// What drawing panel shadows needs.
+type ShadowArgs<'a> = (
+    &'a crate::panel_shadow::PanelBoxes,
+    &'a mut PanelShadows,
+    &'a Option<Shaders>,
+    &'a Tokens,
+);
+
+/// The shadows under panels, kept between frames (a new element every
+/// frame would make the whole screen redraw).
+#[derive(Debug, Default)]
+pub struct PanelShadows {
+    items: HashMap<
+        smithay::reexports::wayland_server::backend::ObjectId,
+        (FrameLook, PixelShaderElement),
+    >,
+    /// The dimmed screen behind the remote help request dialog.
+    dims: HashMap<
+        smithay::reexports::wayland_server::backend::ObjectId,
+        (FrameLook, PixelShaderElement),
+    >,
+}
+
+impl PanelShadows {
+    pub fn forget(&mut self, id: &smithay::reexports::wayland_server::backend::ObjectId) {
+        self.items.remove(id);
+        self.dims.remove(id);
+    }
+
+    /// The screen dimmed behind a dialog (drawn here, so it never darkens
+    /// as the dialog redraws; Milestone 13's lesson).
+    fn dim(
+        &mut self,
+        shaders: &Shaders,
+        id: &smithay::reexports::wayland_server::backend::ObjectId,
+        screen: Rectangle<i32, Logical>,
+        alpha: f32,
+    ) -> PixelShaderElement {
+        let look = FrameLook {
+            rect: [0.0, 0.0, screen.size.w as f32, screen.size.h as f32],
+            radius: 0.0,
+            fill: [0.0, 0.0, 0.0, 0.45 * alpha],
+            border: [0.0; 4],
+            ring: [0.0; 4],
+            shadow: 0.0,
+        };
+        match self.dims.get_mut(id) {
+            Some((old, element)) => {
+                element.resize(screen, None);
+                if *old != look {
+                    element.update_uniforms(look.uniforms());
+                    *old = look;
+                }
+                element.clone()
+            }
+            None => {
+                let element = PixelShaderElement::new(
+                    shaders.frame.clone(),
+                    screen,
+                    None,
+                    1.0,
+                    look.uniforms(),
+                    Kind::Unspecified,
+                );
+                self.dims.insert(id.clone(), (look, element.clone()));
+                element
+            }
+        }
+    }
+
+    /// The shadow for a panel box (points, relative to the screen) at the
+    /// given opacity (while opening).
+    fn element(
+        &mut self,
+        shaders: &Shaders,
+        tokens: &Tokens,
+        id: &smithay::reexports::wayland_server::backend::ObjectId,
+        panel: Rectangle<i32, Logical>,
+        alpha: f32,
+    ) -> PixelShaderElement {
+        let look = FrameLook {
+            rect: [
+                SHADOW as f32,
+                SHADOW as f32,
+                panel.size.w as f32,
+                panel.size.h as f32,
+            ],
+            radius: tokens.menu.radius_px as f32,
+            fill: [0.0; 4],
+            border: [0.0; 4],
+            ring: [0.0; 4],
+            // A little stronger than under unfocused windows.
+            shadow: 0.30 * alpha,
+        };
+        let area = Rectangle::<i32, Logical>::new(
+            (panel.loc.x - SHADOW, panel.loc.y - SHADOW).into(),
+            (panel.size.w + 2 * SHADOW, panel.size.h + 2 * SHADOW).into(),
+        );
+        match self.items.get_mut(id) {
+            Some((old, element)) => {
+                element.resize(area, None);
+                if *old != look {
+                    element.update_uniforms(look.uniforms());
+                    *old = look;
+                }
+                element.clone()
+            }
+            None => {
+                let element = PixelShaderElement::new(
+                    shaders.frame.clone(),
+                    area,
+                    None,
+                    1.0,
+                    look.uniforms(),
+                    Kind::Unspecified,
+                );
+                self.items.insert(id.clone(), (look, element.clone()));
+                element
+            }
+        }
+    }
 }
 
 impl Meridian {
@@ -112,6 +238,8 @@ impl Meridian {
             remote_frame,
             screen_dark,
             motion,
+            panel_boxes,
+            panel_shadows,
             ..
         } = self;
         (
@@ -142,6 +270,8 @@ impl Meridian {
                 remote_frame,
                 screen_dark: *screen_dark,
                 motion,
+                panel_boxes,
+                panel_shadows,
             },
         )
     }
@@ -234,6 +364,12 @@ pub fn output_elements(
         scale,
         crate::state::layers_above(full_screen, scene.bar_revealed),
         scene.motion,
+        (
+            scene.panel_boxes,
+            scene.panel_shadows,
+            scene.shaders,
+            scene.tokens,
+        ),
         &mut elements,
     );
 
@@ -338,6 +474,12 @@ pub fn output_elements(
         scale,
         crate::state::layers_below(full_screen, scene.bar_revealed),
         scene.motion,
+        (
+            scene.panel_boxes,
+            scene.panel_shadows,
+            scene.shaders,
+            scene.tokens,
+        ),
         &mut elements,
     );
     elements.extend(background(renderer, scene, output, output_geo.size, scale));
@@ -375,14 +517,17 @@ fn background(
     wallpaper_element(scene, output, size).map(MeridianElement::Shader)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn layer_elements(
     renderer: &mut GlesRenderer,
     output: &Output,
     scale: Scale<f64>,
     kinds: &[Layer],
     motion: &crate::motion::Motion,
+    shadows: ShadowArgs<'_>,
     elements: &mut Vec<MeridianElement>,
 ) {
+    let (boxes, cache, shaders, tokens) = shadows;
     let map = layer_map_for_output(output);
     let now = std::time::Instant::now();
     for kind in kinds {
@@ -397,6 +542,28 @@ fn layer_elements(
             let items: Vec<WaylandSurfaceRenderElement<GlesRenderer>> =
                 layer.render_elements(renderer, at, scale, alpha);
             elements.extend(items.into_iter().map(MeridianElement::from));
+            // Its shadow, just below it (the visual pass, D29).
+            let id = layer.wl_surface().id();
+            if let (Some(b), Some(shaders)) = (boxes.get(&id), shaders.as_ref()) {
+                let panel = Rectangle::<i32, Logical>::new(
+                    (geo.loc.x + b.0, geo.loc.y + b.1 + dy.round() as i32).into(),
+                    (b.2, b.3).into(),
+                );
+                elements.push(MeridianElement::Shader(
+                    cache.element(shaders, tokens, &id, panel, alpha),
+                ));
+            }
+            // Remote help's request dialog dims the screen behind it.
+            if layer.namespace() == "meridian-remote-help" {
+                if let Some(shaders) = shaders.as_ref() {
+                    elements.push(MeridianElement::Shader(cache.dim(
+                        shaders,
+                        &id,
+                        Rectangle::new((0, 0).into(), geo.size),
+                        alpha,
+                    )));
+                }
+            }
         }
     }
 }

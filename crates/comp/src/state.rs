@@ -180,6 +180,10 @@ pub struct Meridian {
     pub remote_frame: crate::remote_frame::RemoteFrame,
     /// Menus and panels opening (the visual pass, D29).
     pub motion: crate::motion::Motion,
+    /// Each panel's box inside its see-through surface (x, y, w, h in the
+    /// surface's points), for its shadow; and the shadows drawn.
+    pub panel_boxes: crate::panel_shadow::PanelBoxes,
+    pub panel_shadows: crate::render::PanelShadows,
     pub pressed_button: Option<PressedButton>,
     pub last_title_click: Option<(WindowId, u32, Point)>,
 
@@ -389,6 +393,8 @@ impl Meridian {
             bar_revealed: false,
             remote_frame: crate::remote_frame::RemoteFrame::default(),
             motion: crate::motion::Motion::default(),
+            panel_boxes: HashMap::new(),
+            panel_shadows: crate::render::PanelShadows::default(),
             pressed_button: None,
             last_title_click: None,
             tokens,
