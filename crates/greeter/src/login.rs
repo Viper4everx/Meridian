@@ -234,6 +234,7 @@ fn view(state: &Login) -> Element<'_, Message> {
     // on the person's wallpaper.
     const WIDTH: f32 = 340.0;
     const NOTE_H: f32 = 32.0;
+    const LOGO_H: f32 = 170.0;
 
     let account = pick_list(state.users.clone(), state.selected.clone(), Message::Choose)
         .placeholder("Choose an account")
@@ -307,7 +308,18 @@ fn view(state: &Login) -> Element<'_, Message> {
     ]
     .spacing(8);
 
-    let centre = container(fields)
+    // The operating system's logo above the fields (your request, D44).
+    let mut middle = iced::widget::Column::new()
+        .align_x(Alignment::Center)
+        .spacing(8);
+    if let Some(logo) = crate::style::logo() {
+        middle = middle.push(
+            iced::widget::image(logo)
+                .height(LOGO_H)
+                .content_fit(iced::ContentFit::Contain),
+        );
+    }
+    let centre = container(middle.push(fields))
         .center_x(Length::Fill)
         .center_y(Length::Fill);
     let content = column![

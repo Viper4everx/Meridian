@@ -231,6 +231,9 @@ pub fn render(
     let logo_dir = repo.root.join("theme/logo");
     Image::logo(&logo_dir.join("amana-logo.png"), logo_colors, 4)?
         .save(&chroot.join("usr/share/plymouth/themes/os-splash/logo.png"))?;
+    // The sign-in screen: the clean logo with the name.
+    Image::logo(&logo_dir.join("amana-logo.png"), logo_colors, 1)?
+        .save(&branding_dir.join("logo.png"))?;
     let installer = chroot.join("etc/calamares/branding/os");
     Image::logo(&logo_dir.join("amana-mark.png"), logo_colors, 1)?
         .save(&installer.join("logo.png"))?;

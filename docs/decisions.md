@@ -748,6 +748,8 @@ shell).
   - **Startup screen:** the pixel-style logo, in those colours, at most a
     third of the screen tall; the disk password prompt sits under it.
   - **Installer:** the clean arches.
+  - **Sign-in screen** (your request): the clean logo with the name, above
+    the account and password fields.
 
 ---
 

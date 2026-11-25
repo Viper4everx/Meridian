@@ -446,3 +446,20 @@ pub fn backdrop<'a, M: 'a>(
     };
     stack![picture, content].into()
 }
+
+/// Where the image build puts the coloured logo (decision D44).
+pub const LOGO_FILE: &str = "/usr/share/os-branding/logo.png";
+
+/// The operating system's logo for the sign-in screen (read once). None if
+/// the file is missing: the screen then shows no logo.
+pub fn logo() -> Option<iced::widget::image::Handle> {
+    static LOGO: std::sync::OnceLock<Option<iced::widget::image::Handle>> =
+        std::sync::OnceLock::new();
+    LOGO.get_or_init(|| {
+        let img = image::open(LOGO_FILE).ok()?.to_rgba8();
+        let (w, h) = img.dimensions();
+        Some(iced::widget::image::Handle::from_rgba(w, h, img.into_raw()))
+    })
+    .clone()
+}
+
