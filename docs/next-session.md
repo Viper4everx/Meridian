@@ -1,0 +1,24 @@
+# Where we left off (2026-11-25)
+
+Everything below is saved on GitHub (branch `main`).
+
+## Last finished
+- Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real
+  cable, crossed-out Wi-Fi icon with no connection. Wi-Fi is the default
+  for any other connection type. Screenshot: `screenshots/top-bar/network-icons.png`.
+- Battery: the plug stays (it only shows on computers without a battery).
+
+## Open questions for you
+1. Should apps installed from Flathub show their own icons in the app
+   drawer, instead of Meridian's tile?
+2. Should the window switcher's default shortcut change from Ctrl+Alt+W?
+   (People can already choose their own in Shortcuts.)
+
+## Next in the plan
+- Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
+  firewall, automatic security updates, no admin rights for regular users.
+- Then Milestone 17, home-network chat.
+
+## Notes for testing in a virtual machine
+- Start test machines with `CPU=Nehalem VGA=virtio`; other settings make
+  the software graphics driver crash in the test machine (not a Meridian bug).
