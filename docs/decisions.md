@@ -885,3 +885,14 @@ shell).
     firewall off.
   - Settings shows that the firewall is on; turning it off needs the admin
     password, and is not possible on organization computers.
+
+## D51. Hardening: disk encryption, admin account, fingerprint setup
+
+- **Date:** 2026-11-25
+- **Disk encryption (your answer):** people choose to encrypt the disk or
+  not when they install. If they encrypt, it unlocks with the security chip
+  (TPM) plus a short PIN typed at startup.
+- **Admin account (your answer):** on home computers, the first account
+  created is the admin; later accounts are regular users.
+- **Fingerprint setup (your answer):** offered in the first-start setup and
+  in Settings → Account.

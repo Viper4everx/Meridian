@@ -19,6 +19,10 @@ Everything below is saved on GitHub (branch `main`).
   computers need the password for admin prompts.
 - Restarts after updates: always ask.
 - Firewall: best practices (details in D50 for you to check).
+- D51: encryption is a choice at install, unlocked by security chip + short
+  PIN; first account on a home computer is admin; fingerprint setup in
+  first-start setup and Settings → Account.
+- Milestone 16 is ready to build.
 
 ## Next in the plan
 - Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
