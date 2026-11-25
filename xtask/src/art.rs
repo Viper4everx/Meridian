@@ -55,29 +55,6 @@ impl Image {
         }
     }
 
-    /// A filled square with rounded corners on a clear background.
-    pub fn rounded_square(size: u32, radius: f64, color: Color) -> Self {
-        let mut pixels = Vec::with_capacity(size as usize * size as usize * 4);
-        let side = f64::from(size);
-        for y in 0..size {
-            for x in 0..size {
-                let (px, py) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
-                // Distance from the pixel to the rounded shape's edge.
-                let qx = (px - side / 2.0).abs() - (side / 2.0 - radius);
-                let qy = (py - side / 2.0).abs() - (side / 2.0 - radius);
-                let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() - radius;
-                // Half a pixel of fade gives a smooth, not jagged, edge.
-                let coverage = (0.5 - outside).clamp(0.0, 1.0);
-                pixels.extend([color.r, color.g, color.b, (coverage * 255.0).round() as u8]);
-            }
-        }
-        Self {
-            width: size,
-            height: size,
-            pixels,
-        }
-    }
-
     /// The Amana logo (your design, after Milestone 14) from its white
     /// mask (`theme/logo/*.png`, opacity only), coloured with a diagonal
     /// gradient through `colors` (top left to bottom right). With `block`
@@ -229,12 +206,4 @@ mod tests {
         assert_eq!(a.pixels, b.pixels);
     }
 
-    #[test]
-    fn rounded_square_has_clear_corners_and_solid_middle() {
-        let image = Image::rounded_square(64, 14.0, CENTER);
-        assert_eq!(image.pixel(0, 0)[3], 0);
-        assert_eq!(image.pixel(63, 63)[3], 0);
-        assert_eq!(image.pixel(32, 32)[3], 255);
-        assert_eq!(image.pixel(32, 0)[3], 255);
-    }
 }
