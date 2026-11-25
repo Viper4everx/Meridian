@@ -965,3 +965,29 @@ Live mode, UEFI unless noted. The test VM reaches Flathub only through the build
 
 - The update notice card and Update all with a real waiting update (none were waiting during the test).
 - Installing on an installed system (live mode keeps apps in memory until restart).
+
+## Visual pass (D29, D49)
+
+ISO: `out/visual-pass/amana-20261125-milestone-15-amd64.iso` (the Milestone 15 ISO with the visual pass; kept in its own folder). Screenshots in `screenshots/visual-pass/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Inter is the interface font everywhere; depth and the accent glow on the drawer, Search and the top bar panels; accent-tinted hover | ✅ after fix 1 | `01`, `02` |
+| Menus and panels fade and slide in (checked with a slowed-down test build: the VM draws about four frames a second, so the real 0.15 s looks instant there) | ✅ | |
+| Settings → Display → Reduce motion | ✅ (screen) | `05` |
+| Soft shadows under menus and panels, drawn by the compositor | ✅ | `04` |
+| Remote help dialog: dimmed screen behind it, no darkening as the countdown redraws (15 s compared) | ✅ | `03` |
+| After choosing 150 %, the open Settings window shrinks and moves to fit the screen | ✅ after fix 2 | `05` |
+| Image Viewer plays animated GIFs (unit test with a two-frame GIF) | ✅ | |
+| Unit tests: hover colours, motion timing and which surfaces move, panel boxes from pictures, windows fitting after scaling, GIF frames | ✅ (491 tests in all) | |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | The accent glow was missing on the top bar's panels (its row had no width) | The panel's column fills its width |
+| 2 | A scaling saved before signing in was not applied to the screen (an older bug from Milestone 14), so choosing it again looked like "no change" | Screens are set up with the saved scaling |
+
+### Tried and dropped
+
+- The toolkit's own shadow and a shadow made of see-through rings: the first draws nothing on the software renderer, the second barely shows. The compositor draws the shadows instead.
