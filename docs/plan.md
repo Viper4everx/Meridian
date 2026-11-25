@@ -296,7 +296,7 @@ install, the audit records.
 **You will see:** disk unlocking by TPM, fingerprint sign-in, firewall on, and
 automatic security updates.
 
-- Your answers so far are in D50 (fingerprint, update restarts, firewall).
+- Your answers are in D50 and D51.
 - systemd-cryptenroll for TPM, fprintd, firewall rules, unattended upgrades, no
   admin rights for regular users.
 - The read-only image-based question stays in `docs/known-gaps.md`, undesigned.

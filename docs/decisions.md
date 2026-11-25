@@ -896,3 +896,15 @@ shell).
   created is the admin; later accounts are regular users.
 - **Fingerprint setup (your answer):** offered in the first-start setup and
   in Settings → Account.
+
+## D51. Hardening: disk encryption, first account, fingerprint setup
+
+- **Date:** 2026-11-25
+- **Disk encryption (your answer):** the installer offers a choice: encrypt
+  the disk or not. When encrypted, the disk unlocks with the security chip
+  (TPM) plus a short PIN typed at startup.
+- **First account (your answer):** on a home computer, the first account
+  created is the admin. Later accounts are regular users unless the admin
+  chooses otherwise.
+- **Fingerprint setup (your answer):** offered in both places: during
+  first-start setup (can be skipped) and in Settings → Account.

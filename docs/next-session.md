@@ -14,11 +14,16 @@ Everything below is saved on GitHub (branch `main`).
 2. Should the window switcher's default shortcut change from Ctrl+Alt+W?
    (People can already choose their own in Shortcuts.)
 
-## Hardening answers already given (D50)
+## Hardening answers already given (D50, D51)
 - Fingerprint works as the admin password on personal computers; organization
   computers need the password for admin prompts.
 - Restarts after updates: always ask.
 - Firewall: best practices (details in D50 for you to check).
+- Disk encryption is a choice in the installer; unlocking uses the chip + a
+  short PIN (D51).
+- First account on a home computer is the admin (D51).
+- Fingerprint setup: in first-start setup and Settings → Account (D51).
+- Ready to build Milestone 16.
 - D51: encryption is a choice at install, unlocked by security chip + short
   PIN; first account on a home computer is admin; fingerprint setup in
   first-start setup and Settings → Account.
