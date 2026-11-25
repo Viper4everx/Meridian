@@ -45,5 +45,4 @@ problems found and fixed. 458 automated tests. Details in
 
 - Auto switches at 7:00 and 19:00.
 - Group chat sounds: Chime, Bell, Pop, Rising, Off.
-- The logo's gradient: light blue → Navy's blue → Meridian's violet.
 - New passwords need at least 8 characters.

@@ -742,9 +742,10 @@ shell).
     desktop environment keeps its own name, Meridian.
   - Clean see-through masks of your logo are in `theme/logo/`
     (`amana-logo.png` with the wordmark, `amana-mark.png` the arches only).
-  - The image build colours them with a diagonal gradient from light blue
-    through Navy's blue (#5B9BFF) to Meridian's violet (#8F86FF), my
-    choice to fit the theme (please check).
+  - The image build colours them **silver (the title-bar colour,
+    #D5DBE5) brightening to white**, for contrast on the navy screens
+    (your choice after the first blue-violet version looked blue on blue);
+    the same for the pixel version.
   - **Startup screen:** the pixel-style logo, in those colours, at most a
     third of the screen tall; the disk password prompt sits under it.
   - **Installer:** the clean arches.

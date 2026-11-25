@@ -219,15 +219,20 @@ pub fn render(
     Image::solid(4, 4, dark.bar, 150).save(&theme.join("select_c.png"))?;
     Image::solid(4, 4, dark.bar, 150).save(&theme.join("select_e.png"))?;
 
-    // The Amana logo (your design): a light blue to Navy's blue to violet
-    // gradient, Meridian's own colours. The boot screen gets the pixel
-    // style you asked for; the installer the clean mark.
-    let navy = tokens.palette("navy").accent;
-    let light = {
-        let c = navy.mix(meridian_config::Color::new(0xFF, 0xFF, 0xFF), 0.55);
+    // The Amana logo (your design): silver (Navy's title-bar colour)
+    // brightening to white, for contrast on the navy screens (your choice,
+    // D44). The boot screen gets the pixel style; the sign-in screen and the
+    // installer the clean logo.
+    let white = meridian_config::Color::new(0xFF, 0xFF, 0xFF);
+    let silver = tokens
+        .palette("navy")
+        .title_bar
+        .unwrap_or(meridian_config::Color::new(0xD5, 0xDB, 0xE5));
+    let bright = {
+        let c = silver.mix(white, 0.7);
         meridian_config::Color::new(c[0] as u8, c[1] as u8, c[2] as u8)
     };
-    let logo_colors = [light, navy, dark.accent];
+    let logo_colors = [silver, bright, white];
     let logo_dir = repo.root.join("theme/logo");
     Image::logo(&logo_dir.join("amana-logo.png"), logo_colors, 4)?
         .save(&chroot.join("usr/share/plymouth/themes/os-splash/logo.png"))?;
