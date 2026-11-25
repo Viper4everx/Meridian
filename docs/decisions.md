@@ -770,6 +770,38 @@ shell).
 
 ---
 
+## D46. App Center: a Rust app store for Flathub only (Milestone 15)
+
+- **Date:** 2026-11-25
+- **Your answers:**
+  - Build our own app store in Rust, **Flatpak / Flathub only**, kept
+    simple. Name: **App Center**. It is Milestone 15; Hardening moves to
+    16 and home-network chat to 17.
+  - First version: **browse and search, install and remove, updates, and
+    each app's permissions shown**.
+  - **Organization computers: the administrator password** to install,
+    remove or update; every change is recorded. Personal computers install
+    freely.
+- **My choices (please check):**
+  - Apps are installed **for the whole computer** (every account sees
+    them), done by meridian-daemon on your behalf, so the password rule
+    above is decided in one place.
+  - The catalogue (featured, popular, new, categories, search, screenshots)
+    comes from **Flathub's public website API**; installing uses the
+    `flatpak` program itself. Nothing from GNOME Software or KDE Discover.
+  - Every Flathub app is listed; a **Verified** badge shows where Flathub
+    has verified the app's developer.
+  - Updates: checked a few minutes after sign-in and then every 6 hours; a
+    quiet notification card "Updates are available for N apps" opens App
+    Center. Nothing updates without you pressing Update.
+  - Our own built-in apps (Appearance Studio, Settings, …) are not Flatpaks
+    and never appear in App Center, so they can't be removed there (D43).
+- **Environment note:** Flathub's two web addresses (`dl.flathub.org`,
+  `flathub.org`) were added to this build machine's allowed list so
+  installs can be tested.
+
+---
+
 ## Decisions still to come
 
 | Decision | When |

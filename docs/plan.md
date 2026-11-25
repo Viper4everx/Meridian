@@ -1,6 +1,6 @@
 # Build plan
 
-Status: **in progress.** Milestones 1 to 14 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). The operating system is named **Amana** (D44). The visual pass (D29) is next, then Milestone 15 (Hardening) and 16 (home-network chat).
+Status: **in progress.** Milestones 1 to 14 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). The operating system is named **Amana** (D44). Milestone 15 (App Center, D46) is next, then the visual pass (D29), Milestone 16 (Hardening) and 17 (home-network chat).
 Written 2026-11-17 from the blueprint only.
 
 > **Important limitation.** The prototype (`test-desktop.html`) did not arrive
@@ -276,7 +276,22 @@ Account → Work or school (Connect / Disconnect).
 **Tests:** calculator math (including 200 + 10% = 220 and divide by zero),
 event storage, settings lock display.
 
-### 15. Hardening
+### 15. App Center (your answer, D46)
+
+**You will see:** **App Center**, our own Rust app store for Flathub apps
+only: browse, search, install, remove and update, with each app's
+permissions in plain words.
+
+- Flatpak with the Flathub remote on the image; apps installed for the
+  whole computer.
+- Organization computers: installing, removing and updating need the
+  administrator password, and every change is in the audit log.
+- A quiet notice when updates are available.
+
+**Tests:** reading Flathub's catalogue, permissions in plain words, who may
+install, the audit records.
+
+### 16. Hardening
 
 **You will see:** disk unlocking by TPM, fingerprint sign-in, firewall on, and
 automatic security updates.
@@ -285,7 +300,7 @@ automatic security updates.
   admin rights for regular users.
 - The read-only image-based question stays in `docs/known-gaps.md`, undesigned.
 
-### 16. Home-network chat (your answer, D40)
+### 17. Home-network chat (your answer, D40)
 
 **You will see:** Messages on home computers talking to each other over
 your own network, without any server: computers find each other, you name
