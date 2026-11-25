@@ -28,12 +28,8 @@ const CARD_W: f32 = 270.0;
 const CONTENT_W: f32 = 1120.0;
 /// Below this width the tabs show without the search box beside them.
 const NARROW: f32 = 760.0;
-const DISCOVER: [Collection; 4] = [
-    Collection::Trending,
-    Collection::Popular,
-    Collection::New,
-    Collection::Updated,
-];
+/// Flathub's own lists on Discover, after our Featured list.
+const DISCOVER: [Collection; 3] = [Collection::Popular, Collection::New, Collection::Updated];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -105,6 +101,57 @@ enum Message {
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
     tokio::task::spawn_blocking(f).await.ok()
+}
+
+const FEATURED: &str = "Featured";
+
+/// Our Featured list (`appcenter.featured` in the settings): Flathub app
+/// IDs in order.
+fn featured_ids() -> Vec<String> {
+    use meridian_config::settings::{Layers, SettingsDirs};
+    let (purpose, _) =
+        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+    Layers::load(&SettingsDirs::installed(true), purpose)
+        .get("appcenter", "featured")
+        .and_then(|e| {
+            e.value.as_array().map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .filter(|id| flatpak::is_app_id(id))
+                    .collect()
+            })
+        })
+        .unwrap_or_default()
+}
+
+/// Fetches the Featured apps (in parallel, keeping the order); apps Flathub
+/// no longer has are left out. Empty list: Flathub's own trending apps.
+fn featured() -> Task<Message> {
+    let ids = featured_ids();
+    if ids.is_empty() {
+        return Task::perform(
+            blocking(|| catalogue::collection(Collection::Trending, 12).map_err(|e| e.to_string())),
+            |r| Message::Listed(FEATURED, r.unwrap_or_else(|| Err("stopped".into()))),
+        );
+    }
+    Task::perform(
+        blocking(move || {
+            let found: Vec<Option<AppSummary>> = std::thread::scope(|s| {
+                let jobs: Vec<_> = ids
+                    .iter()
+                    .map(|id| s.spawn(move || catalogue::summary(id).ok()))
+                    .collect();
+                jobs.into_iter().map(|j| j.join().ok().flatten()).collect()
+            });
+            let apps: Vec<AppSummary> = found.into_iter().flatten().collect();
+            if apps.is_empty() {
+                Err("no featured app could be read".to_string())
+            } else {
+                Ok(apps)
+            }
+        }),
+        |r| Message::Listed(FEATURED, r.unwrap_or_else(|| Err("stopped".into()))),
+    )
 }
 
 fn list(which: Collection) -> Task<Message> {
@@ -381,7 +428,9 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         Message::Retry => {
             a.note = None;
             a.offline = false;
-            return Task::batch(DISCOVER.map(list));
+            let mut again: Vec<Task<Message>> = DISCOVER.map(list).into();
+            again.push(featured());
+            return Task::batch(again);
         }
     }
     Task::none()
@@ -624,9 +673,10 @@ fn top_bar(a: &App) -> El<'_> {
 fn discover(a: &App) -> El<'_> {
     let look = a.look;
     let mut col = Column::new();
-    for which in DISCOVER {
-        col = col.push(heading(look, which.title()));
-        col = col.push(match a.discover.get(which.title()) {
+    let titles = std::iter::once(FEATURED).chain(DISCOVER.iter().map(|c| c.title()));
+    for title in titles {
+        col = col.push(heading(look, title));
+        col = col.push(match a.discover.get(title) {
             Some(apps) => grid(a, apps),
             None if a.offline => text("Not available while Flathub can't be reached.")
                 .size(13)
@@ -1094,6 +1144,7 @@ fn main() -> iced::Result {
                 tick: 0,
             };
             let mut first: Vec<Task<Message>> = DISCOVER.map(list).into();
+            first.push(featured());
             first.push(load_installed());
             first.push(load_updates());
             (app, Task::batch(first))

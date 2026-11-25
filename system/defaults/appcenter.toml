@@ -1,0 +1,22 @@
+# App Center's Featured apps (your list, after Milestone 15), in this order.
+# Flathub app IDs. Popular, New and Recently updated come from Flathub.
+featured = [
+  "net.cozic.joplin_desktop",        # Joplin
+  "org.blender.Blender",             # Blender
+  "com.obsproject.Studio",           # OBS Studio
+  "com.spotify.Client",              # Spotify
+  "com.valvesoftware.Steam",         # Steam
+  "com.visualstudio.code",           # Visual Studio Code
+  "io.podman_desktop.PodmanDesktop", # Podman Desktop (Docker Desktop isn't on Flathub)
+  "com.onepassword.OnePassword",     # 1Password
+  "com.bitwarden.desktop",           # Bitwarden
+  "com.dropbox.Client",              # Dropbox
+  "com.todoist.Todoist",             # Todoist
+  "md.obsidian.Obsidian",            # Obsidian
+  "org.libreoffice.LibreOffice",     # LibreOffice
+  "org.mozilla.firefox",             # Firefox
+  "org.zotero.Zotero",               # Zotero
+  "org.gimp.GIMP",                   # GIMP
+  "org.inkscape.Inkscape",           # Inkscape
+  "com.discordapp.Discord",          # Discord
+]

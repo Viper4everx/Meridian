@@ -197,6 +197,21 @@ pub fn parse_details(appstream: &str, summary: Option<&str>) -> Result<AppDetail
     })
 }
 
+/// A list entry made from one app's details (`appstream/ID`), for the
+/// apps on our own Featured list.
+pub fn parse_summary(appstream: &str) -> Result<AppSummary, CatalogueError> {
+    let d = parse_details(appstream, None)?;
+    Ok(AppSummary {
+        app_id: d.app_id,
+        name: d.name,
+        summary: d.summary,
+        icon: d.icon,
+        developer_name: Some(d.developer).filter(|s| !s.is_empty()),
+        verification_verified: Some(d.verified),
+        main_categories: None,
+    })
+}
+
 // ------------------------------------------------------------ fetching
 
 fn agent() -> ureq::Agent {
@@ -244,6 +259,14 @@ pub fn search(query: &str) -> Result<Vec<AppSummary>, CatalogueError> {
         .into_string()
         .map_err(|e| CatalogueError::Network(e.to_string()))?;
     parse_hits(&text)
+}
+
+/// One app as a list entry (our Featured list).
+pub fn summary(app_id: &str) -> Result<AppSummary, CatalogueError> {
+    if !crate::flatpak::is_app_id(app_id) {
+        return Err(CatalogueError::Format(format!("not an app ID: {app_id}")));
+    }
+    parse_summary(&get(&format!("{API}/appstream/{app_id}"))?)
 }
 
 /// One app's page.
@@ -318,6 +341,16 @@ mod tests {
                 Some(1_118_895_616)
             ))
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_featured_entry_is_made_from_details() -> Result<(), CatalogueError> {
+        let a = parse_summary(APPSTREAM)?;
+        assert_eq!(a.app_id, "org.gnome.Calculator");
+        assert_eq!(a.name, "Calculator");
+        assert!(a.verified());
+        assert!(a.icon.is_some());
         Ok(())
     }
 

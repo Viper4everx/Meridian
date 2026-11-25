@@ -802,6 +802,27 @@ shell).
 
 ---
 
+## D47. App Center's Featured apps are our own list
+
+- **Date:** 2026-11-25
+- **Your answers:** Featured is a list you choose; Popular, New and
+  Recently updated stay as Flathub's. The list, in order: Joplin, Blender,
+  OBS Studio, Spotify, Steam, Visual Studio Code, Podman Desktop (Docker
+  Desktop isn't on Flathub), 1Password, Bitwarden, Dropbox, Todoist,
+  Obsidian, LibreOffice, Firefox, Zotero, GIMP, Inkscape, Discord.
+- **Left out (your answers):** DaVinci Resolve (not on Flathub), Adobe
+  Reader (Flathub only has version 9.5.5 from 2013, with no security
+  fixes), "Task Manager TMOG" (not on Flathub; Amana already ships a Task
+  Manager).
+- **Where it lives:** `system/defaults/appcenter.toml` (`featured`, Flathub
+  app IDs). An app Flathub stops listing is simply left out; an empty list
+  falls back to Flathub's trending apps.
+- **Note:** nine of these are packaged on Flathub by volunteers rather than
+  the company, so they show no Verified badge: Joplin, Blender, Spotify,
+  Steam, Visual Studio Code, Dropbox, Todoist, Zotero (and Adobe Reader).
+
+---
+
 ## Decisions still to come
 
 | Decision | When |
