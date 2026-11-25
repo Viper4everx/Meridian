@@ -22,7 +22,7 @@ every milestone.
 
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
-| Auditors are managed with `meridianctl auditor` only | Settings → Account is Milestone 14 | 14 |
+| Auditors are chosen with `meridianctl auditor` only | Settings → Account now lists them (Milestone 14); choosing them stays IT's job until the management system exists | later |
 | Theme colours are my proposal (approved), not the prototype's | The prototype has not arrived; fine-tuned in the visual pass (D29) | after 14 |
 | Other apps pick up a new theme or icon pack only when they next open | GTK and Qt apps read their colours at start | — |
 | Terminal's own text area stays dark in light themes | foot's colours are its own; theming it is part of the visual pass | after 14 |
@@ -37,9 +37,9 @@ every milestone.
 
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
-| The Clock panel's expand button (full Calendar) is hidden, and the mini calendar shows no events | The Calendar app does not exist yet | 14 |
+| ~~The Clock panel's expand button (full Calendar) is hidden, and the mini calendar shows no events~~ | Done in Milestone 14 | 14 |
 | ~~Messages notifications have no panel of their own yet~~ | Done in Milestone 12 your way (D40): no pop-up cards; a red badge for direct messages; a sound for channel messages while the expanded window is open | 12 |
-| Search finds apps and files; not people or settings | Contacts and the Settings app do not exist yet | 11, 14 |
+| Search finds apps, files and Settings pages; not people | Contacts does not exist yet (Settings pages were added in Milestone 14) | later |
 | ~~Search lists files, not folders~~ | Done in Milestone 11: folders are listed and open in Nexus | 11 |
 | The portal does not offer screen sharing (Open and Save windows came with Nexus in Milestone 11) | Screen sharing comes with remote help | 13 |
 | An app that asks for full screen before its window first appears opens in a normal window (F11 afterwards works) | Rare; most apps ask once their window is shown | 15 |
@@ -54,13 +54,13 @@ every milestone.
 | ~~Search, Take a screenshot and Open Messages are not listed~~ | Done: Search and the screenshot tool in Milestone 9, Messages (Ctrl+Alt+M) in Milestone 12 | 12 |
 | The Shortcuts app's File choice lists files in Documents, Downloads, Pictures, Music and Videos (two folders deep, 400 at most), not Nexus's Open window | Not changed in Milestones 11 and 12 | 14 |
 | The Shortcuts window's layout and keyboard tile are mine | The prototype has not arrived | when the prototype arrives |
-| Settings → Keyboard → "Keyboard shortcuts — Open Shortcuts" | The Settings app is Milestone 14 | 14 |
+| ~~Settings → Keyboard → "Keyboard shortcuts — Open Shortcuts"~~ | Done in Milestone 14 | 14 |
 
 ## Milestone 7
 
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
-| Style and colours can only be changed by editing the settings file (or IT policy) | The Settings app is Milestone 14 (blueprint: Settings → Keyboard, "Window switcher") | 14 |
+| ~~Style and colours can only be changed by editing the settings file~~ | Done in Milestone 14: the style is in Settings → Keyboard, the colours in Appearance Studio (your answer, D42) | 14 |
 | The button, symbol, arc and label shapes are drawn by me | The prototype has not arrived | when the prototype arrives |
 | One button, on the screen where the session started | Same as the top bar: one per monitor needs a change to how shell programs start | 9 |
 | Titles are shortened at about 36 characters in the list | Exact measuring of text width is not available in the toolkit we use | if needed |
@@ -88,7 +88,7 @@ every milestone.
 | Gap | Why | Fixed in |
 | :-- | :-- | :-- |
 | No app menu, no pinning; Power, Lock and Settings in the battery indicator | Your decision D21 (differs from blueprint sections 4.2 and 4.3) | stays |
-| Settings is missing from the battery indicator's menu | The Settings app does not exist yet | 14 |
+| ~~Settings is missing from the battery indicator's menu~~ | Done in Milestone 14 | 14 |
 | Our own apps (Calculator, Calendar, Settings, Shortcuts, Appearance Studio, Audit Log) and Notes, Contacts, Image Viewer are not in the drawer | Not built yet (Notes, Contacts and Image Viewer in Rust, your choice) | 8, 10, 14, later |
 | App tile symbols are drawn by me | The prototype has not arrived; they deliberately do not copy the apps' logos | when the prototype arrives |
 | Inside Brave, VLC, qpdfview and qps, toolbar icons and some colours are the apps' own | We theme apps, we do not change their code (blueprint); the Meridian icon theme covers app icons only so far | file and toolbar icons with Nexus (11) |
@@ -114,7 +114,7 @@ every milestone.
 | One top bar, on the screen that was active when the session started | A bar on every monitor needs a change in how the bar program starts | 9 |
 | Choices the blueprint leaves open: battery hidden on computers without one; a cable symbol when connected by cable; clock reads `Tue 18 Nov 14:05` | Not in the blueprint; the prototype may show otherwise (decision D18) | when the prototype arrives |
 | Screen readers cannot read the bar | iced has no accessibility support yet (noted in decision D1) | when iced gains it |
-| Changing the number of desktops needs a new sign-in | The compositor reads `desktops.count` at start; live changes come with Settings | 14 |
+| ~~Changing the number of desktops needs a new sign-in~~ | Done in Milestone 14: applied at once | 14 |
 
 ## Milestone 3
 
@@ -142,7 +142,7 @@ every milestone.
 | Window corners: the app's own picture is square at the bottom corners | Clipping apps to the 6 px radius is possible in Smithay but not done yet | 6 |
 | Only the main graphics card is used | Laptops with two GPUs may wire external monitor ports to the second one; those ports would stay dark | 9 |
 | Title bar and sign-in text use the system's default sans-serif font | The prototype's font is not known yet | when the prototype arrives |
-| Screen scaling (125%, 150%) is fixed at 100% | Scaling comes with Settings | 14 |
+| ~~Screen scaling (125%, 150%) is fixed at 100%~~ | Done in Milestone 14 (Settings → Display) | 14 |
 | ~~Older X11 apps do not run~~ | Done in Milestone 5 (decision D22) | 5 |
 | Dialogs (for example the installer's "are you sure?" box) also get a maximize button | Apps tell the compositor which windows are dialogs; Meridian does not treat them differently yet | 6 |
 | The nested development mode crashed in the VM | Only matters for development; real sessions are unaffected | — |
@@ -193,8 +193,8 @@ and can be rolled back.
 | :-- | :-- | :-- |
 | ~~The folder's exact shape is ours, not the prototype's~~ | Done after Milestone 11: drawn from your reference picture (D37) | 11 |
 | Folder and file icons for other programs (the Meridian icon theme) have a coloured badge but no type written on it; Nexus writes the type | Writing text needs a font in the image build | visual pass (D29) |
-| Share in Messages works on organization computers only, against a made-up (mock) directory | File cards now show in conversations (Milestone 12); a real directory comes with Settings (Account → Work or school) | 14 |
-| Google Drive, Box and Dropbox are listed but don't connect yet | Accounts arrive with Settings (your answer, D35) | 14 |
+| Share in Messages works on organization computers only, against a made-up (mock) directory | Settings → Account → Work or school → Connect now turns organization mode on (Milestone 14); the organization behind it is still made up until a real management system exists | later |
+| Google Drive, Box and Dropbox are listed but don't connect yet | Settings → Online accounts lists them; sign-ins come after Hardening (your answer, D42) | after 15 |
 | IT's USB rule (read-only or blocked) is followed by Nexus, but other tools could still open a device | Enforcing it for the whole computer belongs with the hardening milestone | 15 |
 | Remembered NAS passwords are kept in a file only you can read, not in an encrypted keyring | Meridian has no keyring yet (GNOME's is not used) | 15 |
 | Image Viewer shows the first frame of animated GIFs | The toolkit draws still pictures only | visual pass (D29) |
@@ -206,7 +206,7 @@ and can be rolled back.
 | Messages uses made-up (mock) people, conversations and messages; nothing is really sent anywhere | The blueprint asks for a mock with a clear interface this milestone; Matrix (organizations) and home-network chat (your answer, D40) plug into the same interface | Matrix: later; home network: 16 |
 | On home computers Messages only says that home-network chat comes later | Home-network chat is its own milestone (D40) | 16 |
 | Pretend replies (a made-up person answers a few seconds after you send) happen on the live system only | Test data, so the badge and the sound can be seen and heard (D40) | removed with real chat |
-| One chime for channel messages; it can't be changed yet | Choosing the sound goes into Settings (D40) | 14 |
+| ~~One chime for channel messages; it can't be changed yet~~ | Done in Milestone 14: Chime, Bell, Pop, Rising or Off in Settings → Sound | 14 |
 | No calls, no message editing or deleting, no reactions, no attachments other than Nexus's file cards | Calling is out of scope (blueprint); the rest is not in the blueprint | not planned |
 | Presence of other people is fixed in the mock (some Active, some Away) | The mock has no live presence | with real chat |
 
@@ -216,6 +216,21 @@ and can be rolled back.
 | :-- | :-- | :-- |
 | No picture or input actually reaches IT: the consent flow, pill, frame, panel, summary and log are real, the connection isn't | The IT management system and the RustDesk server are out of scope for this build (blueprint section 1, D41); the place where the connection starts, pauses and stops is marked in the code | with the management system |
 | The pretend IT request comes from `sudo meridianctl remote-help` | Same reason | with the management system |
-| The past sessions aren't shown anywhere on screen yet | They're kept for Settings → Security | 14 |
+| ~~The past sessions aren't shown anywhere on screen yet~~ | Done in Milestone 14 (Settings → Security) | 14 |
 | No dimmed background or shadow behind the request dialog | See-through layers darken as the countdown redraws on the software renderer (testing.md, Milestone 13, fix 1) | visual pass |
+
+## Milestone 14
+
+| Gap | Why | Comes in |
+| :-- | :-- | :-- |
+| The firewall switch is saved but no firewall rules exist yet | Firewall rules are part of Hardening | 15 |
+| Malware protection, Safe browsing and Phishing warnings show "Comes with Hardening" (personal) or "Managed" (organization) | Nothing provides them yet | 15 |
+| Fingerprint sign-in shows "Comes with Hardening" | fprintd is part of Hardening | 15 |
+| Language, formats and keyboard layouts change at the next sign-in, not at once | The desktop reads them when it starts | later |
+| Settings → Language lists only the languages installed on the computer (the live system has English) | Installing more languages is the installer's job | later |
+| The VPN list (organization computers) shows VPNs already set up on the computer; IT can't send one yet | There is no management system yet | later |
+| "Report to IT" and "Connect" use a made-up organization: the report is kept in the audit log, nobody is told | There is no management system yet | later |
+| Lost device: Settings shows the details that identify the computer; there is no "find my computer" | Needs the management system | later |
+| Auto (Light/Dark) switches at 7:00 and 19:00, not at sunrise and sunset | Sunrise needs the computer's location (my choice; tell me if you prefer otherwise) | — |
+| Custom shortcuts still can't open a Folder or a Conversation, and the File choice is still a list | Not part of the Milestone 14 plan; listed for 14 by mistake earlier | your call |
 

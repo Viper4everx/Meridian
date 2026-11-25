@@ -778,7 +778,9 @@ fn segments<'a>(look: Look, items: Vec<(String, bool, Option<Message>)>) -> El<'
                 } else {
                     Box::new(look.secondary())
                 })
-                .on_press_maybe(if chosen { None } else { press }),
+                // The chosen one stays pressable (choosing it again changes
+                // nothing), so it is not drawn faded like an unavailable one.
+                .on_press_maybe(press),
         );
     }
     r.wrap().into()
@@ -1401,10 +1403,14 @@ fn datetime_page(a: &App) -> Vec<El<'_>> {
                         a,
                         "Time zone",
                         None,
-                        text(a.clock.timezone.replace('_', " "))
-                            .size(14)
-                            .color(look.text_2)
-                            .into(),
+                        text(if a.clock.timezone.is_empty() {
+                            "\u{2026}".to_string()
+                        } else {
+                            a.clock.timezone.replace('_', " ")
+                        })
+                        .size(14)
+                        .color(look.text_2)
+                        .into(),
                     ),
                     picker(
                         look,

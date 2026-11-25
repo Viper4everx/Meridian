@@ -892,6 +892,7 @@ fn wheel_editor(a: &App) -> Element<'_, Message> {
     let (r, g, b) = e.rgb();
     let title = COLOR_KEYS
         .iter()
+        .chain(SWITCHER_KEYS.iter())
         .find(|(k, _)| *k == e.key)
         .map(|(_, n)| *n)
         .unwrap_or("Custom theme color");
@@ -1018,7 +1019,7 @@ fn mode_row(a: &App) -> Element<'_, Message> {
                 } else {
                     Box::new(look.secondary())
                 })
-                .on_press_maybe((can && !chosen).then(|| Message::Set("mode", key.to_string()))),
+                .on_press_maybe(can.then(|| Message::Set("mode", key.to_string()))),
         );
     }
     let name = |key: &str, default: &str| {

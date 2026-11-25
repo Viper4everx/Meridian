@@ -131,7 +131,10 @@ pub async fn about() -> About {
         system: meridian_shell::style::os_name(),
         version: os_release_value(&os, "VERSION")
             .or_else(|| os_release_value(&os, "VERSION_ID"))
-            .unwrap_or_else(|| "Unknown".into()),
+            .unwrap_or_else(|| match os_release_value(&os, "VERSION_CODENAME") {
+                Some(base) => format!("Prototype, based on Debian {base}"),
+                None => "Prototype".into(),
+            }),
         computer: read("/etc/hostname").trim().to_string(),
         processor: processor_in(&read("/proc/cpuinfo")),
         memory: memory_in(&read("/proc/meminfo"))
@@ -326,7 +329,7 @@ pub async fn language() -> Language {
         formats,
         locales: run("localectl", &["list-locales"])
             .await
-            .map(list)
+            .map(|t| real_languages(&t))
             .unwrap_or_default(),
         layouts,
         all_layouts: run("localectl", &["list-x11-keymap-layouts"])
@@ -334,6 +337,15 @@ pub async fn language() -> Language {
             .map(list)
             .unwrap_or_default(),
     }
+}
+
+/// The installed languages, without the technical "C" and "POSIX" ones.
+pub fn real_languages(list: &str) -> Vec<String> {
+    list.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with("C.") && *l != "C" && *l != "POSIX")
+        .map(str::to_string)
+        .collect()
 }
 
 /// "fr_FR.UTF-8" → "fr_FR" (shown without the encoding).
@@ -420,6 +432,10 @@ mod tests {
             ("en_US.UTF-8".into(), "fr_FR.UTF-8".into(), "us,fr".into())
         );
         assert_eq!(locale_label("fr_FR.UTF-8"), "fr_FR");
+        assert_eq!(
+            real_languages("C.UTF-8\nen_US.UTF-8\nPOSIX\nfr_FR.UTF-8\n"),
+            vec!["en_US.UTF-8".to_string(), "fr_FR.UTF-8".to_string()]
+        );
     }
 
     #[test]

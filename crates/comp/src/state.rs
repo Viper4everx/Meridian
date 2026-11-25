@@ -799,8 +799,13 @@ impl Meridian {
                     None,
                 );
             }
-            // Screens side by side again, in their new logical sizes.
+            // Screens side by side again, in their new logical sizes, and
+            // the top bar and panels laid out for that size (they are told
+            // their new width).
             self.arrange_outputs();
+            for output in self.space.outputs().cloned().collect::<Vec<_>>() {
+                layer_map_for_output(&output).arrange();
+            }
             for m in &mut self.windows {
                 m.title_buffer = None;
                 m.frame_element = None;
