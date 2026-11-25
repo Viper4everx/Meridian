@@ -178,6 +178,8 @@ pub struct Meridian {
     pub bar_revealed: bool,
     /// The remote help frame around the screen (Milestone 13).
     pub remote_frame: crate::remote_frame::RemoteFrame,
+    /// Menus and panels opening (the visual pass, D29).
+    pub motion: crate::motion::Motion,
     pub pressed_button: Option<PressedButton>,
     pub last_title_click: Option<(WindowId, u32, Point)>,
 
@@ -386,6 +388,7 @@ impl Meridian {
             hover: None,
             bar_revealed: false,
             remote_frame: crate::remote_frame::RemoteFrame::default(),
+            motion: crate::motion::Motion::default(),
             pressed_button: None,
             last_title_click: None,
             tokens,
@@ -790,6 +793,7 @@ impl Meridian {
 
     pub fn reload_settings(&mut self) {
         let live = crate::live_settings::load();
+        self.motion.reduce = live.reduce_motion;
         if live.touch != self.touch {
             self.touch = live.touch;
             for device in &mut self.input_devices {

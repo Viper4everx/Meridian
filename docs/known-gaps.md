@@ -246,3 +246,11 @@ and can be rolled back.
 | Installing can't be cancelled once started | flatpak runs to the end; cancelling halfway would leave parts behind | later |
 | Apps are listed in English | Flathub's own descriptions; translations come with the visual pass's language work | later |
 
+## Visual pass
+
+| Gap | Why | Comes in |
+| :-- | :-- | :-- |
+| Menus and panels fade in but don't fade out when closing | Their program's picture is gone the moment they close; keeping a copy to fade out needs more work in the compositor | later |
+| Windows don't fade in when they open | A window's frame and shadow are drawn separately from its content | later |
+| In the test VM the 0.15 s motion looks like a single step | The VM's software drawing manages about four frames a second; checked with a slowed-down test build | real hardware test |
+

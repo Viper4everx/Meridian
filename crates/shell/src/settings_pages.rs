@@ -32,7 +32,7 @@ pub const PAGES: [SettingsPage; 14] = [
     page(
         "display",
         "Display",
-        "screen scale scaling size zoom turn off monitor",
+        "screen scale scaling size zoom turn off monitor reduce motion animation",
     ),
     page(
         "power",

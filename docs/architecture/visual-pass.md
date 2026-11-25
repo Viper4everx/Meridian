@@ -22,8 +22,11 @@ plus the visual gaps that were left for this pass.
 ## Part 2: smooth motion (drawn by the compositor)
 
 - Menus, panels, the drawer, Search and notification cards **fade in and
-  slide 8 px** into place over about **0.15 s** when they open, and fade out
-  when they close; new windows fade in.
+  slide 8 px** into place over about **0.15 s** when they open (an
+  ease-out curve; the clock starts at their first picture).
+- Not in this pass: fading out on close (the program's picture is gone by
+  then) and windows fading in (their frame and shadow are drawn
+  separately); listed in known gaps.
 - Done once in the compositor for every surface, so every program gets the
   same motion without its own code.
 - **Settings → Display → Reduce motion** turns it all off (my choice of

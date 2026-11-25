@@ -3,3 +3,7 @@
 scale = 100
 # Turn the screen off after this many minutes without use (0: never).
 screen_off_minutes = 10
+
+# Reduce motion (the visual pass): menus and panels appear at once instead
+# of fading and sliding in.
+reduce_motion = false

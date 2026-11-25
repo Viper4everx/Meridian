@@ -450,6 +450,8 @@ impl WlrLayerShellHandler for Meridian {
             return;
         };
         let mut map = layer_map_for_output(&output);
+        // Menus and panels fade and slide in (the visual pass, D29).
+        self.motion.opened(surface.wl_surface().id(), &namespace);
         if let Err(err) = map.map_layer(&LayerSurface::new(surface, namespace.clone())) {
             warn!(?err, %namespace, "could not show a panel");
         }
@@ -458,6 +460,7 @@ impl WlrLayerShellHandler for Meridian {
     }
 
     fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
+        self.motion.closed(&surface.wl_surface().id());
         for output in self.space.outputs().cloned().collect::<Vec<_>>() {
             let mut map = layer_map_for_output(&output);
             let found = map

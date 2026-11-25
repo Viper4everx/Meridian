@@ -24,6 +24,9 @@ pub struct Live {
     /// 1.0, 1.25 or 1.5.
     pub scale: f64,
     pub touch: Touch,
+    /// Settings → Display → Reduce motion (the visual pass): menus and
+    /// panels appear at once.
+    pub reduce_motion: bool,
 }
 
 /// Touchpad and mouse choices.
@@ -90,6 +93,10 @@ pub fn from_layers(layers: &Layers) -> Live {
             .map_or(0.0, |n| (n.clamp(-100, 100) as f64) / 100.0),
     };
     Live {
+        reduce_motion: layers
+            .get("display", "reduce_motion")
+            .and_then(|e| e.value.as_bool())
+            .unwrap_or(false),
         touch,
         desktops,
         snapping,

@@ -78,6 +78,8 @@ pub struct Scene<'a> {
     pub remote_frame: &'a mut crate::remote_frame::RemoteFrame,
     /// The screen is dark after inactivity (Settings → Display).
     pub screen_dark: bool,
+    /// Menus and panels opening (the visual pass, D29).
+    pub motion: &'a crate::motion::Motion,
 }
 
 impl Meridian {
@@ -109,6 +111,7 @@ impl Meridian {
             bar_revealed,
             remote_frame,
             screen_dark,
+            motion,
             ..
         } = self;
         (
@@ -138,6 +141,7 @@ impl Meridian {
                 bar_revealed: *bar_revealed,
                 remote_frame,
                 screen_dark: *screen_dark,
+                motion,
             },
         )
     }
@@ -229,6 +233,7 @@ pub fn output_elements(
         output,
         scale,
         crate::state::layers_above(full_screen, scene.bar_revealed),
+        scene.motion,
         &mut elements,
     );
 
@@ -332,6 +337,7 @@ pub fn output_elements(
         output,
         scale,
         crate::state::layers_below(full_screen, scene.bar_revealed),
+        scene.motion,
         &mut elements,
     );
     elements.extend(background(renderer, scene, output, output_geo.size, scale));
@@ -374,16 +380,22 @@ fn layer_elements(
     output: &Output,
     scale: Scale<f64>,
     kinds: &[Layer],
+    motion: &crate::motion::Motion,
     elements: &mut Vec<MeridianElement>,
 ) {
     let map = layer_map_for_output(output);
+    let now = std::time::Instant::now();
     for kind in kinds {
         for layer in map.layers_on(*kind).rev() {
             let Some(geo) = map.layer_geometry(layer) else {
                 continue;
             };
+            // Opening: faded and a little above its place (D29).
+            let (alpha, dy) = motion.state(&layer.wl_surface().id(), now);
+            let mut at = to_physical(geo.loc, scale);
+            at.y += (dy * scale.y).round() as i32;
             let items: Vec<WaylandSurfaceRenderElement<GlesRenderer>> =
-                layer.render_elements(renderer, to_physical(geo.loc, scale), scale, 1.0);
+                layer.render_elements(renderer, at, scale, alpha);
             elements.extend(items.into_iter().map(MeridianElement::from));
         }
     }
@@ -672,6 +684,10 @@ fn cursor_elements(
 /// After a frame is shown: tell apps on this screen they may draw their next
 /// picture (otherwise they would wait forever), and finish locking.
 pub fn after_frame(state: &mut Meridian, output: &Output) {
+    // Keep drawing while menus and panels are opening.
+    if state.motion.tidy(std::time::Instant::now()) {
+        state.queue_redraw();
+    }
     crate::wallpaper::load_wanted(state);
     let time = state.start_time.elapsed();
     let throttle = Some(Duration::from_secs(1));

@@ -23,6 +23,7 @@ mod input;
 mod keyboard;
 mod live_settings;
 mod lock;
+mod motion;
 mod remote_frame;
 mod render;
 mod screenshot;

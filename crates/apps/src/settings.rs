@@ -1210,6 +1210,21 @@ fn display_page(a: &App) -> Vec<El<'_>> {
                 setting_line(
                     a,
                     "display",
+                    "reduce_motion",
+                    "Reduce motion",
+                    Some(
+                        "Menus and panels appear at once instead of fading and sliding in.".into(),
+                    ),
+                    switch(
+                        look,
+                        a.flag("display", "reduce_motion"),
+                        "display",
+                        "reduce_motion",
+                    ),
+                ),
+                setting_line(
+                    a,
+                    "display",
                     "screen_off_minutes",
                     "Turn the screen off after",
                     Some("When the computer is not used.".into()),
