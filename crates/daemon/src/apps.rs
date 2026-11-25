@@ -53,6 +53,30 @@ pub fn percent_in(text: &str) -> Option<i32> {
         .rfind(|p| (0..=100).contains(p))
 }
 
+/// What flatpak is doing, in plain words, from one of its lines (outside a
+/// terminal it prints "Installing runtime/org.freedesktop.Platform/…",
+/// "Installing app/org.luanti.luanti/…", and no percentages).
+pub fn stage_in(line: &str) -> Option<String> {
+    let line = line.trim();
+    let (verb, rest) = line.split_once(' ')?;
+    let doing = match verb {
+        "Installing" => "Downloading",
+        "Updating" => "Updating",
+        "Uninstalling" => "Removing",
+        _ => return None,
+    };
+    let what = if rest.starts_with("app/") {
+        "the app"
+    } else if rest.contains(".Locale/") {
+        "translations"
+    } else if rest.starts_with("runtime/") {
+        "shared parts"
+    } else {
+        return None;
+    };
+    Some(format!("{doing} {what}"))
+}
+
 #[derive(Clone)]
 pub struct AppsService {
     audit: Audit,
@@ -100,9 +124,20 @@ impl AppsService {
         args: &[&str],
         emitter: &SignalEmitter<'_>,
     ) -> zbus::fdo::Result<()> {
-        let _ = Self::progress(emitter, app, 0, stage).await;
+        let _ = Self::progress(emitter, app, -2, stage).await;
         let mut child = tokio::process::Command::new("systemd-run")
-            .args(["--wait", "--quiet", "--collect", "--pipe", "--", "flatpak"])
+            // stdbuf: flatpak's lines arrive as it prints them (outside a
+            // terminal they would otherwise only come at the end).
+            .args([
+                "--wait",
+                "--quiet",
+                "--collect",
+                "--pipe",
+                "--",
+                "stdbuf",
+                "-oL",
+                "flatpak",
+            ])
             .args(args)
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())
@@ -114,6 +149,7 @@ impl AppsService {
         let mut errors = child.stderr.take();
         let mut seen = String::new();
         let mut last = 0;
+        let mut said = String::new();
         let mut buf = [0u8; 4096];
         if let Some(out) = out.as_mut() {
             loop {
@@ -126,6 +162,14 @@ impl AppsService {
                     if p != last {
                         last = p;
                         let _ = Self::progress(emitter, app, p, stage).await;
+                    }
+                }
+                // Each new line saying what flatpak works on: shown with a
+                // "working" bar (-2: no percentage known).
+                if let Some(now) = seen.lines().filter_map(stage_in).next_back() {
+                    if now != said {
+                        let _ = Self::progress(emitter, app, -2, &now).await;
+                        said = now;
                     }
                 }
                 if seen.len() > 8192 {
@@ -301,7 +345,8 @@ impl AppsService {
         Ok(())
     }
 
-    /// While a job runs: the app (or "all"), 0 to 100 (-1 when it failed),
+    /// While a job runs: the app (or "all"), 0 to 100 (-1 when it failed,
+    /// -2 while working without a known percentage),
     /// and what is happening ("Installing", "Removing", "Updating",
     /// "Done", "Failed").
     #[zbus(signal)]
@@ -324,6 +369,27 @@ mod tests {
         assert_eq!(rule(false, false, true), Rule::Allow);
         assert_eq!(rule(true, true, false), Rule::AskAdministrator);
         assert_eq!(rule(true, false, true), Rule::AskAdministrator);
+    }
+
+    #[test]
+    fn stages_from_flatpak_lines() {
+        assert_eq!(
+            stage_in("Installing runtime/org.freedesktop.Platform/x86_64/24.08").as_deref(),
+            Some("Downloading shared parts")
+        );
+        assert_eq!(
+            stage_in("Installing runtime/org.luanti.luanti.Locale/x86_64/stable").as_deref(),
+            Some("Downloading translations")
+        );
+        assert_eq!(
+            stage_in("Installing app/org.luanti.luanti/x86_64/stable").as_deref(),
+            Some("Downloading the app")
+        );
+        assert_eq!(
+            stage_in("Uninstalling app/org.luanti.luanti/x86_64/stable").as_deref(),
+            Some("Removing the app")
+        );
+        assert_eq!(stage_in("Looking for matches…"), None);
     }
 
     #[test]

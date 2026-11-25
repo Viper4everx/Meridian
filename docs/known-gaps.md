@@ -235,3 +235,14 @@ and can be rolled back.
 | After changing the scaling, windows already open keep their size and can hang over the screen's edge (the top bar and panels adjust) | Moving and resizing open windows to fit belongs with the visual pass | after 14 |
 | Custom shortcuts still can't open a Folder or a Conversation, and the File choice is still a list | Not part of the Milestone 14 plan; listed for 14 by mistake earlier | your call |
 | Three-finger swipes and the Mouse & touchpad settings haven't been tried on a real touchpad | The test VM has no touchpad; they are on your ThinkPad checklist (testing.md) | your hardware test |
+
+## Milestone 15 (App Center)
+
+| Gap | Why | Comes in |
+| :-- | :-- | :-- |
+| Flathub apps show Meridian's plain window tile in the All apps drawer, not their own icon | The drawer draws Meridian's own tiles for every app (App Center shows the real icons) | your call |
+| "Also needs" on an app page shows the shared runtime even when it is already installed | Flathub's information doesn't know what is on this computer | later |
+| In live mode, installing on an organization computer doesn't ask for the password | The live system's rules allow everything for its demo user; an installed system asks (the Meridian rule now asks first) | installed system test |
+| Installing can't be cancelled once started | flatpak runs to the end; cancelling halfway would leave parts behind | later |
+| Apps are listed in English | Flathub's own descriptions; translations come with the visual pass's language work | later |
+

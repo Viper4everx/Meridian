@@ -71,6 +71,8 @@ struct App {
     note: Option<(String, bool)>,
     /// Flathub didn't answer the last time it was asked.
     offline: bool,
+    /// Moves the "working" bar while a job runs without a percentage.
+    tick: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -96,6 +98,7 @@ enum Message {
     Progress(String, i32, String),
     Resized(f32),
     Retry,
+    Tick,
 }
 
 // ------------------------------------------------------------ work
@@ -152,7 +155,11 @@ async fn job(method: &'static str, app: String) -> Result<(), String> {
         .map(|_| ())
         .map_err(|e| match e {
             zbus::Error::MethodError(name, Some(detail), _) => {
-                if name.as_str().contains("NotAuthorized") || detail.contains("Not authorized") {
+                if name.as_str().contains("NotAuthorized")
+                    || name.as_str().contains("AccessDenied")
+                    || detail.contains("Not authorized")
+                    || detail.contains("administrator password")
+                {
                     "Nothing was changed: the administrator password was not given.".into()
                 } else {
                     detail
@@ -169,7 +176,8 @@ fn start_job(a: &mut App, method: &'static str, app: String, stage: &str) -> Tas
         } else {
             app.clone()
         },
-        percent: 0,
+        // Working; flatpak gives no percentage outside a terminal.
+        percent: -2,
         stage: stage.into(),
     });
     a.note = None;
@@ -369,6 +377,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             }
         }
         Message::Resized(w) => a.width = w,
+        Message::Tick => a.tick = a.tick.wrapping_add(1),
         Message::Retry => {
             a.note = None;
             a.offline = false;
@@ -493,24 +502,33 @@ fn loading(look: Look) -> El<'static> {
 fn job_bar(a: &App) -> Option<El<'_>> {
     let look = a.look;
     let j = a.job.as_ref()?;
-    let done = j.percent.clamp(0, 100) as u16;
-    // The filled part and the rest, side by side (both at least 1 so the
-    // row always has two parts).
-    let filled = container(Space::new())
-        .width(Length::FillPortion(done.max(1)))
-        .height(6)
-        .style(move |_: &Theme| container::Style {
-            background: (done > 0).then_some(Background::Color(look.accent)),
-            border: Border {
-                radius: 3.0.into(),
-                ..Border::default()
-            },
-            ..container::Style::default()
-        });
-    let rest = Space::new()
-        .width(Length::FillPortion((100 - done).max(1)))
-        .height(6);
-    let bar = container(row![filled, rest])
+    let segment = |portion: u16, on: bool| {
+        container(Space::new())
+            .width(Length::FillPortion(portion.max(1)))
+            .height(6)
+            .style(move |_: &Theme| container::Style {
+                background: on.then_some(Background::Color(look.accent)),
+                border: Border {
+                    radius: 3.0.into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            })
+    };
+    let filled = if j.percent > 0 {
+        // A known percentage: the filled part and the rest.
+        let done = j.percent.clamp(0, 100) as u16;
+        row![segment(done, done > 0), segment(100 - done, false)]
+    } else {
+        // Working, no progress known yet: a short piece sliding along.
+        let pos = (a.tick % 70) as u16;
+        row![
+            segment(pos, false),
+            segment(30, true),
+            segment(70 - pos, false)
+        ]
+    };
+    let bar = container(filled)
         .width(220)
         .style(move |_: &Theme| container::Style {
             background: Some(Background::Color(look.surface_3)),
@@ -520,7 +538,7 @@ fn job_bar(a: &App) -> Option<El<'_>> {
             },
             ..container::Style::default()
         });
-    let words = if j.percent > 0 {
+    let words = if j.percent > 0 && j.percent <= 100 {
         format!("{}… {}%", j.stage, j.percent)
     } else {
         format!("{}…", j.stage)
@@ -1027,14 +1045,18 @@ fn progress_feed() -> impl futures_util::Stream<Item = Message> {
     })
 }
 
-fn subscription(_: &App) -> Subscription<Message> {
+fn subscription(a: &App) -> Subscription<Message> {
     let resize = iced::event::listen_with(|event, _, _| match event {
         iced::Event::Window(
             iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
         ) => Some(Message::Resized(size.width)),
         _ => None,
     });
-    Subscription::batch([resize, Subscription::run(progress_feed)])
+    let mut subs = vec![resize, Subscription::run(progress_feed)];
+    if a.job.is_some() {
+        subs.push(iced::time::every(std::time::Duration::from_millis(60)).map(|_| Message::Tick));
+    }
+    Subscription::batch(subs)
 }
 
 fn main() -> iced::Result {
@@ -1069,6 +1091,7 @@ fn main() -> iced::Result {
                 job: None,
                 note: None,
                 offline: false,
+                tick: 0,
             };
             let mut first: Vec<Task<Message>> = DISCOVER.map(list).into();
             first.push(load_installed());

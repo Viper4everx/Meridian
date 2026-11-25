@@ -49,3 +49,9 @@ past its minimum stopped at 240 × 140 with the title and both buttons intact.
 | Calculator | 300 × 440 | Below 560 wide the tape moves under the keypad | Keys grow with the window |
 | Calendar | 420 × 560 | Below 760 wide the day panel moves under the month | Long event names wrap |
 | Settings | 420 × 480 | Below 700 wide the page list and the page take turns ("‹ All settings" goes back) | Choices wrap onto more lines; pages scroll |
+
+## Milestone 15
+
+| Window | Minimum size | Breakpoints | Notes |
+| :-- | :-- | :-- | :-- |
+| App Center | 480 × 480 | Below 760 wide the search box moves under the tabs | App cards and category buttons wrap to as many columns as fit; screenshots scroll sideways |
