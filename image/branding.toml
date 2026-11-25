@@ -8,7 +8,7 @@
 # be written here.
 
 # The name people see.
-name = "Distro Name"
+name = "Amana"
 
 # The same name for file names: lowercase letters, digits, and hyphens only.
-slug = "distro-name"
+slug = "amana"

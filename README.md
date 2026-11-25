@@ -1,10 +1,10 @@
-# Meridian on Debian
+# Amana
 
-An operating system built on Debian 13 (trixie) with **Meridian**, its own
-desktop environment written in Rust.
+**Amana** is an operating system built on Debian 13 (trixie) with
+**Meridian**, its own desktop environment written in Rust.
 
-The operating system's name is not chosen yet. It is set in one place,
-`image/branding.toml`, and is "Distro Name" until then.
+The name is set in one place, `image/branding.toml`; the logo is in
+`theme/logo/` (decision D44).
 
 | To… | Read |
 | :-- | :-- |

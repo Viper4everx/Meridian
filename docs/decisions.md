@@ -728,6 +728,27 @@ shell).
 
 ---
 
+## D44. The name is Amana, with your logo
+
+- **Date:** 2026-11-25
+- **Your answers:** the operating system is called **Amana**; the logo
+  (three arches over the AMANA wordmark) is yours, kept in
+  `reference/logo/`. The pixel version is for the startup screen; its
+  colours may follow the distro's theme.
+- **What I did:**
+  - `image/branding.toml` now says Amana (file names: `amana-…iso`). The
+    desktop environment keeps its own name, Meridian.
+  - Clean see-through masks of your logo are in `theme/logo/`
+    (`amana-logo.png` with the wordmark, `amana-mark.png` the arches only).
+  - The image build colours them with a diagonal gradient from light blue
+    through Navy's blue (#5B9BFF) to Meridian's violet (#8F86FF), my
+    choice to fit the theme (please check).
+  - **Startup screen:** the pixel-style logo, in those colours, at most a
+    third of the screen tall; the disk password prompt sits under it.
+  - **Installer:** the clean arches.
+
+---
+
 ## Decisions still to come
 
 | Decision | When |

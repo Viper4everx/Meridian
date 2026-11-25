@@ -219,9 +219,21 @@ pub fn render(
     Image::solid(4, 4, dark.bar, 150).save(&theme.join("select_c.png"))?;
     Image::solid(4, 4, dark.bar, 150).save(&theme.join("select_e.png"))?;
 
+    // The Amana logo (your design): a light blue to Navy's blue to violet
+    // gradient, Meridian's own colours. The boot screen gets the pixel
+    // style you asked for; the installer the clean mark.
+    let navy = tokens.palette("navy").accent;
+    let light = {
+        let c = navy.mix(meridian_config::Color::new(0xFF, 0xFF, 0xFF), 0.55);
+        meridian_config::Color::new(c[0] as u8, c[1] as u8, c[2] as u8)
+    };
+    let logo_colors = [light, navy, dark.accent];
+    let logo_dir = repo.root.join("theme/logo");
+    Image::logo(&logo_dir.join("amana-logo.png"), logo_colors, 4)?
+        .save(&chroot.join("usr/share/plymouth/themes/os-splash/logo.png"))?;
     let installer = chroot.join("etc/calamares/branding/os");
-    // There is no distro logo yet, so the installer gets a plain accent tile.
-    Image::rounded_square(256, 56.0, dark.accent).save(&installer.join("logo.png"))?;
+    Image::logo(&logo_dir.join("amana-mark.png"), logo_colors, 1)?
+        .save(&installer.join("logo.png"))?;
     Image::radial(800, 300, wall.center, wall.edge).save(&installer.join("welcome.png"))?;
 
     // 3a. The wallpapers (decision D34), at 1080p and 4K, with previews.

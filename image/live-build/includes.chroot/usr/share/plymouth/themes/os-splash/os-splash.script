@@ -1,4 +1,4 @@
-# Boot splash: the distro name on Meridian's dark base color.
+# Boot splash: the distro's logo on Meridian's dark base color.
 # Also draws the prompt for the disk-encryption password.
 # This is Plymouth's own small script language, a data file for the splash
 # program (the Rust-only rule covers the code we write, not theme files).
@@ -9,10 +9,21 @@ Window.SetBackgroundBottomColor(@C_BAR_FLOAT@);
 center_x = Window.GetX() + Window.GetWidth() / 2;
 center_y = Window.GetY() + Window.GetHeight() / 2;
 
-name.image = Image.Text("@DISTRO_NAME@", @C_TEXT_FLOAT@, 1, "Sans 28");
-name.sprite = Sprite(name.image);
-name.sprite.SetPosition(center_x - name.image.GetWidth() / 2,
-                        center_y - name.image.GetHeight() / 2, 1);
+# The logo (pixel style, made by the image build from theme/logo). It is
+# drawn at most a third of the screen tall; the name in text if it is missing.
+logo.image = Image("logo.png");
+if (logo.image) {
+    scale = Window.GetHeight() / 3 / logo.image.GetHeight();
+    if (scale > 1) scale = 1;
+    logo.image = logo.image.Scale(logo.image.GetWidth() * scale, logo.image.GetHeight() * scale);
+} else {
+    logo.image = Image.Text("@DISTRO_NAME@", @C_TEXT_FLOAT@, 1, "Sans 28");
+}
+name.sprite = Sprite(logo.image);
+name.sprite.SetPosition(center_x - logo.image.GetWidth() / 2,
+                        center_y - logo.image.GetHeight() / 2, 1);
+# The password prompt goes under the logo.
+below = center_y + logo.image.GetHeight() / 2;
 
 prompt.sprite = Sprite();
 dots.sprite = Sprite();
@@ -21,7 +32,7 @@ note.sprite = Sprite();
 fun show_password_prompt(text, typed) {
     prompt.image = Image.Text(text, @C_TEXT_FLOAT@, 1, "Sans 14");
     prompt.sprite.SetImage(prompt.image);
-    prompt.sprite.SetPosition(center_x - prompt.image.GetWidth() / 2, center_y + 60, 2);
+    prompt.sprite.SetPosition(center_x - prompt.image.GetWidth() / 2, below + 30, 2);
     prompt.sprite.SetOpacity(1);
 
     line = "";
@@ -30,7 +41,7 @@ fun show_password_prompt(text, typed) {
     }
     dots.image = Image.Text(line, @C_TEXT_FLOAT@, 1, "Sans 16");
     dots.sprite.SetImage(dots.image);
-    dots.sprite.SetPosition(center_x - dots.image.GetWidth() / 2, center_y + 95, 2);
+    dots.sprite.SetPosition(center_x - dots.image.GetWidth() / 2, below + 65, 2);
     dots.sprite.SetOpacity(1);
 }
 

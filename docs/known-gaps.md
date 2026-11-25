@@ -155,7 +155,7 @@ every milestone.
 | ~~The session is a stand-in window manager (labwc)~~ | Done in Milestone 2 | 2 |
 | ~~No live-session notice with an Install shortcut~~ | Done in Milestone 4 (decision D19) | 4 |
 | ~~Installed system signs in at a text prompt~~ | Done in Milestone 2 | 2 |
-| The installer has no distro logo; it shows a plain accent-colored square | No logo has been designed. I did not invent one | when you supply one |
+| ~~The installer has no distro logo; it shows a plain accent-colored square~~ | Done after Milestone 14: your Amana logo (D44) | 14 |
 | Installer is styled with our colors but is Calamares' own layout | Third-party app; we theme it, we do not redraw it | stays |
 | TPM unlock of the encrypted disk is not offered yet | Planned for the hardening milestone | 15 |
 | Firmware boot list shows the installed system as "debian" (the boot menu itself shows the distro name) | Needed for Secure Boot with Debian's signed boot loader (question E3) | 15, if wanted |

@@ -78,6 +78,58 @@ impl Image {
         }
     }
 
+    /// The Amana logo (your design, after Milestone 14) from its white
+    /// mask (`theme/logo/*.png`, opacity only), coloured with a diagonal
+    /// gradient through `colors` (top left to bottom right). With `block`
+    /// above 1 it is drawn in square pixels of that size, solid or clear, for
+    /// the pixel-style boot screen.
+    pub fn logo(mask: &Path, colors: [Color; 3], block: u32) -> Result<Self> {
+        let m = image::open(mask)
+            .with_context(|| format!("reading {}", mask.display()))?
+            .to_luma_alpha8();
+        let (width, height) = m.dimensions();
+        let block = block.max(1);
+        let (w, h) = (f64::from(width), f64::from(height));
+        let mut pixels = vec![0u8; width as usize * height as usize * 4];
+        for by in (0..height).step_by(block as usize) {
+            for bx in (0..width).step_by(block as usize) {
+                let (x1, y1) = ((bx + block).min(width), (by + block).min(height));
+                // How much of this block the logo covers.
+                let mut sum = 0u32;
+                for y in by..y1 {
+                    for x in bx..x1 {
+                        sum += u32::from(m.get_pixel(x, y)[1]);
+                    }
+                }
+                let cover = f64::from(sum) / f64::from((x1 - bx) * (y1 - by)) / 255.0;
+                let t = ((f64::from(bx) / w) + (f64::from(by) / h)) / 2.0;
+                let rgb = if t < 0.5 {
+                    colors[0].mix(colors[1], t * 2.0)
+                } else {
+                    colors[1].mix(colors[2], (t - 0.5) * 2.0)
+                };
+                for y in by..y1 {
+                    for x in bx..x1 {
+                        let alpha = if block > 1 {
+                            // Pixel style: each block is on or off.
+                            if cover >= 0.45 { 255 } else { 0 }
+                        } else {
+                            m.get_pixel(x, y)[1]
+                        };
+                        let i = (y as usize * width as usize + x as usize) * 4;
+                        let c = rgb.map(|v| v.round().clamp(0.0, 255.0) as u8);
+                        pixels[i..i + 4].copy_from_slice(&[c[0], c[1], c[2], alpha]);
+                    }
+                }
+            }
+        }
+        Ok(Self {
+            width,
+            height,
+            pixels,
+        })
+    }
+
     /// Writes the picture as a PNG file, creating folders as needed.
     pub fn save(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent() {
@@ -120,6 +172,27 @@ fn noise(x: u32, y: u32) -> f64 {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_logo_is_coloured_and_the_pixel_style_is_solid_or_clear() -> Result<()> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let colors = [
+            Color::new(0xB5, 0xD3, 0xFF),
+            Color::new(0x5B, 0x9B, 0xFF),
+            Color::new(0x8F, 0x86, 0xFF),
+        ];
+        let smooth = Image::logo(&root.join("theme/logo/amana-mark.png"), colors, 1)?;
+        let pixel = Image::logo(&root.join("theme/logo/amana-logo.png"), colors, 3)?;
+        assert!(smooth.pixels.chunks(4).any(|p| p[3] == 255));
+        assert!(pixel.pixels.chunks(4).all(|p| p[3] == 0 || p[3] == 255));
+        // Previews, when asked for.
+        if let Ok(dir) = std::env::var("LOGO_PREVIEW") {
+            smooth.save(&Path::new(&dir).join("mark.png"))?;
+            pixel.save(&Path::new(&dir).join("splash.png"))?;
+        }
+        Ok(())
+    }
+
     use super::*;
 
     const CENTER: Color = Color::new(0x62, 0x66, 0x6D);
