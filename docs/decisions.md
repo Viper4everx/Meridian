@@ -712,6 +712,22 @@ shell).
 
 ---
 
+## D43. Appearance Studio can never be removed; "Transparency" wording
+
+- **Date:** 2026-11-25
+- **Your answers:**
+  - **Appearance Studio is critical, so it can never be removed.** Today
+    nothing can remove it: the drawer has no Uninstall, and the program is
+    part of the system, not a separate package. **When removing apps is
+    built, Appearance Studio never offers Uninstall and the system refuses
+    to remove it.**
+  - **Administrators can still password-protect it** (organization
+    computers, `[protected_apps] appearance_studio`, from Milestone 10).
+  - Appearance Studio says **"Window transparency"** and **"Top bar
+    transparency"** instead of "See-through", to sound professional.
+
+---
+
 ## Decisions still to come
 
 | Decision | When |

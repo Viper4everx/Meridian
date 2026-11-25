@@ -1137,7 +1137,7 @@ fn transparency_section(a: &App) -> Element<'_, Message> {
         look,
         column![
             row![
-                text("See-through")
+                text("Window transparency")
                     .size(14)
                     .color(look.text)
                     .width(Length::Fill),
@@ -1476,7 +1476,7 @@ fn bar_section(a: &App) -> Element<'_, Message> {
     col = col.push(
         column![
             row![
-                text("See-through top bar")
+                text("Top bar transparency")
                     .size(14)
                     .color(look.text)
                     .width(Length::Fill),
