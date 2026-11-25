@@ -926,3 +926,39 @@ Live mode, UEFI unless noted, personal computer. Screenshots in `screenshots/mil
 
 - The password prompts for name, password, Connect, time zone and language: the live user may change these without a password, so the prompts don't appear in live mode. They need an installed system.
 - Connect / Disconnect (organization mode) on an installed system.
+
+## Milestone 15: App Center
+
+ISO: `amana-20261125-milestone-15-amd64.iso`. SHA-256: in the `.sha256` file and `milestones/milestone-15.md`.
+
+### 1. Virtual machine tests (done by me, 2026-11-25)
+
+Live mode, UEFI unless noted. The test VM reaches Flathub only through the build machine's web proxy, so a test-only script pointed its network there; a real computer connects directly. Screenshots in `screenshots/milestone-15/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Flathub is added as the app source at first start; installed apps' folders are in the session | ✅ | |
+| Discover: Featured, Popular, New, Recently updated, with icons and Verified badges, from Flathub | ✅ after fix 1 | `01` |
+| Search ("minetest", "luanti") | ✅ | `02` |
+| App page: icon, developer, Verified, screenshots, description, permissions in plain words (important ones marked), details | ✅ | `03`, `04` |
+| Install (personal computer, no password): progress, then Open / Remove; "Luanti is installed. It's in the All apps drawer." | ✅ after fixes 2 and 4 | `05`, `06`, `14` |
+| The installed app is in the All apps drawer and on the Installed tab | ✅ | `07`, `08` |
+| Remove | ✅ | `09` |
+| Updates ("Everything is up to date"), Categories, a category's apps | ✅ | `10` to `12` |
+| Organization computer: Install and Remove ask for the administrator password; Cancel changes nothing | ✅ after fix 3 | `13`, `16` |
+| "Also needs": the shared runtime and its size on the app page | ✅ | `15` |
+| Unit tests: Flathub's answers, descriptions, permissions in plain words, flatpak's lists, app ID checks, who may install, progress and stage words, update notice titles, audit records (plus a live test against Flathub) | ✅ (477 tests in all) | |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | Without internet, App Center showed a long technical error and a wrapped "Try again" button | A plain message ("Flathub can't be reached right now…"), a tidy Try again button, the details go to the log |
+| 2 | The progress bar looked full at 0% | The bar is drawn as filled part and rest |
+| 3 | On the live system no password was asked on organization computers (its demo rules allow everything) | A Meridian rule always asks for the administrator password for App Center changes, like Terminal and Appearance Studio |
+| 4 | Flatpak prints no progress outside a terminal, so the bar stood still for minutes | A moving "working" bar from the start; flatpak's lines are read as they come and the bar fills once real progress is known |
+
+### Not tested yet
+
+- The update notice card and Update all with a real waiting update (none were waiting during the test).
+- Installing on an installed system (live mode keeps apps in memory until restart).
