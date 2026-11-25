@@ -838,6 +838,22 @@ shell).
 
 ---
 
+## D49. Visual pass: how it is built (my choices, please check)
+
+- **Date:** 2026-11-25
+- The four D29 upgrades and the gaps left for this pass, in four parts
+  (`docs/architecture/visual-pass.md`).
+- **Motion and shadows are drawn by the compositor** for every menu, panel
+  and window, so they look the same everywhere and avoid the software
+  drawing problems seen before.
+- **Reduce motion** goes in Settings → Display, off by default.
+- **Inter** becomes the default font; anyone who picked a font keeps it.
+- Kept as they are (your earlier answers): the window switcher starts as
+  Ctrl+Alt+W, and Flathub apps keep Meridian's tile in the drawer, until
+  you say otherwise.
+
+---
+
 ## Decisions still to come
 
 | Decision | When |
