@@ -1,0 +1,13 @@
+# App Center (Milestone 15, D46): adds Flathub as the computer's one app
+# source, from the file shipped on the image (no network needed for this).
+[Unit]
+Description=Add Flathub as the app source for App Center
+ConditionPathExists=!/var/lib/flatpak/repo/flathub.trustedkeys.gpg
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak remote-add --system --if-not-exists flathub /usr/share/meridian/flathub.flatpakrepo
+
+[Install]
+WantedBy=multi-user.target

@@ -129,3 +129,7 @@ fonts-atkinson-hyperlegible
 udisks2
 cifs-utils
 nfs-common
+
+# App Center (Milestone 15, decision D46): apps come from Flathub only,
+# through Flatpak.
+flatpak

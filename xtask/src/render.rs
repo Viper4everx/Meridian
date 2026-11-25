@@ -202,6 +202,11 @@ pub fn render(
         repo.root.join("theme/tokens.toml"),
         share.join("tokens.toml"),
     )?;
+    // App Center's one app source (Milestone 15, D46).
+    fs::copy(
+        repo.root.join("system/flatpak/flathub.flatpakrepo"),
+        share.join("flathub.flatpakrepo"),
+    )?;
 
     // 3. Generated pictures.
     let wall = tokens.wallpaper;
