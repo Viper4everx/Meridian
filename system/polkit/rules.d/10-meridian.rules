@@ -25,6 +25,17 @@ polkit.addRule(function(action, subject) {
     return polkit.Result.NOT_HANDLED;
 });
 
+// App Center on organization computers (Milestone 15, D46): installing,
+// removing and updating always ask for the administrator password (kept
+// for a few minutes, so Update all and several installs ask once).
+// meridian-daemon only asks polkit on organization computers.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.meridian.apps.manage") {
+        return polkit.Result.AUTH_ADMIN_KEEP;
+    }
+    return polkit.Result.NOT_HANDLED;
+});
+
 polkit.addAdminRule(function(action, subject) {
     if (action.id == "org.meridian.audit.read") {
         return ["unix-group:meridian-auditors"];

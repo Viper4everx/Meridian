@@ -109,6 +109,9 @@ pub struct AppDetails {
     pub version: Option<String>,
     pub download_size: Option<u64>,
     pub installed_size: Option<u64>,
+    /// The shared part (runtime) the app needs, and its installed size:
+    /// downloaded once and shared by the apps that use it.
+    pub runtime: Option<(String, Option<u64>)>,
     pub permissions: Vec<Permission>,
 }
 
@@ -181,6 +184,10 @@ pub fn parse_details(appstream: &str, summary: Option<&str>) -> Result<AppDetail
             .and_then(|r| st(r, "version")),
         download_size: s.get("download_size").and_then(Value::as_u64),
         installed_size: s.get("installed_size").and_then(Value::as_u64),
+        runtime: s.get("metadata").and_then(|m| {
+            let name = st(m, "runtimeName").or_else(|| st(m, "runtime"))?;
+            Some((name, m.get("runtimeInstalledSize").and_then(Value::as_u64)))
+        }),
         permissions: s
             .get("metadata")
             .and_then(|m| m.get("permissions"))
@@ -304,6 +311,13 @@ mod tests {
         assert_eq!(d.installed_text().as_deref(), Some("5.1 MB"));
         assert_eq!(d.permissions[0].text, "Can use the internet");
         assert_eq!(d.version.as_deref(), Some("51.1"));
+        assert_eq!(
+            d.runtime,
+            Some((
+                "GNOME Application Platform version 51".to_string(),
+                Some(1_118_895_616)
+            ))
+        );
         Ok(())
     }
 

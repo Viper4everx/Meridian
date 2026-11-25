@@ -69,6 +69,8 @@ struct App {
     asked: HashSet<String>,
     job: Option<Job>,
     note: Option<(String, bool)>,
+    /// Flathub didn't answer the last time it was asked.
+    offline: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -177,6 +179,17 @@ fn start_job(a: &mut App, method: &'static str, app: String, stage: &str) -> Tas
     })
 }
 
+/// Flathub didn't answer: a plain message (the details go to the log).
+fn offline(a: &mut App, detail: &str) {
+    tracing::warn!("Flathub: {detail}");
+    a.offline = true;
+    a.note = Some((
+        "Flathub can't be reached right now. Check that this computer is connected to the internet."
+            .into(),
+        false,
+    ));
+}
+
 impl App {
     fn is_installed(&self, app_id: &str) -> bool {
         self.installed.iter().any(|i| i.app_id == app_id)
@@ -237,7 +250,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 a.discover.insert(key, apps);
                 return fetch_pictures(a, urls);
             }
-            Err(e) => a.note = Some((format!("Flathub can't be reached right now. ({e})"), false)),
+            Err(e) => offline(a, &e),
         },
         Message::Searched(result) => {
             a.loading = false;
@@ -247,7 +260,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                     a.results = Some(apps);
                     return fetch_pictures(a, urls);
                 }
-                Err(e) => a.note = Some((format!("Search didn't work: {e}"), false)),
+                Err(e) => offline(a, &e),
             }
         }
         Message::Category(id) => {
@@ -292,7 +305,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                     a.page = Some(*d);
                     return fetch_pictures(a, urls);
                 }
-                Err(e) => a.note = Some((format!("This app's page can't be opened: {e}"), false)),
+                Err(e) => offline(a, &e),
             }
         }
         Message::Back => a.page = None,
@@ -358,6 +371,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         Message::Resized(w) => a.width = w,
         Message::Retry => {
             a.note = None;
+            a.offline = false;
             return Task::batch(DISCOVER.map(list));
         }
     }
@@ -479,29 +493,33 @@ fn loading(look: Look) -> El<'static> {
 fn job_bar(a: &App) -> Option<El<'_>> {
     let look = a.look;
     let j = a.job.as_ref()?;
-    let pct = j.percent.clamp(0, 100) as f32 / 100.0;
-    let bar = container(
-        container(Space::new())
-            .width(Length::FillPortion(((pct * 1000.0) as u16).max(1)))
-            .height(6)
-            .style(move |_: &Theme| container::Style {
-                background: Some(Background::Color(look.accent)),
-                border: Border {
-                    radius: 3.0.into(),
-                    ..Border::default()
-                },
-                ..container::Style::default()
-            }),
-    )
-    .width(220)
-    .style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(look.surface_3)),
-        border: Border {
-            radius: 3.0.into(),
-            ..Border::default()
-        },
-        ..container::Style::default()
-    });
+    let done = j.percent.clamp(0, 100) as u16;
+    // The filled part and the rest, side by side (both at least 1 so the
+    // row always has two parts).
+    let filled = container(Space::new())
+        .width(Length::FillPortion(done.max(1)))
+        .height(6)
+        .style(move |_: &Theme| container::Style {
+            background: (done > 0).then_some(Background::Color(look.accent)),
+            border: Border {
+                radius: 3.0.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        });
+    let rest = Space::new()
+        .width(Length::FillPortion((100 - done).max(1)))
+        .height(6);
+    let bar = container(row![filled, rest])
+        .width(220)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface_3)),
+            border: Border {
+                radius: 3.0.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        });
     let words = if j.percent > 0 {
         format!("{}… {}%", j.stage, j.percent)
     } else {
@@ -592,6 +610,10 @@ fn discover(a: &App) -> El<'_> {
         col = col.push(heading(look, which.title()));
         col = col.push(match a.discover.get(which.title()) {
             Some(apps) => grid(a, apps),
+            None if a.offline => text("Not available while Flathub can't be reached.")
+                .size(13)
+                .color(look.text_2)
+                .into(),
             None => loading(look),
         });
     }
@@ -809,6 +831,18 @@ fn app_page<'a>(a: &'a App, d: &'a AppDetails) -> El<'a> {
     if let Some(s) = d.installed_text() {
         details = details.push(detail("Installed size", s));
     }
+    if let Some((name, size)) = &d.runtime {
+        details = details.push(detail(
+            "Also needs",
+            match size {
+                Some(b) => format!(
+                    "{name}, {} (downloaded once, shared with other apps)",
+                    meridian_appcenter::text::size(*b)
+                ),
+                None => format!("{name} (downloaded once, shared with other apps)"),
+            },
+        ));
+    }
     details = details.push(detail(
         "Licence",
         if d.free_licence {
@@ -932,14 +966,19 @@ fn view(a: &App) -> El<'_> {
     };
     let mut page = Column::new();
     if let Some((n, good)) = &a.note {
-        let mut line =
-            row![text(n.clone())
-                .size(13)
-                .color(if *good { look.green } else { look.red })]
-            .spacing(10)
-            .align_y(Alignment::Center);
-        if !good && a.discover.is_empty() {
-            line = line.push(small_button(look, "Try again", Some(Message::Retry)));
+        let mut line = row![text(n.clone())
+            .size(13)
+            .color(if *good { look.green } else { look.red })
+            .width(Length::Fill)]
+        .spacing(12)
+        .align_y(Alignment::Center);
+        if !good && a.offline {
+            line = line.push(
+                button(text("Try again").size(13).wrapping(text::Wrapping::None))
+                    .padding([6, 14])
+                    .style(look.secondary())
+                    .on_press(Message::Retry),
+            );
         }
         page = page.push(container(line).padding(iced::Padding::from([12, 0]).bottom(0)));
     }
@@ -1029,6 +1068,7 @@ fn main() -> iced::Result {
                 asked: HashSet::new(),
                 job: None,
                 note: None,
+                offline: false,
             };
             let mut first: Vec<Task<Message>> = DISCOVER.map(list).into();
             first.push(load_installed());
