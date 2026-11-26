@@ -948,3 +948,16 @@ shell).
 - **My suggestions, waiting for your answer:** theme names Ember, Dusk,
   Mist, Cipher and Jade, and which colour does which job, in
   `architecture/palettes-d54.md`.
+
+## D55. New theme names; existing themes stay; top bar colour
+
+- **Date:** 2026-11-26
+- **Your answers:**
+  - Theme names are my choice: **Ember, Dusk, Mist, Cipher, Jade** (D54).
+  - **Mist** is a light theme; I add lighter and darker shades of its three
+    colours.
+  - **All existing themes stay** (Midnight, Forest, Daylight, Sand, Black,
+    Glass, Frost, Navy, Custom). The five new ones are added next to them.
+  - **Top bar colour:** follows the chosen theme by default. A new choice in
+    Appearance Studio lets people pick their own top bar colour instead.
+    Only the colour; the top bar designs themselves stay untouched (D53).

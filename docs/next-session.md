@@ -39,6 +39,8 @@ Everything below is saved on GitHub (branch `main`).
   ("Those are perfect").
   Open questions are listed at the end of D53.
 - Palettes: five from you, in `architecture/palettes-d54.md` (D54).
+- Names Ember, Dusk, Mist (light), Cipher, Jade; old themes stay; top bar
+  follows the theme, with an Appearance Studio choice for its own colour (D55).
 
 ## Next in the plan
 - Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
