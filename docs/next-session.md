@@ -33,6 +33,11 @@ Everything below is saved on GitHub (branch `main`).
 - Roles for people are given in the Contacts app, on home and organization
   networks. Still to ask: which roles, and what each one allows.
 
+## New look (D53)
+- Whole-system themes, window gaps + thin accent border, matched
+  wallpapers, soft colourful "anime palette" feel. Top bar unchanged.
+  Open questions are listed at the end of D53.
+
 ## Next in the plan
 - Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
   firewall, automatic security updates, no admin rights for regular users.

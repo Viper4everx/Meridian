@@ -917,3 +917,22 @@ shell).
   Milestone 17) and organization networks.
 - **Still open:** which roles there are (a fixed list or free text), and
   what each role allows. Contacts itself is not built yet (planned in Rust).
+
+## D53. The "Omarchy-style" look
+
+- **Date:** 2026-11-26
+- **Your answers:** inspired by Omarchy's out-of-the-box look, add:
+  - **Whole-system themes:** one theme colours everything, including the
+    terminal and the colours other apps can follow, not only Meridian's
+    own parts.
+  - **Gaps and a thin accent border:** small gaps between arranged windows
+    and a thin accent-coloured outline on the active window.
+  - **Matched wallpapers:** each theme comes with its own wallpapers in the
+    same colours.
+  - **The feel:** the soft, colourful "anime colour palette" look (like
+    Tokyo Night, Catppuccin, Rosé Pine, Kanagawa).
+- **Not changing:** the top bar stays as it is. Windows stay floating by
+  default (tiling stays an option).
+- **Still open:** our own palettes or those well-known ones (credited, they
+  are free to use); where the wallpapers come from; before or after
+  Hardening.
