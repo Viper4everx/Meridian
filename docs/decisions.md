@@ -931,8 +931,11 @@ shell).
     same colours.
   - **The feel:** the soft, colourful "anime colour palette" look (like
     Tokyo Night, Catppuccin, Rosé Pine, Kanagawa).
-- **Not changing:** the top bar stays as it is. Windows stay floating by
-  default (tiling stays an option).
+- **Not changing (you stressed this):** do not touch the top bar or any of
+  the top bar designs (Full width, Floating, Solid, Islands in all three
+  shapes): not their layout, shape, size or how they draw. Your words:
+  "Those are perfect." Windows stay floating by default (tiling stays an
+  option).
 - **Still open:** our own palettes or those well-known ones (credited, they
   are free to use); where the wallpapers come from; before or after
   Hardening.

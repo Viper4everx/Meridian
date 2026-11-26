@@ -35,7 +35,8 @@ Everything below is saved on GitHub (branch `main`).
 
 ## New look (D53)
 - Whole-system themes, window gaps + thin accent border, matched
-  wallpapers, soft colourful "anime palette" feel. Top bar unchanged.
+  wallpapers, soft colourful "anime palette" feel. DO NOT touch the top bar or any top bar design
+  ("Those are perfect").
   Open questions are listed at the end of D53.
 
 ## Next in the plan
