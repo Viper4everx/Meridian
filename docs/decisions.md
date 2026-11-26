@@ -939,3 +939,12 @@ shell).
 - **Still open:** our own palettes or those well-known ones (credited, they
   are free to use); where the wallpapers come from; before or after
   Hardening.
+
+## D54. Five new palettes (waiting for your check)
+
+- **Date:** 2026-11-26
+- **Your answer:** build the new themes from the five colour palettes you
+  sent (only the colours, not the characters).
+- **My suggestions, waiting for your answer:** theme names Ember, Dusk,
+  Mist, Cipher and Jade, and which colour does which job, in
+  `architecture/palettes-d54.md`.

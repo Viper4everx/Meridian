@@ -38,6 +38,7 @@ Everything below is saved on GitHub (branch `main`).
   wallpapers, soft colourful "anime palette" feel. DO NOT touch the top bar or any top bar design
   ("Those are perfect").
   Open questions are listed at the end of D53.
+- Palettes: five from you, in `architecture/palettes-d54.md` (D54).
 
 ## Next in the plan
 - Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
