@@ -1,0 +1,8 @@
+#!/bin/sh
+# Milestone 16 (D50/D51): Debian's fingerprint package would add the
+# fingerprint step to every password check (common-auth), so a typed password
+# would wait for a finger first. Meridian adds it only where its "Use
+# fingerprint" button exists (sign-in, lock screen, administrator prompts:
+# /etc/pam.d/meridian-auth), so the package's own step is switched off.
+set -e
+pam-auth-update --package --remove fprintd

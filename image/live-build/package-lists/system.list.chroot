@@ -138,3 +138,7 @@ flatpak
 nftables
 # Automatic security updates; Meridian asks before any restart.
 unattended-upgrades
+# Fingerprint sign-in (Milestone 16, D50/D51): the reader service and its
+# PAM step (switched on only where Meridian's "Use fingerprint" button is).
+fprintd
+libpam-fprintd

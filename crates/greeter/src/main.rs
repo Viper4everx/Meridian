@@ -11,6 +11,7 @@
 mod lock;
 mod login;
 mod polkit;
+mod reader;
 mod style;
 mod users;
 

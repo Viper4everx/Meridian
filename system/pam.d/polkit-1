@@ -1,0 +1,10 @@
+#%PAM-1.0
+# Administrator password prompts (Milestone 16): Debian's polkit rules,
+# with Meridian's password-or-fingerprint check for administrators
+# (meridian-admin-auth) in place of common-auth.
+@include meridian-admin-auth
+@include common-account
+@include common-password
+session       required   pam_env.so readenv=1 user_readenv=0
+session       required   pam_env.so readenv=1 envfile=/etc/default/locale user_readenv=0
+@include common-session-noninteractive

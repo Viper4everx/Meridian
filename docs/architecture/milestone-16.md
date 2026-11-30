@@ -7,8 +7,8 @@ Built in six saved parts, so work can stop and continue at any point.
 | 1 | Firewall | Built (tested in the VM in part 6) |
 | 2 | Automatic security updates; restarts only when you say | Built (tested in the VM in part 6) |
 | 3 | Accounts: the first account is the admin, later ones are regular users | Checked (already so); one question for you |
-| 4 | Fingerprint: sign-in, admin prompts on personal computers, setup in first start and Settings | Waiting for your answer (how to start a fingerprint check) |
-| 5 | Disk encryption: a choice in the installer; unlocks with the security chip (TPM) + a short PIN | |
+| 4 | Fingerprint: sign-in, admin prompts on personal computers, setup in first start and Settings | Built with the "Use fingerprint" button (tested in part 6; the reader itself only on real hardware) |
+| 5 | Disk encryption: a choice in the installer; unlocks with the security chip (TPM) + a short PIN | Next |
 | 6 | ISO, tests in virtual machines, write-up | |
 
 ## 1. Firewall (D50)
@@ -76,3 +76,18 @@ with the security chip. Unlocking with chip + PIN needs `systemd-cryptenroll`
 plus a start-up image that understands it (dracut, or systemd's own). That
 change touches start-up and Secure Boot, so it gets its own careful step
 with VM tests (QEMU can emulate a security chip with swtpm).
+
+### Built (part 4)
+
+| Piece | Where | What it does |
+| :-- | :-- | :-- |
+| Marker | `crates/config/src/fingerprint.rs` | What the button sends instead of a password (starts with a control character nobody can type). |
+| PAM rules | `system/pam.d/meridian-auth` (sign-in, lock screen), `meridian-admin-auth` (polkit), `greetd`, `meridian-lock`, `polkit-1` | Marker → fingerprint reader (pam_fprintd, 3 tries, 30 s); anything else → the password check, no waiting. |
+| PAM helper | `meridian-daemon pam-fingerprint [--admin]` (run by `pam_exec`) | Says "fingerprint" only for the marker, and never for administrator prompts on organization computers. |
+| Buttons | sign-in screen, lock screen, administrator prompt (`crates/greeter`) | "Use fingerprint" when a reader is present (and, for administrator prompts, not on organization computers). |
+| Setup | Settings → Account → Fingerprint (`crates/apps/src/fprint.rs`) | Add fingerprint (step by step: touch, lift, touch again), Add another, Remove all. |
+| Image | packages `fprintd`, `libpam-fprintd`; hook `9020-fingerprint-pam` | Debian's own fingerprint step in every password check is switched off, so typed passwords in the terminal (`sudo`) never wait for a finger. |
+
+**Not built:** the fingerprint step in a **first-start setup**: Amana has no
+first-start setup yet (the installer does the setting up). `sudo` in the
+terminal stays password-only.

@@ -1,0 +1,18 @@
+#%PAM-1.0
+# Meridian's sign-in screen (Milestone 16): Debian's "login" rules, with
+# Meridian's password-or-fingerprint check (meridian-auth) in place of
+# common-auth.
+auth       optional   pam_faildelay.so  delay=3000000
+auth       requisite  pam_nologin.so
+@include meridian-auth
+auth       optional   pam_group.so
+@include common-account
+@include common-password
+session [success=ok ignore=ignore module_unknown=ignore default=bad] pam_selinux.so close
+session    required     pam_loginuid.so
+session    optional   pam_keyinit.so force revoke
+session       required   pam_env.so readenv=1
+session       required   pam_env.so readenv=1 envfile=/etc/default/locale
+session [success=ok ignore=ignore module_unknown=ignore default=bad] pam_selinux.so open
+session    required   pam_limits.so
+@include common-session

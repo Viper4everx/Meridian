@@ -26,6 +26,8 @@ const SESSION: &str = "meridian-session";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignInError {
     WrongPassword,
+    /// The "Use fingerprint" attempt failed (Milestone 16).
+    FingerNotRecognised,
     /// greetd said something else went wrong (for example an expired
     /// account); its own explanation is kept.
     Other(String),
@@ -36,6 +38,9 @@ impl std::fmt::Display for SignInError {
         match self {
             SignInError::WrongPassword => {
                 f.write_str("That password is not right. Please try again.")
+            }
+            SignInError::FingerNotRecognised => {
+                f.write_str("Fingerprint not recognised. Try again, or type your password.")
             }
             SignInError::Other(why) => write!(f, "Could not sign in: {why}"),
         }
@@ -110,6 +115,10 @@ struct Login {
     password: String,
     error: Option<String>,
     busy: bool,
+    /// A fingerprint reader is present (Milestone 16).
+    reader: bool,
+    /// The current attempt is by fingerprint.
+    by_finger: bool,
 }
 
 #[to_layer_message]
@@ -118,6 +127,9 @@ enum Message {
     Choose(User),
     Password(String),
     Submit,
+    /// The "Use fingerprint" button (Milestone 16).
+    UseFingerprint,
+    ReaderFound(bool),
     Finished(Result<(), SignInError>),
     Restart,
     ShutDown,
@@ -161,8 +173,13 @@ fn boot() -> (Login, Task<Message>) {
             password: String::new(),
             error: None,
             busy: false,
+            reader: false,
+            by_finger: false,
         },
-        crate::style::focus_password(),
+        Task::batch([
+            crate::style::focus_password(),
+            Task::perform(crate::reader::present(), Message::ReaderFound),
+        ]),
     )
 }
 
@@ -201,11 +218,42 @@ fn update(state: &mut Login, message: Message) -> Task<Message> {
                 Message::Finished,
             )
         }
+        Message::ReaderFound(yes) => {
+            state.reader = yes;
+            Task::none()
+        }
+        Message::UseFingerprint => {
+            let (Some(user), false) = (state.selected.clone(), state.busy) else {
+                return Task::none();
+            };
+            state.busy = true;
+            state.by_finger = true;
+            state.error = None;
+            state.password.clear();
+            Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        sign_in_with_greetd(
+                            user.login,
+                            meridian_config::fingerprint::MARKER.to_owned(),
+                        )
+                    })
+                    .await
+                    .unwrap_or_else(|e| Err(SignInError::Other(e.to_string())))
+                },
+                Message::Finished,
+            )
+        }
         Message::Finished(result) => {
             state.busy = false;
+            let by_finger = std::mem::take(&mut state.by_finger);
             match result {
                 // greetd starts the session; this screen's job is done.
                 Ok(()) => iced::exit(),
+                Err(SignInError::WrongPassword) if by_finger => {
+                    state.error = Some(SignInError::FingerNotRecognised.to_string());
+                    crate::style::focus_password()
+                }
                 Err(err) => {
                     state.error = Some(err.to_string());
                     crate::style::focus_password()
@@ -284,6 +332,19 @@ fn view(state: &Login) -> Element<'_, Message> {
             .padding([6, 12])
             .style(p.note())
             .into(),
+        None if state.busy && state.by_finger => {
+            container(text("Touch the fingerprint reader").size(14))
+                .padding([6, 12])
+                .style(p.note())
+                .into()
+        }
+        None if state.reader && !state.busy && state.selected.is_some() => {
+            button(text("Use fingerprint").size(14))
+                .padding([6, 12])
+                .style(p.quiet())
+                .on_press(Message::UseFingerprint)
+                .into()
+        }
         None => Space::new().into(),
     };
     // An equal empty space above keeps the two fields in the middle.

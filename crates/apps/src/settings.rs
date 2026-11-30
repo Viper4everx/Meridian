@@ -12,6 +12,7 @@
 //!
 //! `meridian-settings --page security` opens at a page (Search uses this).
 
+mod fprint;
 mod settings_sys;
 
 use std::collections::HashSet;
@@ -129,6 +130,8 @@ struct Account {
     name: String,
     organization_address: String,
     auditors: Vec<String>,
+    /// Fingers added (Milestone 16); None when there is no reader.
+    fingerprints: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -180,6 +183,8 @@ struct App {
     layout_query: String,
     security: Security,
     reported: HashSet<i64>,
+    /// Adding a fingerprint: the latest step (Milestone 16).
+    finger: Option<fprint::Step>,
     about: About,
     dnd_from: String,
     dnd_to: String,
@@ -230,6 +235,10 @@ enum Message {
     Report(i64),
     /// Turn the firewall on (true) or off (false).
     Firewall(bool),
+    /// Fingerprints (Milestone 16): add one, its steps, remove all.
+    FingerAdd,
+    FingerStep(fprint::Step),
+    FingerRemove,
     CopyLost,
     OpenShortcuts,
     OpenAppearance,
@@ -325,6 +334,7 @@ async fn load(page: Page) -> Option<Loaded> {
                 Err(_) => Vec::new(),
             };
             Loaded::Account(Account {
+                fingerprints: fprint::enrolled(&user).await,
                 name: settings_sys::real_name(&user),
                 user,
                 organization_address,
@@ -699,6 +709,27 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 },
             );
         }
+        Message::FingerAdd => {
+            a.finger = Some(fprint::Step::Touch(0));
+            return Task::run(fprint::enroll(a.account.user.clone()), Message::FingerStep);
+        }
+        Message::FingerStep(step) => {
+            let done = step == fprint::Step::Done;
+            a.finger = Some(step);
+            if done {
+                a.finger = None;
+                a.note = Some(("Fingerprint added.".into(), true));
+                return load_page(a.page);
+            }
+        }
+        Message::FingerRemove => {
+            a.busy = true;
+            a.finger = None;
+            let user = a.account.user.clone();
+            return Task::perform(fprint::remove_all(user), |r| {
+                Message::Done(r, "Fingerprints removed.")
+            });
+        }
         Message::CopyLost => {
             a.note = Some(("Copied.".into(), true));
             return iced::clipboard::write(a.security.lost.clone());
@@ -932,6 +963,64 @@ fn input<'a>(
 
 // ------------------------------------------------------------ pages
 
+/// Settings → Account → Fingerprint (Milestone 16, D51).
+fn fingerprint_line(a: &App) -> El<'_> {
+    let look = a.look;
+    let ready = !a.busy;
+    if let Some(step) = &a.finger {
+        // Adding one now.
+        let (words, more) = match step {
+            fprint::Step::Touch(0) => ("Touch the fingerprint reader with your finger.".into(), true),
+            fprint::Step::Touch(n) => (
+                format!("Good. Lift your finger and touch the reader again ({n} so far)."),
+                true,
+            ),
+            fprint::Step::Retry(why) => (why.clone(), true),
+            fprint::Step::Done => ("Fingerprint added.".into(), false),
+            fprint::Step::Failed(why) => (why.clone(), false),
+        };
+        return line(
+            a,
+            "Fingerprint",
+            Some(words),
+            if more {
+                Space::new().into()
+            } else {
+                small_button(look, "Try again", ready.then_some(Message::FingerAdd))
+            },
+        );
+    }
+    match a.account.fingerprints {
+        None => line(
+            a,
+            "Fingerprint",
+            Some("No fingerprint reader found on this computer.".into()),
+            Space::new().into(),
+        ),
+        Some(0) => line(
+            a,
+            "Fingerprint",
+            Some("Sign in and unlock by touching the reader.".into()),
+            small_button(look, "Add fingerprint", ready.then_some(Message::FingerAdd)),
+        ),
+        Some(n) => line(
+            a,
+            "Fingerprint",
+            Some(if n == 1 {
+                "1 finger added. Use it at sign-in and on the lock screen.".into()
+            } else {
+                format!("{n} fingers added. Use them at sign-in and on the lock screen.")
+            }),
+            row![
+                small_button(look, "Add another", ready.then_some(Message::FingerAdd)),
+                small_button(look, "Remove all", ready.then_some(Message::FingerRemove)),
+            ]
+            .spacing(8)
+            .into(),
+        ),
+    }
+}
+
 fn account_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let acc = &a.account;
@@ -986,12 +1075,7 @@ fn account_page(a: &App) -> Vec<El<'_>> {
                 ]
                 .spacing(6)
                 .into(),
-                line(
-                    a,
-                    "Fingerprint",
-                    Some("Comes with Hardening (Milestone 16).".into()),
-                    Space::new().into(),
-                ),
+                fingerprint_line(a),
             ],
         ),
         heading(look, "Work or school"),
@@ -2226,6 +2310,7 @@ fn main() -> iced::Result {
                 layout_query: String::new(),
                 security: Security::default(),
                 reported: HashSet::new(),
+                finger: None,
                 about: About::default(),
                 dnd_from: String::new(),
                 dnd_to: String::new(),

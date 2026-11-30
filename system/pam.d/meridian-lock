@@ -1,3 +1,4 @@
-# Password check for Meridian's lock screen (meridian-greeter lock).
-@include common-auth
+# Password (or fingerprint, Milestone 16) for Meridian's lock screen
+# (meridian-greeter lock).
+@include meridian-auth
 @include common-account

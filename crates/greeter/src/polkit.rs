@@ -101,6 +101,11 @@ struct Dialog {
     password: String,
     error: Option<String>,
     busy: bool,
+    /// The "Use fingerprint" button shows (Milestone 16): a reader is
+    /// present and this is not an organization computer, where
+    /// administrator prompts need the password (D50).
+    reader: bool,
+    by_finger: bool,
 }
 
 #[to_layer_message]
@@ -108,6 +113,8 @@ struct Dialog {
 enum Message {
     Password(String),
     Submit,
+    UseFingerprint,
+    ReaderFound(bool),
     Checked(Result<Outcome, String>),
     Cancel,
 }
@@ -152,8 +159,21 @@ pub fn dialog(args: &[String]) -> anyhow::Result<()> {
                     password: String::new(),
                     error: None,
                     busy: false,
+                    reader: false,
+                    by_finger: false,
                 },
-                crate::style::focus_password(),
+                Task::batch([
+                    crate::style::focus_password(),
+                    Task::perform(
+                        async {
+                            let (purpose, _) = meridian_config::read_purpose(
+                                std::path::Path::new(meridian_config::PURPOSE_FILE),
+                            );
+                            !purpose.is_organization() && crate::reader::present().await
+                        },
+                        Message::ReaderFound,
+                    ),
+                ]),
             )
         },
         || "meridian-password".to_owned(),
@@ -227,17 +247,45 @@ fn update(
                 Message::Checked,
             )
         }
+        Message::ReaderFound(yes) => {
+            state.reader = yes;
+            Task::none()
+        }
+        Message::UseFingerprint => {
+            if state.busy {
+                return Task::none();
+            }
+            state.busy = true;
+            state.by_finger = true;
+            state.error = None;
+            state.password.clear();
+            let login = state.login.clone();
+            let cookie = state.cookie.clone();
+            Task::perform(
+                async move {
+                    run_helper(&login, &cookie, meridian_config::fingerprint::MARKER)
+                        .await
+                        .map_err(|e| e.to_string())
+                },
+                Message::Checked,
+            )
+        }
         Message::Checked(Ok(Outcome::Success)) => {
             authorized.store(true, std::sync::atomic::Ordering::SeqCst);
             iced::exit()
         }
         Message::Checked(Ok(Outcome::Failure)) => {
             state.busy = false;
-            state.error = Some("That password is not right. Please try again.".into());
+            state.error = Some(if std::mem::take(&mut state.by_finger) {
+                "Fingerprint not recognised. Try again, or type the password.".into()
+            } else {
+                "That password is not right. Please try again.".into()
+            });
             crate::style::focus_password()
         }
         Message::Checked(Err(why)) => {
             state.busy = false;
+            state.by_finger = false;
             state.error = Some(format!("The password could not be checked: {why}"));
             Task::none()
         }
@@ -271,7 +319,13 @@ fn view(state: &Dialog) -> Element<'_, Message> {
         .style(p.secondary())
         .on_press(Message::Cancel),
         button(
-            text(if state.busy { "Checking…" } else { "Allow" })
+            text(if state.busy && state.by_finger {
+                "Touch the reader"
+            } else if state.busy {
+                "Checking…"
+            } else {
+                "Allow"
+            })
                 .size(15)
                 .width(Length::Fill)
                 .align_x(Alignment::Center)
@@ -294,6 +348,20 @@ fn view(state: &Dialog) -> Element<'_, Message> {
         buttons,
     ]
     .spacing(10);
+    if state.reader && !state.busy {
+        card = card.push(
+            button(
+                text("Use fingerprint")
+                    .size(14)
+                    .width(Length::Fill)
+                    .align_x(Alignment::Center),
+            )
+            .padding(10)
+            .width(Length::Fill)
+            .style(p.quiet())
+            .on_press(Message::UseFingerprint),
+        );
+    }
     if let Some(error) = &state.error {
         card = card.push(text(error).size(14).color(p.red));
     }

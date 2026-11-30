@@ -34,6 +34,10 @@ struct Lock {
     password: String,
     error: Option<String>,
     busy: bool,
+    /// A fingerprint reader is present; the current check is by finger
+    /// (Milestone 16).
+    reader: bool,
+    by_finger: bool,
     now: String,
     today: String,
 }
@@ -43,6 +47,8 @@ struct Lock {
 enum Message {
     Password(String),
     Submit,
+    UseFingerprint,
+    ReaderFound(bool),
     Checked(Result<(), String>),
     Tick,
 }
@@ -70,10 +76,15 @@ fn boot() -> (Lock, Task<Message>) {
             password: String::new(),
             error: None,
             busy: false,
+            reader: false,
+            by_finger: false,
             now,
             today,
         },
-        crate::style::focus_password(),
+        Task::batch([
+            crate::style::focus_password(),
+            Task::perform(crate::reader::present(), Message::ReaderFound),
+        ]),
     )
 }
 
@@ -114,10 +125,39 @@ fn update(state: &mut Lock, message: Message) -> Task<Message> {
                 Message::Checked,
             )
         }
+        Message::ReaderFound(yes) => {
+            state.reader = yes;
+            Task::none()
+        }
+        Message::UseFingerprint => {
+            if state.busy {
+                return Task::none();
+            }
+            state.busy = true;
+            state.by_finger = true;
+            state.error = None;
+            state.password.clear();
+            let login = state.user.login.clone();
+            Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        check_password(&login, meridian_config::fingerprint::MARKER)
+                    })
+                    .await
+                    .unwrap_or_else(|e| Err(e.to_string()))
+                },
+                Message::Checked,
+            )
+        }
         Message::Checked(Ok(())) => Task::done(Message::UnLock),
         Message::Checked(Err(why)) => {
             state.busy = false;
-            state.error = Some(why);
+            let by_finger = std::mem::take(&mut state.by_finger);
+            state.error = Some(if by_finger {
+                "Fingerprint not recognised. Try again, or type your password.".into()
+            } else {
+                why
+            });
             crate::style::focus_password()
         }
         Message::Tick => {
@@ -144,7 +184,13 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
             .on_submit(Message::Submit);
     }
     let unlock = button(
-        text(if state.busy { "Checking…" } else { "Unlock" })
+        text(if state.busy && state.by_finger {
+            "Touch the fingerprint reader"
+        } else if state.busy {
+            "Checking…"
+        } else {
+            "Unlock"
+        })
             .size(16)
             .width(Length::Fill)
             .align_x(Alignment::Center),
@@ -162,6 +208,20 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
         unlock,
     ]
     .spacing(10);
+    if state.reader && !state.busy {
+        card = card.push(
+            button(
+                text("Use fingerprint")
+                    .size(14)
+                    .width(Length::Fill)
+                    .align_x(Alignment::Center),
+            )
+            .padding(10)
+            .width(Length::Fill)
+            .style(p.quiet())
+            .on_press(Message::UseFingerprint),
+        );
+    }
     if let Some(error) = &state.error {
         card = card.push(text(error).size(14).color(p.red));
     }

@@ -33,7 +33,7 @@ pub async fn wait_for_stop() -> anyhow::Result<()> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: meridian-daemon system | user | set-purpose --install personal|organization");
+    eprintln!("usage: meridian-daemon system | user | set-purpose --install personal|organization | pam-fingerprint [--admin]");
     std::process::exit(2);
 }
 
@@ -59,12 +59,30 @@ fn main() {
             .map_err(anyhow::Error::from),
             Err(err) => Err(anyhow::Error::from(err)),
         },
+        // Called by PAM (pam_exec, Milestone 16): exit 0 sends PAM to the
+        // fingerprint reader instead of the password check.
+        ["pam-fingerprint"] => pam_fingerprint(false),
+        ["pam-fingerprint", "--admin"] => pam_fingerprint(true),
         _ => usage(),
     };
     if let Err(err) = result {
         eprintln!("meridian-daemon: {err:#}");
         std::process::exit(1);
     }
+}
+
+/// Reads what PAM passes (the password box's text) and exits 0 when the
+/// "Use fingerprint" button sent it; 1 otherwise. Never prints it.
+fn pam_fingerprint(admin_prompt: bool) -> ! {
+    use std::io::Read;
+    let mut given = Vec::new();
+    let _ = std::io::stdin().take(4096).read_to_end(&mut given);
+    let (purpose, _) =
+        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+    let yes =
+        meridian_config::fingerprint::use_reader(&given, admin_prompt, purpose.is_organization());
+    given.fill(0);
+    std::process::exit(if yes { 0 } else { 1 });
 }
 
 fn runtime() -> anyhow::Result<tokio::runtime::Runtime> {

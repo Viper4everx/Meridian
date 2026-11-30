@@ -1,0 +1,19 @@
+# Password or fingerprint (Milestone 16, D50/D51). Included by the sign-in
+# screen (greetd) and the lock screen (meridian-lock).
+#
+# A typed password is checked as always, with no waiting. The "Use
+# fingerprint" button sends a marker instead of a password (see
+# crates/config/src/fingerprint.rs): meridian-daemon recognises it, and the
+# fingerprint reader is asked instead.
+#
+# Line by line:
+# 1. The marker?               yes: skip the password check (line 2).
+# 2. The password right?       yes: skip to the end (permit); no: skip line 3.
+# 3. The finger right?         yes: skip the "deny" line.
+# 4. Deny.
+# 5. Allow.
+auth    [success=1 default=ignore]  pam_exec.so quiet expose_authtok /usr/bin/meridian-daemon pam-fingerprint
+auth    [success=2 default=1]       pam_unix.so use_first_pass
+auth    [success=1 default=ignore]  pam_fprintd.so max-tries=3 timeout=30
+auth    requisite                   pam_deny.so
+auth    required                    pam_permit.so
