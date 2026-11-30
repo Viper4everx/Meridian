@@ -87,4 +87,16 @@
       <allow_active>auth_admin</allow_active>
     </defaults>
   </action>
+
+  <action id="org.meridian.firewall.manage">
+    <description>Turn the firewall off</description>
+    <message>Turning the firewall off needs the administrator password.</message>
+    <defaults>
+      <!-- Milestone 16, D50. Turning it on never asks; on organization
+           computers it cannot be turned off at all (meridian-daemon). -->
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
 </policyconfig>

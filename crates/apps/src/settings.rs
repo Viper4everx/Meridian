@@ -136,6 +136,9 @@ struct Security {
     sign_ins: Vec<i64>,
     remote: Vec<Summary>,
     lost: String,
+    /// Whether the firewall is on (Milestone 16, D50); None when the
+    /// firewall service could not be asked.
+    firewall: Option<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -225,6 +228,8 @@ enum Message {
     DndTo(String),
     SaveSchedule,
     Report(i64),
+    /// Turn the firewall on (true) or off (false).
+    Firewall(bool),
     CopyLost,
     OpenShortcuts,
     OpenAppearance,
@@ -273,6 +278,11 @@ const REMOTE: (&str, &str, &str) = (
     "/org/meridian/RemoteHelp",
     "org.meridian.RemoteHelp1",
 );
+const FIREWALL: (&str, &str, &str) = (
+    meridian_audit::client::BUS_NAME,
+    "/org/meridian/Firewall",
+    "org.meridian.Firewall1",
+);
 const TIMEDATE: (&str, &str, &str) = (
     "org.freedesktop.timedate1",
     "/org/freedesktop/timedate1",
@@ -289,6 +299,17 @@ where
     B: serde::Serialize + zbus::zvariant::DynamicType + Send + Sync,
 {
     call(true, target, method, body).await.map(|_| ())
+}
+
+/// Whether the firewall is on; None when its service can't be asked.
+async fn firewall_on() -> Option<bool> {
+    let conn = zbus::Connection::system().await.ok()?;
+    zbus::Proxy::new(&conn, FIREWALL.0, FIREWALL.1, FIREWALL.2)
+        .await
+        .ok()?
+        .get_property::<bool>("Enabled")
+        .await
+        .ok()
 }
 
 async fn load(page: Page) -> Option<Loaded> {
@@ -328,7 +349,9 @@ async fn load(page: Page) -> Option<Loaded> {
                 Err(_) => Vec::new(),
             };
             let about = settings_sys::about().await;
+            let firewall = firewall_on().await;
             Loaded::Security(Security {
+                firewall,
                 sign_ins,
                 remote: remote
                     .iter()
@@ -658,6 +681,22 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             return Task::perform(
                 async move { system_unit(AUDIT, "ReportSignIn", (text,)).await },
                 |r| Message::Done(r, "Reported. Your IT department will see it."),
+            );
+        }
+        Message::Firewall(on) => {
+            a.busy = true;
+            return Task::perform(
+                async move { system_unit(FIREWALL, "SetEnabled", (on,)).await },
+                move |r| {
+                    Message::Done(
+                        r,
+                        if on {
+                            "The firewall is on."
+                        } else {
+                            "The firewall is off. Turn it back on soon."
+                        },
+                    )
+                },
             );
         }
         Message::CopyLost => {
@@ -1742,20 +1781,29 @@ fn security_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let org = a.organization();
     let later = || note_text(look, "Comes with Hardening");
-    let firewall = a.flag("security", "firewall");
+    let firewall_control: El<'_> = match a.security.firewall {
+        None => text("Unknown").size(12).color(look.text_2).into(),
+        // Organization computers: always on (D50).
+        Some(_) if org => managed_badge(look),
+        Some(on) => segments(
+            look,
+            vec![
+                ("On".into(), on, (!on && !a.busy).then_some(Message::Firewall(true))),
+                ("Off".into(), !on, (on && !a.busy).then_some(Message::Firewall(false))),
+            ],
+        ),
+    };
+    let firewall_note = match a.security.firewall {
+        Some(false) => "Off: other computers on the network can try to connect to this one.",
+        _ if org => "Blocks connections nobody asked for. Always on; managed by your IT department.",
+        _ => "Blocks connections nobody asked for. Turning it off needs the administrator password.",
+    };
     let mut out = vec![
         heading(look, "Protection"),
         card(
             look,
             vec![
-                setting_line(
-                    a,
-                    "security",
-                    "firewall",
-                    "Firewall",
-                    Some("Blocks connections nobody asked for. Its rules arrive with Hardening (Milestone 16).".into()),
-                    switch(look, firewall, "security", "firewall"),
-                ),
+                line(a, "Firewall", Some(firewall_note.into()), firewall_control),
                 line(a, "Malware protection", None, if org { managed_badge(look) } else { later() }),
                 line(a, "Safe browsing", None, if org { managed_badge(look) } else { later() }),
                 line(a, "Phishing warnings", None, if org { managed_badge(look) } else { later() }),

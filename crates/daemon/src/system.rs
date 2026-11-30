@@ -1232,9 +1232,17 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
             crate::apps::PATH,
             crate::apps::AppsService::new(audit.clone()),
         )?
+        .serve_at(
+            crate::firewall::PATH,
+            crate::firewall::FirewallService::new(audit.clone()),
+        )?
         .build()
         .await?;
-    info!("audit, remote help and app services ready");
+    info!("audit, remote help, app and firewall services ready");
+    tokio::spawn(crate::firewall::keep_on_for_organization(
+        connection.clone(),
+        audit.clone(),
+    ));
     tokio::spawn(crate::remote::tick_forever(connection.clone()));
     tokio::spawn(audit.clone().forget_closed_viewers(connection.clone()));
     tokio::spawn(audit.clone().watch_protection());

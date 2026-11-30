@@ -11,6 +11,7 @@
 mod app_updates;
 mod apps;
 mod caller;
+mod firewall;
 mod notifications;
 mod notify_bus;
 mod remote;

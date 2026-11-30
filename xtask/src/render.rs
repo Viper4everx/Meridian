@@ -203,6 +203,18 @@ pub fn render(
         repo.root.join("theme/tokens.toml"),
         share.join("tokens.toml"),
     )?;
+    // The firewall rules (Milestone 16, D50), loaded by nftables.service,
+    // and the folder where IT adds rules on organization computers.
+    fs::copy(
+        repo.root.join("system/firewall/nftables.conf"),
+        chroot.join("etc/nftables.conf"),
+    )?;
+    let it_rules = chroot.join("etc/meridian/firewall.d");
+    fs::create_dir_all(&it_rules)?;
+    fs::copy(
+        repo.root.join("system/firewall/example-it-rule.nft.example"),
+        it_rules.join("example-it-rule.nft.example"),
+    )?;
     // App Center's one app source (Milestone 15, D46).
     fs::copy(
         repo.root.join("system/flatpak/flathub.flatpakrepo"),

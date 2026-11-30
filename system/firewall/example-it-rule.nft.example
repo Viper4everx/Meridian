@@ -1,0 +1,5 @@
+# Example IT rule (Milestone 16, D50). Copy to /etc/meridian/firewall.d/
+# with a name ending in .nft, then run: sudo systemctl reload nftables
+#
+# Lets the IT department's management server (10.0.0.5) reach SSH:
+add rule inet meridian it_policy ip saddr 10.0.0.5 tcp dport 22 accept

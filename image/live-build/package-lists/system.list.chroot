@@ -133,3 +133,6 @@ nfs-common
 # App Center (Milestone 15, decision D46): apps come from Flathub only,
 # through Flatpak.
 flatpak
+
+# Hardening (Milestone 16, D50): the firewall.
+nftables
