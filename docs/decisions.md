@@ -961,3 +961,21 @@ shell).
   - **Top bar colour:** follows the chosen theme by default. A new choice in
     Appearance Studio lets people pick their own top bar colour instead.
     Only the colour; the top bar designs themselves stay untouched (D53).
+
+## D56. Organization computers: only IT is administrator
+
+- **Date:** 2026-11-30
+- **Your answer:** on organization computers only IT is administrator.
+- **How (my choices, please check):**
+  - IT's accounts are the group `meridian-it`. On organization computers
+    only its members count as administrators, for password prompts
+    (polkit) and for `sudo` in the terminal (PAM). The audit log keeps its
+    own rule (auditors).
+  - An organization computer is installed by IT, so the account made in
+    the installer is IT's administrator account; people's accounts are
+    regular ones.
+  - IT adds or removes administrator accounts with
+    `meridianctl it-admin list | add NAME | remove NAME` (administrator
+    password; recorded in the audit log).
+- Personal computers don't change: the first account is the administrator
+  (D51).

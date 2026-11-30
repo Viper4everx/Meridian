@@ -265,6 +265,6 @@ and can be rolled back.
 | No fingerprint step in a first-start setup | Amana has no first-start setup yet (the installer sets things up) | your call |
 | `sudo` in the terminal is password-only | A terminal can't show a "Use fingerprint" button | stays |
 | No screen for adding people (accounts) | Not in the blueprint; later accounts made with standard tools are regular users | your call |
-| On organization computers the person's own account is an administrator | Waiting for your answer (only IT, or the person too?) | your answer |
+| A personal computer switched to organization later: the person's account stops being an administrator, so IT must add its own account first (`meridianctl it-admin add NAME`) | There is no real IT management system yet to do this for them | later |
 | Malware protection, safe browsing and phishing warnings say "Not available yet" | Not part of Milestone 16's plan | later |
 | The PIN is set up after the first sign-in, not in the installer | The installer (Calamares) has no page that can ask for a PIN | stays |

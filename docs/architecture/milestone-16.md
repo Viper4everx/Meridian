@@ -44,9 +44,11 @@ network only, when it is turned on.
   tools don't add new accounts to `sudo`.
 - **Not built:** Meridian has no screen for adding people yet (that would
   be a new Settings page; waiting for your answer).
-- **Question for you:** on **organization** computers, should the person's
-  own account also be an administrator, or should only IT be (the
-  blueprint's "no admin rights for regular users")?
+- **Organization computers (your answer, D56):** only IT is
+  administrator. Group `meridian-it`; polkit's admin rule and the `sudo`
+  PAM rules (`meridian-daemon pam-admin-allowed`) check it; the installer's
+  account on an organization install joins it (`set-purpose --install
+  organization`); `meridianctl it-admin` adds and removes (recorded).
 
 ## 4. Fingerprint (D50, D51): the design question
 

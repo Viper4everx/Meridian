@@ -52,3 +52,19 @@ polkit.addAdminRule(function(action, subject) {
     }
     return null;
 });
+
+// Organization computers (Milestone 16): only IT's administrator accounts
+// (group meridian-it) count as administrators. People's own accounts are
+// regular accounts, even if they are in the sudo group. (The audit log's
+// own rule above, auditors, comes first.)
+polkit.addAdminRule(function(action, subject) {
+    try {
+        var purpose = polkit.spawn(["/usr/bin/meridian-daemon", "purpose"]);
+        if (purpose.trim() == "organization") {
+            return ["unix-group:meridian-it"];
+        }
+    } catch (e) {
+        // Can't tell: the computer's usual rules apply.
+    }
+    return null;
+});

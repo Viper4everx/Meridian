@@ -33,6 +33,7 @@ const USAGE: &str = "usage:
   meridianctl settings set SECTION KEY VALUE
   meridianctl settings reset SECTION KEY
   meridianctl auditor list | add NAME | remove NAME
+  meridianctl it-admin list | add NAME | remove NAME
   meridianctl remote-help request [--staff NAME] [--team TEAM] [--ticket T] [--problem TEXT]
   meridianctl remote-help control | end | status | history";
 
@@ -158,6 +159,35 @@ async fn record_command(command: &str) -> anyhow::Result<i32> {
     client
         .record(&meridian_audit::Event::TerminalCommand { command })
         .await?;
+    Ok(0)
+}
+
+/// IT's administrator accounts (Milestone 16): on organization computers
+/// only they are administrators.
+async fn it_admin_cmd(args: &[&str]) -> anyhow::Result<i32> {
+    match args {
+        ["list"] => {
+            let reply = audit("ItAdmins", &()).await?;
+            let names: Vec<String> = reply.body().deserialize()?;
+            if names.is_empty() {
+                println!("No IT administrator accounts yet.");
+            } else {
+                println!("IT administrators: {}", names.join(", "));
+            }
+        }
+        ["add", name] => {
+            audit("SetItAdmin", &(name, true)).await?;
+            println!("{name} is now an IT administrator (from their next sign-in).");
+        }
+        ["remove", name] => {
+            audit("SetItAdmin", &(name, false)).await?;
+            println!("{name} is no longer an IT administrator.");
+        }
+        _ => {
+            eprintln!("usage: meridianctl it-admin list | add NAME | remove NAME");
+            return Ok(2);
+        }
+    }
     Ok(0)
 }
 
@@ -353,6 +383,7 @@ async fn run(args: &[&str]) -> anyhow::Result<i32> {
         ["purpose", word] => purpose(Some(word)).await,
         ["settings", rest @ ..] => settings_cmd(rest).await,
         ["auditor", rest @ ..] => auditor_cmd(rest).await,
+        ["it-admin", rest @ ..] => it_admin_cmd(rest).await,
         ["remote-help", rest @ ..] => remote_help_cmd(rest).await,
         // Used by Terminal's shell settings on organization computers.
         ["record-command", command] => record_command(command).await,

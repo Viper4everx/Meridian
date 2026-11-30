@@ -24,6 +24,22 @@ use crate::caller::{
 
 /// The group IT puts auditors in (decision D32).
 pub const AUDITORS_GROUP: &str = "meridian-auditors";
+/// IT's administrator accounts (Milestone 16): on organization computers
+/// only they are administrators (password prompts and `sudo`).
+pub const IT_GROUP: &str = "meridian-it";
+/// Making an account one of IT's administrators.
+const ACTION_MANAGE_IT: &str = "org.meridian.it.manage";
+
+/// Whether `user` looks like an account name (and can't be read as an
+/// option by the account tools).
+pub fn is_account_name(user: &str) -> bool {
+    !user.is_empty()
+        && user.len() <= 32
+        && user
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        && !user.starts_with('-')
+}
 
 /// How often the forwarder retries an unreachable server.
 const RETRY: Duration = Duration::from_secs(30);
@@ -1144,6 +1160,50 @@ impl Audit {
         Ok(())
     }
 
+    /// IT's administrator accounts. Group membership is public anyway.
+    async fn it_admins(&self) -> Vec<String> {
+        group_members(IT_GROUP)
+    }
+
+    /// Makes an account one of IT's administrators, or stops it being one
+    /// (administrator password). Also adds it to (or removes it from) the
+    /// `sudo` group, which the computer's own tools check. Recorded.
+    async fn set_it_admin(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        user: String,
+        admin: bool,
+    ) -> zbus::fdo::Result<()> {
+        if !is_account_name(&user) {
+            return Err(zbus::fdo::Error::InvalidArgs(format!(
+                "not an account name: {user}"
+            )));
+        }
+        let caller = identify(conn, &header).await?;
+        authorize(conn, &caller, ACTION_MANAGE_IT).await?;
+        let _ = outside_sandbox(&["groupadd", "--system", "--force", IT_GROUP]).await;
+        let flag = if admin { "--add" } else { "--delete" };
+        let changed = outside_sandbox(&["gpasswd", flag, &user, IT_GROUP])
+            .await
+            .map_err(failed)?;
+        if !changed {
+            return Err(failed(format!(
+                "could not change {user} (is it an account on this computer?)"
+            )));
+        }
+        let _ = outside_sandbox(&["gpasswd", flag, &user, "sudo"]).await;
+        self.add(
+            &daemon_sender(&caller.user, caller.uid),
+            Event::ItAdminChanged {
+                user,
+                added: admin,
+            },
+        )
+        .await?;
+        Ok(())
+    }
+
     /// The auditors (account names). Group membership is public anyway.
     async fn auditors(&self) -> Vec<String> {
         group_members(AUDITORS_GROUP)
@@ -1158,13 +1218,7 @@ impl Audit {
         user: String,
         auditor: bool,
     ) -> zbus::fdo::Result<()> {
-        let valid = !user.is_empty()
-            && user.len() <= 32
-            && user
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-            && !user.starts_with('-');
-        if !valid {
+        if !is_account_name(&user) {
             return Err(zbus::fdo::Error::InvalidArgs(format!(
                 "not an account name: {user}"
             )));

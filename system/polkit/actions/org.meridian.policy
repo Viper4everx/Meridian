@@ -110,4 +110,14 @@
       <allow_active>auth_admin</allow_active>
     </defaults>
   </action>
+
+  <action id="org.meridian.it.manage">
+    <description>Choose IT's administrator accounts</description>
+    <message>Making someone an IT administrator, or stopping it, needs the administrator password. This is recorded in the log.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
 </policyconfig>

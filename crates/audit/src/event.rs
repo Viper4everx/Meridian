@@ -151,6 +151,13 @@ pub enum Event {
         user: String,
         added: bool,
     },
+    /// An account was made one of IT's administrator accounts, or stopped
+    /// being one (Milestone 16: on organization computers only IT is
+    /// administrator).
+    ItAdminChanged {
+        user: String,
+        added: bool,
+    },
     LogExported {
         file: String,
     },
@@ -260,7 +267,7 @@ impl Event {
             MessageSent { .. } => Category::Messages,
             ClipboardCopied { .. } => Category::Clipboard,
             TerminalCommand { .. } | TerminalOpened { .. } => Category::Terminal,
-            AuditorChanged { .. } => Category::Admin,
+            AuditorChanged { .. } | ItAdminChanged { .. } => Category::Admin,
             AppearanceChanged { .. } => Category::Appearance,
             RemoteHelp { .. } => Category::RemoteHelp,
             Screenshot { .. } => Category::Screenshots,
@@ -289,7 +296,7 @@ impl Event {
             | LogViewed
             | TerminalOpened { .. }
             | PurposeChanged { .. } => vec![],
-            AuditorChanged { user, .. } => vec![("user", user)],
+            AuditorChanged { user, .. } | ItAdminChanged { user, .. } => vec![("user", user)],
             AppOpened { app } | AppClosed { app } | WindowMoved { app, .. } => vec![("app", app)],
             AdminAccess { action } => vec![("action", action)],
             SettingChanged {
@@ -449,6 +456,13 @@ impl Event {
                     format!("{user} is no longer an auditor")
                 }
             }
+            ItAdminChanged { user, added } => {
+                if *added {
+                    format!("Made {user} an IT administrator")
+                } else {
+                    format!("{user} is no longer an IT administrator")
+                }
+            }
         }
     }
 
@@ -537,6 +551,14 @@ impl Event {
                     a("Made an auditor")
                 } else {
                     a("Removed an auditor")
+                },
+                user.clone(),
+            ),
+            ItAdminChanged { user, added } => (
+                if *added {
+                    a("Made an IT administrator")
+                } else {
+                    a("Removed an IT administrator")
                 },
                 user.clone(),
             ),

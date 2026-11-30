@@ -1,0 +1,12 @@
+#%PAM-1.0
+# Debian's rules for sudo, with one Meridian line first (Milestone 16): on
+# organization computers only IT's administrator accounts (group meridian-it)
+# may use it. On personal computers the line always says yes.
+auth       requisite  pam_exec.so quiet /usr/bin/meridian-daemon pam-admin-allowed
+
+# Set up user limits from /etc/security/limits.conf.
+session    required   pam_limits.so
+
+@include common-auth
+@include common-account
+@include common-session-noninteractive
