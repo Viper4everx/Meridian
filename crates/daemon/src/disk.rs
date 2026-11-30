@@ -163,7 +163,7 @@ impl DiskService {
                 warn!(%name, why = %why.trim(), "security chip set-up failed");
                 return Err(failed(
                     if why.contains("No key") || why.contains("passphrase") || why.contains("Password") {
-                        "That passphrase is not right."
+                        "Incorrect Passphrase"
                     } else {
                         "The security chip could not be set up."
                     },
