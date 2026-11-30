@@ -37,7 +37,7 @@ impl std::fmt::Display for SignInError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             SignInError::WrongPassword => {
-                f.write_str("That password is not right. Please try again.")
+                f.write_str("Incorrect Password")
             }
             SignInError::FingerNotRecognised => {
                 f.write_str("Fingerprint not recognised. Try again, or type your password.")

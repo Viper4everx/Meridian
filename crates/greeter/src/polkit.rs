@@ -279,7 +279,7 @@ fn update(
             state.error = Some(if std::mem::take(&mut state.by_finger) {
                 "Fingerprint not recognised. Try again, or type the password.".into()
             } else {
-                "That password is not right. Please try again.".into()
+                "Incorrect Password".into()
             });
             crate::style::focus_password()
         }
