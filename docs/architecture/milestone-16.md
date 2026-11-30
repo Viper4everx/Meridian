@@ -6,8 +6,8 @@ Built in six saved parts, so work can stop and continue at any point.
 | :-- | :-- | :-- |
 | 1 | Firewall | Built (tested in the VM in part 6) |
 | 2 | Automatic security updates; restarts only when you say | Built (tested in the VM in part 6) |
-| 3 | Accounts: the first account is the admin, later ones are regular users | Next |
-| 4 | Fingerprint: sign-in, admin prompts on personal computers, setup in first start and Settings | |
+| 3 | Accounts: the first account is the admin, later ones are regular users | Checked (already so); one question for you |
+| 4 | Fingerprint: sign-in, admin prompts on personal computers, setup in first start and Settings | Next |
 | 5 | Disk encryption: a choice in the installer; unlocks with the security chip (TPM) + a short PIN | |
 | 6 | ISO, tests in virtual machines, write-up | |
 
@@ -34,3 +34,16 @@ network only, when it is turned on.
 | Live system | drop-ins for `apt-daily(-upgrade).service` | No updates while trying Amana without installing. |
 | Restart notice | user part of `meridian-daemon` (`restart_notice.rs`) | Two minutes after sign-in, then hourly: is a restart needed (`/run/reboot-required`, or a kernel in `/boot` newer than the start-up)? If so, a card **"Restart to finish security updates"** with **Later** and **Restart now**. It stays until answered; after Later it asks again 8 hours later. |
 | Card buttons | notifications service + cards | Cards can now have up to two buttons (the app's actions other than "default"); the last one is the main (accent) button. A card with buttons waits for an answer. Used by the restart notice; any app can use it. |
+
+## 3. Accounts (D51)
+
+- **First account = administrator:** already so. The installer (Calamares,
+  `users` module, Debian's settings) puts the account it creates in the
+  `sudo` group, and polkit counts `sudo` members as administrators.
+- **Later accounts = regular users:** already so: `adduser` and similar
+  tools don't add new accounts to `sudo`.
+- **Not built:** Meridian has no screen for adding people yet (that would
+  be a new Settings page; waiting for your answer).
+- **Question for you:** on **organization** computers, should the person's
+  own account also be an administrator, or should only IT be (the
+  blueprint's "no admin rights for regular users")?
