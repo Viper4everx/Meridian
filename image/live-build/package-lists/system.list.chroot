@@ -136,3 +136,5 @@ flatpak
 
 # Hardening (Milestone 16, D50): the firewall.
 nftables
+# Automatic security updates; Meridian asks before any restart.
+unattended-upgrades

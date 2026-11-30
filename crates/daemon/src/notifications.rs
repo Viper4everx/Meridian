@@ -92,6 +92,10 @@ pub struct Note {
     pub card_until: Option<u64>,
     /// The app offered a default action (clicking the card opens something).
     pub has_default_action: bool,
+    /// Buttons on the card: (action key, label), at most two (Milestone 16:
+    /// "Restart now" / "Later"). A card with buttons stays until one is
+    /// pressed or it is closed.
+    pub buttons: Vec<(String, String)>,
 }
 
 /// How long a card shows. The app's own wish (`expire_timeout`, ms) is kept
@@ -123,6 +127,7 @@ pub struct Incoming {
     pub urgency: Urgency,
     pub expire_timeout: i32,
     pub has_default_action: bool,
+    pub buttons: Vec<(String, String)>,
 }
 
 /// All notifications of the session (in memory only).
@@ -157,8 +162,16 @@ impl Store {
             time,
             kind,
             urgency: n.urgency,
-            card_until: card.then(|| now_ms + card_time_ms(n.expire_timeout, n.urgency)),
+            card_until: card.then(|| {
+                if n.buttons.is_empty() {
+                    now_ms + card_time_ms(n.expire_timeout, n.urgency)
+                } else {
+                    // Waits for an answer (a day at most).
+                    now_ms + 24 * 3600 * 1000
+                }
+            }),
             has_default_action: n.has_default_action,
+            buttons: n.buttons.into_iter().take(2).collect(),
         });
         self.trim(now_ms);
         id
@@ -264,6 +277,7 @@ mod tests {
             urgency: Urgency::Normal,
             expire_timeout: -1,
             has_default_action: false,
+            buttons: Vec::new(),
         }
     }
 

@@ -15,6 +15,7 @@ mod firewall;
 mod notifications;
 mod notify_bus;
 mod remote;
+mod restart_notice;
 mod storage_watch;
 mod system;
 mod user;

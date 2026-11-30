@@ -1,0 +1,5 @@
+// Meridian (Milestone 16, D50): check for updates and install security
+// updates every day, by themselves.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";

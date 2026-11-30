@@ -215,6 +215,13 @@ pub fn render(
         repo.root.join("system/firewall/example-it-rule.nft.example"),
         it_rules.join("example-it-rule.nft.example"),
     )?;
+    // Automatic security updates (Milestone 16, D50); never a restart by
+    // itself.
+    copy_tree(
+        &repo.root.join("system/apt"),
+        &chroot.join("etc/apt/apt.conf.d"),
+        None,
+    )?;
     // App Center's one app source (Milestone 15, D46).
     fs::copy(
         repo.root.join("system/flatpak/flathub.flatpakrepo"),

@@ -2,7 +2,8 @@
 //! few seconds as a card under the top bar on the right. Started by the
 //! notifications service (systemd unit meridian-cards.service) when there is
 //! a card to show; ends by itself once no cards are left. Clicking a card
-//! does what the app offers (and closes it); ✕ just closes the card.
+//! does what the app offers (and closes it); ✕ just closes the card. A card
+//! can also have up to two buttons (Milestone 16: "Restart now" / "Later").
 
 use std::time::Duration;
 
@@ -18,6 +19,8 @@ use crate::symbols::{self, Symbol};
 
 const W: u32 = 340;
 const CARD_H: u32 = 78;
+/// Extra height for a card's row of buttons.
+const BUTTONS_H: u32 = 38;
 const GAP: u32 = 8;
 /// At most this many cards at once (the newest).
 const MAX: usize = 4;
@@ -26,10 +29,12 @@ const PATH: &str = "/org/meridian/Notifications";
 const IFACE: &str = "org.meridian.Notifications1";
 
 type NoteRow = (u32, String, String, String, u64, String, bool);
+/// A card's buttons: (action key, label).
+type Buttons = Vec<(String, String)>;
 
 struct Cards {
     look: Look,
-    cards: Vec<NoteRow>,
+    cards: Vec<(NoteRow, Buttons)>,
     /// Polls without any card in a row; ends the program after a few.
     empty_polls: u8,
     height: u32,
@@ -38,14 +43,15 @@ struct Cards {
 #[to_layer_message]
 #[derive(Debug, Clone)]
 enum Message {
-    Loaded(Vec<NoteRow>),
+    Loaded(Vec<(NoteRow, Buttons)>),
     Poll,
     Activate(u32),
+    Press(u32, String),
     Hide(u32),
     Nothing,
 }
 
-async fn load() -> Vec<NoteRow> {
+async fn load() -> Vec<(NoteRow, Buttons)> {
     let result = async {
         let conn = zbus::Connection::session().await?;
         let cards: Vec<(NoteRow, u64)> = conn
@@ -53,10 +59,43 @@ async fn load() -> Vec<NoteRow> {
             .await?
             .body()
             .deserialize()?;
-        zbus::Result::Ok(cards.into_iter().map(|(r, _)| r).collect())
+        // Older services have no buttons: none then.
+        let buttons: Vec<(u32, Buttons)> = match conn
+            .call_method(Some(NAME), PATH, Some(IFACE), "CardButtons", &())
+            .await
+        {
+            Ok(reply) => reply.body().deserialize().unwrap_or_default(),
+            Err(_) => Vec::new(),
+        };
+        zbus::Result::Ok(
+            cards
+                .into_iter()
+                .map(|(r, _)| {
+                    let b = buttons
+                        .iter()
+                        .find(|(id, _)| *id == r.0)
+                        .map(|(_, b)| b.clone())
+                        .unwrap_or_default();
+                    (r, b)
+                })
+                .collect(),
+        )
     }
     .await;
     result.unwrap_or_default()
+}
+
+async fn press(id: u32, key: String) {
+    let result = async {
+        let conn = zbus::Connection::session().await?;
+        conn.call_method(Some(NAME), PATH, Some(IFACE), "Press", &(id, key))
+            .await?;
+        zbus::Result::Ok(())
+    }
+    .await;
+    if let Err(err) = result {
+        tracing::warn!("Press: {err}");
+    }
 }
 
 async fn call(method: &'static str, id: u32) {
@@ -94,9 +133,15 @@ fn changes() -> impl futures_util::Stream<Item = Message> {
     })
 }
 
-fn height_for(n: usize) -> u32 {
-    let n = u32::try_from(n.min(MAX)).unwrap_or(1).max(1);
-    n * CARD_H + (n - 1) * GAP
+/// The surface's height for cards, each given as "has buttons".
+fn height_for(cards: &[bool]) -> u32 {
+    let shown = &cards[..cards.len().min(MAX)];
+    if shown.is_empty() {
+        return CARD_H;
+    }
+    let n = u32::try_from(shown.len()).unwrap_or(1);
+    let with_buttons = u32::try_from(shown.iter().filter(|b| **b).count()).unwrap_or(0);
+    n * CARD_H + with_buttons * BUTTONS_H + (n - 1) * GAP
 }
 
 fn update(c: &mut Cards, message: Message) -> Task<Message> {
@@ -112,19 +157,24 @@ fn update(c: &mut Cards, message: Message) -> Task<Message> {
             } else {
                 c.empty_polls = 0;
             }
-            let h = height_for(c.cards.len());
+            let shape: Vec<bool> = c.cards.iter().map(|(_, b)| !b.is_empty()).collect();
+            let h = height_for(&shape);
             if h != c.height {
                 c.height = h;
                 return Task::done(Message::SizeChange((W, h)));
             }
         }
         Message::Poll => return Task::perform(load(), Message::Loaded),
+        Message::Press(id, key) => {
+            c.cards.retain(|(r, _)| r.0 != id);
+            return Task::perform(press(id, key), |()| Message::Poll);
+        }
         Message::Activate(id) => {
-            c.cards.retain(|r| r.0 != id);
+            c.cards.retain(|(r, _)| r.0 != id);
             return Task::perform(call("Activate", id), |()| Message::Poll);
         }
         Message::Hide(id) => {
-            c.cards.retain(|r| r.0 != id);
+            c.cards.retain(|(r, _)| r.0 != id);
             return Task::perform(call("HideCard", id), |()| Message::Poll);
         }
         _ => {}
@@ -132,7 +182,7 @@ fn update(c: &mut Cards, message: Message) -> Task<Message> {
     Task::none()
 }
 
-fn card(look: Look, r: &NoteRow) -> Element<'_, Message> {
+fn card<'a>(look: Look, r: &'a NoteRow, buttons: &'a Buttons) -> Element<'a, Message> {
     let (id, app, summary, body, _, _, _) = r;
     let bold = iced::Font {
         weight: iced::font::Weight::Bold,
@@ -176,9 +226,51 @@ fn card(look: Look, r: &NoteRow) -> Element<'_, Message> {
                 .color(look.text_2),
         );
     }
+    if !buttons.is_empty() {
+        let mut row_of = iced::widget::Row::new().spacing(8).push(Space::new().width(Length::Fill));
+        // The last button is the main one (accent), like dialogs.
+        let last = buttons.len() - 1;
+        for (i, (key, label)) in buttons.iter().enumerate() {
+            let main = i == last;
+            row_of = row_of.push(
+                button(text(label.clone()).size(12))
+                    .padding(iced::Padding::from([5, 12]))
+                    .style(move |_, status| {
+                        let hover = status == button::Status::Hovered;
+                        button::Style {
+                            background: Some(Background::Color(if main {
+                                if hover {
+                                    meridian_shell::style::over(Color::WHITE, 0.12, look.accent)
+                                } else {
+                                    look.accent
+                                }
+                            } else {
+                                Color {
+                                    a: if hover { 0.18 } else { 0.1 },
+                                    ..look.ink
+                                }
+                            })),
+                            text_color: if main { look.on_accent } else { look.text },
+                            border: Border {
+                                radius: (look.radius * 0.6).into(),
+                                ..Border::default()
+                            },
+                            ..button::Style::default()
+                        }
+                    })
+                    .on_press(Message::Press(*id, key.clone())),
+            );
+        }
+        lines = lines.push(Space::new().height(Length::Fill)).push(row_of);
+    }
+    let height = if buttons.is_empty() {
+        CARD_H
+    } else {
+        CARD_H + BUTTONS_H
+    };
     button(lines)
         .width(Length::Fill)
-        .height(CARD_H as f32)
+        .height(height as f32)
         .padding(iced::Padding::from([8, 12]))
         .style(move |_, status| button::Style {
             // Depth, and an accent-tinted hover (the visual pass, D29).
@@ -208,8 +300,8 @@ fn card(look: Look, r: &NoteRow) -> Element<'_, Message> {
 
 fn view(c: &Cards) -> Element<'_, Message> {
     let mut col = column![].spacing(GAP as f32);
-    for r in &c.cards {
-        col = col.push(card(c.look, r));
+    for (r, b) in &c.cards {
+        col = col.push(card(c.look, r, b));
     }
     container(col).width(Length::Fill).into()
 }
@@ -274,9 +366,11 @@ mod tests {
 
     #[test]
     fn the_surface_fits_the_cards() {
-        assert_eq!(height_for(0), CARD_H);
-        assert_eq!(height_for(1), CARD_H);
-        assert_eq!(height_for(2), 2 * CARD_H + GAP);
-        assert_eq!(height_for(9), 4 * CARD_H + 3 * GAP);
+        assert_eq!(height_for(&[]), CARD_H);
+        assert_eq!(height_for(&[false]), CARD_H);
+        assert_eq!(height_for(&[false, false]), 2 * CARD_H + GAP);
+        assert_eq!(height_for(&[false; 9]), 4 * CARD_H + 3 * GAP);
+        // A card with buttons is taller.
+        assert_eq!(height_for(&[true, false]), 2 * CARD_H + BUTTONS_H + GAP);
     }
 }

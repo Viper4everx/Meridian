@@ -124,6 +124,35 @@ mod schedule_tests {
     }
 }
 
+/// The app's actions other than "default", as (key, label) buttons.
+/// Actions come in pairs: key, label.
+pub fn buttons_from(actions: &[String]) -> Vec<(String, String)> {
+    actions
+        .chunks(2)
+        .filter(|pair| pair.len() == 2 && pair[0] != "default" && !pair[1].trim().is_empty())
+        .map(|pair| (pair[0].clone(), pair[1].trim().to_string()))
+        .take(2)
+        .collect()
+}
+
+#[cfg(test)]
+mod button_tests {
+    #[test]
+    fn actions_become_buttons() {
+        let a: Vec<String> = ["default", "Open", "restart", "Restart now", "later", "Later", "x", "More"]
+            .map(String::from)
+            .to_vec();
+        assert_eq!(
+            super::buttons_from(&a),
+            vec![
+                ("restart".to_string(), "Restart now".to_string()),
+                ("later".to_string(), "Later".to_string())
+            ]
+        );
+        assert!(super::buttons_from(&["default".into(), "Open".into()]).is_empty());
+    }
+}
+
 fn row(n: &crate::notifications::Note) -> NoteRow {
     (
         n.id,
@@ -178,6 +207,8 @@ impl Standard {
             .and_then(|v| String::try_from(v.try_clone().ok()?).ok());
         // Actions come in pairs: key, label. "default" is a click on the card.
         let has_default_action = actions.chunks(2).any(|pair| pair[0] == "default");
+        // The other actions become buttons on the card.
+        let buttons = buttons_from(&actions);
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -198,6 +229,7 @@ impl Standard {
                     urgency,
                     expire_timeout,
                     has_default_action,
+                    buttons,
                 },
                 now,
                 time,
@@ -331,6 +363,48 @@ impl Meridian {
         if had {
             if let Ok(iface) = server.interface::<_, Standard>(STANDARD_PATH).await {
                 let _ = Standard::action_invoked(iface.signal_emitter(), id, "default").await;
+            }
+        }
+        closed(server, id, 2).await;
+        changed(server).await;
+    }
+
+    /// The buttons of the cards showing now: (id, [(action key, label)]).
+    fn card_buttons(&self) -> Vec<(u32, Vec<(String, String)>)> {
+        let now = self.shared.now_ms();
+        self.shared
+            .store
+            .lock()
+            .map(|mut s| {
+                s.cards(now)
+                    .into_iter()
+                    .filter(|n| !n.buttons.is_empty())
+                    .map(|n| (n.id, n.buttons.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// A button on a card was pressed: the app hears which, the card goes.
+    async fn press(
+        &self,
+        #[zbus(object_server)] server: &zbus::ObjectServer,
+        id: u32,
+        key: String,
+    ) {
+        let had = self
+            .shared
+            .store
+            .lock()
+            .map(|mut s| {
+                let had = s.get(id).is_some_and(|n| n.buttons.iter().any(|(k, _)| *k == key));
+                s.dismiss(id);
+                had
+            })
+            .unwrap_or(false);
+        if had {
+            if let Ok(iface) = server.interface::<_, Standard>(STANDARD_PATH).await {
+                let _ = Standard::action_invoked(iface.signal_emitter(), id, &key).await;
             }
         }
         closed(server, id, 2).await;
