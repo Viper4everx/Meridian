@@ -232,6 +232,8 @@ pub async fn run() -> anyhow::Result<()> {
     tokio::spawn(crate::app_updates::watch(connection.clone()));
     // Security updates that need a restart: ask, never restart (Milestone 16).
     tokio::spawn(crate::restart_notice::watch(connection.clone()));
+    // Encrypted disk without the start-up PIN yet: one reminder (Milestone 16).
+    tokio::spawn(crate::pin_notice::watch(connection.clone()));
     // Light/Dark/Auto: Auto changes the look at 7:00 and 19:00.
     tokio::spawn(auto_theme(connection.clone()));
     // Notifications live in the same service (blueprint, meridian-daemon).

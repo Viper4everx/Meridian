@@ -23,6 +23,9 @@ RuntimeDirectoryPreserve=yes
 # Limit what the service can touch: only its own folder and the purpose file.
 ProtectSystem=strict
 ReadWritePaths=/etc/meridian
+# Setting up disk unlocking with the security chip (Milestone 16) writes
+# cryptsetup's lock files there.
+ReadWritePaths=-/run/cryptsetup
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes

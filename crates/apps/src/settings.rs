@@ -142,6 +142,10 @@ struct Security {
     /// Whether the firewall is on (Milestone 16, D50); None when the
     /// firewall service could not be asked.
     firewall: Option<bool>,
+    /// How the disk unlocks: "none", "passphrase" or "chip" (empty when
+    /// unknown); whether there is a security chip (Milestone 16, D51).
+    disk: String,
+    chip: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -185,6 +189,10 @@ struct App {
     reported: HashSet<i64>,
     /// Adding a fingerprint: the latest step (Milestone 16).
     finger: Option<fprint::Step>,
+    /// Disk unlocking form: passphrase, PIN, PIN again (Milestone 16).
+    disk_pass: String,
+    disk_pin: String,
+    disk_pin2: String,
     about: About,
     dnd_from: String,
     dnd_to: String,
@@ -239,6 +247,11 @@ enum Message {
     FingerAdd,
     FingerStep(fprint::Step),
     FingerRemove,
+    /// Disk unlocking with the security chip + PIN (Milestone 16).
+    DiskPass(String),
+    DiskPin(String),
+    DiskPin2(String),
+    DiskSetUp,
     CopyLost,
     OpenShortcuts,
     OpenAppearance,
@@ -292,6 +305,11 @@ const FIREWALL: (&str, &str, &str) = (
     "/org/meridian/Firewall",
     "org.meridian.Firewall1",
 );
+const DISK: (&str, &str, &str) = (
+    meridian_audit::client::BUS_NAME,
+    "/org/meridian/Disk",
+    "org.meridian.Disk1",
+);
 const TIMEDATE: (&str, &str, &str) = (
     "org.freedesktop.timedate1",
     "/org/freedesktop/timedate1",
@@ -308,6 +326,20 @@ where
     B: serde::Serialize + zbus::zvariant::DynamicType + Send + Sync,
 {
     call(true, target, method, body).await.map(|_| ())
+}
+
+/// How the disk unlocks and whether there is a security chip.
+async fn disk_state() -> (String, bool) {
+    let Ok(conn) = zbus::Connection::system().await else {
+        return (String::new(), false);
+    };
+    let Ok(proxy) = zbus::Proxy::new(&conn, DISK.0, DISK.1, DISK.2).await else {
+        return (String::new(), false);
+    };
+    (
+        proxy.get_property::<String>("Unlocking").await.unwrap_or_default(),
+        proxy.get_property::<bool>("Chip").await.unwrap_or(false),
+    )
 }
 
 /// Whether the firewall is on; None when its service can't be asked.
@@ -360,8 +392,11 @@ async fn load(page: Page) -> Option<Loaded> {
             };
             let about = settings_sys::about().await;
             let firewall = firewall_on().await;
+            let (disk, chip) = disk_state().await;
             Loaded::Security(Security {
                 firewall,
+                disk,
+                chip,
                 sign_ins,
                 remote: remote
                     .iter()
@@ -729,6 +764,28 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             return Task::perform(fprint::remove_all(user), |r| {
                 Message::Done(r, "Fingerprints removed.")
             });
+        }
+        Message::DiskPass(t) => a.disk_pass = t,
+        Message::DiskPin(t) => a.disk_pin = t,
+        Message::DiskPin2(t) => a.disk_pin2 = t,
+        Message::DiskSetUp => {
+            if a.disk_pin != a.disk_pin2 {
+                a.note = Some(("The two PINs are not the same.".into(), false));
+                return Task::none();
+            }
+            a.busy = true;
+            let pass = std::mem::take(&mut a.disk_pass);
+            let pin = std::mem::take(&mut a.disk_pin);
+            a.disk_pin2.clear();
+            return Task::perform(
+                async move { system_unit(DISK, "SetUpChipPin", (pass, pin)).await },
+                |r| {
+                    Message::Done(
+                        r,
+                        "Done. At start-up, type your PIN to unlock the disk.",
+                    )
+                },
+            );
         }
         Message::CopyLost => {
             a.note = Some(("Copied.".into(), true));
@@ -1861,6 +1918,62 @@ fn desktops_page(a: &App) -> Vec<El<'_>> {
     ]
 }
 
+/// Settings → Security → Disk encryption (Milestone 16, D51).
+fn disk_section(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let ready = !a.busy;
+    let sec = &a.security;
+    let status = match (sec.disk.as_str(), sec.chip) {
+        ("none", _) => "This disk is not encrypted. Encryption is chosen when Amana is installed.",
+        ("passphrase", true) => {
+            "Encrypted. At start-up it unlocks with your passphrase. You can unlock it with the \
+             security chip and a short PIN instead."
+        }
+        ("passphrase", false) => {
+            "Encrypted. At start-up it unlocks with your passphrase. This computer has no \
+             security chip, so a PIN can't be used."
+        }
+        ("chip", _) => {
+            "Encrypted. At start-up it unlocks with the security chip and your PIN. Your \
+             passphrase still works if you forget the PIN."
+        }
+        _ => "Unknown.",
+    };
+    let mut rows: Vec<El<'_>> = vec![note_text(look, status)];
+    let can_set_up = sec.chip && matches!(sec.disk.as_str(), "passphrase" | "chip");
+    if can_set_up {
+        rows.push(
+            column![
+                text(if sec.disk == "chip" {
+                    "Change the PIN"
+                } else {
+                    "Unlock with the security chip and a PIN"
+                })
+                .size(14)
+                .color(look.text),
+                note_text(
+                    look,
+                    "At least 4 characters. You will also be asked for the administrator password."
+                ),
+                input(look, "Disk passphrase", &a.disk_pass, Message::DiskPass).secure(true),
+                input(look, "New PIN", &a.disk_pin, Message::DiskPin).secure(true),
+                input(look, "New PIN again", &a.disk_pin2, Message::DiskPin2)
+                    .secure(true)
+                    .on_submit(Message::DiskSetUp),
+                primary_button(
+                    look,
+                    if sec.disk == "chip" { "Change PIN" } else { "Set up PIN" },
+                    (ready && !a.disk_pass.is_empty() && a.disk_pin.chars().count() >= 4)
+                        .then_some(Message::DiskSetUp)
+                ),
+            ]
+            .spacing(6)
+            .into(),
+        );
+    }
+    vec![heading(look, "Disk encryption"), card(look, rows)]
+}
+
 fn security_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let org = a.organization();
@@ -1923,6 +2036,7 @@ fn security_page(a: &App) -> Vec<El<'_>> {
         );
     }
     out.push(card(look, sign_ins));
+    out.extend(disk_section(a));
     out.push(heading(look, "Lost device"));
     out.push(card(
         look,
@@ -2311,6 +2425,9 @@ fn main() -> iced::Result {
                 security: Security::default(),
                 reported: HashSet::new(),
                 finger: None,
+                disk_pass: String::new(),
+                disk_pin: String::new(),
+                disk_pin2: String::new(),
                 about: About::default(),
                 dnd_from: String::new(),
                 dnd_to: String::new(),

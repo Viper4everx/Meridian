@@ -99,4 +99,15 @@
       <allow_active>auth_admin</allow_active>
     </defaults>
   </action>
+
+  <action id="org.meridian.disk.manage">
+    <description>Set up disk unlocking</description>
+    <message>Setting up how the disk unlocks needs the administrator password.</message>
+    <defaults>
+      <!-- Milestone 16, D51: the security chip and a PIN. -->
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
 </policyconfig>

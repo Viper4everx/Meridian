@@ -1,0 +1,115 @@
+//! A one-time reminder to set up the start-up PIN (Milestone 16, D51).
+//!
+//! When the disk is encrypted and unlocks with its passphrase, and the
+//! computer has a security chip, a card a minute after sign-in says so;
+//! clicking it opens Settings → Security, where the PIN is set up. Shown
+//! once per sign-in, and not at all once the PIN is set up.
+
+use std::time::Duration;
+
+use tracing::warn;
+
+const AFTER: Duration = Duration::from_secs(60);
+
+pub const TITLE: &str = "Set up a start-up PIN";
+pub const BODY: &str = "Unlock the disk with the security chip and a short PIN instead of the long passphrase.";
+
+/// Whether to remind: encrypted with the passphrase only, and a chip.
+pub fn should_remind(unlocking: &str, chip: bool) -> bool {
+    unlocking == "passphrase" && chip
+}
+
+async fn disk_state(conn: &zbus::Connection) -> Option<(String, bool)> {
+    let proxy = zbus::Proxy::new(
+        conn,
+        meridian_audit::client::BUS_NAME,
+        crate::disk::PATH,
+        "org.meridian.Disk1",
+    )
+    .await
+    .ok()?;
+    Some((
+        proxy.get_property::<String>("Unlocking").await.ok()?,
+        proxy.get_property::<bool>("Chip").await.ok()?,
+    ))
+}
+
+/// Runs once per sign-in.
+pub async fn watch(session: zbus::Connection) {
+    tokio::time::sleep(AFTER).await;
+    let Ok(system) = zbus::Connection::system().await else {
+        return;
+    };
+    let Some((unlocking, chip)) = disk_state(&system).await else {
+        return;
+    };
+    if !should_remind(&unlocking, chip) {
+        return;
+    }
+    let hints: std::collections::HashMap<&str, zbus::zvariant::Value<'_>> =
+        std::collections::HashMap::new();
+    let id: u32 = match session
+        .call_method(
+            Some("org.freedesktop.Notifications"),
+            "/org/freedesktop/Notifications",
+            Some("org.freedesktop.Notifications"),
+            "Notify",
+            &(
+                "Settings",
+                0u32,
+                "meridian-settings",
+                TITLE,
+                BODY,
+                vec!["default", "Open Settings"],
+                hints,
+                0i32,
+            ),
+        )
+        .await
+        .and_then(|r| r.body().deserialize())
+    {
+        Ok(id) => id,
+        Err(e) => {
+            warn!("PIN reminder: {e}");
+            return;
+        }
+    };
+    // A click opens Settings → Security.
+    use futures_util::StreamExt;
+    let Ok(rule) = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface("org.freedesktop.Notifications")
+        .and_then(|b| b.member("ActionInvoked"))
+        .map(|b| b.build())
+    else {
+        return;
+    };
+    let Ok(mut signals) = zbus::MessageStream::for_match_rule(rule, &session, Some(8)).await
+    else {
+        return;
+    };
+    while let Some(Ok(m)) = signals.next().await {
+        if let Ok((got, action)) = m.body().deserialize::<(u32, String)>() {
+            if got == id && action == "default" {
+                if let Err(e) = std::process::Command::new("meridian-settings")
+                    .args(["--page", "security"])
+                    .spawn()
+                {
+                    warn!("Settings: {e}");
+                }
+                return;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn reminds_only_when_useful() {
+        assert!(super::should_remind("passphrase", true));
+        assert!(!super::should_remind("passphrase", false));
+        assert!(!super::should_remind("chip", true));
+        assert!(!super::should_remind("none", true));
+    }
+}

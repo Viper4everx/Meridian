@@ -39,7 +39,8 @@ polkit.addRule(function(action, subject) {
 // Turning the firewall off (Milestone 16, D50): always the administrator
 // password, every time, even where a broader rule would allow it.
 polkit.addRule(function(action, subject) {
-    if (action.id == "org.meridian.firewall.manage") {
+    if (action.id == "org.meridian.firewall.manage" ||
+        action.id == "org.meridian.disk.manage") {
         return polkit.Result.AUTH_ADMIN;
     }
     return polkit.Result.NOT_HANDLED;

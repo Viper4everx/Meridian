@@ -11,9 +11,11 @@
 mod app_updates;
 mod apps;
 mod caller;
+mod disk;
 mod firewall;
 mod notifications;
 mod notify_bus;
+mod pin_notice;
 mod remote;
 mod restart_notice;
 mod storage_watch;

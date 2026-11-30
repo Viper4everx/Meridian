@@ -1,0 +1,7 @@
+# Copied onto the ISO (not installed in the live system). Milestone 16 (D51):
+# when the disk is encrypted, the installer puts these on the new system so
+# it can unlock with the security chip and a PIN.
+dracut
+dracut-core
+systemd-cryptsetup
+tpm2-tools

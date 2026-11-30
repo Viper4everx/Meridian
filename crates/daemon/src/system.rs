@@ -1232,6 +1232,7 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
             crate::apps::PATH,
             crate::apps::AppsService::new(audit.clone()),
         )?
+        .serve_at(crate::disk::PATH, crate::disk::DiskService)?
         .serve_at(
             crate::firewall::PATH,
             crate::firewall::FirewallService::new(audit.clone()),

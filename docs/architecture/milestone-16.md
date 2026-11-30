@@ -8,7 +8,7 @@ Built in six saved parts, so work can stop and continue at any point.
 | 2 | Automatic security updates; restarts only when you say | Built (tested in the VM in part 6) |
 | 3 | Accounts: the first account is the admin, later ones are regular users | Checked (already so); one question for you |
 | 4 | Fingerprint: sign-in, admin prompts on personal computers, setup in first start and Settings | Built with the "Use fingerprint" button (tested in part 6; the reader itself only on real hardware) |
-| 5 | Disk encryption: a choice in the installer; unlocks with the security chip (TPM) + a short PIN | Next |
+| 5 | Disk encryption: a choice in the installer; unlocks with the security chip (TPM) + a short PIN | Built (to be tested in part 6 with an emulated chip) |
 | 6 | ISO, tests in virtual machines, write-up | |
 
 ## 1. Firewall (D50)
@@ -91,3 +91,17 @@ with VM tests (QEMU can emulate a security chip with swtpm).
 **Not built:** the fingerprint step in a **first-start setup**: Amana has no
 first-start setup yet (the installer does the setting up). `sudo` in the
 terminal stays password-only.
+
+### Built (part 5)
+
+| Piece | Where | What it does |
+| :-- | :-- | :-- |
+| Installer layout | `etc/calamares/modules/partition.conf` | LUKS2; "Erase disk" makes a 1 GiB unencrypted `/boot` and the encrypted rest; the swap is a file inside the encrypted part (one PIN at start-up). The encryption box was already offered (ticked). |
+| No key in start-up | `etc/calamares/settings.conf` | The `luksbootkeyfile` step is gone: with `/boot` unencrypted, a key file there would open the disk for anyone. |
+| Start-up program | `usr/lib/meridian/encrypted-disk.sh` (installer step `shellprocess@encrypted-disk`), packages in `installer-encryption.list.binary` | Only on encrypted disks: installs dracut + systemd-cryptsetup (Debian's initramfs-tools can't use the chip), marks the disk `tpm2-device=auto` in `/etc/crypttab`, rebuilds the start-up images. Until a PIN is set up the passphrase unlocks the disk. |
+| PIN set-up | `meridian-daemon`, `org.meridian.Disk1` | `Unlocking` ("none", "passphrase", "chip"), `Chip`, `SetUpChipPin(passphrase, pin)`: the administrator password (polkit `org.meridian.disk.manage`), then `systemd-cryptenroll --tpm2-with-pin --tpm2-pcrs=7`. PIN at least 4 characters; the chip locks itself after a few wrong PINs. The passphrase keeps working as the way back in. |
+| Settings → Security → Disk encryption | apps crate | Status in plain words; "Set up PIN" / "Change PIN" form. |
+| Reminder | `pin_notice.rs` (user part of the daemon) | A minute after sign-in, when the disk still unlocks with the passphrase and there is a chip: a card "Set up a start-up PIN" that opens Settings → Security. |
+
+My choice (please check): the installer has no page for a PIN (Calamares
+can't ask for one), so the PIN is set up right after the first sign-in.
