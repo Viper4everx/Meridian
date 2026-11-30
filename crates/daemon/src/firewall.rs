@@ -137,12 +137,14 @@ impl FirewallService {
 #[zbus::interface(name = "org.meridian.Firewall1")]
 impl FirewallService {
     /// Whether the firewall is on. Anyone may ask.
+    #[zbus(property)]
     async fn enabled(&self, #[zbus(connection)] conn: &zbus::Connection) -> bool {
         is_on(conn).await
     }
 
     /// Whether people may turn it off here (false on organization
     /// computers). Anyone may ask.
+    #[zbus(property)]
     async fn can_turn_off(&self) -> bool {
         !self.audit.is_organization().await
     }

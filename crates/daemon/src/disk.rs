@@ -99,6 +99,7 @@ impl DiskService {
     /// "none" (not encrypted), "passphrase" (encrypted, the passphrase
     /// unlocks it), or "chip" (the security chip and a PIN unlock it).
     /// Anyone may ask.
+    #[zbus(property)]
     async fn unlocking(&self) -> String {
         let parts = encrypted_parts(&crypttab());
         let Some((_, device)) = parts.first() else {
@@ -112,6 +113,7 @@ impl DiskService {
     }
 
     /// Whether this computer has a security chip. Anyone may ask.
+    #[zbus(property)]
     fn chip(&self) -> bool {
         chip_present()
     }

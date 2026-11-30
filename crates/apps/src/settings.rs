@@ -1977,7 +1977,7 @@ fn disk_section(a: &App) -> Vec<El<'_>> {
 fn security_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let org = a.organization();
-    let later = || note_text(look, "Comes with Hardening");
+    let later = || note_text(look, "Not available yet");
     let firewall_control: El<'_> = match a.security.firewall {
         None => text("Unknown").size(12).color(look.text_2).into(),
         // Organization computers: always on (D50).
