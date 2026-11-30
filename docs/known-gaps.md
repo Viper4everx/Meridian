@@ -254,3 +254,17 @@ and can be rolled back.
 | Windows don't fade in when they open | A window's frame and shadow are drawn separately from its content | later |
 | In the test VM the 0.15 s motion looks like a single step | The VM's software drawing manages about four frames a second; checked with a slowed-down test build | real hardware test |
 
+
+## Milestone 16 (Hardening)
+
+| Gap | Why | Comes in |
+| :-- | :-- | :-- |
+| The fingerprint reader itself is untested | Virtual machines have no fingerprint readers; the buttons, PAM rules and helper were tested without one | real hardware test (your laptop) |
+| Unlocking with the security chip + PIN is untested in a VM | Needs a pretend security chip (swtpm) on the build machine; installing it there was not allowed in this session | next session, with your OK |
+| Installing onto an encrypted disk (new layout, dracut start-up) is untested | Needs a full install in a VM (slow); planned together with the chip test | next session |
+| No fingerprint step in a first-start setup | Amana has no first-start setup yet (the installer sets things up) | your call |
+| `sudo` in the terminal is password-only | A terminal can't show a "Use fingerprint" button | stays |
+| No screen for adding people (accounts) | Not in the blueprint; later accounts made with standard tools are regular users | your call |
+| On organization computers the person's own account is an administrator | Waiting for your answer (only IT, or the person too?) | your answer |
+| Malware protection, safe browsing and phishing warnings say "Not available yet" | Not part of Milestone 16's plan | later |
+| The PIN is set up after the first sign-in, not in the installer | The installer (Calamares) has no page that can ask for a PIN | stays |

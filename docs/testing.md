@@ -992,3 +992,27 @@ ISO: `out/visual-pass/amana-20261125-milestone-15-amd64.iso` (the Milestone 15 I
 ### Tried and dropped
 
 - The toolkit's own shadow and a shadow made of see-through rings: the first draws nothing on the software renderer, the second barely shows. The compositor draws the shadows instead.
+
+## Milestone 16 (Hardening)
+
+ISO: `out/milestone-16-final/amana-20261130-milestone-16-amd64.iso`. Screenshots in `screenshots/milestone-16/`. VM: UEFI, `CPU=Nehalem VGA=virtio`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Firewall loaded at start-up: incoming blocked (policy drop), replies and loopback let in, forwarding blocked, outgoing allowed | ✅ | `m16-checks` |
+| Settings → Security shows the firewall's real state; Off asks for the administrator password ("Turning the firewall off needs the administrator password."), then it is off; On needs no password | ✅ after fix 1 | `m16-sec`, `m16-prompt`, `m16-off` |
+| Security updates: daily, security only, `Automatic-Reboot "false"`; no updates on the live system | ✅ | `m16-checks` |
+| Restart notice card with **Later** and **Restart now**; Later closes it | ✅ | `m16-card` |
+| Sign-in with the new password-or-fingerprint rules: a wrong password is refused, the right one signs in; no "Use fingerprint" button without a reader | ✅ | `m16-wrong` |
+| Administrator prompt with the new rules (password) | ✅ | `m16-prompt` |
+| Debian's fingerprint step is not in `common-auth`; the helper says "fingerprint" only for the button's marker | ✅ | `m16-checks` |
+| Disk encryption section: "not encrypted" on the live system | ✅ | `m16-sec` |
+| Unit tests: firewall rules and who may switch, update restart detection, card buttons, fingerprint marker, fprintd steps, crypttab and key slots, PIN rules, reminder | ✅ (502 tests in all) | |
+| Fingerprint reader, security chip + PIN, installing onto an encrypted disk | not yet (see known gaps) | |
+
+### Problems found and fixed during these tests
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | Settings couldn't read the firewall and disk states (they were methods, not properties, on D-Bus) | Made them properties |
+| 2 | The image check refused two files that spelled out the system's name | Neutral wording |
