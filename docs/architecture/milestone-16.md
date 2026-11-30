@@ -7,7 +7,7 @@ Built in six saved parts, so work can stop and continue at any point.
 | 1 | Firewall | Built (tested in the VM in part 6) |
 | 2 | Automatic security updates; restarts only when you say | Built (tested in the VM in part 6) |
 | 3 | Accounts: the first account is the admin, later ones are regular users | Checked (already so); one question for you |
-| 4 | Fingerprint: sign-in, admin prompts on personal computers, setup in first start and Settings | Next |
+| 4 | Fingerprint: sign-in, admin prompts on personal computers, setup in first start and Settings | Waiting for your answer (how to start a fingerprint check) |
 | 5 | Disk encryption: a choice in the installer; unlocks with the security chip (TPM) + a short PIN | |
 | 6 | ISO, tests in virtual machines, write-up | |
 
@@ -47,3 +47,32 @@ network only, when it is turned on.
 - **Question for you:** on **organization** computers, should the person's
   own account also be an administrator, or should only IT be (the
   blueprint's "no admin rights for regular users")?
+
+## 4. Fingerprint (D50, D51): the design question
+
+Linux checks passwords and fingerprints through PAM, one step after the
+other. If the fingerprint step comes first, every password box waits up to
+10 seconds for a finger before the password counts; if it comes second,
+it only starts after a wrong or empty password. Desktops solve this in
+different ways. My suggestion:
+
+- A **"Use fingerprint"** button on the sign-in screen, the lock screen
+  and admin password prompts (only when a finger is enrolled and a reader
+  is present). Press it, touch the reader, done. Typing a password works
+  as always, without any wait.
+- On organization computers the button is not offered in admin prompts
+  (D50).
+- Behind it: the password step first, then the fingerprint step;
+  the button sends an empty password so the fingerprint step starts.
+- Setup: Settings → Account → Fingerprint (add / remove), and the same
+  step in first-start setup (D51).
+- Testing: virtual machines have no fingerprint readers, so the reader part
+  can only be tested on your computer.
+
+## 5. Disk encryption with the security chip + PIN (D51): technical note
+
+Debian's standard start-up program (initramfs-tools) can't unlock a disk
+with the security chip. Unlocking with chip + PIN needs `systemd-cryptenroll`
+plus a start-up image that understands it (dracut, or systemd's own). That
+change touches start-up and Secure Boot, so it gets its own careful step
+with VM tests (QEMU can emulate a security chip with swtpm).
