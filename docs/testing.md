@@ -1008,6 +1008,7 @@ ISO: `out/milestone-16-final/amana-20261130-milestone-16-amd64.iso`. Screenshots
 | Debian's fingerprint step is not in `common-auth`; the helper says "fingerprint" only for the button's marker | ✅ | `m16-checks` |
 | Disk encryption section: "not encrypted" on the live system | ✅ | `m16-sec` |
 | Unit tests: firewall rules and who may switch, update restart detection, card buttons, fingerprint marker, fprintd steps, crypttab and key slots, PIN rules, reminder | ✅ (502 tests in all) | |
+| Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot: reaches the desktop (SHA-256 `88865db8b4a8c27b4632041cf5932a0d2d65a961a78040cb1cf70b1b717fea6c`) | ✅ | `f16-bios`, `f16-uefi`, `f16-sb` |
 | Fingerprint reader, security chip + PIN, installing onto an encrypted disk | not yet (see known gaps) | |
 
 ### Problems found and fixed during these tests

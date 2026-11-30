@@ -43,11 +43,12 @@ Everything below is saved on GitHub (branch `main`).
   follows the theme, with an Appearance Studio choice for its own colour (D55).
 
 ## Milestone 16 progress (see architecture/milestone-16.md)
-- Part 1 firewall: built. Part 2 security updates + restart notice: built.
-  Part 3 accounts: checked. Not yet tested in a VM (part 6).
+- All six parts built; firewall, updates, sign-in rules tested in VMs
+  (milestones/milestone-16.md). Not yet tested: fingerprint reader
+  (needs real hardware), chip + PIN and encrypted install (needs swtpm on
+  the build machine: ask the user).
 - Waiting: the "Use fingerprint" button question; whether people's own
   accounts on organization computers are administrators.
-- Then part 5: disk encryption (chip + PIN), then part 6: ISO and tests.
 
 ## Next in the plan
 - Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
