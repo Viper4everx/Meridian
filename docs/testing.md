@@ -1021,6 +1021,7 @@ ISO: `out/milestone-16-final/amana-20261130-milestone-16-amd64.iso`. Screenshots
 | Organization install: purpose "organization"; the installer's account (Ada) is in `meridian-it` and may use `sudo` | ✅ | `org-01` |
 | A regular person (Lee), even in the `sudo` group: `sudo` is refused; an administrator prompt asks for **IT's** password (Ada), not Lee's | ✅ | `org-02`, `org-03` |
 | Start-up passphrase prompt reads "Enter your disk passphrase" (your wording); the passphrase unlocks | ✅ | `org-04` |
+| Final ISO `out/milestone-16-v3/amana-20261201-milestone-16-amd64.iso` in legacy BIOS, UEFI, and UEFI with Secure Boot: reaches the desktop (SHA-256 `c7bd92eb3792f7536f86b6886ca3f08bde79cf4ce5c036d9cc9d28ec4b3ff86e`) | ✅ | `final-bios`, `final-uefi`, `final-sb` |
 | Fingerprint reader | not yet (needs real hardware) | |
 
 ### Problems found and fixed during these tests

@@ -1,7 +1,7 @@
 # Milestone 16 write-up: Hardening (decisions D50, D51)
 
-Date: 2026-11-30. ISO: `amana-20261130-milestone-16-amd64.iso` (in `out/milestone-16-final/`).
-SHA-256: `88865db8b4a8c27b4632041cf5932a0d2d65a961a78040cb1cf70b1b717fea6c` (1.29 GB).
+Date: 2026-12-01. ISO: `amana-20261201-milestone-16-amd64.iso` (in `out/milestone-16-v3/`).
+SHA-256: `c7bd92eb3792f7536f86b6886ca3f08bde79cf4ce5c036d9cc9d28ec4b3ff86e` (1.29 GB). **Milestone 16 is finished** (the fingerprint reader waits for a real-hardware test).
 
 ## What works (tested in VMs)
 
@@ -21,8 +21,11 @@ SHA-256: `88865db8b4a8c27b4632041cf5932a0d2d65a961a78040cb1cf70b1b717fea6c` (1.2
   a VM with a pretend chip): installed onto an encrypted disk, unlocked
   with the passphrase, set up PIN 2468 in Settings → Security, restarted,
   the PIN unlocked the disk.
-- **Organization computers: only IT is administrator** (D56; unit-tested,
-  not yet in a VM).
+- **Organization computers: only IT is administrator** (D56): tested with
+  an organization install; a regular person in the `sudo` group is refused
+  by `sudo`, and administrator prompts ask for IT's password.
+- **Start-up wording:** "Enter your PIN" and "Enter your disk passphrase".
+- **Reminders start at sign-in** (fixed during these tests).
 
 ## Built, not yet tested
 

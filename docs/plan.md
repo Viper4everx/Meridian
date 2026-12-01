@@ -1,6 +1,6 @@
 # Build plan
 
-Status: **in progress.** Milestones 1 to 15 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). The operating system is named **Amana** (D44). The visual pass (D29) is done. Milestone 16 (Hardening) is built and tested in VMs except the parts that need real hardware or a pretend security chip (see `known-gaps.md`). Next: 17 (home-network chat) and the D53 look.
+Status: **in progress.** Milestones 1 to 15 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). The operating system is named **Amana** (D44). The visual pass (D29) is done. Milestone 16 (Hardening) is finished (tested in VMs, including encrypted installs with a pretend security chip; the fingerprint reader waits for real hardware). Next: 17 (home-network chat) and the D53 look.
 Written 2026-11-17 from the blueprint only.
 
 > **Important limitation.** The prototype (`test-desktop.html`) did not arrive
