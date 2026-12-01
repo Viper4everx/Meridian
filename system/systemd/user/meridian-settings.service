@@ -1,5 +1,8 @@
-# Settings for the signed-in person (meridian-daemon user). Started on first
-# use through D-Bus.
+# Settings for the signed-in person (meridian-daemon user). Started at every
+# sign-in (graphical-session.target.wants in the image), because its
+# background reminders (app updates, restart after security updates, the
+# start-up PIN) must run even when nothing else calls it; also started on
+# first use through D-Bus.
 [Unit]
 Description=Meridian settings
 PartOf=graphical-session.target
