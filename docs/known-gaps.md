@@ -260,8 +260,7 @@ and can be rolled back.
 | Gap | Why | Comes in |
 | :-- | :-- | :-- |
 | The fingerprint reader itself is untested | Virtual machines have no fingerprint readers; the buttons, PAM rules and helper were tested without one | real hardware test (your laptop) |
-| The installer fix for encrypted start-up (fix 3) was checked on the installed disk, not yet with a fresh install from a rebuilt ISO | A full install takes about 45 minutes in the VM | next ISO |
-| The start-up PIN reminder card was not caught on screen | It shows for 15 seconds after the first minute; the state it depends on was checked | next ISO |
+| On organization computers, `sudo` refused for a regular person says "PAM authentication error" | The refusal works; the wording comes from `sudo` | later |
 | No fingerprint step in a first-start setup | Amana has no first-start setup yet (the installer sets things up) | your call |
 | `sudo` in the terminal is password-only | A terminal can't show a "Use fingerprint" button | stays |
 | No screen for adding people (accounts) | Not in the blueprint; later accounts made with standard tools are regular users | your call |

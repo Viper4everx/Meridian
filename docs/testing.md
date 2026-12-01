@@ -1016,6 +1016,11 @@ ISO: `out/milestone-16-final/amana-20261130-milestone-16-amd64.iso`. Screenshots
 | After a restart, start-up asks for the PIN (not the passphrase); PIN 2468 unlocks the disk and the sign-in screen appears | ✅ | `tpm-09`, `tpm-10` |
 | Start-up PIN prompt reads "Enter your PIN" (your wording; the splash turns systemd's three PIN questions into it); the PIN still unlocks | ✅ (theme changed on the installed disk) | `tpm-11` |
 | Lock screen on the installed system (it locked during a long wait): unlocks with the password under the new rules | ✅ | `tpm-12` |
+| Fresh install from the rebuilt ISO (`out/milestone-16-v2/`): start-up asks for the passphrase without any manual fix (fix 3 confirmed) | ✅ | `fresh-01` |
+| The person's background service starts at sign-in, and the "Set up a start-up PIN" card appears a minute later | ✅ after fix 4 | `fresh-02` |
+| Organization install: purpose "organization"; the installer's account (Ada) is in `meridian-it` and may use `sudo` | ✅ | `org-01` |
+| A regular person (Lee), even in the `sudo` group: `sudo` is refused; an administrator prompt asks for **IT's** password (Ada), not Lee's | ✅ | `org-02`, `org-03` |
+| Start-up passphrase prompt reads "Enter your disk passphrase" (your wording); the passphrase unlocks | ✅ | `org-04` |
 | Fingerprint reader | not yet (needs real hardware) | |
 
 ### Problems found and fixed during these tests
@@ -1024,4 +1029,5 @@ ISO: `out/milestone-16-final/amana-20261130-milestone-16-amd64.iso`. Screenshots
 | :-- | :-- | :-- |
 | 1 | Settings couldn't read the firewall and disk states (they were methods, not properties, on D-Bus) | Made them properties |
 | 2 | The image check refused two files that spelled out the system's name | Neutral wording |
+| 4 | The person's background service only started when something called it, so the reminders (PIN, restart after updates, App Center updates) didn't run after sign-in on an installed system | Started at every sign-in |
 | 3 | The installed encrypted system waited for its disk forever: Debian's dracut builds a general start-up image that doesn't read `/etc/crypttab` | The installer step tells start-up about the disk on the kernel's command line (`rd.luks.name`, `rd.luks.options=tpm2-device=auto`) and names the unlock modules; checked by applying the same fix to the installed disk (the ISO with it is not rebuilt yet) |
