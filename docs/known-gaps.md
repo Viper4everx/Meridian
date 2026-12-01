@@ -260,7 +260,6 @@ and can be rolled back.
 | Gap | Why | Comes in |
 | :-- | :-- | :-- |
 | The fingerprint reader itself is untested | Virtual machines have no fingerprint readers; the buttons, PAM rules and helper were tested without one | real hardware test (your laptop) |
-| The start-up PIN prompt reads "Please enter LUKS2 token PIN:" | The text comes from systemd itself, not Meridian | your call |
 | The installer fix for encrypted start-up (fix 3) was checked on the installed disk, not yet with a fresh install from a rebuilt ISO | A full install takes about 45 minutes in the VM | next ISO |
 | The start-up PIN reminder card was not caught on screen | It shows for 15 seconds after the first minute; the state it depends on was checked | next ISO |
 | No fingerprint step in a first-start setup | Amana has no first-start setup yet (the installer sets things up) | your call |

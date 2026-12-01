@@ -29,8 +29,18 @@ prompt.sprite = Sprite();
 dots.sprite = Sprite();
 note.sprite = Sprite();
 
+# Milestone 16: systemd's PIN questions (security chip + PIN) in plain words.
+# These are its exact texts (systemd 257); anything else is shown as is.
+fun friendly(text) {
+    if (text == "Please enter LUKS2 token PIN:" ||
+        text == "Please enter TPM2 PIN:" ||
+        text == "Please enter security token PIN:")
+        return "Enter your PIN";
+    return text;
+}
+
 fun show_password_prompt(text, typed) {
-    prompt.image = Image.Text(text, @C_TEXT_FLOAT@, 1, "Sans 14");
+    prompt.image = Image.Text(friendly(text), @C_TEXT_FLOAT@, 1, "Sans 14");
     prompt.sprite.SetImage(prompt.image);
     prompt.sprite.SetPosition(center_x - prompt.image.GetWidth() / 2, below + 30, 2);
     prompt.sprite.SetOpacity(1);

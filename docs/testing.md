@@ -1014,6 +1014,8 @@ ISO: `out/milestone-16-final/amana-20261130-milestone-16-amd64.iso`. Screenshots
 | Wrong password at sign-in: "Incorrect Password"; the right one signs in | ✅ | `tpm-05` |
 | Settings → Security → Disk encryption: "unlocks with your passphrase", PIN form; Set up PIN asks for the administrator password; afterwards "unlocks with the security chip and your PIN" | ✅ | `tpm-06` to `tpm-08` |
 | After a restart, start-up asks for the PIN (not the passphrase); PIN 2468 unlocks the disk and the sign-in screen appears | ✅ | `tpm-09`, `tpm-10` |
+| Start-up PIN prompt reads "Enter your PIN" (your wording; the splash turns systemd's three PIN questions into it); the PIN still unlocks | ✅ (theme changed on the installed disk) | `tpm-11` |
+| Lock screen on the installed system (it locked during a long wait): unlocks with the password under the new rules | ✅ | `tpm-12` |
 | Fingerprint reader | not yet (needs real hardware) | |
 
 ### Problems found and fixed during these tests
