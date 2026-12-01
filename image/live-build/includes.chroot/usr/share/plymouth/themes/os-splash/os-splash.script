@@ -29,13 +29,20 @@ prompt.sprite = Sprite();
 dots.sprite = Sprite();
 note.sprite = Sprite();
 
-# Milestone 16: systemd's PIN questions (security chip + PIN) in plain words.
+# Milestone 16: systemd's PIN and passphrase questions in plain words.
 # These are its exact texts (systemd 257); anything else is shown as is.
 fun friendly(text) {
     if (text == "Please enter LUKS2 token PIN:" ||
         text == "Please enter TPM2 PIN:" ||
         text == "Please enter security token PIN:")
         return "Enter your PIN";
+    # "Please enter passphrase for disk root (luks-…):" ends in the disk's
+    # internal name, which changes on every computer: only its start is
+    # compared (both ways of counting the end, to be safe).
+    start = text.SubString(0, 32);
+    if (start == "Please enter passphrase for disk" ||
+        start == "Please enter passphrase for disk ")
+        return "Enter your disk passphrase";
     return text;
 }
 
