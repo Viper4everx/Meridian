@@ -979,3 +979,22 @@ shell).
     password; recorded in the audit log).
 - Personal computers don't change: the first account is the administrator
   (D51).
+
+## D57. Home-network chat (Milestone 17)
+
+- **Date:** 2026-12-01
+- **Your answers:**
+  - **Joining:** the first computer creates the network and names it (for
+    example "Smith Home"). Another computer joins by typing a 6-digit code
+    shown on a computer that is already in it, so neighbours or people on
+    the same Wi-Fi can't join or listen in.
+  - **Conversations:** one room for everyone on the network, direct
+    messages between any two people, and **rooms people create**. People
+    are **invited** to a room and only join when they **accept** the
+    invitation; nobody is added without accepting.
+  - **When a computer is off:** messages wait on the sender's computer and
+    arrive when the other computer comes back on. History stays on each
+    computer; nothing goes to the cloud.
+  - **What can be sent:** text only for now.
+  - **Roles (D52):** later, together with the Contacts app.
+- **Still open:** who appears in the list (question 3).
