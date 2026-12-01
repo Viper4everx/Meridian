@@ -24,3 +24,8 @@ QProgressBar {
 }
 QProgressBar::chunk { background-color: @C_ACCENT@; border-radius: 5px; }
 QToolTip { background-color: @C_BAR@; color: @C_TEXT@; border: 1px solid @C_SURFACE_3@; }
+/* The logo at the top of the sidebar: room above it, away from the window's
+   title bar (your request), and a little below, before the step names. The
+   installer gives the logo a fixed-size box, so the box is made taller by
+   the same amount (otherwise the logo is cut off). */
+#logoApp { min-height: 120px; max-height: 120px; padding-top: 28px; padding-bottom: 12px; }
