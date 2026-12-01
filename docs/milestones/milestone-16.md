@@ -17,14 +17,18 @@ SHA-256: `88865db8b4a8c27b4632041cf5932a0d2d65a961a78040cb1cf70b1b717fea6c` (1.2
 - **Sign-in, lock screen and administrator prompts** use the new
   password-or-fingerprint rules; typed passwords work as before.
 
+- **Disk encryption with the security chip + PIN** (tested 2026-12-01 in
+  a VM with a pretend chip): installed onto an encrypted disk, unlocked
+  with the passphrase, set up PIN 2468 in Settings → Security, restarted,
+  the PIN unlocked the disk.
+- **Organization computers: only IT is administrator** (D56; unit-tested,
+  not yet in a VM).
+
 ## Built, not yet tested
 
 - **Fingerprint:** "Use fingerprint" buttons and Settings → Account →
   Fingerprint. Needs a real reader (your laptop).
-- **Disk encryption with the security chip + PIN:** new installer layout
-  (unencrypted 1 GiB `/boot`, LUKS2), dracut start-up on encrypted disks,
-  Settings → Security → Disk encryption, a reminder card. Needs a pretend
-  security chip (swtpm) on the build machine for a VM test.
+(Disk encryption with the security chip + PIN is now tested: see below.)
 
 Details: `architecture/milestone-16.md`; tests: `testing.md`; gaps:
 `known-gaps.md`, Milestone 16.

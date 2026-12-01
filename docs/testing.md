@@ -1009,7 +1009,12 @@ ISO: `out/milestone-16-final/amana-20261130-milestone-16-amd64.iso`. Screenshots
 | Disk encryption section: "not encrypted" on the live system | ✅ | `m16-sec` |
 | Unit tests: firewall rules and who may switch, update restart detection, card buttons, fingerprint marker, fprintd steps, crypttab and key slots, PIN rules, reminder | ✅ (502 tests in all) | |
 | Final ISO in legacy BIOS, UEFI, and UEFI with Secure Boot: reaches the desktop (SHA-256 `88865db8b4a8c27b4632041cf5932a0d2d65a961a78040cb1cf70b1b717fea6c`) | ✅ | `f16-bios`, `f16-uefi`, `f16-sb` |
-| Fingerprint reader, security chip + PIN, installing onto an encrypted disk | not yet (see known gaps) | |
+| Install onto an encrypted disk (UEFI + Secure Boot, empty 20 GB disk, pretend security chip `swtpm`): Erase disk makes EFI 300 MiB, unencrypted `boot` 1 GiB, LUKS2 `root`, swap file; install completes | ✅ | `tpm-01` to `tpm-03` |
+| Installed system: start-up asks for the passphrase on the splash; it unlocks | ✅ after fix 3 | `tpm-04` |
+| Wrong password at sign-in: "Incorrect Password"; the right one signs in | ✅ | `tpm-05` |
+| Settings → Security → Disk encryption: "unlocks with your passphrase", PIN form; Set up PIN asks for the administrator password; afterwards "unlocks with the security chip and your PIN" | ✅ | `tpm-06` to `tpm-08` |
+| After a restart, start-up asks for the PIN (not the passphrase); PIN 2468 unlocks the disk and the sign-in screen appears | ✅ | `tpm-09`, `tpm-10` |
+| Fingerprint reader | not yet (needs real hardware) | |
 
 ### Problems found and fixed during these tests
 
@@ -1017,3 +1022,4 @@ ISO: `out/milestone-16-final/amana-20261130-milestone-16-amd64.iso`. Screenshots
 | :-- | :-- | :-- |
 | 1 | Settings couldn't read the firewall and disk states (they were methods, not properties, on D-Bus) | Made them properties |
 | 2 | The image check refused two files that spelled out the system's name | Neutral wording |
+| 3 | The installed encrypted system waited for its disk forever: Debian's dracut builds a general start-up image that doesn't read `/etc/crypttab` | The installer step tells start-up about the disk on the kernel's command line (`rd.luks.name`, `rd.luks.options=tpm2-device=auto`) and names the unlock modules; checked by applying the same fix to the installed disk (the ISO with it is not rebuilt yet) |
