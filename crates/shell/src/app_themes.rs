@@ -65,8 +65,10 @@ fn blend(c: meridian_config::Color, other: meridian_config::Color, t: f64) -> St
 }
 
 /// The terminal's (foot) settings for a look: the whole-system themes
-/// (D53) colour the terminal too. Its 16 colours come from the theme.
-pub fn foot_ini(c: &Colors, font: &str) -> String {
+/// (D53) colour the terminal too. Its 16 colours come from the theme; it
+/// keeps its own fixed-width font (the interface font would space letters
+/// unevenly, seen in the VM test).
+pub fn foot_ini(c: &Colors) -> String {
     let plain = |x: meridian_config::Color| blend(x, x, 0.0);
     // Bright colours lean toward the text colour (lighter on dark themes,
     // darker on light ones), so they stay readable.
@@ -74,7 +76,6 @@ pub fn foot_ini(c: &Colors, font: &str) -> String {
     let cyan = blend(c.accent, c.green, 0.5);
     format!(
         "{FOOT_MARK}\n\
-         [main]\nfont={font}:size=11\n\n\
          [colors]\n\
          foreground={fg}\nbackground={bg}\n\
          selection-foreground={sel_fg}\nselection-background={sel_bg}\n\
@@ -285,7 +286,7 @@ pub fn apply(look: &Appearance, apps: &[crate::apps::App]) -> Vec<String> {
         .map(|t| t.starts_with(FOOT_MARK))
         .unwrap_or(true);
     if ours {
-        note(write(&foot, &foot_ini(c, look.font_family)), "terminal colours");
+        note(write(&foot, &foot_ini(c)), "terminal colours");
     }
 
     // The icon theme from the pack.
@@ -335,11 +336,12 @@ mod tests {
         let look = meridian_config::appearance::resolve(&tokens, |k| {
             (k == "theme").then(|| "ember".to_string())
         });
-        let ini = foot_ini(&look.colors, "Inter");
+        let ini = foot_ini(&look.colors);
         assert!(ini.starts_with(FOOT_MARK));
         assert!(ini.contains("background=2e3038"));
         assert!(ini.contains("regular4=e69150"));
-        assert!(ini.contains("font=Inter:size=11"));
+        // The terminal keeps its own fixed-width font.
+        assert!(!ini.contains("font="));
         assert_eq!(ini.lines().filter(|l| l.starts_with("regular")).count(), 8);
         assert_eq!(ini.lines().filter(|l| l.starts_with("bright")).count(), 8);
     }

@@ -476,12 +476,18 @@ fn remove_dotted(table: &mut toml::Table, key: &str) {
 }
 
 /// Saves a person's choice in their folder. Call `check_change` first.
+/// Saves take turns: each one reads the whole file, changes one value and
+/// writes it back, so two at once could lose one of the changes (found when
+/// Appearance Studio saved the theme, its wallpaper and the mode together).
+static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub fn save_user_value(
     dir: &Path,
     section: &str,
     key: &str,
     value: toml::Value,
 ) -> Result<(), SettingsError> {
+    let _turn = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut table = read_user_section(dir, section)?;
     set_dotted(&mut table, key, value);
     write_user_section(dir, section, &table)
@@ -489,6 +495,7 @@ pub fn save_user_value(
 
 /// Forgets a person's choice, so the default (or policy) applies again.
 pub fn remove_user_value(dir: &Path, section: &str, key: &str) -> Result<(), SettingsError> {
+    let _turn = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut table = read_user_section(dir, section)?;
     remove_dotted(&mut table, key);
     write_user_section(dir, section, &table)
@@ -698,6 +705,26 @@ mod tests {
             layers.get("security", "firewall").map(|e| e.source),
             Some(Source::User)
         );
+    }
+
+    #[test]
+    fn saves_at_the_same_time_are_all_kept() {
+        let dir = std::env::temp_dir().join(format!("settings-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let threads: Vec<_> = (0..16)
+            .map(|i| {
+                let dir = dir.clone();
+                std::thread::spawn(move || {
+                    save_user_value(&dir, "appearance", &format!("k{i}"), i.into())
+                })
+            })
+            .collect();
+        for t in threads {
+            assert!(t.join().is_ok_and(|r| r.is_ok()));
+        }
+        let table = read_user_section(&dir, "appearance").unwrap_or_default();
+        assert_eq!(table.len(), 16);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
