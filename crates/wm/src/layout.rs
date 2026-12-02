@@ -1010,7 +1010,7 @@ mod tests {
         let a = open(&mut l, 500, 300);
         let before = l.get(a).map(|r| r.frame).unwrap_or_default();
         assert_eq!(l.snap(a, Side::Left, AREA), Ok(()));
-        assert_eq!(l.get(a).map(|r| r.frame), Some(Rect::new(0, 32, 683, 736)));
+        assert_eq!(l.get(a).map(|r| r.frame), Some(Rect::new(8, 40, 671, 720)));
         assert_eq!(l.restore(a, AREA), Ok(()));
         assert_eq!(l.get(a).map(|r| r.frame), Some(before));
     }

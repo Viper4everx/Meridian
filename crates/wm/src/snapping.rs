@@ -40,13 +40,23 @@ pub fn drop_zone(pointer: Point, area: Rect) -> DropZone {
     }
 }
 
-/// The rectangle a window snapped to `side` fills. With an odd width the
-/// right half gets the extra column, so the two halves always meet exactly.
+/// The rectangle a window snapped to `side` fills: its half of the screen,
+/// with a gap around it and between the two halves (the new look, D53;
+/// the same gap as arranged windows). With an odd width the right half gets
+/// the extra column.
 pub fn snap_rect(side: Side, area: Rect) -> Rect {
+    let gap = crate::arrange::GAP;
     let left_w = area.w / 2;
+    let y = area.y + gap;
+    let h = area.h - 2 * gap;
     match side {
-        Side::Left => Rect::new(area.x, area.y, left_w, area.h),
-        Side::Right => Rect::new(area.x + left_w, area.y, area.w - left_w, area.h),
+        Side::Left => Rect::new(area.x + gap, y, left_w - gap - gap / 2, h),
+        Side::Right => Rect::new(
+            area.x + left_w + gap / 2,
+            y,
+            area.w - left_w - gap - gap / 2,
+            h,
+        ),
     }
 }
 
@@ -102,21 +112,25 @@ mod tests {
     }
 
     #[test]
-    fn halves_meet_exactly_on_odd_widths() {
+    fn halves_have_even_gaps_on_odd_widths() {
+        let gap = crate::arrange::GAP;
         let area = Rect::new(0, 0, 1365, 700);
         let left = snap_rect(Side::Left, area);
         let right = snap_rect(Side::Right, area);
-        assert_eq!(left.right(), right.x);
-        assert_eq!(left.w + right.w, area.w);
-        assert_eq!(right.right(), area.right());
-        assert_eq!(left.h, area.h);
+        // A gap at the edges and the same gap between the two halves.
+        assert_eq!(left.x, gap);
+        assert_eq!(right.x - left.right(), gap);
+        assert_eq!(area.right() - right.right(), gap);
+        assert_eq!(left.y, gap);
+        assert_eq!(left.h, area.h - 2 * gap);
+        assert!((left.w - right.w).abs() <= 1);
     }
 
     #[test]
     fn halves_respect_an_offset_area() {
         let area = Rect::new(1920, 32, 1000, 500);
-        assert_eq!(snap_rect(Side::Left, area), Rect::new(1920, 32, 500, 500));
-        assert_eq!(snap_rect(Side::Right, area), Rect::new(2420, 32, 500, 500));
+        assert_eq!(snap_rect(Side::Left, area), Rect::new(1928, 40, 488, 484));
+        assert_eq!(snap_rect(Side::Right, area), Rect::new(2424, 40, 488, 484));
     }
 
     #[test]
