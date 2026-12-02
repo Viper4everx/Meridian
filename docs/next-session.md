@@ -46,6 +46,22 @@ Everything below is saved on GitHub (branch `main`).
 - Milestone 16 is finished (milestones/milestone-16.md). Only the
   fingerprint reader is untested (needs real hardware).
 
+## Milestone 17 progress (architecture/milestone-17.md)
+- Parts 1-5 built and saved (rules, network, Messages, Contacts, Settings);
+  520 tests pass. Next: part 6, two test machines chatting, ISO, write-up.
+- Decisions: D57 (home chat, contacts with requests, rooms with
+  invitations), D58 (home network only; work chat later via the
+  organization's Matrix server).
+- The cloud computer may be reset: the Debian build folder (/opt/mbuild) is
+  rebuilt with debootstrap, apt packages (see below), and Rust copied from
+  the host (rustup's website is blocked by the network filter).
+  Build-folder packages: build-essential pkg-config live-build apt-utils
+  libxkbcommon-dev libwayland-dev libinput-dev libudev-dev libseat-dev
+  libgbm-dev libegl-dev libgles-dev libdrm-dev libpam0g-dev
+  libfontconfig-dev libfreetype-dev libdbus-1-dev libclang-dev clang
+  libdisplay-info-dev git. Host: debootstrap qemu-system-x86 qemu-utils
+  ovmf swtpm swtpm-tools python3-pil.
+
 ## Next in the plan
 - Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
   firewall, automatic security updates, no admin rights for regular users.

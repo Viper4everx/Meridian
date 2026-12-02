@@ -8,8 +8,8 @@ Built in saved parts, so work can stop and continue at any point.
 | 2 | The network: create a network with a name, join with a 6-digit code, computers finding each other, encrypted connections, the firewall opening only on the home network | Built (tested over local connections; two machines in part 6) |
 | 3 | Messages on home computers uses the home network instead of made-up data: requests, invitations, creating rooms, searching contacts | Built (checked on screen in part 6) |
 | 4 | The Contacts app: your contacts, Add, Message, Block / Unblock, Remove | Built (checked on screen in part 6) |
-| 5 | Setting up: in Messages and in Settings (create, join, show a code, leave) | Next |
-| 6 | Two test machines talking to each other, ISO, write-up | |
+| 5 | Setting up: in Messages and in Settings (create, join, show a code, leave) | Built (Settings; Messages points there) |
+| 6 | Two test machines talking to each other, ISO, write-up | Next |
 
 ## How it works (my choices, please check)
 
@@ -88,3 +88,13 @@ Built in saved parts, so work can stop and continue at any point.
   work contacts come with the organization's chat server (D58).
 - Tile: the Contacts colour from the blueprint (#12968A) with a new symbol,
   an address card with a person.
+
+## Part 5: setting up (Settings → Network & Bluetooth → Home network)
+
+Home computers only. Not in a network: **Start a home network** (a name,
+Create) and **Join the home network** (the 6-digit code shown on a member,
+Join; it looks for the computer showing the code for up to 20 seconds).
+In a network: its name, this computer's name, how many other computers have
+been seen, **Add a computer** (shows the code for 5 minutes, usable once)
+and **Leave home network** (contacts and messages stay on this computer).
+Messages and Contacts point here when the computer isn't in a network.
