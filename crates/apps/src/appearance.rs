@@ -1656,7 +1656,7 @@ fn locked_view(a: &App) -> Element<'_, Message> {
             }),
             true,
         ),
-        _ => ("Appearance Studio", "Checking…".to_string(), false),
+        _ => ("Checking…", String::new(), false),
     };
     let mut col = column![
         text(title).size(20).font(bold()).color(look.text),
@@ -1680,23 +1680,19 @@ fn view(a: &App) -> Element<'_, Message> {
     let look = a.look;
     let body: Element<'_, Message> = match a.access {
         Access::Open | Access::Unlocked => {
-            let mut top: Vec<Element<'_, Message>> = vec![
-                text("Appearance Studio")
-                    .size(22)
-                    .font(bold())
-                    .color(look.text)
-                    .into(),
-                Space::new().width(Length::Fill).into(),
-            ];
+            // No name heading: the title bar already says "Appearance
+            // Studio" (your request). Only the Lock button, when unlocked.
+            let mut page = Column::new().spacing(0);
             if a.access == Access::Unlocked {
-                top.push(small_button(look, "Lock", Some(Message::Lock)));
+                let mut top: Vec<Element<'_, Message>> = vec![
+                    Space::new().width(Length::Fill).into(),
+                    small_button(look, "Lock", Some(Message::Lock)),
+                ];
+                if a.rtl {
+                    top.reverse();
+                }
+                page = page.push(Row::with_children(top).align_y(Alignment::Center));
             }
-            if a.rtl {
-                top.reverse();
-            }
-            let mut page = Column::new()
-                .push(Row::with_children(top).align_y(Alignment::Center))
-                .spacing(0);
             if let Some((n, good)) = &a.note {
                 page = page.push(text(n.clone()).size(13).color(if *good {
                     look.green
