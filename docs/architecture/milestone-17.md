@@ -7,8 +7,8 @@ Built in saved parts, so work can stop and continue at any point.
 | 1 | The rules, in a library: people, contacts and requests (Add / Reject / Block), blocking, rooms and invitations, the Everyone room, messages waiting for delivery | Built (`crates/homenet`, 9 tests) |
 | 2 | The network: create a network with a name, join with a 6-digit code, computers finding each other, encrypted connections, the firewall opening only on the home network | Built (tested over local connections; two machines in part 6) |
 | 3 | Messages on home computers uses the home network instead of made-up data: requests, invitations, creating rooms, searching contacts | Built (checked on screen in part 6) |
-| 4 | The Contacts app: your contacts, Add, Message, Block / Unblock, Remove | Next |
-| 5 | Setting up: in Messages and in Settings (create, join, show a code, leave) | |
+| 4 | The Contacts app: your contacts, Add, Message, Block / Unblock, Remove | Built (checked on screen in part 6) |
+| 5 | Setting up: in Messages and in Settings (create, join, show a code, leave) | Next |
 | 6 | Two test machines talking to each other, ISO, write-up | |
 
 ## How it works (my choices, please check)
@@ -75,3 +75,16 @@ Built in saved parts, so work can stop and continue at any point.
 - No Active / Away between computers yet: the sidebar shows just my name.
 - The top bar's badge counts unread messages from contacts.
 - Not in a home network: Messages says how to set one up (part 5).
+
+## Part 4: Contacts (`meridian-contacts`, apps crate)
+
+- Sections: **Contacts** (Message, Block, Remove), **Asked to add you**
+  (answered in Messages; an Open Messages button), **Waiting for their
+  answer** (Cancel), **On your home network** (Add sends a request),
+  **Blocked** (Unblock). A search box filters every section by name.
+- Message opens the Messages window on that person (`meridian-messages
+  dm:ID`).
+- Not in a home network: says where to set one up. Organization computers:
+  work contacts come with the organization's chat server (D58).
+- Tile: the Contacts colour from the blueprint (#12968A) with a new symbol,
+  an address card with a person.
