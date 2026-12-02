@@ -1032,3 +1032,28 @@ ISO: `out/milestone-16-final/amana-20261130-milestone-16-amd64.iso`. Screenshots
 | 2 | The image check refused two files that spelled out the system's name | Neutral wording |
 | 4 | The person's background service only started when something called it, so the reminders (PIN, restart after updates, App Center updates) didn't run after sign-in on an installed system | Started at every sign-in |
 | 3 | The installed encrypted system waited for its disk forever: Debian's dracut builds a general start-up image that doesn't read `/etc/crypttab` | The installer step tells start-up about the disk on the kernel's command line (`rd.luks.name`, `rd.luks.options=tpm2-device=auto`) and names the unlock modules; checked by applying the same fix to the installed disk (the ISO with it is not rebuilt yet) |
+
+## Milestone 17 (home-network chat and Contacts)
+
+ISO: `out/milestone-17/amana-20261202-milestone-17-amd64.iso` (plus the fixes below, put into the running test machines). Two VMs on their own private network (QEMU multicast socket, 192.168.77.11 "kitchen" with Ada, .12 "laptop" with Ben). Screenshots in `screenshots/milestone-17/`.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Settings → Network & Bluetooth → Home network: Start / Join | ✅ after fix 1 | `m17-01` |
+| Ada creates "Smith Home" | ✅ | `m17-02` |
+| Add a computer shows a 6-digit code (396 641) | ✅ | `m17-03` |
+| Ben types the code: "This computer joined the home network", 1 other computer seen | ✅ | `m17-04` |
+| Ada's Contacts lists Ben under "On your home network" with Add; after Add: "Waiting for their answer" | ✅ | `m17-05`, `m17-06` |
+| Ben's Messages shows "Ada wants to add you as a contact" with Add / Reject / Block; Add makes Ada a contact | ✅ | `m17-07`, `m17-08` |
+| Ben's message reaches Ada's computer; Ada's reply reaches Ben's (encrypted, within about 15 seconds) | ✅ after fix 2 | `m17-09`, `m17-10` |
+
+### Problems found and fixed
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | Settings → Network & Bluetooth waited forever (and said the home network service wasn't running): without a Bluetooth adapter `bluetoothctl` never answers | A 5-second limit for the system tools Settings runs |
+| 2 | Typing in Messages lost letters: every second the window waited for the home network service before drawing | News is fetched in the background; the window never waits |
+
+### Not yet
+
+- Settings' Home network section doesn't refresh by itself (after a computer joined, it still showed the used code until reopened).
