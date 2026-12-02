@@ -64,11 +64,16 @@ pub const THEMES: [(&str, &str); 16] = [
 pub const WALLPAPER_DIR: &str = "/usr/share/backgrounds/meridian";
 /// The wallpapers drawn for Meridian: key, name shown. Plus "grey", the
 /// plain grey of the blueprint, drawn by the compositor itself.
-pub const WALLPAPERS: [(&str, &str); 4] = [
+pub const WALLPAPERS: [(&str, &str); 9] = [
     ("tide", "Tide"),
     ("ridges", "Ridges"),
     ("aurora", "Aurora"),
     ("bloom", "Bloom"),
+    ("ember", "Ember"),
+    ("dusk", "Dusk"),
+    ("mist", "Mist"),
+    ("cipher", "Cipher"),
+    ("jade", "Jade"),
 ];
 /// The wallpaper when nothing is chosen.
 pub const DEFAULT_WALLPAPER: &str = "tide";

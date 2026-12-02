@@ -12,11 +12,17 @@ use std::path::Path;
 use anyhow::{Context, Result};
 
 /// The wallpapers: file name and the name people see.
-pub const WALLPAPERS: [(&str, &str); 4] = [
+pub const WALLPAPERS: [(&str, &str); 9] = [
     ("tide", "Tide"),
     ("ridges", "Ridges"),
     ("aurora", "Aurora"),
     ("bloom", "Bloom"),
+    // One for each of your themes (D53): the theme's own colours.
+    ("ember", "Ember"),
+    ("dusk", "Dusk"),
+    ("mist", "Mist"),
+    ("cipher", "Cipher"),
+    ("jade", "Jade"),
 ];
 
 /// The sizes written, and the preview.
@@ -79,6 +85,11 @@ fn paint(name: &str, u: f32, v: f32, aa: f32) -> Rgb {
         "tide" => tide(u, v, aa),
         "ridges" => ridges(u, v, aa),
         "aurora" => aurora(u, v, aa),
+        "ember" => layered(u, v, aa, &EMBER),
+        "dusk" => layered(u, v, aa, &DUSK),
+        "mist" => layered(u, v, aa, &MIST),
+        "cipher" => layered(u, v, aa, &CIPHER),
+        "jade" => layered(u, v, aa, &JADE),
         _ => bloom(u, v),
     }
 }
@@ -212,6 +223,107 @@ fn bloom(u: f32, v: f32) -> Rgb {
     mix(c, hex(0x05_0B_18), smoothstep(0.55, 1.2, vig) * 0.6)
 }
 
+/// A theme's wallpaper (D53): a sky from `top` to `bottom`, a soft glow
+/// (the theme's accent) and four layers of hills or waves, nearest darkest
+/// (lightest on the light theme).
+struct Layered {
+    top: u32,
+    bottom: u32,
+    glow: u32,
+    /// Where the glow is: across, down, and how strong.
+    glow_at: (f32, f32, f32),
+    /// Each layer: where its edge is (down), its colour.
+    layers: [(f32, u32); 4],
+    /// A thin line of light along each edge.
+    crest: u32,
+    crest_strength: f32,
+    /// How hilly: 0 gentle waves, 1 sharp ridges.
+    rough: f32,
+    /// How much the corners fade toward the sky colour.
+    vignette: f32,
+}
+
+const EMBER: Layered = Layered {
+    top: 0x1E_1F_26,
+    bottom: 0x4A_34_30,
+    glow: 0xE6_91_50,
+    glow_at: (0.30, 0.55, 0.85),
+    layers: [(0.56, 0x7E_59_53), (0.66, 0x5A_3F_3C), (0.77, 0x3B_2D_2E), (0.88, 0x24_22_27)],
+    crest: 0xF4_BD_73,
+    crest_strength: 0.35,
+    rough: 0.8,
+    vignette: 0.4,
+};
+const DUSK: Layered = Layered {
+    top: 0x14_1A_1F,
+    bottom: 0x22_39_46,
+    glow: 0x9A_7E_3C,
+    glow_at: (0.72, 0.48, 0.75),
+    layers: [(0.54, 0x4A_54_73), (0.64, 0x34_42_50), (0.76, 0x22_33_33), (0.88, 0x16_1D16)],
+    crest: 0xC9_A6_51,
+    crest_strength: 0.25,
+    rough: 0.9,
+    vignette: 0.4,
+};
+const MIST: Layered = Layered {
+    top: 0xF2_F8_F6,
+    bottom: 0xBD_DE_D3,
+    glow: 0xFF_FF_FF,
+    glow_at: (0.60, 0.20, 0.55),
+    layers: [(0.55, 0xA8_C4_C2), (0.65, 0x9A_AE_B8), (0.76, 0x7E_86_A0), (0.88, 0x5F_63_80)],
+    crest: 0xFF_FF_FF,
+    crest_strength: 0.30,
+    rough: 0.2,
+    vignette: 0.0,
+};
+const CIPHER: Layered = Layered {
+    top: 0x24_22_27,
+    bottom: 0x3A_37_3E,
+    glow: 0x93_4F_51,
+    glow_at: (0.80, 0.30, 0.65),
+    layers: [(0.52, 0x54_4F_65), (0.63, 0x4F_4C_51), (0.75, 0x3C_39_40), (0.87, 0x2A_28_2D)],
+    crest: 0xAB_A0_D6,
+    crest_strength: 0.30,
+    rough: 0.5,
+    vignette: 0.4,
+};
+const JADE: Layered = Layered {
+    top: 0x1C_20_24,
+    bottom: 0x2A_2F_34,
+    glow: 0x6A_B5_7D,
+    glow_at: (0.25, 0.35, 0.55),
+    layers: [(0.54, 0x21_5C_48), (0.65, 0x1B_47_3A), (0.76, 0x5A_40_52), (0.88, 0x23_28_2C)],
+    crest: 0xB4_A3_7F,
+    crest_strength: 0.25,
+    rough: 0.3,
+    vignette: 0.4,
+};
+
+fn layered(u: f32, v: f32, aa: f32, p: &Layered) -> Rgb {
+    let mut c = mix(hex(p.top), hex(p.bottom), v.powf(0.9));
+    let (gx, gy, gk) = p.glow_at;
+    let glow = (-(((u - gx) * 16.0 / 9.0).powi(2) * 2.5 + (v - gy).powi(2) * 9.0)).exp();
+    c = mix(c, hex(p.glow), glow * gk * 0.6);
+    for (i, (base, col)) in p.layers.iter().enumerate() {
+        let k = i as f32;
+        // Gentle waves, plus sharper bumps for rough (hilly) themes.
+        let edge = base
+            + wave(u, &[(0.030, 0.6 + 0.15 * k, 0.17 * k), (0.012, 2.1 + 0.3 * k, 0.4 + 0.2 * k)])
+            - p.rough * 0.03 * (TAU * (1.4 + 0.5 * k) * u + k).sin().abs();
+        let inside = smoothstep(edge - aa, edge + aa, v);
+        if inside > 0.0 {
+            let depth = ((v - edge) / 0.2).clamp(0.0, 1.0);
+            let fill = mix(mix(hex(*col), hex(p.glow), 0.12), hex(*col), depth);
+            c = mix(c, fill, inside);
+        }
+        let d = (v - edge) / (aa * 3.0 + 0.002);
+        c = mix(c, hex(p.crest), (-(d * d)).exp() * p.crest_strength * (1.0 - 0.15 * k));
+    }
+    // A gentle darkening (lightening on light themes) toward the corners.
+    let vig = ((u - 0.5) * 16.0 / 9.0).hypot(v - 0.5);
+    mix(c, hex(p.top), smoothstep(0.6, 1.25, vig) * p.vignette)
+}
+
 /// Draws one wallpaper as RGB bytes.
 pub fn render(name: &str, width: u32, height: u32) -> Vec<u8> {
     let aa = 1.0 / height as f32;
@@ -289,5 +401,21 @@ mod tests {
         let px = render("tide", 32, 18);
         let (r, g, b) = (px[0], px[1], px[2]);
         assert!(b > r && b > g && b < 120, "{r} {g} {b}");
+    }
+
+    /// Writes small previews of every wallpaper to the folder in
+    /// `WALLPAPER_PREVIEW` (run by hand: `cargo test -p xtask previews --
+    /// --ignored`).
+    #[test]
+    #[ignore]
+    fn previews() {
+        let Some(dir) = std::env::var_os("WALLPAPER_PREVIEW") else {
+            return;
+        };
+        for (name, _) in WALLPAPERS {
+            let px = render(name, 480, 270);
+            let path = std::path::Path::new(&dir).join(format!("{name}.png"));
+            let _ = image::save_buffer(&path, &px, 480, 270, image::ExtendedColorType::Rgb8);
+        }
     }
 }
