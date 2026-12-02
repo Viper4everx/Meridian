@@ -7,11 +7,20 @@
 use meridian_shell::dates;
 
 /// Runs a program and returns what it printed, or its complaint.
+/// How long a system tool may take before Settings stops waiting.
+const RUN_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub async fn run(program: &str, args: &[&str]) -> Result<String, String> {
-    let out = tokio::process::Command::new(program)
+    // A time limit: without a Bluetooth adapter, `bluetoothctl` waits
+    // forever for a service that never starts, and the whole page would
+    // wait with it (found in Milestone 17's tests).
+    let child = tokio::process::Command::new(program)
         .args(args)
-        .output()
+        .kill_on_drop(true)
+        .output();
+    let out = tokio::time::timeout(RUN_LIMIT, child)
         .await
+        .map_err(|_| format!("{program}: no answer"))?
         .map_err(|e| format!("{program}: {e}"))?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())

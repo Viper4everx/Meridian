@@ -61,7 +61,20 @@ pub struct Status {
 }
 
 pub fn status() -> Option<Status> {
-    serde_json::from_str(&call("Status", (String::new(), Vec::new())).ok()?).ok()
+    let text = match call("Status", (String::new(), Vec::new())) {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::warn!("home network: status: {e}");
+            return None;
+        }
+    };
+    match serde_json::from_str(&text) {
+        Ok(s) => Some(s),
+        Err(e) => {
+            tracing::warn!("home network: status not understood: {e}");
+            None
+        }
+    }
 }
 
 /// Runs one action on my book (see the service's `Act`).
@@ -346,5 +359,17 @@ mod tests {
             assert_eq!(from_id(&conv_id(&c)), Some(c));
         }
         assert_eq!(from_id("nonsense"), None);
+    }
+}
+
+#[cfg(test)]
+mod probe {
+    /// Asking a service that isn't there must answer quickly, not hang.
+    #[test]
+    #[ignore]
+    fn status_answers() {
+        let start = std::time::Instant::now();
+        let r = super::call("Status", (String::new(), Vec::new()));
+        eprintln!("PROBE {:?} after {:?}", r, start.elapsed());
     }
 }
