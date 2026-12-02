@@ -1,0 +1,15 @@
+[package]
+name = "meridian-homenet"
+version = "0.1.0"
+description = "Home-network chat (Milestone 17, decisions D57 and D58): contacts with requests (Add / Reject / Block), blocking, rooms with invitations, the Everyone room, and messages waiting for delivery; the network itself comes in part 2."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

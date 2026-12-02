@@ -4,8 +4,8 @@ Built in saved parts, so work can stop and continue at any point.
 
 | Part | What | Status |
 | :-- | :-- | :-- |
-| 1 | The rules, in a library: people, contacts and requests (Add / Reject / Block), blocking, rooms and invitations, the Everyone room, messages waiting for delivery | Next |
-| 2 | The network: create a network with a name, join with a 6-digit code, computers finding each other, encrypted connections, the firewall opening only on the home network | |
+| 1 | The rules, in a library: people, contacts and requests (Add / Reject / Block), blocking, rooms and invitations, the Everyone room, messages waiting for delivery | Built (`crates/homenet`, 9 tests) |
+| 2 | The network: create a network with a name, join with a 6-digit code, computers finding each other, encrypted connections, the firewall opening only on the home network | Next |
 | 3 | Messages on home computers uses the home network instead of made-up data: requests, invitations, creating rooms, searching contacts | |
 | 4 | The Contacts app: your contacts, Add, Message, Block / Unblock, Remove | |
 | 5 | Setting up: in Messages and in Settings (create, join, show a code, leave) | |
@@ -31,3 +31,21 @@ Built in saved parts, so work can stop and continue at any point.
   network.
 - **Delivery:** a message is kept on the sender's computer until each
   recipient's computer has confirmed it, then stays in both histories.
+
+## Part 1: the rules (`crates/homenet`, `Book`)
+
+- **Contacts:** Requested (I asked) → the other person sees Incoming → Add
+  (both Accepted), Reject (removed; the asker is not told, their request
+  just waits) or Block. Both asking at once makes contacts.
+- **Blocking:** works on anyone; nothing from a blocked person is taken in
+  (requests, invitations, messages, also in rooms and Everyone). Unblock
+  restores a former contact; anyone else is forgotten.
+- **Direct messages:** only between contacts.
+- **Rooms:** created with a name; contacts are invited; an invited person
+  is not a member and gets no messages until they accept; declining tells
+  the person who invited; leaving tells the members. Invitations only come
+  from contacts.
+- **Everyone room:** everybody on the network, contacts or not; can't be
+  left.
+- **Delivery:** each event waits in the outbox, numbered, until the
+  recipient's computer confirms it; a message delivered twice is kept once.
