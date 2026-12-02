@@ -997,4 +997,10 @@ shell).
     computer; nothing goes to the cloud.
   - **What can be sent:** text only for now.
   - **Roles (D52):** later, together with the Contacts app.
-- **Still open:** who appears in the list (question 3).
+- **People come from Contacts (your answer):** you message people, not
+  computers, and only people in your Contacts. Messages' search looks
+  through your contacts; each contact has a **Message** button that opens
+  a chat in Messages. Contacts is built as part of this milestone.
+- **Adding a contact (your answer):** you add a person; they get a request
+  **in Messages** and can **Add**, **Reject** or **Block** it. People can
+  also **block** a contact later, so that person can't message them.
