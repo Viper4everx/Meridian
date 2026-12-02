@@ -513,6 +513,18 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             if a.value("mode") != "auto" {
                 tasks.push(save("mode", if light { "light" } else { "dark" }.into()));
             }
+            // Your themes come with their own wallpaper (D53): switch to it,
+            // unless the person chose a picture of their own.
+            let current = a.value("wallpaper");
+            let built_in = current.is_empty()
+                || current == "grey"
+                || appearance::WALLPAPERS.iter().any(|(k, _)| *k == current);
+            if built_in
+                && !a.managed("wallpaper")
+                && appearance::WALLPAPERS.iter().any(|(k, _)| *k == key)
+            {
+                tasks.push(save("wallpaper", key.to_string()));
+            }
             return Task::batch(tasks);
         }
         Message::WheelAt(p) => {
