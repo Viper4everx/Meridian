@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Contacts
+Comment=The people you can message on your home network
+Exec=meridian-contacts
+Icon=meridian-contacts
+Categories=Office;ContactManagement;
+Keywords=people;address;friends;family;message;block;
+OnlyShowIn=Meridian;

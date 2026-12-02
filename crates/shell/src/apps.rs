@@ -158,6 +158,15 @@ const KNOWN: &[Known] = &[
         &[],
     ),
     known(
+        "meridian-contacts",
+        "Contacts",
+        Category::Communication,
+        AppSymbol::Person,
+        "contacts",
+        &[],
+        &[],
+    ),
+    known(
         "meridian-calculator",
         "Calculator",
         Category::Office,

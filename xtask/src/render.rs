@@ -137,6 +137,7 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     ("meridian-appearance", "usr/bin/meridian-appearance"),
     ("meridian-image-viewer", "usr/bin/meridian-image-viewer"),
     ("meridian-calculator", "usr/bin/meridian-calculator"),
+    ("meridian-contacts", "usr/bin/meridian-contacts"),
     ("meridian-calendar", "usr/bin/meridian-calendar"),
     ("meridian-settings", "usr/bin/meridian-settings"),
     ("meridian-app-center", "usr/bin/meridian-app-center"),
@@ -378,6 +379,11 @@ const THEME_ICONS: &[(&str, meridian_icons::AppSymbol, Option<&str>)] = &[
         "meridian-image-viewer",
         meridian_icons::AppSymbol::Picture,
         Some("image_viewer"),
+    ),
+    (
+        "meridian-contacts",
+        meridian_icons::AppSymbol::Person,
+        Some("contacts"),
     ),
     (
         "meridian-calculator",
