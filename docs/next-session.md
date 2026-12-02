@@ -63,6 +63,11 @@ Everything below is saved on GitHub (branch `main`).
   libdisplay-info-dev git. Host: debootstrap qemu-system-x86 qemu-utils
   ovmf swtpm swtpm-tools python3-pil.
 
+## New look (architecture/new-look.md)
+- Built and checked in a test machine: five themes, matched wallpapers,
+  terminal colours, gaps for snapped windows. Not yet in an ISO.
+- Open question: Mist's top bar, dark or light?
+
 ## Next in the plan
 - Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
   firewall, automatic security updates, no admin rights for regular users.
