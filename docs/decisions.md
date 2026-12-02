@@ -1001,6 +1001,9 @@ shell).
   computers, and only people in your Contacts. Messages' search looks
   through your contacts; each contact has a **Message** button that opens
   a chat in Messages. Contacts is built as part of this milestone.
+- **Nobody else on the network (your answer):** Messages shows no rooms
+  at all (no Everyone room, no "New room"), just a note that nobody else
+  is on the home network yet.
 - **Adding a contact (your answer):** you add a person; they get a request
   **in Messages** and can **Add**, **Reject** or **Block** it. People can
   also **block** a contact later, so that person can't message them.

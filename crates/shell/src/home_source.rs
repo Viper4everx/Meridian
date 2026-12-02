@@ -200,16 +200,21 @@ impl HomeSource {
                 self.people.push(person(&c.id, &c.name));
             }
         }
-        // Everyone, then rooms, then my contacts.
-        let mut list = vec![Conversation {
-            id: EVERYONE.into(),
-            name: "Everyone".into(),
-            kind: ConversationKind::Channel,
-            members: book.network.iter().map(|(id, _)| id.clone()).collect(),
-            shared_with: None,
-        }];
+        // Everyone, then rooms, then my contacts. Nobody else on the
+        // network: no rooms at all (your request).
+        let alone = !book.network.iter().any(|(id, _)| *id != book.me);
+        let mut list = Vec::new();
+        if !alone {
+            list.push(Conversation {
+                id: EVERYONE.into(),
+                name: "Everyone".into(),
+                kind: ConversationKind::Channel,
+                members: book.network.iter().map(|(id, _)| id.clone()).collect(),
+                shared_with: None,
+            });
+        }
         for r in &book.rooms {
-            if r.members.contains(&book.me) {
+            if !alone && r.members.contains(&book.me) {
                 list.push(Conversation {
                     id: format!("room:{}", r.id),
                     name: r.name.clone(),
@@ -246,6 +251,11 @@ impl HomeSource {
             }
             let _ = std::fs::write(f, serde_json::to_string(&self.read).unwrap_or_default());
         }
+    }
+
+    /// Whether anybody else is on the home network.
+    pub fn others(&self) -> bool {
+        self.book.network.iter().any(|(id, _)| *id != self.book.me)
     }
 
     /// Contact requests waiting for my answer: (id, name).

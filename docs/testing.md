@@ -1050,6 +1050,7 @@ ISO: `out/milestone-17/amana-20261202-milestone-17-amd64.iso` (plus the fixes be
 | Ben joins and writes "Count me in!"; it appears in Holiday on Ada's computer | ✅ | `m17-13` |
 | Contacts on Ben's: Ada with Message / Block / Remove; Block moves her to Blocked ("Can't message you", Unblock) | ✅ | `m17-14`, `m17-15` |
 | Ada then sends Ben "Are you there?": it never appears on Ben's computer | ✅ | `m17-16` |
+| Alone on a network (your request): no rooms, no New room; a note that nobody else is on the home network yet | ✅ | `m17-17` |
 
 ### Problems found and fixed
 

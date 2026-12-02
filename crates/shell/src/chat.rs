@@ -610,7 +610,8 @@ impl Chat {
                 .filter(|c| section(c.kind) == i && listed(self.mode, c.kind))
                 .filter(|c| wanted.is_empty() || c.name.to_lowercase().contains(&wanted))
                 .collect();
-            if items.is_empty() && !(home.is_some() && i == 1) {
+            let home_rooms = home.is_some_and(|h| h.others()) && i == 1;
+            if items.is_empty() && !home_rooms {
                 continue;
             }
             col = col.push(
@@ -625,8 +626,20 @@ impl Chat {
                 col = col.push(self.sidebar_row(s, c));
             }
             if let (Some(h), 1) = (home, i) {
-                col = col.push(self.home_new_room(h));
+                if h.others() {
+                    col = col.push(self.home_new_room(h));
+                }
             }
+        }
+        if home.is_some_and(|h| !h.others()) {
+            col = col.push(
+                container(
+                    text("Nobody else is on your home network yet. When another computer joins, rooms and people show up here.")
+                        .size(12)
+                        .color(look.text_2),
+                )
+                .padding([10, 10]),
+            );
         }
         if home.is_some() && !wanted.is_empty() {
             col = col.push(
