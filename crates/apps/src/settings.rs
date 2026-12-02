@@ -151,7 +151,7 @@ struct Security {
 #[derive(Debug, Clone)]
 enum Loaded {
     Account(Account),
-    Network(Network),
+    Network(Network, Option<meridian_shell::home_source::Status>),
     Sound(sound::Devices),
     Power(battery::Modes),
     Clock(Clock),
@@ -179,6 +179,11 @@ struct App {
     password_again: String,
     address: String,
     network: Network,
+    /// Home network chat (Milestone 17): its status (None: the service
+    /// can't be reached), the name and code typed, and the code shown.
+    homenet: Option<meridian_shell::home_source::Status>,
+    hn_name: String,
+    hn_code: String,
     devices: sound::Devices,
     modes: battery::Modes,
     clock: Clock,
@@ -243,6 +248,14 @@ enum Message {
     Report(i64),
     /// Turn the firewall on (true) or off (false).
     Firewall(bool),
+    /// Home network (Milestone 17): the name and code typed; create, join,
+    /// add a computer (show a code), leave.
+    HomeName(String),
+    HomeCode(String),
+    HomeCreate,
+    HomeJoin,
+    HomeShowCode,
+    HomeLeave,
     /// Fingerprints (Milestone 16): add one, its steps, remove all.
     FingerAdd,
     FingerStep(fprint::Step),
@@ -373,7 +386,13 @@ async fn load(page: Page) -> Option<Loaded> {
                 auditors,
             })
         }
-        Page::Network => Loaded::Network(settings_sys::network().await),
+        Page::Network => Loaded::Network(
+            settings_sys::network().await,
+            tokio::task::spawn_blocking(meridian_shell::home_source::status)
+                .await
+                .ok()
+                .flatten(),
+        ),
         Page::Sound => Loaded::Sound(sound::devices().await),
         Page::Power => {
             let conn = zbus::Connection::system().await.ok()?;
@@ -544,7 +563,10 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                     a.name_edit.clone_from(&acc.name);
                     a.account = acc;
                 }
-                Loaded::Network(n) => a.network = n,
+                Loaded::Network(n, home) => {
+                    a.network = n;
+                    a.homenet = home;
+                }
                 Loaded::Sound(d) => a.devices = d,
                 Loaded::Power(m) => a.modes = m,
                 Loaded::Clock(c) => a.clock = c,
@@ -785,6 +807,34 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                         "Done. At start-up, type your PIN to unlock the disk.",
                     )
                 },
+            );
+        }
+        Message::HomeName(t) => a.hn_name = t,
+        Message::HomeCode(t) => a.hn_code = t,
+        Message::HomeCreate | Message::HomeJoin | Message::HomeShowCode | Message::HomeLeave => {
+            let (method, arg, good) = match message {
+                Message::HomeCreate => ("Create", a.hn_name.trim().to_string(), "Your home network is ready."),
+                Message::HomeJoin => (
+                    "Join",
+                    a.hn_code.clone(),
+                    "This computer joined the home network.",
+                ),
+                Message::HomeShowCode => ("ShowCode", String::new(), "Type the code on the other computer."),
+                _ => ("Leave", String::new(), "This computer left the home network."),
+            };
+            a.busy = true;
+            if method == "Join" {
+                a.note = Some(("Looking for the computer showing the code…".into(), true));
+            }
+            return Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        meridian_shell::home_source::call(method, (arg, Vec::new())).map(|_| ())
+                    })
+                    .await
+                    .unwrap_or_else(|e| Err(e.to_string()))
+                },
+                move |r| Message::Done(r, good),
             );
         }
         Message::CopyLost => {
@@ -1262,7 +1312,113 @@ fn network_page(a: &App) -> Vec<El<'_>> {
     }
     out.push(heading(look, "Paired Bluetooth devices"));
     out.push(card(look, bt));
+    if !a.organization() {
+        out.extend(home_network_section(a));
+    }
     out
+}
+
+/// Settings → Network & Bluetooth → Home network (Milestone 17, D57):
+/// chat with the people on the other computers at home.
+fn home_network_section(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let ready = !a.busy;
+    let Some(status) = &a.homenet else {
+        return vec![
+            heading(look, "Home network"),
+            card(look, vec![note_text(look, "The home network service isn't running.")]),
+        ];
+    };
+    let rows: Vec<El<'_>> = match &status.network {
+        None => vec![
+            note_text(
+                look,
+                "Chat with the people on the other computers at home, and add them \
+                 to Contacts. Messages stay on your own network.",
+            ),
+            column![
+                text("Start a home network").size(14).color(look.text),
+                row![
+                    input(look, "A name, for example Smith Home", &a.hn_name, Message::HomeName)
+                        .on_submit(Message::HomeCreate),
+                    primary_button(
+                        look,
+                        "Create",
+                        (ready && !a.hn_name.trim().is_empty()).then_some(Message::HomeCreate)
+                    ),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+            ]
+            .spacing(6)
+            .into(),
+            column![
+                text("Join the home network").size(14).color(look.text),
+                note_text(
+                    look,
+                    "On a computer that's already in it, choose Add a computer, \
+                     then type the 6-digit code it shows."
+                ),
+                row![
+                    input(look, "6-digit code", &a.hn_code, Message::HomeCode)
+                        .on_submit(Message::HomeJoin),
+                    primary_button(
+                        look,
+                        "Join",
+                        (ready
+                            && a.hn_code.chars().filter(char::is_ascii_digit).count() == 6)
+                            .then_some(Message::HomeJoin)
+                    ),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+            ]
+            .spacing(6)
+            .into(),
+        ],
+        Some(name) => {
+            let mut rows = vec![
+                line(a, "Network", None, text(name.clone()).size(14).color(look.text_2).into()),
+                line(
+                    a,
+                    "This computer",
+                    None,
+                    text(status.computer.clone()).size(14).color(look.text_2).into(),
+                ),
+                line(
+                    a,
+                    "Other computers",
+                    Some("Seen on this network so far.".into()),
+                    text(status.computers.to_string()).size(14).color(look.text_2).into(),
+                ),
+            ];
+            match &status.code {
+                Some(code) => rows.push(
+                    column![
+                        text("Type this code on the other computer").size(14).color(look.text),
+                        text(code.clone()).size(32).color(look.text),
+                        note_text(look, "It works once, for 5 minutes."),
+                    ]
+                    .spacing(6)
+                    .into(),
+                ),
+                None => rows.push(line(
+                    a,
+                    "Add a computer",
+                    Some("Shows a code to type on the other computer.".into()),
+                    small_button(look, "Add a computer", ready.then_some(Message::HomeShowCode)),
+                )),
+            }
+            rows.push(line(
+                a,
+                "Leave",
+                Some("This computer stops chatting with the others. Your contacts and messages stay here.".into()),
+                small_button(look, "Leave home network", ready.then_some(Message::HomeLeave)),
+            ));
+            rows
+        }
+    };
+    vec![heading(look, "Home network"), card(look, rows)]
 }
 
 fn device_list<'a>(
@@ -2416,6 +2572,9 @@ fn main() -> iced::Result {
                 password_again: String::new(),
                 address: String::new(),
                 network: Network::default(),
+                homenet: None,
+                hn_name: String::new(),
+                hn_code: String::new(),
                 devices: sound::Devices::default(),
                 modes: battery::Modes::default(),
                 clock: Clock::default(),
