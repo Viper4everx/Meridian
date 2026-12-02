@@ -54,6 +54,56 @@ pub fn gtk_css(c: &Colors, light: bool) -> String {
     )
 }
 
+/// The first line of the terminal settings Appearance Studio writes; a
+/// file without it is the person's own and is left alone.
+const FOOT_MARK: &str = "# Written by Appearance Studio (Meridian).";
+
+/// `c` blended toward `other` by `t`, as foot writes colours (no `#`).
+fn blend(c: meridian_config::Color, other: meridian_config::Color, t: f64) -> String {
+    let [r, g, b] = c.mix(other, t);
+    format!("{:02x}{:02x}{:02x}", r.round() as u8, g.round() as u8, b.round() as u8)
+}
+
+/// The terminal's (foot) settings for a look: the whole-system themes
+/// (D53) colour the terminal too. Its 16 colours come from the theme.
+pub fn foot_ini(c: &Colors, font: &str) -> String {
+    let plain = |x: meridian_config::Color| blend(x, x, 0.0);
+    // Bright colours lean toward the text colour (lighter on dark themes,
+    // darker on light ones), so they stay readable.
+    let bright = |x: meridian_config::Color| blend(x, c.text, 0.25);
+    let cyan = blend(c.accent, c.green, 0.5);
+    format!(
+        "{FOOT_MARK}\n\
+         [main]\nfont={font}:size=11\n\n\
+         [colors]\n\
+         foreground={fg}\nbackground={bg}\n\
+         selection-foreground={sel_fg}\nselection-background={sel_bg}\n\
+         regular0={r0}\nregular1={r1}\nregular2={r2}\nregular3={r3}\n\
+         regular4={r4}\nregular5={r5}\nregular6={cyan}\nregular7={r7}\n\
+         bright0={b0}\nbright1={b1}\nbright2={b2}\nbright3={b3}\n\
+         bright4={b4}\nbright5={b5}\nbright6={b6}\nbright7={b7}\n",
+        fg = plain(c.text),
+        bg = plain(c.surface),
+        sel_fg = plain(c.on_accent),
+        sel_bg = plain(c.accent),
+        r0 = plain(c.surface_3),
+        r1 = plain(c.red),
+        r2 = plain(c.green),
+        r3 = plain(c.amber),
+        r4 = plain(c.accent),
+        r5 = plain(c.accent_2),
+        r7 = plain(c.text_2),
+        b0 = plain(c.text_3),
+        b1 = bright(c.red),
+        b2 = bright(c.green),
+        b3 = bright(c.amber),
+        b4 = bright(c.accent),
+        b5 = bright(c.accent_2),
+        b6 = blend(c.accent, c.green, 0.5),
+        b7 = plain(c.text),
+    )
+}
+
 /// The Qt colour scheme (qt5ct / qt6ct format) for a look.
 pub fn qt_colors(c: &Colors) -> String {
     let h = |x: Color| format!("#ff{}", x.hex().trim_start_matches('#').to_lowercase());
@@ -229,6 +279,15 @@ pub fn apply(look: &Appearance, apps: &[crate::apps::App]) -> Vec<String> {
         note(write(&conf, &new), "Qt settings");
     }
 
+    // The terminal (foot): only replace a file Appearance Studio wrote.
+    let foot = home.join(".config/foot/foot.ini");
+    let ours = std::fs::read_to_string(&foot)
+        .map(|t| t.starts_with(FOOT_MARK))
+        .unwrap_or(true);
+    if ours {
+        note(write(&foot, &foot_ini(c, look.font_family)), "terminal colours");
+    }
+
     // The icon theme from the pack.
     let theme = home.join(".local/share/icons").join(PACK_THEME);
     let _ = std::fs::remove_dir_all(&theme);
@@ -269,6 +328,21 @@ pub fn apply(look: &Appearance, apps: &[crate::apps::App]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_colours_follow_the_theme() {
+        let tokens = meridian_config::Tokens::built_in();
+        let look = meridian_config::appearance::resolve(&tokens, |k| {
+            (k == "theme").then(|| "ember".to_string())
+        });
+        let ini = foot_ini(&look.colors, "Inter");
+        assert!(ini.starts_with(FOOT_MARK));
+        assert!(ini.contains("background=2e3038"));
+        assert!(ini.contains("regular4=e69150"));
+        assert!(ini.contains("font=Inter:size=11"));
+        assert_eq!(ini.lines().filter(|l| l.starts_with("regular")).count(), 8);
+        assert_eq!(ini.lines().filter(|l| l.starts_with("bright")).count(), 8);
+    }
 
     #[test]
     fn ini_values_are_replaced_or_added() {
