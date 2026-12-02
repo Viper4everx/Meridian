@@ -20,6 +20,8 @@
 //! it, so it can be tested without any network or screen.
 
 pub mod book;
+pub mod network;
+pub mod wire;
 
 pub use book::{
     Answer, Book, Contact, ContactState, Conversation, Event, Invitation, Message, Outgoing,

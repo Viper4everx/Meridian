@@ -10,6 +10,16 @@ rust-version.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
+# Part 2, the network:
+# - computers finding each other on the home network (mDNS, standard)
+mdns-sd = "0.13"
+# - joining with a 6-digit code without the code being guessable by listening
+spake2 = "0.4"
+# - encrypted connections between computers that hold the network key
+snow = "0.9"
+# - random keys and codes; the network's short id
+getrandom = "0.3"
+sha2.workspace = true
 
 [lints]
 workspace = true
