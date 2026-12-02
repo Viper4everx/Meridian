@@ -8,6 +8,7 @@ pub mod calendar_store;
 pub mod chat;
 pub mod dates;
 pub mod folders;
+pub mod home_source;
 pub mod icon_packs;
 pub mod nexus;
 pub mod remote_help;

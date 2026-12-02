@@ -6,8 +6,8 @@ Built in saved parts, so work can stop and continue at any point.
 | :-- | :-- | :-- |
 | 1 | The rules, in a library: people, contacts and requests (Add / Reject / Block), blocking, rooms and invitations, the Everyone room, messages waiting for delivery | Built (`crates/homenet`, 9 tests) |
 | 2 | The network: create a network with a name, join with a 6-digit code, computers finding each other, encrypted connections, the firewall opening only on the home network | Built (tested over local connections; two machines in part 6) |
-| 3 | Messages on home computers uses the home network instead of made-up data: requests, invitations, creating rooms, searching contacts | Next |
-| 4 | The Contacts app: your contacts, Add, Message, Block / Unblock, Remove | |
+| 3 | Messages on home computers uses the home network instead of made-up data: requests, invitations, creating rooms, searching contacts | Built (checked on screen in part 6) |
+| 4 | The Contacts app: your contacts, Add, Message, Block / Unblock, Remove | Next |
 | 5 | Setting up: in Messages and in Settings (create, join, show a code, leave) | |
 | 6 | Two test machines talking to each other, ISO, write-up | |
 
@@ -60,3 +60,18 @@ Built in saved parts, so work can stop and continue at any point.
 | Finding each other | `discovery.rs` | mDNS `_amana-chat._tcp` with the network's short id; `pairing=1` while a code is shown. |
 | The service | `crates/daemon/src/homenet.rs`, `org.meridian.HomeNet1` | `Status`, `Book` (the caller's own only), `Create`, `ShowCode`, `Join`, `Leave`, `Act` (contacts, rooms, sending), `Changed` signal. Listens on port 47200; tries waiting messages every 15 s and right after sending. Home computers only. |
 | Firewall (D50) | chain `homenet` in `nftables.conf`, filled by the service | Opens mDNS (5353/udp) and chat (47200/tcp) for local addresses only (10/8, 172.16/12, 192.168/16, 169.254/16, fe80::/10, fc00::/7), only while in a network; the pairing port (47201) only while a code is shown. |
+
+## Part 3: Messages on home computers
+
+- `crates/shell/src/home_source.rs`: home chat behind the same
+  `MessageSource` interface as the made-up source. Conversations:
+  **Everyone**, then **Rooms** I'm in, then **Contacts** (one direct
+  conversation per accepted contact, A to Z). Unread counts are kept per
+  person in `~/.local/state/meridian/home-chat-read.json`.
+- The sidebar on home computers: **Search contacts** at the top (searches
+  rooms and contacts by name), **Requests** (contact requests: Add / Reject
+  / Block; room invitations: Join / Decline), **+ New room** under Rooms
+  (name, tick contacts to invite, Create).
+- No Active / Away between computers yet: the sidebar shows just my name.
+- The top bar's badge counts unread messages from contacts.
+- Not in a home network: Messages says how to set one up (part 5).

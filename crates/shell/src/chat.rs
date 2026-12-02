@@ -52,6 +52,17 @@ pub enum Msg {
     Expand,
     /// Narrow windows: back to the list of conversations.
     ShowList,
+    /// Home chat (Milestone 17): answer a contact request ("add",
+    /// "reject" or "block"), answer a room invitation, the new-room form,
+    /// and searching contacts.
+    HomeAnswer(String, &'static str),
+    HomeInvitation(String, bool),
+    NewRoomOpen,
+    NewRoomName(String),
+    NewRoomPick(String),
+    NewRoomCreate,
+    NewRoomCancel,
+    Search(String),
     Done,
 }
 
@@ -65,6 +76,30 @@ pub enum Outcome {
     ChannelMessage,
 }
 
+/// Where the conversations come from: the made-up source (organization
+/// computers, until the organization's server, D58) or the home network
+/// (Milestone 17).
+pub enum Source {
+    Mock(MockSource),
+    Home(crate::home_source::HomeSource),
+}
+
+impl Source {
+    pub fn get(&self) -> &dyn MessageSource {
+        match self {
+            Source::Mock(m) => m,
+            Source::Home(h) => h,
+        }
+    }
+
+    pub fn get_mut(&mut self) -> &mut dyn MessageSource {
+        match self {
+            Source::Mock(m) => m,
+            Source::Home(h) => h,
+        }
+    }
+}
+
 /// A drawn picture: (which, pixels, colour).
 type PictureKey = (u8, u32, (u8, u8, u8));
 
@@ -74,8 +109,12 @@ pub struct Chat {
     pub mode: Mode,
     /// The width the chat has (the program around it keeps this right).
     pub width: f32,
-    /// None on home computers until home-network chat exists (D40).
-    source: Option<MockSource>,
+    /// None on home computers that are not in a home network yet.
+    source: Option<Source>,
+    /// Home chat: the "new room" form (name, chosen contacts), when open.
+    new_room: Option<(String, Vec<String>)>,
+    /// Home chat: what is typed in "Search contacts".
+    search: String,
     pub selected: String,
     draft: String,
     problem: Option<String>,
@@ -145,14 +184,15 @@ impl Chat {
         let (purpose, _) = meridian_config::read_purpose(Path::new(meridian_config::PURPOSE_FILE));
         let source = if purpose.is_organization() {
             meridian_messages::mock::store_dir().and_then(|d| match MockSource::open(&d) {
-                Ok(s) => Some(s),
+                Ok(s) => Some(Source::Mock(s)),
                 Err(e) => {
                     tracing::warn!("messages: {e}");
                     None
                 }
             })
         } else {
-            None
+            // Home computers: the home network (Milestone 17).
+            crate::home_source::HomeSource::open().map(Source::Home)
         };
         let mut chat = Self {
             look,
@@ -160,6 +200,8 @@ impl Chat {
             mode,
             width: 800.0,
             source,
+            new_room: None,
+            search: String::new(),
             selected: String::new(),
             draft: String::new(),
             problem: None,
@@ -175,12 +217,12 @@ impl Chat {
             .filter(|id| {
                 chat.source
                     .as_ref()
-                    .and_then(|s| s.conversation(id))
+                    .and_then(|s| s.get().conversation(id))
                     .is_some_and(|c| listed(mode, c.kind))
             })
             .unwrap_or_else(|| chat.first_choice());
         chat.remember_counts();
-        if let Some(s) = chat.source.as_mut() {
+        if let Some(s) = chat.source.as_mut().map(Source::get_mut) {
             s.mark_read(&chat.selected);
         }
         remember_current(&chat.selected);
@@ -190,7 +232,7 @@ impl Chat {
     /// Something new in a direct message first, then in a channel, then
     /// the first channel.
     fn first_choice(&self) -> String {
-        let Some(s) = &self.source else {
+        let Some(s) = self.source.as_ref().map(Source::get) else {
             return String::new();
         };
         let visible = || {
@@ -209,7 +251,7 @@ impl Chat {
     }
 
     fn remember_counts(&mut self) {
-        if let Some(s) = &self.source {
+        if let Some(s) = self.source.as_ref().map(Source::get) {
             self.known = s
                 .conversations()
                 .iter()
@@ -222,7 +264,7 @@ impl Chat {
     pub fn badge(&self) -> usize {
         self.source
             .as_ref()
-            .map_or(0, |s| meridian_messages::badge(s))
+            .map_or(0, |s| meridian_messages::badge(s.get()))
     }
 
     pub fn has_source(&self) -> bool {
@@ -236,7 +278,7 @@ impl Chat {
                 self.selected = id;
                 self.list_open = false;
                 self.problem = None;
-                if let Some(s) = self.source.as_mut() {
+                if let Some(s) = self.source.as_mut().map(Source::get_mut) {
                     s.mark_read(&self.selected);
                 }
                 return (iced::widget::operation::focus(COMPOSER), None);
@@ -246,7 +288,7 @@ impl Chat {
                 self.problem = None;
             }
             Msg::Send => {
-                let Some(s) = self.source.as_mut() else {
+                let Some(s) = self.source.as_mut().map(Source::get_mut) else {
                     return (Task::none(), None);
                 };
                 match s.send(&self.selected, &self.draft) {
@@ -275,12 +317,12 @@ impl Chat {
                 }
             }
             Msg::Presence(p) => {
-                if let Some(s) = self.source.as_mut() {
+                if let Some(s) = self.source.as_mut().map(Source::get_mut) {
                     s.set_presence(p);
                 }
             }
             Msg::Tick => {
-                let Some(s) = self.source.as_mut() else {
+                let Some(s) = self.source.as_mut().map(Source::get_mut) else {
                     return (Task::none(), None);
                 };
                 if !s.refresh() {
@@ -311,9 +353,171 @@ impl Chat {
             }
             Msg::Expand => return (Task::none(), Some(Outcome::Expand)),
             Msg::ShowList => self.list_open = true,
+            Msg::Search(t) => self.search = t,
+            Msg::HomeAnswer(id, answer) => self.home_act("answer", &[&id, answer]),
+            Msg::HomeInvitation(room, yes) => {
+                self.home_act(if yes { "accept" } else { "decline" }, &[&room]);
+                if yes && self.problem.is_none() {
+                    return self.update(Msg::Select(format!("room:{room}")));
+                }
+            }
+            Msg::NewRoomOpen => self.new_room = Some((String::new(), Vec::new())),
+            Msg::NewRoomCancel => self.new_room = None,
+            Msg::NewRoomName(n) => {
+                if let Some((name, _)) = self.new_room.as_mut() {
+                    *name = n;
+                }
+            }
+            Msg::NewRoomPick(id) => {
+                if let Some((_, picked)) = self.new_room.as_mut() {
+                    if let Some(i) = picked.iter().position(|p| *p == id) {
+                        picked.remove(i);
+                    } else {
+                        picked.push(id);
+                    }
+                }
+            }
+            Msg::NewRoomCreate => {
+                if let Some((name, picked)) = self.new_room.clone() {
+                    let mut args: Vec<&str> = vec![&name];
+                    args.extend(picked.iter().map(String::as_str));
+                    self.home_act("create-room", &args);
+                    if self.problem.is_none() {
+                        self.new_room = None;
+                    }
+                }
+            }
             Msg::Done => {}
         }
         (Task::none(), None)
+    }
+
+    /// Home chat: one action on my book, then look again.
+    fn home_act(&mut self, op: &str, args: &[&str]) {
+        match crate::home_source::act(op, args) {
+            Ok(()) => {
+                self.problem = None;
+                if let Some(Source::Home(h)) = self.source.as_mut() {
+                    h.changed();
+                }
+            }
+            Err(e) => self.problem = Some(e),
+        }
+    }
+
+    fn home(&self) -> Option<&crate::home_source::HomeSource> {
+        match &self.source {
+            Some(Source::Home(h)) => Some(h),
+            _ => None,
+        }
+    }
+
+    /// Home chat, at the top of the sidebar: search, requests, invitations.
+    fn home_top<'a>(&'a self, h: &'a crate::home_source::HomeSource) -> Column<'a, Msg> {
+        let look = self.look;
+        let mut col = Column::new().spacing(4);
+        col = col.push(
+            text_input("Search contacts", &self.search)
+                .on_input(Msg::Search)
+                .padding([6, 10])
+                .size(13),
+        );
+        let requests = h.requests();
+        let invitations = h.invitations();
+        if !requests.is_empty() || !invitations.is_empty() {
+            col = col.push(
+                container(text("Requests").size(12).color(look.text_2)).padding(iced::Padding {
+                    top: 10.0,
+                    bottom: 2.0,
+                    left: 2.0,
+                    right: 2.0,
+                }),
+            );
+        }
+        for (id, name) in requests {
+            col = col.push(home_card(
+                look,
+                format!("{name} wants to add you as a contact"),
+                vec![
+                    ("Add", Msg::HomeAnswer(id.clone(), "add"), true),
+                    ("Reject", Msg::HomeAnswer(id.clone(), "reject"), false),
+                    ("Block", Msg::HomeAnswer(id, "block"), false),
+                ],
+            ));
+        }
+        for (room, name, from) in invitations {
+            col = col.push(home_card(
+                look,
+                format!("{from} invited you to the room {name}"),
+                vec![
+                    ("Join", Msg::HomeInvitation(room.clone(), true), true),
+                    ("Decline", Msg::HomeInvitation(room, false), false),
+                ],
+            ));
+        }
+        col
+    }
+
+    /// Home chat: the "new room" button, or its form.
+    fn home_new_room<'a>(&'a self, h: &'a crate::home_source::HomeSource) -> Element<'a, Msg> {
+        let look = self.look;
+        let Some((name, picked)) = &self.new_room else {
+            return button(text("+ New room").size(13).color(look.text_2))
+                .padding([5, 10])
+                .style(move |_, status| button::Style {
+                    background: (status == button::Status::Hovered)
+                        .then_some(Background::Color(Color { a: 0.08, ..look.ink })),
+                    text_color: look.text,
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Border::default()
+                    },
+                    ..button::Style::default()
+                })
+                .on_press(Msg::NewRoomOpen)
+                .into();
+        };
+        let mut form = Column::new().spacing(6).push(
+            text_input("Room name", name)
+                .on_input(Msg::NewRoomName)
+                .on_submit(Msg::NewRoomCreate)
+                .padding([6, 10])
+                .size(13),
+        );
+        let contacts = h.contacts();
+        if contacts.is_empty() {
+            form = form.push(text("Add contacts first to invite them.").size(12).color(look.text_2));
+        } else {
+            form = form.push(text("Invite:").size(12).color(look.text_2));
+            for (id, who) in contacts {
+                let on = picked.contains(&id);
+                form = form.push(
+                    iced::widget::checkbox(on)
+                        .label(who)
+                        .size(14)
+                        .text_size(13)
+                        .on_toggle(move |_| Msg::NewRoomPick(id.clone())),
+                );
+            }
+        }
+        form = form.push(
+            row![
+                home_button(look, "Cancel", Msg::NewRoomCancel, false),
+                home_button(look, "Create", Msg::NewRoomCreate, true),
+            ]
+            .spacing(6),
+        );
+        container(form)
+            .padding(8)
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(Color { a: 0.06, ..look.ink })),
+                border: Border {
+                    radius: 8.0.into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            })
+            .into()
     }
 
     fn picture(&self, s: Symbol, px: u32, colour: Color) -> Element<'_, Msg> {
@@ -350,15 +554,15 @@ impl Chat {
 
     pub fn view(&self) -> Element<'_, Msg> {
         let look = self.look;
-        let Some(s) = &self.source else {
+        let Some(s) = self.source.as_ref().map(Source::get) else {
             return container(
                 column![
                     self.picture(Symbol::Messages, 40, look.text_2),
                     text("Messages").size(18).color(look.text),
                     text(
-                        "Chatting with the other computers on your home network \
-                         comes in a later update. You'll be able to name your \
-                         network and see the computers on it here."
+                        "This computer isn't in a home network yet. Set one up in \
+                         Settings → Network & Bluetooth → Home network, then chat \
+                         with your contacts on the other computers at home."
                     )
                     .size(14)
                     .color(look.text_2)
@@ -386,17 +590,27 @@ impl Chat {
         Row::with_children(parts).height(Length::Fill).into()
     }
 
-    fn sidebar<'a>(&'a self, s: &'a MockSource, full: bool) -> Element<'a, Msg> {
+    fn sidebar<'a>(&'a self, s: &'a dyn MessageSource, full: bool) -> Element<'a, Msg> {
         let look = self.look;
         let mut col = Column::new().spacing(2);
-        let headings = ["Announcements", "Channels", "Direct messages"];
+        let home = self.home();
+        if let Some(h) = home {
+            col = col.push(self.home_top(h));
+        }
+        let headings = if home.is_some() {
+            ["Announcements", "Rooms", "Contacts"]
+        } else {
+            ["Announcements", "Channels", "Direct messages"]
+        };
+        let wanted = self.search.trim().to_lowercase();
         for (i, heading) in headings.iter().enumerate() {
             let items: Vec<&Conversation> = s
                 .conversations()
                 .iter()
                 .filter(|c| section(c.kind) == i && listed(self.mode, c.kind))
+                .filter(|c| wanted.is_empty() || c.name.to_lowercase().contains(&wanted))
                 .collect();
-            if items.is_empty() {
+            if items.is_empty() && !(home.is_some() && i == 1) {
                 continue;
             }
             col = col.push(
@@ -409,6 +623,24 @@ impl Chat {
             );
             for c in items {
                 col = col.push(self.sidebar_row(s, c));
+            }
+            if let (Some(h), 1) = (home, i) {
+                col = col.push(self.home_new_room(h));
+            }
+        }
+        if home.is_some() && !wanted.is_empty() {
+            col = col.push(
+                container(
+                    text("Only your contacts are searched. Add people in Contacts.")
+                        .size(12)
+                        .color(look.text_2),
+                )
+                .padding([6, 10]),
+            );
+        }
+        if let Some(problem) = &self.problem {
+            if home.is_some() {
+                col = col.push(container(text(problem.clone()).size(12).color(look.red)).padding([6, 10]));
             }
         }
         let list = scrollable(col.padding(8)).height(Length::Fill);
@@ -428,7 +660,7 @@ impl Chat {
         sidebar.into()
     }
 
-    fn sidebar_row<'a>(&'a self, s: &'a MockSource, c: &'a Conversation) -> Element<'a, Msg> {
+    fn sidebar_row<'a>(&'a self, s: &'a dyn MessageSource, c: &'a Conversation) -> Element<'a, Msg> {
         let look = self.look;
         let active = c.id == self.selected;
         let unread = s.unread(&c.id);
@@ -490,8 +722,20 @@ impl Chat {
     }
 
     /// Active or Away, at the bottom of the sidebar (blueprint).
-    fn status_choice<'a>(&'a self, s: &'a MockSource) -> Element<'a, Msg> {
+    fn status_choice<'a>(&'a self, s: &'a dyn MessageSource) -> Element<'a, Msg> {
         let look = self.look;
+        // Home chat: just my name (no Active / Away between computers yet).
+        if self.home().is_some() {
+            return container(text(s.me().name.clone()).size(12).color(look.text_2))
+                .padding(iced::Padding {
+                    top: 10.0,
+                    bottom: 22.0,
+                    left: 12.0,
+                    right: 12.0,
+                })
+                .width(Length::Fill)
+                .into();
+        }
         let mine = s.presence(&s.me().id);
         // One button that switches between Active and Away (your request).
         let (label, other) = match mine {
@@ -551,7 +795,7 @@ impl Chat {
 
     fn header<'a>(
         &'a self,
-        s: &'a MockSource,
+        s: &'a dyn MessageSource,
         c: &'a Conversation,
         narrow: bool,
     ) -> Element<'a, Msg> {
@@ -668,7 +912,7 @@ impl Chat {
         .into()
     }
 
-    fn conversation_view<'a>(&'a self, s: &'a MockSource, narrow: bool) -> Element<'a, Msg> {
+    fn conversation_view<'a>(&'a self, s: &'a dyn MessageSource, narrow: bool) -> Element<'a, Msg> {
         let look = self.look;
         let Some(c) = s.conversation(&self.selected) else {
             return container(text("Choose a conversation.").size(14).color(look.text_2))
@@ -713,7 +957,7 @@ impl Chat {
 
     fn message_view<'a>(
         &'a self,
-        s: &'a MockSource,
+        s: &'a dyn MessageSource,
         previous: Option<&Message>,
         m: &Message,
         now: u64,
@@ -820,7 +1064,7 @@ impl Chat {
         .into()
     }
 
-    fn composer<'a>(&'a self, s: &'a MockSource, c: &'a Conversation) -> Element<'a, Msg> {
+    fn composer<'a>(&'a self, s: &'a dyn MessageSource, c: &'a Conversation) -> Element<'a, Msg> {
         let look = self.look;
         if let Err(why) = can_post(c, s.me()) {
             // Announcements: the composer is replaced (blueprint).
@@ -909,6 +1153,57 @@ fn symbols_index(s: Symbol) -> u8 {
         Symbol::ChevronLeft => 5,
         _ => 0,
     }
+}
+
+/// A small button for home chat's cards and forms; `main` is the accent one.
+fn home_button<'a>(look: Look, label: &'a str, msg: Msg, main: bool) -> Element<'a, Msg> {
+    button(text(label).size(12))
+        .padding([4, 10])
+        .style(move |_, status| {
+            let hover = status == button::Status::Hovered;
+            button::Style {
+                background: Some(Background::Color(if main {
+                    if hover {
+                        crate::style::over(Color::WHITE, 0.12, look.accent)
+                    } else {
+                        look.accent
+                    }
+                } else {
+                    Color {
+                        a: if hover { 0.18 } else { 0.1 },
+                        ..look.ink
+                    }
+                })),
+                text_color: if main { look.on_accent } else { look.text },
+                border: Border {
+                    radius: 6.0.into(),
+                    ..Border::default()
+                },
+                ..button::Style::default()
+            }
+        })
+        .on_press(msg)
+        .into()
+}
+
+/// A request or invitation with its answers.
+fn home_card<'a>(look: Look, words: String, answers: Vec<(&'a str, Msg, bool)>) -> Element<'a, Msg> {
+    let mut buttons = Row::new().spacing(6);
+    for (label, msg, main) in answers {
+        buttons = buttons.push(home_button(look, label, msg, main));
+    }
+    container(column![text(words).size(13).color(look.text), buttons].spacing(6))
+        .padding(8)
+        .width(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(Color { a: 0.12, ..look.accent })),
+            border: Border {
+                radius: 8.0.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        })
+        .into()
 }
 
 fn plain<'a>(look: Look, content: Element<'a, Msg>) -> button::Button<'a, Msg> {

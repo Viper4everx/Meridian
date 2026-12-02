@@ -3051,6 +3051,7 @@ dependencies = [
  "meridian-access",
  "meridian-audit",
  "meridian-config",
+ "meridian-homenet",
  "meridian-icons",
  "meridian-messages",
  "meridian-remote",

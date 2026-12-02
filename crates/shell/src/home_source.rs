@@ -1,0 +1,350 @@
+//! Messages on home computers (Milestone 17, D57/D58): the home network's
+//! chat behind the same `MessageSource` interface the made-up source uses,
+//! plus what only home chat has (contact requests, room invitations,
+//! creating rooms).
+//!
+//! It talks to `meridian-daemon` (`org.meridian.HomeNet1`, system bus),
+//! which keeps each person's book and only ever gives a person their own.
+//!
+//! Conversation ids: `everyone`, `room:ID`, `dm:PERSON`.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use meridian_homenet::book::{Book, ContactState, Conversation as HConv, EVERYONE};
+use meridian_messages::{
+    Body, Conversation, ConversationKind, Message, MessageSource, Person, Presence, SendError,
+};
+
+const NAME: &str = "org.meridian.Daemon";
+const PATH: &str = "/org/meridian/HomeNet";
+const IFACE: &str = "org.meridian.HomeNet1";
+
+/// Calls the home network service and waits for the answer. Runs on its
+/// own thread with its own small runtime, so it works from anywhere
+/// (including inside the screen's own runtime).
+pub fn call(method: &'static str, args: (String, Vec<String>)) -> Result<String, String> {
+    std::thread::spawn(move || -> Result<String, String> {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|e| e.to_string())?;
+        rt.block_on(async move {
+            let conn = zbus::Connection::system().await.map_err(|e| e.to_string())?;
+            let reply = match method {
+                "Status" | "Book" | "Leave" | "ShowCode" => {
+                    conn.call_method(Some(NAME), PATH, Some(IFACE), method, &()).await
+                }
+                "Create" | "Join" => {
+                    conn.call_method(Some(NAME), PATH, Some(IFACE), method, &(args.0,)).await
+                }
+                _ => conn.call_method(Some(NAME), PATH, Some(IFACE), "Act", &(args.0, args.1)).await,
+            };
+            let reply = reply.map_err(|e| match e {
+                zbus::Error::MethodError(_, Some(detail), _) => detail,
+                other => other.to_string(),
+            })?;
+            Ok(reply.body().deserialize::<String>().unwrap_or_default())
+        })
+    })
+    .join()
+    .map_err(|_| "the request stopped".to_string())?
+}
+
+/// The service's network status.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
+pub struct Status {
+    pub network: Option<String>,
+    pub computer: String,
+    pub computers: usize,
+    pub code: Option<String>,
+}
+
+pub fn status() -> Option<Status> {
+    serde_json::from_str(&call("Status", (String::new(), Vec::new())).ok()?).ok()
+}
+
+/// Runs one action on my book (see the service's `Act`).
+pub fn act(op: &str, args: &[&str]) -> Result<(), String> {
+    call(
+        "Act",
+        (op.to_string(), args.iter().map(|a| a.to_string()).collect()),
+    )
+    .map(|_| ())
+}
+
+fn read_file() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")?;
+    Some(PathBuf::from(home).join(".local/state/meridian/home-chat-read.json"))
+}
+
+pub struct HomeSource {
+    network: String,
+    pub book: Book,
+    raw: String,
+    me: Person,
+    people: Vec<Person>,
+    conversations: Vec<Conversation>,
+    /// How many messages of each conversation have been seen.
+    read: HashMap<String, usize>,
+}
+
+fn person(id: &str, name: &str) -> Person {
+    Person {
+        id: id.to_string(),
+        name: name.to_string(),
+        department: String::new(),
+        director: false,
+        external: false,
+    }
+}
+
+/// The ids Messages uses for a home conversation, and back.
+pub fn conv_id(c: &HConv) -> String {
+    match c {
+        HConv::Room(r) if r == EVERYONE => EVERYONE.to_string(),
+        HConv::Room(r) => format!("room:{r}"),
+        HConv::Direct(p) => format!("dm:{p}"),
+    }
+}
+
+pub fn from_id(id: &str) -> Option<HConv> {
+    if id == EVERYONE {
+        Some(HConv::Room(EVERYONE.into()))
+    } else if let Some(r) = id.strip_prefix("room:") {
+        Some(HConv::Room(r.into()))
+    } else {
+        id.strip_prefix("dm:").map(|p| HConv::Direct(p.into()))
+    }
+}
+
+impl HomeSource {
+    /// Opens home chat; None when this computer is not in a home network
+    /// (or the service can't be reached).
+    pub fn open() -> Option<Self> {
+        let status = status()?;
+        let network = status.network?;
+        let mut s = Self {
+            network,
+            book: Book::default(),
+            raw: String::new(),
+            me: person("", ""),
+            people: Vec::new(),
+            conversations: Vec::new(),
+            read: read_file()
+                .and_then(|f| std::fs::read_to_string(f).ok())
+                .and_then(|t| serde_json::from_str(&t).ok())
+                .unwrap_or_default(),
+        };
+        s.reload();
+        Some(s)
+    }
+
+    /// Fetches my book again; true if anything changed.
+    fn reload(&mut self) -> bool {
+        let Ok(raw) = call("Book", (String::new(), Vec::new())) else {
+            return false;
+        };
+        if raw == self.raw {
+            return false;
+        }
+        let Ok(book) = serde_json::from_str::<Book>(&raw) else {
+            return false;
+        };
+        self.raw = raw;
+        self.me = person(&book.me, &book.my_name);
+        self.people = book.network.iter().map(|(id, n)| person(id, n)).collect();
+        for c in &book.contacts {
+            if !self.people.iter().any(|p| p.id == c.id) {
+                self.people.push(person(&c.id, &c.name));
+            }
+        }
+        // Everyone, then rooms, then my contacts.
+        let mut list = vec![Conversation {
+            id: EVERYONE.into(),
+            name: "Everyone".into(),
+            kind: ConversationKind::Channel,
+            members: book.network.iter().map(|(id, _)| id.clone()).collect(),
+            shared_with: None,
+        }];
+        for r in &book.rooms {
+            if r.members.contains(&book.me) {
+                list.push(Conversation {
+                    id: format!("room:{}", r.id),
+                    name: r.name.clone(),
+                    kind: ConversationKind::Channel,
+                    members: r.members.clone(),
+                    shared_with: None,
+                });
+            }
+        }
+        let mut contacts: Vec<_> = book
+            .contacts
+            .iter()
+            .filter(|c| c.state == ContactState::Accepted)
+            .collect();
+        contacts.sort_by_key(|c| c.name.to_lowercase());
+        for c in contacts {
+            list.push(Conversation {
+                id: format!("dm:{}", c.id),
+                name: c.name.clone(),
+                kind: ConversationKind::Direct,
+                members: vec![book.me.clone(), c.id.clone()],
+                shared_with: None,
+            });
+        }
+        self.conversations = list;
+        self.book = book;
+        true
+    }
+
+    fn save_read(&self) {
+        if let Some(f) = read_file() {
+            if let Some(dir) = f.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(f, serde_json::to_string(&self.read).unwrap_or_default());
+        }
+    }
+
+    /// Contact requests waiting for my answer: (id, name).
+    pub fn requests(&self) -> Vec<(String, String)> {
+        self.book
+            .contacts
+            .iter()
+            .filter(|c| c.state == ContactState::Incoming)
+            .map(|c| (c.id.clone(), c.name.clone()))
+            .collect()
+    }
+
+    /// Room invitations waiting for my answer: (room, room name, from).
+    pub fn invitations(&self) -> Vec<(String, String, String)> {
+        self.book
+            .invitations
+            .iter()
+            .map(|i| (i.room.clone(), i.name.clone(), self.book.name_of(&i.from)))
+            .collect()
+    }
+
+    /// My contacts I can invite: (id, name).
+    pub fn contacts(&self) -> Vec<(String, String)> {
+        let mut out: Vec<_> = self
+            .book
+            .contacts
+            .iter()
+            .filter(|c| c.state == ContactState::Accepted)
+            .map(|c| (c.id.clone(), c.name.clone()))
+            .collect();
+        out.sort_by_key(|(_, n)| n.to_lowercase());
+        out
+    }
+
+    /// Something was changed through the service: look again now.
+    pub fn changed(&mut self) {
+        self.raw.clear();
+        self.reload();
+    }
+}
+
+impl MessageSource for HomeSource {
+    fn network_name(&self) -> &str {
+        &self.network
+    }
+
+    fn me(&self) -> &Person {
+        &self.me
+    }
+
+    fn person(&self, id: &str) -> Option<&Person> {
+        if id == self.me.id {
+            return Some(&self.me);
+        }
+        self.people.iter().find(|p| p.id == id)
+    }
+
+    fn conversations(&self) -> &[Conversation] {
+        &self.conversations
+    }
+
+    fn messages(&self, conversation: &str) -> Vec<Message> {
+        let Some(c) = from_id(conversation) else {
+            return Vec::new();
+        };
+        self.book
+            .conversation(&c)
+            .into_iter()
+            .map(|m| Message {
+                conversation: conversation.to_string(),
+                author: m.author.clone(),
+                sent: m.sent,
+                body: Body::Text(m.text.clone()),
+            })
+            .collect()
+    }
+
+    fn send(&mut self, conversation: &str, text: &str) -> Result<Message, SendError> {
+        if text.trim().is_empty() {
+            return Err(SendError::Empty);
+        }
+        let (kind, target) = match from_id(conversation) {
+            Some(HConv::Direct(p)) => ("direct", p),
+            Some(HConv::Room(r)) => ("room", r),
+            None => return Err(SendError::NoSuchConversation),
+        };
+        act("send", &[kind, &target, text]).map_err(SendError::Saving)?;
+        self.changed();
+        self.mark_read(conversation);
+        Ok(Message {
+            conversation: conversation.to_string(),
+            author: self.me.id.clone(),
+            sent: 0,
+            body: Body::Text(text.to_string()),
+        })
+    }
+
+    fn mark_read(&mut self, conversation: &str) {
+        let n = self.messages(conversation).len();
+        if self.read.get(conversation) != Some(&n) {
+            self.read.insert(conversation.to_string(), n);
+            self.save_read();
+        }
+    }
+
+    fn unread(&self, conversation: &str) -> usize {
+        let all = self.messages(conversation);
+        let seen = self.read.get(conversation).copied().unwrap_or(0);
+        all.iter()
+            .skip(seen)
+            .filter(|m| m.author != self.me.id)
+            .count()
+    }
+
+    /// Home chat has no Active / Away between computers yet: everyone shows
+    /// as Active.
+    fn presence(&self, _person: &str) -> Presence {
+        Presence::Active
+    }
+
+    fn set_presence(&mut self, _presence: Presence) {}
+
+    fn refresh(&mut self) -> bool {
+        self.reload()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn conversation_ids_go_both_ways() {
+        for c in [
+            HConv::Room(EVERYONE.into()),
+            HConv::Room("r1".into()),
+            HConv::Direct("ada".into()),
+        ] {
+            assert_eq!(from_id(&conv_id(&c)), Some(c));
+        }
+        assert_eq!(from_id("nonsense"), None);
+    }
+}
