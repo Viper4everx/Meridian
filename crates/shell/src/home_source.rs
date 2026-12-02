@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, Weak};
 
 use meridian_homenet::book::{Book, ContactState, Conversation as HConv, EVERYONE};
 use meridian_messages::{
@@ -100,6 +101,25 @@ pub struct HomeSource {
     conversations: Vec<Conversation>,
     /// How many messages of each conversation have been seen.
     read: HashMap<String, usize>,
+    /// The newest copy of my book, fetched in the background every second,
+    /// so the window never waits for the service while it checks for news
+    /// (it waited before, and keys typed meanwhile were lost).
+    latest: Arc<Mutex<Option<String>>>,
+}
+
+/// Fetches my book every second while the source is open.
+fn fetch_in_background(latest: Weak<Mutex<Option<String>>>) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let Some(slot) = latest.upgrade() else {
+            return;
+        };
+        if let Ok(raw) = call("Book", (String::new(), Vec::new())) {
+            if let Ok(mut s) = slot.lock() {
+                *s = Some(raw);
+            }
+        }
+    });
 }
 
 fn person(id: &str, name: &str) -> Person {
@@ -148,16 +168,24 @@ impl HomeSource {
                 .and_then(|f| std::fs::read_to_string(f).ok())
                 .and_then(|t| serde_json::from_str(&t).ok())
                 .unwrap_or_default(),
+            latest: Arc::new(Mutex::new(None)),
         };
         s.reload();
+        fetch_in_background(Arc::downgrade(&s.latest));
         Some(s)
     }
 
-    /// Fetches my book again; true if anything changed.
+    /// Fetches my book again (waiting for the answer); true if anything
+    /// changed.
     fn reload(&mut self) -> bool {
         let Ok(raw) = call("Book", (String::new(), Vec::new())) else {
             return false;
         };
+        self.apply(raw)
+    }
+
+    /// Takes in a copy of my book; true if anything changed.
+    fn apply(&mut self, raw: String) -> bool {
         if raw == self.raw {
             return false;
         }
@@ -340,8 +368,13 @@ impl MessageSource for HomeSource {
 
     fn set_presence(&mut self, _presence: Presence) {}
 
+    /// Uses the copy fetched in the background: never waits.
     fn refresh(&mut self) -> bool {
-        self.reload()
+        let newest = self.latest.lock().ok().and_then(|mut s| s.take());
+        match newest {
+            Some(raw) => self.apply(raw),
+            None => false,
+        }
     }
 }
 
