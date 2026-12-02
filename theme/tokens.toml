@@ -145,6 +145,90 @@ line = "#22E6F0"
 line_opacity = 0.16
 line_strong_opacity = 0.32
 
+# ------------------------------------------- your palettes (D53, D54, D55)
+# Built from the five palettes you sent. Where a palette colour is too dark
+# to read as text or as a highlight, its hue is kept and it is lightened.
+
+[themes.ember]          # warm charcoal, orange and gold
+bar = "#23252B"
+surface = "#2E3038"
+surface_2 = "#282A31"
+surface_3 = "#433A3B"
+text = "#ECEAE5"
+text_2 = "#E8C8AE"
+text_3 = "#B3A99F"
+accent = "#E69150"
+accent_2 = "#F4BD73"
+green = "#7FC08A"
+red = "#E3685D"
+amber = "#F4BD73"
+line_opacity = 0.10
+line_strong_opacity = 0.20
+
+[themes.dusk]           # deep green-black, blue and old gold
+bar = "#161B16"
+surface = "#1F261F"
+surface_2 = "#1A201A"
+surface_3 = "#223946"
+text = "#EAE6D8"
+text_2 = "#C4C0AE"
+text_3 = "#9C9888"
+accent = "#C9A651"
+accent_2 = "#9A9BC0"
+green = "#7FC08A"
+red = "#E3746A"
+amber = "#D9A441"
+line_opacity = 0.10
+line_strong_opacity = 0.20
+
+[themes.mist]           # light: pale mint, grey-blue and slate
+bar = "#D2E2DC"
+surface = "#F2F8F6"
+surface_2 = "#E2F0EB"
+surface_3 = "#BDDED3"
+text = "#22253A"
+text_2 = "#3E4259"
+text_3 = "#55597A"
+accent = "#4F5378"
+green = "#1E6B48"
+red = "#A8322B"
+amber = "#7E5200"
+line = "#000000"
+line_opacity = 0.10
+line_strong_opacity = 0.18
+
+[themes.cipher]         # moody grey, violet and red
+bar = "#29272C"
+surface = "#353338"
+surface_2 = "#2F2D32"
+surface_3 = "#4F4C51"
+text = "#F2EAE2"
+text_2 = "#D9C6B7"
+text_3 = "#AFA59C"
+accent = "#ABA0D6"
+accent_2 = "#C06A6D"
+green = "#7FC08A"
+red = "#E07174"
+amber = "#E2AE5C"
+line_opacity = 0.10
+line_strong_opacity = 0.20
+
+[themes.jade]           # dark grey, green, sand and plum
+bar = "#212529"
+surface = "#2A2F34"
+surface_2 = "#252A2F"
+surface_3 = "#215C48"
+text = "#EEEEEE"
+text_2 = "#EFD3C8"
+text_3 = "#ABB0B4"
+accent = "#6AB57D"
+accent_2 = "#C59BB9"
+green = "#6AB57D"
+red = "#E07A80"
+amber = "#D2BD8E"
+line_opacity = 0.10
+line_strong_opacity = 0.20
+
 [themes.glass]          # Graphite, see-through
 bar = "#1C1D20"
 surface = "#2C2E33"

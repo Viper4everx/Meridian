@@ -41,7 +41,7 @@ pub const MAX_TRANSPARENCY: u8 = 60;
 pub const MAX_BAR_TRANSPARENCY: u8 = 80;
 
 /// The themes, in the order Appearance Studio shows them.
-pub const THEMES: [(&str, &str); 11] = [
+pub const THEMES: [(&str, &str); 16] = [
     ("navy", "Navy"),
     ("graphite", "Graphite"),
     ("midnight", "Midnight"),
@@ -52,6 +52,11 @@ pub const THEMES: [(&str, &str); 11] = [
     ("glass", "Glass"),
     ("frost", "Frost"),
     ("neon", "Neon"),
+    ("ember", "Ember"),
+    ("dusk", "Dusk"),
+    ("mist", "Mist"),
+    ("cipher", "Cipher"),
+    ("jade", "Jade"),
     ("custom", "Custom"),
 ];
 
