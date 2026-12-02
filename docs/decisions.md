@@ -1004,3 +1004,16 @@ shell).
 - **Adding a contact (your answer):** you add a person; they get a request
   **in Messages** and can **Add**, **Reject** or **Block** it. People can
   also **block** a contact later, so that person can't message them.
+
+## D58. Home chat stays on the home network; work chat later through the organization's server
+
+- **Date:** 2026-12-02
+- **Your answers:** home computers chat **only with computers on the same
+  home network** (no relays, no servers). Work computers will chat through
+  **the organization's own chat server** (Matrix, an open standard), so
+  people working anywhere in the country or the world can chat; that is a
+  later milestone of its own, with the same Messages and Contacts features.
+- People away from home: their messages wait and arrive when they are back
+  on the home network (D57). A "connect to home from away" VPN may come
+  later, if you want it.
+- Contacts on home computers hold people on the home network.
