@@ -1275,6 +1275,8 @@ impl Audit {
 pub async fn run(paths: Paths) -> anyhow::Result<()> {
     let paths_for_remote = paths.state_dir.clone();
     let audit = Audit::start(paths);
+    // Home-network chat (Milestone 17): its background work starts now.
+    let (homenet, homenet_changes) = crate::homenet::start(audit.clone());
     let connection = zbus::connection::Builder::system()?
         .name(meridian_audit::client::BUS_NAME)?
         .serve_at(meridian_audit::client::AUDIT_PATH, audit.clone())?
@@ -1287,6 +1289,7 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
             crate::apps::AppsService::new(audit.clone()),
         )?
         .serve_at(crate::disk::PATH, crate::disk::DiskService)?
+        .serve_at(crate::homenet::PATH, homenet)?
         .serve_at(
             crate::firewall::PATH,
             crate::firewall::FirewallService::new(audit.clone()),
@@ -1294,6 +1297,7 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
         .build()
         .await?;
     info!("audit, remote help, app and firewall services ready");
+    tokio::spawn(crate::homenet::forward_changes(connection.clone(), homenet_changes));
     tokio::spawn(crate::firewall::keep_on_for_organization(
         connection.clone(),
         audit.clone(),

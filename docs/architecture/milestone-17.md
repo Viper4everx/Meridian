@@ -5,8 +5,8 @@ Built in saved parts, so work can stop and continue at any point.
 | Part | What | Status |
 | :-- | :-- | :-- |
 | 1 | The rules, in a library: people, contacts and requests (Add / Reject / Block), blocking, rooms and invitations, the Everyone room, messages waiting for delivery | Built (`crates/homenet`, 9 tests) |
-| 2 | The network: create a network with a name, join with a 6-digit code, computers finding each other, encrypted connections, the firewall opening only on the home network | Next |
-| 3 | Messages on home computers uses the home network instead of made-up data: requests, invitations, creating rooms, searching contacts | |
+| 2 | The network: create a network with a name, join with a 6-digit code, computers finding each other, encrypted connections, the firewall opening only on the home network | Built (tested over local connections; two machines in part 6) |
+| 3 | Messages on home computers uses the home network instead of made-up data: requests, invitations, creating rooms, searching contacts | Next |
 | 4 | The Contacts app: your contacts, Add, Message, Block / Unblock, Remove | |
 | 5 | Setting up: in Messages and in Settings (create, join, show a code, leave) | |
 | 6 | Two test machines talking to each other, ISO, write-up | |
@@ -49,3 +49,14 @@ Built in saved parts, so work can stop and continue at any point.
   left.
 - **Delivery:** each event waits in the outbox, numbered, until the
   recipient's computer confirms it; a message delivered twice is kept once.
+
+## Part 2: the network
+
+| Piece | Where | What it does |
+| :-- | :-- | :-- |
+| Key, code, joining | `crates/homenet/src/network.rs` | Random 32-byte network key; 6-digit codes; SPAKE2 turns the code into a strong key on both sides (a wrong code fails, a listener learns nothing); over that, the member sends the network's name and key. |
+| Encrypted connections | `wire.rs` | Noise `NNpsk0` with the network key: only computers holding it can connect; frames as JSON. |
+| A computer on the network | `node.rs` | Each person's book (`people/UID.json`, mode 0600), the other computers (`peers.json`), hello both ways, delivering what waits, confirmations. Tested with two nodes over a real encrypted connection: request, accept, message, confirmation. |
+| Finding each other | `discovery.rs` | mDNS `_amana-chat._tcp` with the network's short id; `pairing=1` while a code is shown. |
+| The service | `crates/daemon/src/homenet.rs`, `org.meridian.HomeNet1` | `Status`, `Book` (the caller's own only), `Create`, `ShowCode`, `Join`, `Leave`, `Act` (contacts, rooms, sending), `Changed` signal. Listens on port 47200; tries waiting messages every 15 s and right after sending. Home computers only. |
+| Firewall (D50) | chain `homenet` in `nftables.conf`, filled by the service | Opens mDNS (5353/udp) and chat (47200/tcp) for local addresses only (10/8, 172.16/12, 192.168/16, 169.254/16, fe80::/10, fc00::/7), only while in a network; the pairing port (47201) only while a code is shown. |

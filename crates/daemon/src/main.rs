@@ -13,6 +13,7 @@ mod apps;
 mod caller;
 mod disk;
 mod firewall;
+mod homenet;
 mod notifications;
 mod notify_bus;
 mod pin_notice;

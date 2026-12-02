@@ -19,6 +19,8 @@ name = "meridian-mock-logserver"
 path = "src/bin/meridian-mock-logserver.rs"
 
 [dependencies]
+meridian-homenet = { path = "../homenet" }
+mdns-sd = "0.13"
 anyhow.workspace = true
 meridian-audit = { path = "../audit" }
 meridian-config = { path = "../config" }

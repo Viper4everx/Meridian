@@ -20,6 +20,7 @@
 //! it, so it can be tested without any network or screen.
 
 pub mod book;
+pub mod discovery;
 pub mod network;
 pub mod node;
 pub mod wire;
