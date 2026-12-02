@@ -9,7 +9,7 @@ Built in saved parts, so work can stop and continue at any point.
 | 3 | Messages on home computers uses the home network instead of made-up data: requests, invitations, creating rooms, searching contacts | Built (checked on screen in part 6) |
 | 4 | The Contacts app: your contacts, Add, Message, Block / Unblock, Remove | Built (checked on screen in part 6) |
 | 5 | Setting up: in Messages and in Settings (create, join, show a code, leave) | Built (Settings; Messages points there) |
-| 6 | Two test machines talking to each other, ISO, write-up | Next |
+| 6 | Two test machines talking to each other, ISO, write-up | Done (see `testing.md`, Milestone 17) |
 
 ## How it works (my choices, please check)
 

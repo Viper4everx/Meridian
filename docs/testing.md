@@ -1046,6 +1046,10 @@ ISO: `out/milestone-17/amana-20261202-milestone-17-amd64.iso` (plus the fixes be
 | Ada's Contacts lists Ben under "On your home network" with Add; after Add: "Waiting for their answer" | ✅ | `m17-05`, `m17-06` |
 | Ben's Messages shows "Ada wants to add you as a contact" with Add / Reject / Block; Add makes Ada a contact | ✅ | `m17-07`, `m17-08` |
 | Ben's message reaches Ada's computer; Ada's reply reaches Ben's (encrypted, within about 15 seconds) | ✅ after fix 2 | `m17-09`, `m17-10` |
+| Ada creates the room "Holiday" and invites Ben; Ben sees "Ada invited you to the room Holiday" (Join / Decline) and the room is not his until he joins | ✅ | `m17-11`, `m17-12` |
+| Ben joins and writes "Count me in!"; it appears in Holiday on Ada's computer | ✅ | `m17-13` |
+| Contacts on Ben's: Ada with Message / Block / Remove; Block moves her to Blocked ("Can't message you", Unblock) | ✅ | `m17-14`, `m17-15` |
+| Ada then sends Ben "Are you there?": it never appears on Ben's computer | ✅ | `m17-16` |
 
 ### Problems found and fixed
 
@@ -1057,3 +1061,4 @@ ISO: `out/milestone-17/amana-20261202-milestone-17-amd64.iso` (plus the fixes be
 ### Not yet
 
 - Settings' Home network section doesn't refresh by itself (after a computer joined, it still showed the used code until reopened).
+- In the test machines, Messages draws typed letters a little late (the machines are slow); the letters all arrive.

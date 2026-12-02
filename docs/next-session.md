@@ -47,8 +47,9 @@ Everything below is saved on GitHub (branch `main`).
   fingerprint reader is untested (needs real hardware).
 
 ## Milestone 17 progress (architecture/milestone-17.md)
-- Parts 1-5 built and saved (rules, network, Messages, Contacts, Settings);
-  520 tests pass. Next: part 6, two test machines chatting, ISO, write-up.
+- Milestone 17 is finished (milestones/milestone-17.md). Two test
+  computers created a network, joined with a code, added each other,
+  chatted both ways, used a room with an invitation, and blocking worked.
 - Decisions: D57 (home chat, contacts with requests, rooms with
   invitations), D58 (home network only; work chat later via the
   organization's Matrix server).
