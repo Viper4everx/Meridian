@@ -116,6 +116,12 @@ pub enum Event {
     MessageSent {
         conversation: String,
     },
+    /// Work chat (Milestone 18): signing in, contacts and rooms, like
+    /// "added a contact" with "Ben Ortiz". Never message text.
+    ChatAction {
+        action: String,
+        target: String,
+    },
     /// The kind of content (text, image, file) and the app it came from,
     /// never the content.
     ClipboardCopied {
@@ -264,7 +270,7 @@ impl Event {
             | StorageConnected { .. }
             | StorageRemoved { .. } => Category::Files,
             FileShared { .. } => Category::Sharing,
-            MessageSent { .. } => Category::Messages,
+            MessageSent { .. } | ChatAction { .. } => Category::Messages,
             ClipboardCopied { .. } => Category::Clipboard,
             TerminalCommand { .. } | TerminalOpened { .. } => Category::Terminal,
             AuditorChanged { .. } | ItAdminChanged { .. } => Category::Admin,
@@ -328,6 +334,7 @@ impl Event {
                 ("access", access),
             ],
             MessageSent { conversation } => vec![("conversation", conversation)],
+            ChatAction { action, target } => vec![("action", action), ("target", target)],
             ClipboardCopied {
                 content_type,
                 source_app,
@@ -426,6 +433,8 @@ impl Event {
                 access,
             } => format!("Shared {path} with {recipient} ({label}, {access})"),
             MessageSent { conversation } => format!("Sent a message in {conversation}"),
+            ChatAction { action, target } if target.is_empty() => upper_first(action),
+            ChatAction { action, target } => format!("{}: {target}", upper_first(action)),
             ClipboardCopied {
                 content_type,
                 source_app,
@@ -523,6 +532,7 @@ impl Event {
                 format!("{path} with {recipient} ({label}, {access})"),
             ),
             MessageSent { conversation } => (a("Sent a message"), conversation.clone()),
+            ChatAction { action, target } => (upper_first(action), target.clone()),
             ClipboardCopied {
                 content_type,
                 source_app,
@@ -608,6 +618,15 @@ impl Category {
             Category::Screenshots => "Screenshots",
             Category::Audit => "Audit",
         }
+    }
+}
+
+/// "added a contact" → "Added a contact".
+fn upper_first(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => String::new(),
     }
 }
 

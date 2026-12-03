@@ -37,6 +37,47 @@ fn chat_server() -> Option<String> {
         .filter(|s| !s.trim().is_empty())
 }
 
+/// IT's audit log gets what was done and with whom, never message text
+/// (the design note, D58). Sending is recorded by Messages itself.
+async fn record(action: &str, target: &str) {
+    let event = meridian_audit::Event::ChatAction {
+        action: action.to_string(),
+        target: target.to_string(),
+    };
+    let result = match meridian_audit::AuditClient::connect().await {
+        Ok(client) => client.record(&event).await,
+        Err(e) => Err(e),
+    };
+    if let Err(e) = result {
+        warn!("work chat: could not record {action}: {e}");
+    }
+}
+
+/// What an action is called in the audit log, and with whom.
+fn audit_words(op: &str, args: &[String]) -> Option<(&'static str, String)> {
+    let first = args.first().cloned().unwrap_or_default();
+    let action = match (op, args.get(1).map(String::as_str)) {
+        ("request", _) => "asked to add a contact",
+        ("answer", Some("add")) => "added a contact",
+        ("answer", Some("reject")) => "rejected a contact request",
+        ("answer", Some("block")) | ("block", _) => "blocked a person",
+        ("unblock", _) => "unblocked a person",
+        ("remove", _) => "removed a contact",
+        ("create-room", _) => "created a room",
+        ("invite", _) => "invited someone to a room",
+        ("accept", _) => "joined a room",
+        ("decline", _) => "declined a room invitation",
+        ("leave", _) => "left a room",
+        _ => return None,
+    };
+    let target = if op == "invite" {
+        format!("{} → {first}", args.get(1).cloned().unwrap_or_default())
+    } else {
+        first
+    };
+    Some((action, target))
+}
+
 fn failed(e: impl std::fmt::Display) -> zbus::fdo::Error {
     zbus::fdo::Error::Failed(e.to_string())
 }
@@ -89,6 +130,7 @@ impl WorkChatService {
             .await
             .map_err(failed)?;
         info!("signed in to work chat");
+        record("signed in to work chat", &chat.me()).await;
         *self.chat.lock().await = Some(chat);
         let _ = Self::changed(&emitter).await;
         Ok(())
@@ -96,6 +138,7 @@ impl WorkChatService {
 
     async fn sign_out(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
         if let Some(chat) = self.chat.lock().await.take() {
+            record("signed out of work chat", &chat.me()).await;
             chat.sign_out().await;
         }
         let _ = Self::changed(&emitter).await;
@@ -125,6 +168,9 @@ impl WorkChatService {
     ) -> zbus::fdo::Result<()> {
         let chat = self.current().await?;
         chat.act(&op, &args).await.map_err(failed)?;
+        if let Some((action, target)) = audit_words(&op, &args) {
+            record(action, &target).await;
+        }
         // Pick up what the server did right away.
         let _ = chat.sync(0).await;
         let _ = Self::changed(&emitter).await;
@@ -164,5 +210,27 @@ pub async fn run(service: WorkChatService, connection: zbus::Connection) {
             },
             None => tokio::time::sleep(std::time::Duration::from_secs(3)).await,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn v(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn audit_never_holds_message_text() {
+        assert_eq!(audit_words("send", &v(&["direct", "@ben:x", "secret"])), None);
+        assert_eq!(
+            audit_words("answer", &v(&["@ada:x", "block"])),
+            Some(("blocked a person", "@ada:x".into()))
+        );
+        assert_eq!(
+            audit_words("create-room", &v(&["Planning", "@ben:x"])),
+            Some(("created a room", "Planning".into()))
+        );
     }
 }
