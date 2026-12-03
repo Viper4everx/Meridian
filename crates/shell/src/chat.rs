@@ -63,6 +63,11 @@ pub enum Msg {
     NewRoomCreate,
     NewRoomCancel,
     Search(String),
+    /// Work chat (Milestone 18): the sign-in form and its answer.
+    WorkAccount(String),
+    WorkPassword(String),
+    WorkSignIn,
+    WorkSignedIn(Result<(), String>),
     Done,
 }
 
@@ -77,8 +82,8 @@ pub enum Outcome {
 }
 
 /// Where the conversations come from: the made-up source (organization
-/// computers, until the organization's server, D58) or the home network
-/// (Milestone 17).
+/// computers whose IT hasn't set a chat server), or home or work chat
+/// (Milestones 17 and 18; `Home` holds either, see its `backend`).
 pub enum Source {
     Mock(MockSource),
     Home(crate::home_source::HomeSource),
@@ -123,6 +128,17 @@ pub struct Chat {
     /// Messages already seen in each conversation (to notice new ones).
     known: BTreeMap<String, usize>,
     pictures: RefCell<HashMap<PictureKey, image::Handle>>,
+    /// Work chat, not signed in yet: the sign-in form.
+    work: Option<WorkForm>,
+}
+
+/// The work chat sign-in form.
+#[derive(Default)]
+struct WorkForm {
+    server: String,
+    account: String,
+    password: String,
+    busy: bool,
 }
 
 /// Where a conversation goes in the sidebar.
@@ -182,7 +198,23 @@ impl Chat {
     /// Opens the chat on `conversation` (or the first with something new).
     pub fn new(look: Look, rtl: bool, mode: Mode, conversation: Option<String>) -> Self {
         let (purpose, _) = meridian_config::read_purpose(Path::new(meridian_config::PURPOSE_FILE));
-        let source = if purpose.is_organization() {
+        // Organization computers whose IT set a chat server: work chat
+        // (Milestone 18). Not signed in yet: the sign-in form.
+        let work_status = if purpose.is_organization() {
+            crate::home_source::work_status().filter(|w| w.server.is_some())
+        } else {
+            None
+        };
+        let mut work = None;
+        let source = if let Some(w) = work_status {
+            if !w.signed_in {
+                work = Some(WorkForm {
+                    server: w.server.unwrap_or_default(),
+                    ..WorkForm::default()
+                });
+            }
+            crate::home_source::HomeSource::open_work().map(Source::Home)
+        } else if purpose.is_organization() {
             meridian_messages::mock::store_dir().and_then(|d| match MockSource::open(&d) {
                 Ok(s) => Some(Source::Mock(s)),
                 Err(e) => {
@@ -208,6 +240,7 @@ impl Chat {
             list_open: false,
             known: BTreeMap::new(),
             pictures: RefCell::new(HashMap::new()),
+            work,
         };
         let last = current_file()
             .and_then(|f| std::fs::read_to_string(f).ok())
@@ -387,14 +420,67 @@ impl Chat {
                     }
                 }
             }
+            Msg::WorkAccount(t) => {
+                if let Some(f) = self.work.as_mut() {
+                    f.account = t;
+                }
+                self.problem = None;
+            }
+            Msg::WorkPassword(t) => {
+                if let Some(f) = self.work.as_mut() {
+                    f.password = t;
+                }
+                self.problem = None;
+            }
+            Msg::WorkSignIn => {
+                if let Some(f) = self.work.as_mut() {
+                    if f.busy || f.account.trim().is_empty() || f.password.is_empty() {
+                        return (Task::none(), None);
+                    }
+                    f.busy = true;
+                    let (user, password) = (f.account.clone(), f.password.clone());
+                    return (
+                        Task::perform(
+                            async move {
+                                tokio::task::spawn_blocking(move || {
+                                    crate::home_source::work_sign_in(&user, &password)
+                                })
+                                .await
+                                .unwrap_or_else(|e| Err(e.to_string()))
+                            },
+                            Msg::WorkSignedIn,
+                        ),
+                        None,
+                    );
+                }
+            }
+            Msg::WorkSignedIn(result) => match result {
+                Ok(()) => {
+                    self.work = None;
+                    self.problem = None;
+                    self.source = crate::home_source::HomeSource::open_work().map(Source::Home);
+                    self.selected = self.first_choice();
+                    self.remember_counts();
+                }
+                Err(e) => {
+                    if let Some(f) = self.work.as_mut() {
+                        f.busy = false;
+                        f.password.clear();
+                    }
+                    self.problem = Some(work_problem(&e));
+                }
+            },
             Msg::Done => {}
         }
         (Task::none(), None)
     }
 
-    /// Home chat: one action on my book, then look again.
+    /// Home or work chat: one action on my book, then look again.
     fn home_act(&mut self, op: &str, args: &[&str]) {
-        match crate::home_source::act(op, args) {
+        let backend = self
+            .home()
+            .map_or(crate::home_source::Backend::Home, |h| h.backend);
+        match crate::home_source::act_on(backend, op, args) {
             Ok(()) => {
                 self.problem = None;
                 if let Some(Source::Home(h)) = self.source.as_mut() {
@@ -552,8 +638,51 @@ impl Chat {
         image(handle).width(px as f32).height(px as f32).into()
     }
 
+    /// Work chat: sign in once with the work account (the server is IT's).
+    fn work_form<'a>(&'a self, f: &'a WorkForm) -> Element<'a, Msg> {
+        let look = self.look;
+        let mut col = column![
+            self.picture(Symbol::Messages, 40, look.text_2),
+            text("Sign in to work chat").size(18).color(look.text),
+            text(format!(
+                "Use your work account. Your organization's chat server: {}",
+                f.server
+            ))
+            .size(13)
+            .color(look.text_2)
+            .align_x(iced::alignment::Horizontal::Center),
+            text_input("Work account", &f.account)
+                .on_input(Msg::WorkAccount)
+                .on_submit(Msg::WorkSignIn)
+                .padding([8, 10])
+                .size(14),
+            text_input("Password", &f.password)
+                .on_input(Msg::WorkPassword)
+                .on_submit(Msg::WorkSignIn)
+                .secure(true)
+                .padding([8, 10])
+                .size(14),
+        ]
+        .spacing(10)
+        .align_x(Alignment::Center)
+        .max_width(340);
+        if let Some(p) = &self.problem {
+            col = col.push(text(p.clone()).size(13).color(look.red));
+        }
+        col = col.push(home_button(
+            look,
+            if f.busy { "Signing in…" } else { "Sign in" },
+            Msg::WorkSignIn,
+            true,
+        ));
+        container(col).center(Length::Fill).into()
+    }
+
     pub fn view(&self) -> Element<'_, Msg> {
         let look = self.look;
+        if let Some(f) = &self.work {
+            return self.work_form(f);
+        }
         let Some(s) = self.source.as_ref().map(Source::get) else {
             return container(
                 column![
@@ -1200,6 +1329,18 @@ fn home_button<'a>(look: Look, label: &'a str, msg: Msg, main: bool) -> Element<
 }
 
 /// A request or invitation with its answers.
+/// The server's answer to a failed sign-in, in plain words.
+fn work_problem(e: &str) -> String {
+    let lower = e.to_lowercase();
+    if lower.contains("forbidden") || lower.contains("invalid") || lower.contains("password") {
+        "Incorrect Password".to_string()
+    } else if lower.contains("connect") || lower.contains("dns") || lower.contains("timed out") {
+        "Can't reach your organization's chat server. Check the network and try again.".to_string()
+    } else {
+        e.to_string()
+    }
+}
+
 fn home_card<'a>(look: Look, words: String, answers: Vec<(&'a str, Msg, bool)>) -> Element<'a, Msg> {
     let mut buttons = Row::new().spacing(6);
     for (label, msg, main) in answers {

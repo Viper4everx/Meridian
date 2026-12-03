@@ -6,6 +6,11 @@
 //! It talks to `meridian-daemon` (`org.meridian.HomeNet1`, system bus),
 //! which keeps each person's book and only ever gives a person their own.
 //!
+//! Organization computers use the same screens for work chat (Milestone 18,
+//! D58): the user daemon's `org.meridian.WorkChat1` (session bus) gives the
+//! same book, from the organization's own chat server. [`Backend`] says
+//! which one a source talks to.
+//!
 //! Conversation ids: `everyone`, `room:ID`, `dm:PERSON`.
 
 use std::collections::HashMap;
@@ -21,25 +26,75 @@ const NAME: &str = "org.meridian.Daemon";
 const PATH: &str = "/org/meridian/HomeNet";
 const IFACE: &str = "org.meridian.HomeNet1";
 
-/// Calls the home network service and waits for the answer. Runs on its
-/// own thread with its own small runtime, so it works from anywhere
-/// (including inside the screen's own runtime).
+const WORK_NAME: &str = "org.meridian.Settings";
+const WORK_PATH: &str = "/org/meridian/WorkChat";
+const WORK_IFACE: &str = "org.meridian.WorkChat1";
+
+/// Which chat a source talks to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Backend {
+    /// The home network (Milestone 17), on home computers.
+    Home,
+    /// The organization's chat server (Milestone 18), on organization
+    /// computers.
+    Work,
+}
+
+/// Calls the home network service and waits for the answer.
 pub fn call(method: &'static str, args: (String, Vec<String>)) -> Result<String, String> {
+    call_on(Backend::Home, method, args)
+}
+
+/// Calls the chat service and waits for the answer. Runs on its own thread
+/// with its own small runtime, so it works from anywhere (including inside
+/// the screen's own runtime).
+pub fn call_on(
+    backend: Backend,
+    method: &'static str,
+    args: (String, Vec<String>),
+) -> Result<String, String> {
     std::thread::spawn(move || -> Result<String, String> {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|e| e.to_string())?;
         rt.block_on(async move {
-            let conn = zbus::Connection::system().await.map_err(|e| e.to_string())?;
-            let reply = match method {
-                "Status" | "Book" | "Leave" | "ShowCode" => {
-                    conn.call_method(Some(NAME), PATH, Some(IFACE), method, &()).await
+            let reply = if backend == Backend::Work {
+                let conn = zbus::Connection::session().await.map_err(|e| e.to_string())?;
+                let at = |m| (Some(WORK_NAME), WORK_PATH, Some(WORK_IFACE), m);
+                match method {
+                    "Status" | "Book" | "SignOut" => {
+                        let (n, p, i, m) = at(method);
+                        conn.call_method(n, p, i, m, &()).await
+                    }
+                    "Search" => {
+                        let (n, p, i, m) = at(method);
+                        conn.call_method(n, p, i, m, &(args.0,)).await
+                    }
+                    "SignIn" => {
+                        let (n, p, i, m) = at(method);
+                        let password = args.1.first().cloned().unwrap_or_default();
+                        conn.call_method(n, p, i, m, &(args.0, password)).await
+                    }
+                    _ => {
+                        let (n, p, i, _) = at(method);
+                        conn.call_method(n, p, i, "Act", &(args.0, args.1)).await
+                    }
                 }
-                "Create" | "Join" => {
-                    conn.call_method(Some(NAME), PATH, Some(IFACE), method, &(args.0,)).await
+            } else {
+                let conn = zbus::Connection::system().await.map_err(|e| e.to_string())?;
+                match method {
+                    "Status" | "Book" | "Leave" | "ShowCode" => {
+                        conn.call_method(Some(NAME), PATH, Some(IFACE), method, &()).await
+                    }
+                    "Create" | "Join" => {
+                        conn.call_method(Some(NAME), PATH, Some(IFACE), method, &(args.0,)).await
+                    }
+                    _ => {
+                        conn.call_method(Some(NAME), PATH, Some(IFACE), "Act", &(args.0, args.1))
+                            .await
+                    }
                 }
-                _ => conn.call_method(Some(NAME), PATH, Some(IFACE), "Act", &(args.0, args.1)).await,
             };
             let reply = reply.map_err(|e| match e {
                 zbus::Error::MethodError(_, Some(detail), _) => detail,
@@ -80,19 +135,63 @@ pub fn status() -> Option<Status> {
 
 /// Runs one action on my book (see the service's `Act`).
 pub fn act(op: &str, args: &[&str]) -> Result<(), String> {
-    call(
+    act_on(Backend::Home, op, args)
+}
+
+/// Runs one action on my book, on home or work chat.
+pub fn act_on(backend: Backend, op: &str, args: &[&str]) -> Result<(), String> {
+    call_on(
+        backend,
         "Act",
         (op.to_string(), args.iter().map(|a| a.to_string()).collect()),
     )
     .map(|_| ())
 }
 
-fn read_file() -> Option<PathBuf> {
+/// Work chat's status (Milestone 18).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
+pub struct WorkStatus {
+    pub organization: bool,
+    /// The chat server IT set (None: not set up yet).
+    pub server: Option<String>,
+    pub signed_in: bool,
+    pub me: Option<String>,
+}
+
+pub fn work_status() -> Option<WorkStatus> {
+    let text = call_on(Backend::Work, "Status", (String::new(), Vec::new()))
+        .map_err(|e| tracing::warn!("work chat: status: {e}"))
+        .ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// Signs in to work chat with the work account.
+pub fn work_sign_in(user: &str, password: &str) -> Result<(), String> {
+    call_on(
+        Backend::Work,
+        "SignIn",
+        (user.to_string(), vec![password.to_string()]),
+    )
+    .map(|_| ())
+}
+
+/// People in the organization's directory: (id, name).
+pub fn work_search(term: &str) -> Result<Vec<(String, String)>, String> {
+    let text = call_on(Backend::Work, "Search", (term.to_string(), Vec::new()))?;
+    serde_json::from_str(&text).map_err(|e| e.to_string())
+}
+
+fn read_file(backend: Backend) -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join(".local/state/meridian/home-chat-read.json"))
+    let name = match backend {
+        Backend::Home => "home-chat-read.json",
+        Backend::Work => "work-chat-read.json",
+    };
+    Some(PathBuf::from(home).join(".local/state/meridian").join(name))
 }
 
 pub struct HomeSource {
+    pub backend: Backend,
     network: String,
     pub book: Book,
     raw: String,
@@ -108,13 +207,13 @@ pub struct HomeSource {
 }
 
 /// Fetches my book every second while the source is open.
-fn fetch_in_background(latest: Weak<Mutex<Option<String>>>) {
+fn fetch_in_background(backend: Backend, latest: Weak<Mutex<Option<String>>>) {
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(1));
         let Some(slot) = latest.upgrade() else {
             return;
         };
-        if let Ok(raw) = call("Book", (String::new(), Vec::new())) {
+        if let Ok(raw) = call_on(backend, "Book", (String::new(), Vec::new())) {
             if let Ok(mut s) = slot.lock() {
                 *s = Some(raw);
             }
@@ -156,29 +255,50 @@ impl HomeSource {
     /// (or the service can't be reached).
     pub fn open() -> Option<Self> {
         let status = status()?;
-        let network = status.network?;
+        Self::start(Backend::Home, status.network?)
+    }
+
+    /// Opens work chat; None when not signed in (or the service can't be
+    /// reached).
+    pub fn open_work() -> Option<Self> {
+        let status = work_status()?;
+        if !status.signed_in {
+            return None;
+        }
+        // The network's name is the server's (like "chat.example.org").
+        let server = status.server.unwrap_or_default();
+        let name = server
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string();
+        Self::start(Backend::Work, name)
+    }
+
+    fn start(backend: Backend, network: String) -> Option<Self> {
         let mut s = Self {
+            backend,
             network,
             book: Book::default(),
             raw: String::new(),
             me: person("", ""),
             people: Vec::new(),
             conversations: Vec::new(),
-            read: read_file()
+            read: read_file(backend)
                 .and_then(|f| std::fs::read_to_string(f).ok())
                 .and_then(|t| serde_json::from_str(&t).ok())
                 .unwrap_or_default(),
             latest: Arc::new(Mutex::new(None)),
         };
         s.reload();
-        fetch_in_background(Arc::downgrade(&s.latest));
+        fetch_in_background(backend, Arc::downgrade(&s.latest));
         Some(s)
     }
 
     /// Fetches my book again (waiting for the answer); true if anything
     /// changed.
     fn reload(&mut self) -> bool {
-        let Ok(raw) = call("Book", (String::new(), Vec::new())) else {
+        let Ok(raw) = call_on(self.backend, "Book", (String::new(), Vec::new())) else {
             return false;
         };
         self.apply(raw)
@@ -201,10 +321,12 @@ impl HomeSource {
             }
         }
         // Everyone, then rooms, then my contacts. Nobody else on the
-        // network: no rooms at all (your request).
-        let alone = !book.network.iter().any(|(id, _)| *id != book.me);
+        // home network: no rooms at all (your request). Work chat has no
+        // Everyone room; its rooms live on the organization's server.
+        let home = self.backend == Backend::Home;
+        let alone = home && !book.network.iter().any(|(id, _)| *id != book.me);
         let mut list = Vec::new();
-        if !alone {
+        if home && !alone {
             list.push(Conversation {
                 id: EVERYONE.into(),
                 name: "Everyone".into(),
@@ -245,7 +367,7 @@ impl HomeSource {
     }
 
     fn save_read(&self) {
-        if let Some(f) = read_file() {
+        if let Some(f) = read_file(self.backend) {
             if let Some(dir) = f.parent() {
                 let _ = std::fs::create_dir_all(dir);
             }
@@ -253,9 +375,12 @@ impl HomeSource {
         }
     }
 
-    /// Whether anybody else is on the home network.
+    /// Whether anybody else is on the home network (always, for work chat:
+    /// the organization is there).
     pub fn others(&self) -> bool {
-        self.book.network.iter().any(|(id, _)| *id != self.book.me)
+        self.backend == Backend::Work
+            || self
+                .book.network.iter().any(|(id, _)| *id != self.book.me)
     }
 
     /// Contact requests waiting for my answer: (id, name).
@@ -342,7 +467,7 @@ impl MessageSource for HomeSource {
             Some(HConv::Room(r)) => ("room", r),
             None => return Err(SendError::NoSuchConversation),
         };
-        act("send", &[kind, &target, text]).map_err(SendError::Saving)?;
+        act_on(self.backend, "send", &[kind, &target, text]).map_err(SendError::Saving)?;
         self.changed();
         self.mark_read(conversation);
         Ok(Message {
@@ -370,8 +495,8 @@ impl MessageSource for HomeSource {
             .count()
     }
 
-    /// Home chat has no Active / Away between computers yet: everyone shows
-    /// as Active.
+    /// Home and work chat have no Active / Away yet: everyone shows as
+    /// Active.
     fn presence(&self, _person: &str) -> Presence {
         Presence::Active
     }

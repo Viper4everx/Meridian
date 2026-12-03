@@ -11,13 +11,17 @@
 //!
 //! Everything goes through `meridian-daemon` (the home network service),
 //! which only ever shows you your own contacts.
+//!
+//! On organization computers (Milestone 18) the same lists come from work
+//! chat, and instead of "On your home network", searching finds people in
+//! the organization's directory ("In your organization").
 
 use std::time::Duration;
 
 use iced::widget::{button, column, container, row, scrollable, text, text_input, Column, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
 use meridian_homenet::book::{Book, ContactState};
-use meridian_shell::home_source;
+use meridian_shell::home_source::{self, Backend};
 use meridian_shell::style::Look;
 
 struct Contacts {
@@ -26,13 +30,18 @@ struct Contacts {
     book: Option<Book>,
     network: Option<String>,
     organization: bool,
+    /// Work chat: home or work, once loaded.
+    backend: Backend,
     search: String,
+    /// Work chat: people found in the organization's directory.
+    found: Vec<(String, String)>,
     problem: Option<String>,
 }
 
 #[derive(Debug, Clone)]
 enum Message {
-    Loaded(Option<(Book, String)>),
+    Loaded(Option<(Book, String, Backend)>),
+    Found(String, Vec<(String, String)>),
     Tick,
     Search(String),
     /// An action on my book (see the service's `Act`).
@@ -41,11 +50,15 @@ enum Message {
     OpenMessages(String),
 }
 
-async fn load() -> Option<(Book, String)> {
-    tokio::task::spawn_blocking(|| {
-        let source = home_source::HomeSource::open()?;
+async fn load(organization: bool) -> Option<(Book, String, Backend)> {
+    tokio::task::spawn_blocking(move || {
+        let source = if organization {
+            home_source::HomeSource::open_work()?
+        } else {
+            home_source::HomeSource::open()?
+        };
         let network = meridian_messages::MessageSource::network_name(&source).to_string();
-        Some((source.book, network))
+        Some((source.book, network, source.backend))
     })
     .await
     .ok()
@@ -55,23 +68,49 @@ async fn load() -> Option<(Book, String)> {
 fn update(c: &mut Contacts, message: Message) -> Task<Message> {
     match message {
         Message::Loaded(found) => match found {
-            Some((book, network)) => {
+            Some((book, network, backend)) => {
                 c.book = Some(book);
                 c.network = Some(network);
+                c.backend = backend;
             }
             None => {
                 c.book = None;
                 c.network = None;
             }
         },
-        Message::Tick => return Task::perform(load(), Message::Loaded),
-        Message::Search(t) => c.search = t,
+        Message::Tick => return Task::perform(load(c.organization), Message::Loaded),
+        Message::Search(t) => {
+            c.search = t.clone();
+            if c.backend == Backend::Work && t.trim().chars().count() >= 2 {
+                return Task::perform(
+                    async move {
+                        let term = t.trim().to_string();
+                        let found = tokio::task::spawn_blocking({
+                            let term = term.clone();
+                            move || home_source::work_search(&term).unwrap_or_default()
+                        })
+                        .await
+                        .unwrap_or_default();
+                        (t, found)
+                    },
+                    |(t, found)| Message::Found(t, found),
+                );
+            }
+            c.found.clear();
+        }
+        Message::Found(term, found) => {
+            // Only the answer for what is typed now.
+            if term == c.search {
+                c.found = found;
+            }
+        }
         Message::Act(op, args) => {
+            let backend = c.backend;
             return Task::perform(
                 async move {
                     tokio::task::spawn_blocking(move || {
                         let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-                        home_source::act(op, &refs)
+                        home_source::act_on(backend, op, &refs)
                     })
                     .await
                     .unwrap_or_else(|e| Err(e.to_string()))
@@ -81,7 +120,7 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
         }
         Message::Done(r) => {
             c.problem = r.err();
-            return Task::perform(load(), Message::Loaded);
+            return Task::perform(load(c.organization), Message::Loaded);
         }
         Message::OpenMessages(conversation) => {
             let mut cmd = std::process::Command::new("meridian-messages");
@@ -196,7 +235,8 @@ fn view(c: &Contacts) -> Element<'_, Message> {
     let look = c.look;
     let Some(book) = &c.book else {
         let words = if c.organization {
-            "Contacts for work come with your organization's chat server."
+            "Contacts for work come with your organization's chat server. \
+             Sign in to work chat in Messages first."
         } else {
             "This computer isn't in a home network yet. Set one up in Settings → \
              Network & Bluetooth → Home network; then add the people at home here."
@@ -266,10 +306,15 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             )
         })
         .collect();
-    let mut others: Vec<_> = book
-        .network
+    let work = c.backend == Backend::Work;
+    // Home: everyone on the home network. Work: who the directory search
+    // found.
+    let pool = if work { &c.found } else { &book.network };
+    let mut others: Vec<_> = pool
         .iter()
-        .filter(|(id, name)| *id != book.me && book.contact(id).is_none() && matches(name))
+        .filter(|(id, name)| {
+            *id != book.me && book.contact(id).is_none() && (work || matches(name))
+        })
         .collect();
     others.sort_by_key(|(_, n)| n.to_lowercase());
     let others: Vec<Element<'_, Message>> = others
@@ -325,7 +370,14 @@ fn view(c: &Contacts) -> Element<'_, Message> {
         ("Contacts", contacts),
         ("Asked to add you", asking),
         ("Waiting for their answer", waiting),
-        ("On your home network", others),
+        (
+            if work {
+                "In your organization"
+            } else {
+                "On your home network"
+            },
+            others,
+        ),
         ("Blocked", blocked),
     ] {
         if let Some(s) = section(look, title, rows) {
@@ -334,7 +386,9 @@ fn view(c: &Contacts) -> Element<'_, Message> {
     }
     if empty {
         page = page.push(
-            text(if wanted.is_empty() {
+            text(if wanted.is_empty() && work {
+                "No contacts yet. Search for people in your organization to add them."
+            } else if wanted.is_empty() {
                 "Nobody else is on the home network yet. When other computers join, the people on them show up here."
             } else {
                 "Nobody found."
@@ -371,10 +425,12 @@ fn main() -> iced::Result {
                     book: None,
                     network: None,
                     organization: purpose.is_organization(),
+                    backend: Backend::Home,
                     search: String::new(),
+                    found: Vec::new(),
                     problem: None,
                 },
-                Task::perform(load(), Message::Loaded),
+                Task::perform(load(purpose.is_organization()), Message::Loaded),
             )
         },
         update,
