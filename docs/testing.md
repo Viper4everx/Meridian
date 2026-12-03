@@ -1085,6 +1085,7 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 | Ada then sends "Are you there": it never reaches Ben; Ada disappears from his Messages (her room message too) | ✅ | `m18-12` |
 | Ben blocks Ada again, Ada sends "Sent while blocked", Ben unblocks: Ada is back in his contacts but that message stays hidden | ✅ after fix 5 | `m18-13` |
 | The top bar's badge counts work chat (gone once read); after restarting the user services both stay signed in | ✅ after fix 2 | `m18-14` |
+| Your changes after the milestone: no name in the sidebar's bottom corner; "+ New room" only in the expanded window (home and work chat) | ✅ | `m18-15`, `m18-16` |
 
 ### Problems found and fixed
 

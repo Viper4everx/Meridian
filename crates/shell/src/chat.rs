@@ -755,7 +755,10 @@ impl Chat {
                 .filter(|c| section(c.kind) == i && listed(self.mode, c.kind))
                 .filter(|c| wanted.is_empty() || c.name.to_lowercase().contains(&wanted))
                 .collect();
-            let home_rooms = home.is_some_and(|h| h.others()) && i == 1;
+            // "+ New room" only in the expanded window (your request); the
+            // drop-down from the top bar keeps to the conversations.
+            let expanded = self.mode == Mode::Expanded;
+            let home_rooms = expanded && home.is_some_and(|h| h.others()) && i == 1;
             if items.is_empty() && !home_rooms {
                 continue;
             }
@@ -771,7 +774,7 @@ impl Chat {
                 col = col.push(self.sidebar_row(s, c));
             }
             if let (Some(h), 1) = (home, i) {
-                if h.others() {
+                if expanded && h.others() {
                     col = col.push(self.home_new_room(h));
                 }
             }
@@ -882,17 +885,10 @@ impl Chat {
     /// Active or Away, at the bottom of the sidebar (blueprint).
     fn status_choice<'a>(&'a self, s: &'a dyn MessageSource) -> Element<'a, Msg> {
         let look = self.look;
-        // Home chat: just my name (no Active / Away between computers yet).
+        // Home and work chat: nothing here (no Active / Away between
+        // computers yet; your name in the corner is gone, your request).
         if self.home().is_some() {
-            return container(text(s.me().name.clone()).size(12).color(look.text_2))
-                .padding(iced::Padding {
-                    top: 10.0,
-                    bottom: 22.0,
-                    left: 12.0,
-                    right: 12.0,
-                })
-                .width(Length::Fill)
-                .into();
+            return Space::new().height(12).into();
         }
         let mine = s.presence(&s.me().id);
         // One button that switches between Active and Away (your request).
