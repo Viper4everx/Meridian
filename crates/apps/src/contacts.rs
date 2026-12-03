@@ -202,12 +202,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
              Network & Bluetooth → Home network; then add the people at home here."
         };
         return container(
-            column![
-                text("Contacts").size(22).color(look.text),
-                text(words).size(14).color(look.text_2),
-            ]
-            .spacing(10)
-            .max_width(420),
+            column![text(words).size(14).color(look.text_2)].max_width(420),
         )
         .center(Length::Fill)
         .into();
@@ -306,13 +301,10 @@ fn view(c: &Contacts) -> Element<'_, Message> {
         .collect();
 
     let mut page = Column::new().spacing(16).padding(20).max_width(760);
-    let title = match &c.network {
-        Some(n) => format!("Contacts · {n}"),
-        None => "Contacts".into(),
-    };
+    // No heading: the title bar already says "Contacts" (your request).
     page = page.push(
         row![
-            text(title).size(22).color(look.text).width(Length::Fill),
+            Space::new().width(Length::Fill),
             text_input("Search", &c.search)
                 .on_input(Message::Search)
                 .padding([6, 10])
