@@ -25,5 +25,13 @@ Screenshots: `screenshots/new-look/` (wallpapers, Dusk, gaps, Mist).
 - Terminals that are open keep their colours until they are opened again.
 - Auto (light by day, dark at night) changes the look but doesn't rewrite
   the terminal's colours.
-- Not yet in an ISO (tested by putting the new programs into a test
-  machine).
+
+## In an ISO (2026-12-03)
+
+`out/new-look/amana-20261203-milestone-17-amd64.iso`, SHA-256
+`3db8b800c0ed1ce289cde629452b1f490d6e5aa9aa8e21f272807c3ba71ce466`
+(Milestone 17 plus the new look and the fixes found since). Checked:
+Appearance Studio without the name heading and with the five new theme
+cards; Jade applied everywhere (green outline, terminal colours, wallpaper);
+Contacts without its heading; snapped windows with gaps; starts in legacy
+BIOS, UEFI and UEFI with Secure Boot. Screenshots `nl-05`, `nl-06`.

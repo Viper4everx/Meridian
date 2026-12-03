@@ -64,8 +64,9 @@ Everything below is saved on GitHub (branch `main`).
   ovmf swtpm swtpm-tools python3-pil.
 
 ## New look (architecture/new-look.md)
-- Built and checked in a test machine: five themes, matched wallpapers,
-  terminal colours, gaps for snapped windows. Not yet in an ISO.
+- Done and in an ISO (out/new-look/): five themes, matched wallpapers,
+  terminal colours, gaps for snapped windows; starts in BIOS, UEFI and
+  Secure Boot.
 - Mist's top bar stays pale (D59).
 
 ## Next in the plan
