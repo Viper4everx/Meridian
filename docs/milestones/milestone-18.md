@@ -1,7 +1,7 @@
 # Milestone 18 write-up: work chat through the organization's server (D58)
 
 Date: 2026-12-03. ISO: `amana-20261203-milestone-18-amd64.iso` (in `out/milestone-18-final/`).
-SHA-256: `SHA_HERE`.
+SHA-256: `80f8af18d9e19d999b4eefa16acb29752acdabaa0b243f4664140b362fd777bb` (1.32 GB). Starts with UEFI Secure Boot (checked).
 
 ## What works (tested with two computers on separate networks)
 
