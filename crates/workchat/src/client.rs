@@ -178,11 +178,14 @@ impl WorkChat {
         self.client.user_id().map(|u| u.to_string()).unwrap_or_default()
     }
 
-    /// Fetches what is new from the server (waits up to `wait_ms` for news).
-    pub async fn sync(&self, wait_ms: u64) -> Result<(), WorkError> {
+    /// Fetches what is new from the server (waits up to `wait_ms` for
+    /// news). True if anything arrived: room news, contact changes (the
+    /// account's lists), or encryption keys (which can unlock a message
+    /// that arrived before its key).
+    pub async fn sync(&self, wait_ms: u64) -> Result<bool, WorkError> {
         let settings = SyncSettings::default().timeout(std::time::Duration::from_millis(wait_ms));
-        self.client.sync_once(settings).await?;
-        Ok(())
+        let news = self.client.sync_once(settings).await?;
+        Ok(!news.rooms.is_empty() || !news.account_data.is_empty() || !news.to_device.is_empty())
     }
 
     fn user(id: &str) -> Result<OwnedUserId, WorkError> {

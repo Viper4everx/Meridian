@@ -69,6 +69,11 @@ fn subscription(_: &Window) -> Subscription<Message> {
         iced::Event::Window(
             iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
         ) => Some(Message::Resized(size)),
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Tab),
+            modifiers,
+            ..
+        }) => Some(Message::Chat(chat::Msg::NextField(modifiers.shift()))),
         _ => None,
     });
     Subscription::batch([

@@ -286,6 +286,11 @@ fn subscription(_: &PanelState) -> Subscription<Message> {
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
             ..
         }) => Some(Message::Close),
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Tab),
+            modifiers,
+            ..
+        }) => Some(Message::Chat(chat::Msg::NextField(modifiers.shift()))),
         iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => {
             Some(Message::Pointer(position))
         }

@@ -85,9 +85,20 @@ fn failed(e: impl std::fmt::Display) -> zbus::fdo::Error {
 #[derive(Clone, Default)]
 pub struct WorkChatService {
     chat: Arc<Mutex<Option<WorkChat>>>,
+    /// The book as JSON, made again only when something changed (screens
+    /// ask every second; asking the server each time would load it).
+    book: Arc<Mutex<Option<String>>>,
 }
 
 impl WorkChatService {
+    /// Makes the book again from what the computer already has.
+    async fn rebuild(&self, chat: &WorkChat) -> zbus::fdo::Result<String> {
+        let book = chat.book().await.map_err(failed)?;
+        let json = serde_json::to_string(&book).map_err(failed)?;
+        *self.book.lock().await = Some(json.clone());
+        Ok(json)
+    }
+
     async fn current(&self) -> zbus::fdo::Result<WorkChat> {
         self.chat
             .lock()
@@ -130,6 +141,7 @@ impl WorkChatService {
             .await
             .map_err(failed)?;
         info!("signed in to work chat");
+        *self.book.lock().await = None;
         record("signed in to work chat", &chat.me()).await;
         *self.chat.lock().await = Some(chat);
         let _ = Self::changed(&emitter).await;
@@ -139,6 +151,7 @@ impl WorkChatService {
     async fn sign_out(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
         if let Some(chat) = self.chat.lock().await.take() {
             record("signed out of work chat", &chat.me()).await;
+            *self.book.lock().await = None;
             chat.sign_out().await;
         }
         let _ = Self::changed(&emitter).await;
@@ -148,8 +161,10 @@ impl WorkChatService {
     /// shape as home chat's book).
     async fn book(&self) -> zbus::fdo::Result<String> {
         let chat = self.current().await?;
-        let book = chat.book().await.map_err(failed)?;
-        serde_json::to_string(&book).map_err(failed)
+        if let Some(json) = self.book.lock().await.clone() {
+            return Ok(json);
+        }
+        self.rebuild(&chat).await
     }
 
     /// People in the organization's directory: JSON list of [id, name].
@@ -173,6 +188,7 @@ impl WorkChatService {
         }
         // Pick up what the server did right away.
         let _ = chat.sync(0).await;
+        let _ = self.rebuild(&chat).await;
         let _ = Self::changed(&emitter).await;
         Ok(())
     }
@@ -200,8 +216,15 @@ pub async fn run(service: WorkChatService, connection: zbus::Connection) {
             // Waits up to 10 seconds for news (the server answers at once
             // when there is some).
             Some(c) => match c.sync(10_000).await {
-                Ok(()) => {
-                    let _ = WorkChatService::changed(&emitter).await;
+                Ok(false) => {}
+                Ok(true) => {
+                    // Only when something arrived does the book change.
+                    let before = service.book.lock().await.clone();
+                    if let Ok(after) = service.rebuild(&c).await {
+                        if before.as_deref() != Some(after.as_str()) {
+                            let _ = WorkChatService::changed(&emitter).await;
+                        }
+                    }
                 }
                 Err(e) => {
                     warn!(%e, "work chat: server not reachable now");

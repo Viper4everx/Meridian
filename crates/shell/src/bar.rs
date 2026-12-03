@@ -741,9 +741,10 @@ fn badge<'a>(n: usize) -> Element<'a, Message> {
     .into()
 }
 
-/// Unread direct messages, checked every two seconds (the mock keeps them
-/// in files on organization computers; home computers ask the home
-/// network service, Milestone 17).
+/// Unread direct messages, checked every two seconds (home computers ask
+/// the home network service, Milestone 17; organization computers work
+/// chat, Milestone 18, or the made-up conversations when IT set no chat
+/// server).
 fn unread_feed() -> impl futures_util::Stream<Item = usize> {
     iced::stream::channel(4, async |mut out| loop {
         let n = tokio::task::spawn_blocking(|| {
@@ -754,6 +755,14 @@ fn unread_feed() -> impl futures_util::Stream<Item = usize> {
                 // the home network (Milestone 17).
                 return meridian_shell::home_source::HomeSource::open()
                     .map_or(0, |s| meridian_messages::badge(&s));
+            }
+            // Organization computers whose IT set a chat server: work
+            // chat (Milestone 18); otherwise the made-up conversations.
+            if let Some(w) = meridian_shell::home_source::work_status() {
+                if w.server.is_some() {
+                    return meridian_shell::home_source::HomeSource::open_work()
+                        .map_or(0, |s| meridian_messages::badge(&s));
+                }
             }
             meridian_messages::mock::store_dir()
                 .and_then(|d| meridian_messages::mock::MockSource::open(&d).ok())

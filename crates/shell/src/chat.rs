@@ -39,6 +39,7 @@ pub const NARROW: f32 = 560.0;
 const SIDEBAR_W: f32 = 220.0;
 /// The id of the box you type in (focused when a conversation opens).
 pub const COMPOSER: &str = "messages-composer";
+const WORK_PASSWORD: &str = "work-chat-password";
 
 #[derive(Debug, Clone)]
 pub enum Msg {
@@ -68,6 +69,8 @@ pub enum Msg {
     WorkPassword(String),
     WorkSignIn,
     WorkSignedIn(Result<(), String>),
+    /// Tab (or Shift+Tab): the next (or previous) box.
+    NextField(bool),
     Done,
 }
 
@@ -432,8 +435,20 @@ impl Chat {
                 }
                 self.problem = None;
             }
+            Msg::NextField(back) => {
+                let task = if back {
+                    iced::widget::operation::focus_previous()
+                } else {
+                    iced::widget::operation::focus_next()
+                };
+                return (task, None);
+            }
             Msg::WorkSignIn => {
                 if let Some(f) = self.work.as_mut() {
+                    // Enter in the account box goes on to the password.
+                    if !f.busy && f.password.is_empty() && !f.account.trim().is_empty() {
+                        return (iced::widget::operation::focus(WORK_PASSWORD), None);
+                    }
                     if f.busy || f.account.trim().is_empty() || f.password.is_empty() {
                         return (Task::none(), None);
                     }
@@ -657,6 +672,7 @@ impl Chat {
                 .padding([8, 10])
                 .size(14),
             text_input("Password", &f.password)
+                .id(WORK_PASSWORD)
                 .on_input(Msg::WorkPassword)
                 .on_submit(Msg::WorkSignIn)
                 .secure(true)
