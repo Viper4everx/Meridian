@@ -1020,3 +1020,9 @@ shell).
   on the home network (D57). A "connect to home from away" VPN may come
   later, if you want it.
 - Contacts on home computers hold people on the home network.
+
+## D59. Mist's top bar stays pale
+
+- **Date:** 2026-12-03
+- **Your answer:** with the Mist theme the top bar is pale grey, matching
+  the theme (choice A). Only its colour; the design is unchanged (D53).

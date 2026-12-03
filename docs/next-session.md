@@ -66,7 +66,7 @@ Everything below is saved on GitHub (branch `main`).
 ## New look (architecture/new-look.md)
 - Built and checked in a test machine: five themes, matched wallpapers,
   terminal colours, gaps for snapped windows. Not yet in an ISO.
-- Open question: Mist's top bar, dark or light?
+- Mist's top bar stays pale (D59).
 
 ## Next in the plan
 - Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
