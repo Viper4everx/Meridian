@@ -1,0 +1,497 @@
+//! One person's connection to the organization's Matrix server.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use matrix_sdk::authentication::matrix::MatrixSession;
+use matrix_sdk::config::SyncSettings;
+use matrix_sdk::room::MessagesOptions;
+use matrix_sdk::ruma::api::client::room::create_room;
+use matrix_sdk::ruma::events::room::encryption::RoomEncryptionEventContent;
+use matrix_sdk::ruma::events::room::message::{MessageType, RoomMessageEventContent};
+use matrix_sdk::ruma::events::{
+    AnySyncMessageLikeEvent, AnySyncTimelineEvent, InitialStateEvent, SyncMessageLikeEvent,
+};
+use matrix_sdk::ruma::{OwnedUserId, RoomId, UserId};
+use matrix_sdk::{Client, Room, RoomMemberships, RoomState};
+use meridian_homenet::book::{
+    Book, Contact, ContactState, Conversation, Invitation, Message, Room as BookRoom,
+};
+use serde::{Deserialize, Serialize};
+
+/// What goes wrong, in plain words.
+#[derive(Debug, thiserror::Error)]
+pub enum WorkError {
+    #[error("Not signed in to work chat.")]
+    NotSignedIn,
+    #[error("That account name or password is not right.")]
+    SignIn,
+    #[error("The chat server can't be reached: {0}")]
+    Server(String),
+    #[error("{0}")]
+    Rule(&'static str),
+    #[error("Saving: {0}")]
+    Saving(String),
+}
+
+impl From<matrix_sdk::Error> for WorkError {
+    fn from(e: matrix_sdk::Error) -> Self {
+        WorkError::Server(e.to_string())
+    }
+}
+
+impl From<matrix_sdk::HttpError> for WorkError {
+    fn from(e: matrix_sdk::HttpError) -> Self {
+        WorkError::Server(e.to_string())
+    }
+}
+
+impl From<matrix_sdk::StoreError> for WorkError {
+    fn from(e: matrix_sdk::StoreError) -> Self {
+        WorkError::Server(e.to_string())
+    }
+}
+
+/// What is kept on disk so the person stays signed in.
+#[derive(Serialize, Deserialize)]
+struct Saved {
+    server: String,
+    session: MatrixSession,
+}
+
+#[derive(Clone)]
+pub struct WorkChat {
+    client: Client,
+    dir: PathBuf,
+    server: String,
+}
+
+fn session_file(dir: &Path) -> PathBuf {
+    dir.join("session.json")
+}
+
+/// Writes a file only this person can read.
+fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = path.with_extension("new");
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&tmp)?;
+    f.write_all(text.as_bytes())?;
+    std::fs::rename(tmp, path)
+}
+
+async fn build(dir: &Path, server: &str) -> Result<Client, WorkError> {
+    Client::builder()
+        .homeserver_url(server)
+        .sqlite_store(dir.join("store"), None)
+        .build()
+        .await
+        .map_err(|e| WorkError::Server(e.to_string()))
+}
+
+/// A text message from a timeline event, if it is one: (id, sender, time, text).
+fn text_of(raw: &matrix_sdk::deserialized_responses::TimelineEvent) -> Option<(String, String, u64, String)> {
+    let event = raw.raw().deserialize().ok()?;
+    let AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(
+        SyncMessageLikeEvent::Original(ev),
+    )) = event
+    else {
+        return None;
+    };
+    let MessageType::Text(t) = ev.content.msgtype else {
+        return None;
+    };
+    Some((
+        ev.event_id.to_string(),
+        ev.sender.to_string(),
+        u64::from(ev.origin_server_ts.0),
+        t.body,
+    ))
+}
+
+impl WorkChat {
+    /// Signs in with a work account, and remembers the session in `dir`.
+    pub async fn sign_in(dir: &Path, server: &str, user: &str, password: &str) -> Result<Self, WorkError> {
+        let _ = std::fs::remove_dir_all(dir.join("store"));
+        let client = build(dir, server).await?;
+        client
+            .matrix_auth()
+            .login_username(user, password)
+            .initial_device_display_name("Amana")
+            .send()
+            .await
+            .map_err(|_| WorkError::SignIn)?;
+        let session = client.matrix_auth().session().ok_or(WorkError::SignIn)?;
+        let saved = Saved {
+            server: server.to_string(),
+            session,
+        };
+        write_private(
+            &session_file(dir),
+            &serde_json::to_string(&saved).map_err(|e| WorkError::Saving(e.to_string()))?,
+        )
+        .map_err(|e| WorkError::Saving(e.to_string()))?;
+        Ok(Self {
+            client,
+            dir: dir.to_path_buf(),
+            server: server.to_string(),
+        })
+    }
+
+    /// Opens the remembered session, if there is one.
+    pub async fn restore(dir: &Path) -> Result<Option<Self>, WorkError> {
+        let Ok(text) = std::fs::read_to_string(session_file(dir)) else {
+            return Ok(None);
+        };
+        let Ok(saved) = serde_json::from_str::<Saved>(&text) else {
+            return Ok(None);
+        };
+        let client = build(dir, &saved.server).await?;
+        client.restore_session(saved.session).await?;
+        Ok(Some(Self {
+            client,
+            dir: dir.to_path_buf(),
+            server: saved.server,
+        }))
+    }
+
+    /// Signs out and forgets everything kept on this computer.
+    pub async fn sign_out(self) {
+        let _ = self.client.matrix_auth().logout().await;
+        let _ = std::fs::remove_file(session_file(&self.dir));
+        let _ = std::fs::remove_dir_all(self.dir.join("store"));
+    }
+
+    pub fn server(&self) -> &str {
+        &self.server
+    }
+
+    pub fn me(&self) -> String {
+        self.client.user_id().map(|u| u.to_string()).unwrap_or_default()
+    }
+
+    /// Fetches what is new from the server (waits up to `wait_ms` for news).
+    pub async fn sync(&self, wait_ms: u64) -> Result<(), WorkError> {
+        let settings = SyncSettings::default().timeout(std::time::Duration::from_millis(wait_ms));
+        self.client.sync_once(settings).await?;
+        Ok(())
+    }
+
+    fn user(id: &str) -> Result<OwnedUserId, WorkError> {
+        UserId::parse(id).map_err(|_| WorkError::Rule("That is not a work account."))
+    }
+
+    fn room(&self, id: &str) -> Result<Room, WorkError> {
+        let room_id = RoomId::parse(id).map_err(|_| WorkError::Rule("There is no such room."))?;
+        self.client
+            .get_room(&room_id)
+            .ok_or(WorkError::Rule("There is no such room."))
+    }
+
+    /// People blocked: Matrix's "ignore" list.
+    async fn blocked(&self) -> Vec<String> {
+        use matrix_sdk::ruma::events::ignored_user_list::IgnoredUserListEventContent;
+        match self.client.account().account_data::<IgnoredUserListEventContent>().await {
+            Ok(Some(raw)) => raw
+                .deserialize()
+                .map(|c| c.ignored_users.keys().map(|u| u.to_string()).collect())
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The two-person chat with `other`, if there is one: (room, state).
+    async fn direct_with(&self, other: &str) -> Option<Room> {
+        for room in self.client.rooms() {
+            if room.state() == RoomState::Left {
+                continue;
+            }
+            if room.is_direct().await.unwrap_or(false)
+                && room.direct_targets().iter().any(|t| t.as_str() == other)
+            {
+                return Some(room);
+            }
+            if room.state() == RoomState::Invited {
+                if let Ok(inv) = room.invite_details().await {
+                    if inv.inviter_id.as_str() == other && room.is_direct().await.unwrap_or(false) {
+                        return Some(room);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    async fn texts(room: &Room) -> Vec<(String, String, u64, String)> {
+        let mut options = MessagesOptions::backward();
+        options.limit = matrix_sdk::ruma::uint!(100);
+        let Ok(found) = room.messages(options).await else {
+            return Vec::new();
+        };
+        let mut out: Vec<_> = found.chunk.iter().filter_map(text_of).collect();
+        out.reverse();
+        out
+    }
+
+    /// Everything as one book, the same shape home chat uses.
+    pub async fn book(&self) -> Result<Book, WorkError> {
+        let me = self.me();
+        if me.is_empty() {
+            return Err(WorkError::NotSignedIn);
+        }
+        let my_name = self
+            .client
+            .account()
+            .get_display_name()
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| me.trim_start_matches('@').split(':').next().unwrap_or("").to_string());
+        let mut book = Book::new(&me, &my_name);
+        let blocked = self.blocked().await;
+        let mut names: BTreeMap<String, String> = BTreeMap::new();
+
+        for room in self.client.rooms() {
+            let state = room.state();
+            if state == RoomState::Left {
+                continue;
+            }
+            let direct = room.is_direct().await.unwrap_or(false);
+            if state == RoomState::Invited {
+                let Ok(inv) = room.invite_details().await else { continue };
+                let from = inv.inviter_id.to_string();
+                let from_name = inv
+                    .inviter
+                    .as_ref()
+                    .and_then(|m| m.display_name().map(str::to_string))
+                    .unwrap_or_else(|| from.clone());
+                names.insert(from.clone(), from_name.clone());
+                if blocked.contains(&from) {
+                    continue;
+                }
+                if direct {
+                    book.contacts.push(Contact {
+                        id: from,
+                        name: from_name,
+                        state: ContactState::Incoming,
+                        before_block: None,
+                    });
+                } else {
+                    let name = room
+                        .display_name()
+                        .await
+                        .map(|n| n.to_string())
+                        .unwrap_or_else(|_| "Room".into());
+                    book.invitations.push(Invitation {
+                        room: room.room_id().to_string(),
+                        name,
+                        from,
+                        members: Vec::new(),
+                    });
+                }
+                continue;
+            }
+            // Joined.
+            let joined = room.members(RoomMemberships::JOIN).await.unwrap_or_default();
+            let invited = room.members(RoomMemberships::INVITE).await.unwrap_or_default();
+            for m in joined.iter().chain(invited.iter()) {
+                names.insert(
+                    m.user_id().to_string(),
+                    m.display_name().map(str::to_string).unwrap_or_else(|| m.user_id().to_string()),
+                );
+            }
+            let texts = Self::texts(&room).await;
+            if direct {
+                let Some(other) = room
+                    .direct_targets()
+                    .into_iter()
+                    .map(|t| t.to_string())
+                    .find(|t| *t != me)
+                else {
+                    continue;
+                };
+                let state = if blocked.contains(&other) {
+                    ContactState::Blocked
+                } else if joined.iter().any(|m| m.user_id().as_str() == other) {
+                    ContactState::Accepted
+                } else {
+                    ContactState::Requested
+                };
+                let name = names.get(&other).cloned().unwrap_or_else(|| other.clone());
+                if !book.contacts.iter().any(|c| c.id == other) {
+                    book.contacts.push(Contact {
+                        id: other.clone(),
+                        name,
+                        state,
+                        before_block: None,
+                    });
+                }
+                if state == ContactState::Accepted {
+                    for (id, author, sent, text) in texts {
+                        book.messages.push(Message {
+                            id,
+                            conversation: Conversation::Direct(other.clone()),
+                            author,
+                            sent,
+                            text,
+                        });
+                    }
+                }
+            } else {
+                let id = room.room_id().to_string();
+                book.rooms.push(BookRoom {
+                    id: id.clone(),
+                    name: room
+                        .display_name()
+                        .await
+                        .map(|n| n.to_string())
+                        .unwrap_or_else(|_| "Room".into()),
+                    owner: String::new(),
+                    members: joined.iter().map(|m| m.user_id().to_string()).collect(),
+                    invited: invited.iter().map(|m| m.user_id().to_string()).collect(),
+                });
+                for (mid, author, sent, text) in texts {
+                    if blocked.contains(&author) {
+                        continue;
+                    }
+                    book.messages.push(Message {
+                        id: mid,
+                        conversation: Conversation::Room(id.clone()),
+                        author,
+                        sent,
+                        text,
+                    });
+                }
+            }
+        }
+        // Blocked people not in any chat any more.
+        for b in &blocked {
+            if !book.contacts.iter().any(|c| c.id == *b) {
+                book.contacts.push(Contact {
+                    id: b.clone(),
+                    name: names.get(b).cloned().unwrap_or_else(|| b.clone()),
+                    state: ContactState::Blocked,
+                    before_block: None,
+                });
+            }
+        }
+        book.network = names.into_iter().collect();
+        Ok(book)
+    }
+
+    /// People in the organization's directory matching `term`: (id, name).
+    pub async fn search(&self, term: &str) -> Result<Vec<(String, String)>, WorkError> {
+        let found = self.client.search_users(term, 20).await?;
+        Ok(found
+            .results
+            .into_iter()
+            .filter(|u| u.user_id.as_str() != self.me())
+            .map(|u| {
+                let name = u.display_name.unwrap_or_else(|| u.user_id.to_string());
+                (u.user_id.to_string(), name)
+            })
+            .collect())
+    }
+
+    /// The same actions as home chat (see the home network service's
+    /// `Act`): request, answer, block, unblock, remove, create-room, invite,
+    /// accept, decline, leave, send.
+    pub async fn act(&self, op: &str, args: &[String]) -> Result<(), WorkError> {
+        let arg = |i: usize| args.get(i).cloned().unwrap_or_default();
+        match op {
+            "request" => {
+                let user = Self::user(&arg(0))?;
+                if self.direct_with(user.as_str()).await.is_some() {
+                    return Err(WorkError::Rule("Already in your contacts, or already asked."));
+                }
+                self.client.create_dm(&user).await?;
+            }
+            "answer" => {
+                let room = self
+                    .direct_with(&arg(0))
+                    .await
+                    .ok_or(WorkError::Rule("There is no request from this person."))?;
+                match arg(1).as_str() {
+                    "add" => {
+                        room.join().await?;
+                    }
+                    "reject" => room.leave().await?,
+                    "block" => {
+                        self.client.account().ignore_user(&Self::user(&arg(0))?).await?;
+                        room.leave().await?;
+                    }
+                    _ => return Err(WorkError::Rule("Unknown answer.")),
+                }
+            }
+            "block" => {
+                let user = Self::user(&arg(0))?;
+                self.client.account().ignore_user(&user).await?;
+            }
+            "unblock" => {
+                let user = Self::user(&arg(0))?;
+                self.client.account().unignore_user(&user).await?;
+            }
+            "remove" => {
+                if let Some(room) = self.direct_with(&arg(0)).await {
+                    room.leave().await?;
+                }
+            }
+            "create-room" => {
+                let name = arg(0);
+                if name.trim().is_empty() {
+                    return Err(WorkError::Rule("Give the room a name."));
+                }
+                let invite: Vec<OwnedUserId> = args
+                    .iter()
+                    .skip(1)
+                    .filter_map(|u| UserId::parse(u).ok())
+                    .collect();
+                let encryption = InitialStateEvent::with_empty_state_key(
+                    RoomEncryptionEventContent::with_recommended_defaults(),
+                )
+                .to_raw_any();
+                let mut request = create_room::v3::Request::new();
+                request.name = Some(name.trim().to_string());
+                request.invite = invite;
+                request.preset = Some(create_room::v3::RoomPreset::PrivateChat);
+                request.initial_state = vec![encryption];
+                self.client.create_room(request).await?;
+            }
+            "invite" => {
+                let room = self.room(&arg(0))?;
+                room.invite_user_by_id(&Self::user(&arg(1))?).await?;
+            }
+            "accept" => {
+                self.room(&arg(0))?.join().await?;
+            }
+            "decline" | "leave" => {
+                self.room(&arg(0))?.leave().await?;
+            }
+            "send" => {
+                let text = arg(2);
+                if text.trim().is_empty() {
+                    return Err(WorkError::Rule("There is nothing to send."));
+                }
+                let room = match arg(0).as_str() {
+                    "direct" => self
+                        .direct_with(&arg(1))
+                        .await
+                        .filter(|r| r.state() == RoomState::Joined)
+                        .ok_or(WorkError::Rule("Not in your contacts."))?,
+                    _ => self.room(&arg(1))?,
+                };
+                room.send(RoomMessageEventContent::text_plain(text.trim())).await?;
+            }
+            _ => return Err(WorkError::Rule("Unknown action.")),
+        }
+        Ok(())
+    }
+}

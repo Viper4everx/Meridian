@@ -1,0 +1,19 @@
+[package]
+name = "meridian-workchat"
+version = "0.1.0"
+description = "Work chat (Milestone 18, decision D58): Messages and Contacts on organization computers through the organization's own Matrix server, with the same rules as home chat (contacts by request, blocking, rooms by invitation)."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+meridian-homenet = { path = "../homenet" }
+matrix-sdk = "0.20"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

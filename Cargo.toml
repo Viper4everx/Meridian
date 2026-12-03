@@ -8,6 +8,7 @@ members = [
     "crates/access",
     "crates/messages",
     "crates/homenet",
+    "crates/workchat",
     "crates/remote",
     "crates/appcenter",
     "crates/daemon",
