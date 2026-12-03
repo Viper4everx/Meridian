@@ -117,7 +117,57 @@ fn text_of(raw: &matrix_sdk::deserialized_responses::TimelineEvent) -> Option<(S
     ))
 }
 
+/// Milliseconds since 1970, like message times.
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+/// When each person was blocked: (from, until; None while still blocked).
+/// Matrix hands back what a blocked person sent once they're unblocked;
+/// the rule (D57) is that nothing they send while blocked reaches you, so
+/// those messages stay hidden.
+type BlockTimes = BTreeMap<String, Vec<(u64, Option<u64>)>>;
+
+fn was_blocked(times: &BlockTimes, who: &str, sent: u64) -> bool {
+    times
+        .get(who)
+        .is_some_and(|spans| spans.iter().any(|(from, until)| sent >= *from && until.is_none_or(|u| sent < u)))
+}
+
 impl WorkChat {
+    fn block_file(&self) -> PathBuf {
+        self.dir.join("blocks.json")
+    }
+
+    fn block_times(&self) -> BlockTimes {
+        std::fs::read_to_string(self.block_file())
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    fn note_block(&self, who: &str, blocked: bool) {
+        let mut times = self.block_times();
+        let spans = times.entry(who.to_string()).or_default();
+        let now = now_ms();
+        if blocked {
+            if !spans.iter().any(|(_, until)| until.is_none()) {
+                spans.push((now, None));
+            }
+        } else {
+            for span in spans.iter_mut() {
+                if span.1.is_none() {
+                    span.1 = Some(now);
+                }
+            }
+        }
+        if let Ok(text) = serde_json::to_string(&times) {
+            let _ = std::fs::write(self.block_file(), text);
+        }
+    }
+
     /// Signs in with a work account, and remembers the session in `dir`.
     pub async fn sign_in(dir: &Path, server: &str, user: &str, password: &str) -> Result<Self, WorkError> {
         let _ = std::fs::remove_dir_all(dir.join("store"));
@@ -260,6 +310,7 @@ impl WorkChat {
             .unwrap_or_else(|| me.trim_start_matches('@').split(':').next().unwrap_or("").to_string());
         let mut book = Book::new(&me, &my_name);
         let blocked = self.blocked().await;
+        let block_times = self.block_times();
         let mut names: BTreeMap<String, String> = BTreeMap::new();
 
         for room in self.client.rooms() {
@@ -339,6 +390,9 @@ impl WorkChat {
                 }
                 if state == ContactState::Accepted {
                     for (id, author, sent, text) in texts {
+                        if was_blocked(&block_times, &author, sent) {
+                            continue;
+                        }
                         book.messages.push(Message {
                             id,
                             conversation: Conversation::Direct(other.clone()),
@@ -362,7 +416,7 @@ impl WorkChat {
                     invited: invited.iter().map(|m| m.user_id().to_string()).collect(),
                 });
                 for (mid, author, sent, text) in texts {
-                    if blocked.contains(&author) {
+                    if blocked.contains(&author) || was_blocked(&block_times, &author, sent) {
                         continue;
                     }
                     book.messages.push(Message {
@@ -429,6 +483,7 @@ impl WorkChat {
                     "reject" => room.leave().await?,
                     "block" => {
                         self.client.account().ignore_user(&Self::user(&arg(0))?).await?;
+                        self.note_block(&arg(0), true);
                         room.leave().await?;
                     }
                     _ => return Err(WorkError::Rule("Unknown answer.")),
@@ -437,10 +492,12 @@ impl WorkChat {
             "block" => {
                 let user = Self::user(&arg(0))?;
                 self.client.account().ignore_user(&user).await?;
+                self.note_block(&arg(0), true);
             }
             "unblock" => {
                 let user = Self::user(&arg(0))?;
                 self.client.account().unignore_user(&user).await?;
+                self.note_block(&arg(0), false);
             }
             "remove" => {
                 if let Some(room) = self.direct_with(&arg(0)).await {
@@ -496,5 +553,21 @@ impl WorkChat {
             _ => return Err(WorkError::Rule("Unknown action.")),
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_sent_while_blocked_stay_hidden() {
+        let mut times = BlockTimes::new();
+        times.insert("@ada:x".into(), vec![(100, Some(200)), (500, None)]);
+        assert!(!was_blocked(&times, "@ada:x", 99));
+        assert!(was_blocked(&times, "@ada:x", 150));
+        assert!(!was_blocked(&times, "@ada:x", 300));
+        assert!(was_blocked(&times, "@ada:x", 600));
+        assert!(!was_blocked(&times, "@ben:x", 150));
     }
 }

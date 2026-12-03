@@ -1063,3 +1063,38 @@ ISO: `out/milestone-17/amana-20261202-milestone-17-amd64.iso` (plus the fixes be
 
 - Settings' Home network section doesn't refresh by itself (after a computer joined, it still showed the used code until reopened).
 - In the test machines, Messages draws typed letters a little late (the machines are slow); the letters all arrive.
+
+## Milestone 18 (work chat through the organization's server)
+
+ISO: `out/milestone-18/amana-20261203-milestone-18-amd64.iso` (plus the fixes below, put into the running test machines). The pretend organization server is Tuwunel (a Matrix server in Rust) on the build machine. Ada's and Ben's computers are two VMs, each on **its own private network** (QEMU user networking); they can only reach each other through the server, like "Ada at the office" and "Ben working from home". Each was made an organization computer whose IT policy sets `[messages] chat_server = "http://10.0.2.2:8008"`. Screenshots in `docs/screenshots/milestone-18/`.
+
+Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test server) signed in two accounts and passed: directory search, contact request → Add, encrypted messages both ways, room invitation (not in the room before accepting) → join → room message, block → nothing more arrives.
+
+| Test | Result | Screenshot |
+| :-- | :-- | :-- |
+| Messages on an organization computer whose IT set a chat server: "Sign in to work chat", with the server's address | ✅ | `m18-01` |
+| A wrong password: "Incorrect Password" | ✅ | `m18-02` |
+| Ada and Ben sign in once with their work accounts | ✅ after fix 1 | |
+| Contacts (work): search "ben" lists Ben under "In your organization" with Add | ✅ | `m18-03` |
+| After Add: "Waiting for their answer" (Cancel) | ✅ | `m18-04` |
+| Ben's Messages: "Ada Park wants to add you as a contact" with Add / Reject / Block; Add makes Ada a contact | ✅ | `m18-05` |
+| Ben's message (lock shown: encrypted) reaches Ada's computer; Ada's reply reaches Ben's | ✅ | `m18-06`, `m18-07`, `m18-08` |
+| Ada creates the room "Planning" inviting Ben; Ben sees the invitation (Join / Decline) and is not in the room until he joins | ✅ | `m18-09` |
+| Ben joins; Ada's message in Planning appears on Ben's computer | ✅ | `m18-10` |
+| Ben blocks Ada in Contacts: Blocked, "Can't message you", Unblock | ✅ | `m18-11` |
+| Ada then sends "Are you there": it never reaches Ben; Ada disappears from his Messages (her room message too) | ✅ | `m18-12` |
+
+### Problems found and fixed
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | In the sign-in form, Tab didn't move to the password box and Enter in the account box did nothing | Tab / Shift+Tab move between boxes; Enter in the account box goes on to the password |
+| 2 | The top bar's red badge still counted the made-up conversations on organization computers | It counts work chat when IT set a chat server |
+| 3 | Every second each window asked the server for every conversation again (heavy for a real organization's server) | The user daemon keeps a ready copy, made again only when the server says something new arrived |
+| 4 | Linking failed: the chat toolkit needs SQLite | SQLite is built into the program (no extra package) |
+
+### Not yet
+
+- In the test machines, keys typed quickly were sometimes dropped or repeated (an "a" became "aaaaaa"); typing one letter at a time worked. This is the test tool sending keys faster than the slow test machines take them, as in Milestone 17, but Tab followed at once by typing should be checked on a real computer.
+- Signing in takes about 20 seconds in the test machines (setting up encryption keys) and "Signing in…" wasn't seen on screen in that time.
+- Two people with the same name look the same in the directory search (suggestion below).
