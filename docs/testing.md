@@ -1083,6 +1083,8 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 | Ben joins; Ada's message in Planning appears on Ben's computer | ✅ | `m18-10` |
 | Ben blocks Ada in Contacts: Blocked, "Can't message you", Unblock | ✅ | `m18-11` |
 | Ada then sends "Are you there": it never reaches Ben; Ada disappears from his Messages (her room message too) | ✅ | `m18-12` |
+| Ben blocks Ada again, Ada sends "Sent while blocked", Ben unblocks: Ada is back in his contacts but that message stays hidden | ✅ after fix 5 | `m18-13` |
+| The top bar's badge counts work chat (gone once read); after restarting the user services both stay signed in | ✅ after fix 2 | `m18-14` |
 
 ### Problems found and fixed
 
@@ -1092,6 +1094,7 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 | 2 | The top bar's red badge still counted the made-up conversations on organization computers | It counts work chat when IT set a chat server |
 | 3 | Every second each window asked the server for every conversation again (heavy for a real organization's server) | The user daemon keeps a ready copy, made again only when the server says something new arrived |
 | 4 | Linking failed: the chat toolkit needs SQLite | SQLite is built into the program (no extra package) |
+| 5 | After unblocking, Matrix handed back what the person sent while blocked | Meridian remembers when someone was blocked and keeps those messages hidden (D57: nothing a blocked person sends reaches you) |
 
 ### Not yet
 

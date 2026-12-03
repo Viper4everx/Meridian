@@ -203,7 +203,8 @@ and can be rolled back.
 
 | Gap | Why | Planned |
 | :-- | :-- | :-- |
-| Messages uses made-up (mock) people, conversations and messages; nothing is really sent anywhere | The blueprint asks for a mock with a clear interface this milestone; Matrix (organizations) and home-network chat (your answer, D40) plug into the same interface | Matrix: later; home network: 16 |
+| Organization computers whose IT hasn't set a chat server still show the made-up (mock) conversations | Work chat (Milestone 18) needs the organization's server address from IT | When IT sets `[messages] chat_server` |
+| Work chat: text only (no files, pictures or calls); no Active / Away; Announcements stays made-up | Same scope as home chat (your answer) | Later |
 | On home computers Messages only says that home-network chat comes later | Home-network chat is its own milestone (D40) | 16 |
 | Pretend replies (a made-up person answers a few seconds after you send) happen on the live system only | Test data, so the badge and the sound can be seen and heard (D40) | removed with real chat |
 | ~~One chime for channel messages; it can't be changed yet~~ | Done in Milestone 14: Chime, Bell, Pop, Rising or Off in Settings → Sound | 14 |

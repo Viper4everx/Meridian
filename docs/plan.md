@@ -1,6 +1,6 @@
 # Build plan
 
-Status: **in progress.** Milestones 1 to 15 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). The operating system is named **Amana** (D44). The visual pass (D29) is done. Milestone 16 (Hardening) is finished (tested in VMs, including encrypted installs with a pretend security chip; the fingerprint reader waits for real hardware). Milestone 17 (home-network chat and Contacts) is finished (two computers tested chatting in VMs). The new look (D53) is built (architecture/new-look.md). Later, work chat through the organization's server (D58).
+Status: **in progress.** Milestones 1 to 15 built and tested in virtual machines; real-hardware testing is next (see `testing.md`). The operating system is named **Amana** (D44). The visual pass (D29) is done. Milestone 16 (Hardening) is finished (tested in VMs, including encrypted installs with a pretend security chip; the fingerprint reader waits for real hardware). Milestone 17 (home-network chat and Contacts) is finished (two computers tested chatting in VMs). The new look (D53) is built (architecture/new-look.md). Milestone 18 (work chat through the organization's own server, D58) is finished (two computers on separate networks tested chatting through a test server).
 Written 2026-11-17 from the blueprint only.
 
 > **Important limitation.** The prototype (`test-desktop.html`) did not arrive
@@ -308,6 +308,17 @@ your own network, without any server: computers find each other, you name
 your network, and messages are encrypted between them.
 
 - Plugs into the same message-source interface as the mock (Milestone 12).
+
+### 18. Work chat through the organization's server (D58)
+
+**You will see:** on organization computers, Messages and Contacts work the
+same way as at home, but through the organization's own chat server
+(Matrix), so people can chat from anywhere: sign in once with the work
+account, find people in the organization's directory, contact requests,
+rooms by invitation, blocking, everything encrypted.
+
+- The server's address comes from IT's policy; IT's audit log records who
+  did what (never message text).
 
 ## Risks I want you to know about now
 

@@ -1,4 +1,4 @@
-# Where we left off (2026-11-25)
+# Where we left off (2026-12-03)
 
 Everything below is saved on GitHub (branch `main`).
 
@@ -69,10 +69,21 @@ Everything below is saved on GitHub (branch `main`).
   Secure Boot.
 - Mist's top bar stays pale (D59).
 
+## Milestone 18 progress (architecture/milestone-18.md)
+- Milestone 18 is finished (milestones/milestone-18.md): work chat on
+  organization computers through the organization's own Matrix server.
+- Test server: Tuwunel (Rust Matrix server, Apache-2.0), built from source
+  in /opt/mbuild/root/opt/tuwunel (you allowed it); settings and the
+  account script in /opt/mbuild/root/opt/worktest (start it with
+  `tuwunel -c /opt/worktest/tuwunel.toml` inside the build folder).
+  Test accounts adapark / benortiz, password test-password.
+- Live check: `WORKCHAT_SERVER=http://127.0.0.1:8008 cargo test -p
+  meridian-workchat --test live -- --ignored` (needs fresh accounts ada/ben).
+- Open: the suggestion about showing the account name under people with
+  the same name; the "please check" list in the write-up.
+
 ## Next in the plan
-- Milestone 16, Hardening: TPM disk unlocking, fingerprint sign-in,
-  firewall, automatic security updates, no admin rights for regular users.
-- Then Milestone 17, home-network chat.
+- Nothing more is planned after Milestone 18. Waiting for your choice.
 
 ## Notes for testing in a virtual machine
 - Start test machines with `CPU=Nehalem VGA=virtio`; other settings make
