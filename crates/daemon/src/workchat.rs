@@ -1,0 +1,168 @@
+//! Work chat for the person signed in (Milestone 18, D58): on the session
+//! bus as `org.meridian.WorkChat1` at `/org/meridian/WorkChat`.
+//!
+//! Organization computers only. The chat server's address comes from IT's
+//! policy (`[messages] chat_server`); the person signs in once with their
+//! work account and stays signed in (kept in
+//! `~/.local/state/meridian/workchat/`, readable only by them). News is
+//! fetched from the server all the time; `Changed` tells Messages and
+//! Contacts to look again. Message text is never logged.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use meridian_config::settings::{Layers, SettingsDirs};
+use meridian_workchat::WorkChat;
+use tokio::sync::Mutex;
+use tracing::{info, warn};
+use zbus::object_server::SignalEmitter;
+
+pub const PATH: &str = "/org/meridian/WorkChat";
+
+fn dir() -> PathBuf {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    home.join(".local/state/meridian/workchat")
+}
+
+fn purpose() -> meridian_config::Purpose {
+    meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE)).0
+}
+
+/// The chat server IT set, if any.
+fn chat_server() -> Option<String> {
+    let layers = Layers::load(&SettingsDirs::installed(true), purpose());
+    layers
+        .get("messages", "chat_server")
+        .and_then(|e| e.value.as_str().map(str::to_string))
+        .filter(|s| !s.trim().is_empty())
+}
+
+fn failed(e: impl std::fmt::Display) -> zbus::fdo::Error {
+    zbus::fdo::Error::Failed(e.to_string())
+}
+
+#[derive(Clone, Default)]
+pub struct WorkChatService {
+    chat: Arc<Mutex<Option<WorkChat>>>,
+}
+
+impl WorkChatService {
+    async fn current(&self) -> zbus::fdo::Result<WorkChat> {
+        self.chat
+            .lock()
+            .await
+            .clone()
+            .ok_or_else(|| failed("Not signed in to work chat."))
+    }
+}
+
+#[zbus::interface(name = "org.meridian.WorkChat1")]
+impl WorkChatService {
+    /// JSON: {"organization": bool, "server": IT's server or null,
+    /// "signed_in": bool, "me": the account}.
+    async fn status(&self) -> String {
+        let chat = self.chat.lock().await.clone();
+        serde_json::json!({
+            "organization": purpose().is_organization(),
+            "server": chat_server(),
+            "signed_in": chat.is_some(),
+            "me": chat.as_ref().map(WorkChat::me),
+        })
+        .to_string()
+    }
+
+    /// Signs in with the work account, on the server IT set.
+    async fn sign_in(
+        &self,
+        user: String,
+        password: String,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> zbus::fdo::Result<()> {
+        if !purpose().is_organization() {
+            return Err(zbus::fdo::Error::NotSupported(
+                "Work chat is for organization computers.".into(),
+            ));
+        }
+        let server = chat_server()
+            .ok_or_else(|| failed("Your IT department hasn't set up work chat on this computer yet."))?;
+        let chat = WorkChat::sign_in(&dir(), &server, user.trim(), &password)
+            .await
+            .map_err(failed)?;
+        info!("signed in to work chat");
+        *self.chat.lock().await = Some(chat);
+        let _ = Self::changed(&emitter).await;
+        Ok(())
+    }
+
+    async fn sign_out(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
+        if let Some(chat) = self.chat.lock().await.take() {
+            chat.sign_out().await;
+        }
+        let _ = Self::changed(&emitter).await;
+    }
+
+    /// My contacts, rooms, invitations and messages, as JSON (the same
+    /// shape as home chat's book).
+    async fn book(&self) -> zbus::fdo::Result<String> {
+        let chat = self.current().await?;
+        let book = chat.book().await.map_err(failed)?;
+        serde_json::to_string(&book).map_err(failed)
+    }
+
+    /// People in the organization's directory: JSON list of [id, name].
+    async fn search(&self, term: String) -> zbus::fdo::Result<String> {
+        let chat = self.current().await?;
+        let found = chat.search(&term).await.map_err(failed)?;
+        serde_json::to_string(&found).map_err(failed)
+    }
+
+    /// The same actions as home chat (request, answer, block, …).
+    async fn act(
+        &self,
+        op: String,
+        args: Vec<String>,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> zbus::fdo::Result<()> {
+        let chat = self.current().await?;
+        chat.act(&op, &args).await.map_err(failed)?;
+        // Pick up what the server did right away.
+        let _ = chat.sync(0).await;
+        let _ = Self::changed(&emitter).await;
+        Ok(())
+    }
+
+    #[zbus(signal)]
+    async fn changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+}
+
+/// Opens the remembered session and keeps fetching news.
+pub async fn run(service: WorkChatService, connection: zbus::Connection) {
+    if !purpose().is_organization() {
+        return;
+    }
+    match WorkChat::restore(&dir()).await {
+        Ok(Some(chat)) => *service.chat.lock().await = Some(chat),
+        Ok(None) => {}
+        Err(e) => warn!(%e, "work chat: couldn't open the saved session"),
+    }
+    let Ok(emitter) = SignalEmitter::new(&connection, PATH) else {
+        return;
+    };
+    loop {
+        let chat = service.chat.lock().await.clone();
+        match chat {
+            // Waits up to 10 seconds for news (the server answers at once
+            // when there is some).
+            Some(c) => match c.sync(10_000).await {
+                Ok(()) => {
+                    let _ = WorkChatService::changed(&emitter).await;
+                }
+                Err(e) => {
+                    warn!(%e, "work chat: server not reachable now");
+                    tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+                }
+            },
+            None => tokio::time::sleep(std::time::Duration::from_secs(3)).await,
+        }
+    }
+}

@@ -1,3 +1,8 @@
 # Settings → Sound (Milestone 14): the sound the expanded Messages window
 # plays for new channel messages (D40): chime, bell, pop, rising or off.
 sound = "chime"
+
+# Work chat (Milestone 18, D58): the organization's Matrix chat server, like
+# "https://chat.example.org". Empty here: IT sets it in its policy on
+# organization computers; people sign in with their work account.
+chat_server = ""

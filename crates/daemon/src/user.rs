@@ -217,9 +217,12 @@ impl Settings {
 /// Runs the settings service until the session ends.
 pub async fn run() -> anyhow::Result<()> {
     let settings = Settings::installed()?;
+    // Work chat (Milestone 18): organization computers only.
+    let workchat = crate::workchat::WorkChatService::default();
     let connection = zbus::connection::Builder::session()?
         .name(meridian_audit::client::SETTINGS_BUS_NAME)?
         .serve_at(meridian_audit::client::SETTINGS_PATH, settings)?
+        .serve_at(crate::workchat::PATH, workchat.clone())?
         .build()
         .await?;
     info!("settings service ready");
@@ -228,6 +231,7 @@ pub async fn run() -> anyhow::Result<()> {
     tokio::spawn(publish_login_colors());
     // Storage devices plugged in and removed (organization computers).
     tokio::spawn(crate::storage_watch::watch());
+    tokio::spawn(crate::workchat::run(workchat, connection.clone()));
     // App Center's quiet update notice (Milestone 15).
     tokio::spawn(crate::app_updates::watch(connection.clone()));
     // Security updates that need a restart: ask, never restart (Milestone 16).

@@ -4359,6 +4359,7 @@ dependencies = [
  "meridian-config",
  "meridian-homenet",
  "meridian-remote",
+ "meridian-workchat",
  "serde",
  "serde_json",
  "tokio",

@@ -20,3 +20,7 @@ bluetooth_device_classes = ["audio", "mouse", "keyboard", "hearing-aid"]
 [security.protected_apps]
 terminal = true
 appearance_studio = true
+
+[messages]
+# Work chat (Milestone 18): the organization's Matrix server.
+chat_server = "https://chat.example.gov"

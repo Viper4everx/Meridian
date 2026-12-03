@@ -22,6 +22,7 @@ mod restart_notice;
 mod storage_watch;
 mod system;
 mod user;
+mod workchat;
 
 use meridian_config::Purpose;
 
