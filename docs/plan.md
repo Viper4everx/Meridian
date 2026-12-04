@@ -320,6 +320,13 @@ rooms by invitation, blocking, everything encrypted.
 - The server's address comes from IT's policy; IT's audit log records who
   did what (never message text).
 
+### 19. Roles in an organization: Admin and User (D60, D61)
+
+Plan: `architecture/milestone-19.md`. Roles kept on the organization's chat
+server; Admins give roles and add contacts in Contacts; the Admin's look
+applies to every organization computer; Users can't add contacts or change
+the look. Home computers: no roles.
+
 ## Risks I want you to know about now
 
 1. **Size.** This is a very large project: a compositor, a shell, eight or more

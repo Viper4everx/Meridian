@@ -1043,3 +1043,19 @@ shell).
     has full access: adds the contacts, gives roles, sets the themes, sets
     the network settings, and so on. At home everyone has full access, like
     an admin. (How it is built: to be planned with you first.)
+
+## D61. Roles in an organization: how (Milestone 19)
+
+- **Date:** 2026-12-04
+- **Your answers:**
+  - Admins are given in Contacts (IT's first account starts as Admin, named
+    in IT's policy) and count on every organization computer.
+  - In an organization only Admins add contacts; Users can't send contact
+    requests.
+  - Only Admins change the look; a User's Appearance Studio is view-only,
+    and the Admin's look applies to every organization computer.
+  - System settings (network, firewall, disk, apps) still need an IT
+    administrator password on the computer (D56): the chat server can't
+    make anyone a system administrator.
+  - Home computers: no roles, and Contacts shows none.
+- **How:** `architecture/milestone-19.md` (you approved the plan).

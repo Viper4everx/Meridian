@@ -1,0 +1,73 @@
+# Milestone 19 plan: roles in an organization (Admin and User) — D60
+
+Written 2026-12-04 from your answers. You approved it the same day (D61).
+
+## Your answers
+
+- Two roles only: **Admin** and **User**.
+- At home everyone has full access, and Contacts shows no role.
+- In an organization:
+  - IT's first account starts as Admin. An Admin can make any colleague
+    Admin (or back to User) in Contacts, and it counts on every
+    organization computer.
+  - Only Admins add contacts. A User can't send contact requests; an Admin
+    puts colleagues in each other's contacts.
+  - Only Admins change the look. A User sees Appearance Studio but can't
+    change anything; the Admin's look applies to every organization
+    computer.
+  - Admins set the network settings and the rest.
+
+## How it would work (my choices, please check)
+
+### Where the roles are kept
+- On the organization's own chat server (the Matrix server from
+  Milestone 18), in a private **organization room** that only Amana uses.
+  It holds:
+  - the list of Admins;
+  - the organization's look (theme, wallpaper, top bar and so on).
+- Matrix's own permission levels protect it: only Admins can change it. The
+  server enforces this, so a User can't make themselves Admin by changing
+  their own computer.
+- **The first Admin:** IT names the account in its policy
+  (`[messages] first_admin = "@it-admin:example.org"`). When that account
+  first signs in to work chat, it creates the organization room. From then
+  on, Admins are given and taken away in Contacts. The last Admin can't
+  remove their own role, so there is always at least one.
+
+### Contacts in an organization
+- **Admin:**
+  - Search "In your organization" → **Add to someone's contacts**: choose
+    two colleagues, and they become each other's contacts. Behind the
+    scenes: a private two-person conversation, made by the Admin, who then
+    leaves it.
+  - On each colleague: **Role: Admin / User**.
+- **User:** no Add button and no requests. Contacts an Admin added appear
+  by themselves, because invitations from an Admin are accepted
+  automatically. The role is shown as a label.
+- Kept as today for everyone: messages, rooms (create them and invite your
+  contacts), and Block (for safety).
+- The audit log records roles given or taken away and contacts added by
+  an Admin.
+
+### The look in an organization
+- An Admin's changes in Appearance Studio are saved to the organization
+  room. Every organization computer applies them on top of the defaults.
+  IT's policy still wins over everything, as today.
+- A User's Appearance Studio shows the current look with the message:
+  "Your organization's admin chooses the look."
+
+### Network and other system settings
+- Your answer: as today, an Admin types an IT administrator password on
+  that computer (D56). The chat server can never make anyone a system
+  administrator of a computer.
+
+### Home computers
+- No change: no roles, full access (Milestone 17 as it is).
+
+## Tests
+- Live test with the test server: first Admin from the policy; an Admin
+  makes a User Admin and back; a User's attempt to change roles or the
+  look is refused by the server; an Admin adds two colleagues to each
+  other's contacts.
+- Two test computers: Admin and User, with screenshots of Contacts and
+  Appearance Studio on each.
