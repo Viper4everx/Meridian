@@ -44,7 +44,7 @@ pub enum Update {
     /// The window switcher's list for the current desktop, and how many
     /// listed windows each desktop holds.
     Windows(Vec<WindowInfo>, Vec<u8>),
-    /// Ctrl+Alt+W: the switcher should open.
+    /// Super+M: the switcher should open.
     OpenSwitcher,
     /// The next/previous window shortcut: the switcher brings that window
     /// forward and shows its label (+1 next, -1 previous).

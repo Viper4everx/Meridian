@@ -25,16 +25,22 @@ pub fn tile(
 /// The icon pack in use (Appearance Studio); set when the look loads.
 static PACK: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
 
-/// Remembers which icon pack to draw app tiles in.
-pub fn set_pack(pack: &str) {
+/// Apps from Flathub show their own icons (Appearance Studio).
+static OWN_ICONS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Remembers which icon pack to draw app tiles in, and whether Flathub
+/// apps show their own icons.
+pub fn set_pack(pack: &str, own_icons: bool) {
     if let Ok(mut p) = PACK.write() {
         *p = pack.to_string();
     }
+    OWN_ICONS.store(own_icons, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// An app's tile in the icon pack in use.
 pub fn app_tile(app: &crate::apps::App, px: u32) -> iced::widget::image::Handle {
     let pack = PACK.read().map(|p| p.clone()).unwrap_or_default();
-    let pixels = crate::icon_packs::tile_rgba(&pack, app, px);
+    let own = OWN_ICONS.load(std::sync::atomic::Ordering::Relaxed);
+    let pixels = crate::icon_packs::app_rgba(&pack, own, app, px);
     iced::widget::image::Handle::from_rgba(px, px, pixels)
 }

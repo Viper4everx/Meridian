@@ -303,6 +303,83 @@ pub fn custom_rgba(pack: &str, tile_key: &str, px: u32) -> Option<Vec<u8>> {
     )
 }
 
+/// The folders an app's own icon can be in: every data folder's
+/// `icons/hicolor`, the Flathub ones included.
+fn icon_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = crate::apps::entry_dirs()
+        .into_iter()
+        .filter_map(|d| d.parent().map(Path::to_path_buf))
+        .collect();
+    if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(PathBuf::from(home).join(".local/share/flatpak/exports/share"));
+    }
+    dirs.push(PathBuf::from("/var/lib/flatpak/exports/share"));
+    dirs.dedup();
+    dirs.into_iter().map(|d| d.join("icons/hicolor")).collect()
+}
+
+/// Finds the file of icon `name` (biggest first; an SVG draws sharpest).
+fn find_icon(name: &str) -> Option<PathBuf> {
+    if name.starts_with('/') {
+        return Some(PathBuf::from(name));
+    }
+    if name.is_empty() || name.contains('/') || name.contains("..") {
+        return None;
+    }
+    let sizes = ["scalable", "512x512", "256x256", "128x128", "96x96", "64x64", "48x48"];
+    for dir in icon_dirs() {
+        for size in sizes {
+            for ext in ["svg", "png"] {
+                let path = dir.join(size).join("apps").join(format!("{name}.{ext}"));
+                if path.is_file() {
+                    return Some(path);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Own icons already read (name → the picture as PNG, or None if missing).
+static OWN: std::sync::Mutex<Option<std::collections::HashMap<String, Option<Vec<u8>>>>> =
+    std::sync::Mutex::new(None);
+
+/// A Flathub app's own icon `name` as RGBA at `px`, if it can be found and
+/// read safely (the same checks as uploaded packs).
+pub fn own_rgba(name: &str, px: u32) -> Option<Vec<u8>> {
+    let png = {
+        let mut cache = OWN.lock().ok()?;
+        let cache = cache.get_or_insert_with(Default::default);
+        cache
+            .entry(name.to_string())
+            .or_insert_with(|| find_icon(name).and_then(|p| sanitize(&p).ok()))
+            .clone()?
+    };
+    let source = tiny_skia::Pixmap::decode_png(&png).ok()?;
+    let scaled = fit(&source, px)?;
+    Some(
+        scaled
+            .pixels()
+            .iter()
+            .flat_map(|p| {
+                let c = p.demultiply();
+                [c.red(), c.green(), c.blue(), c.alpha()]
+            })
+            .collect(),
+    )
+}
+
+/// An app's picture: its own icon for Flathub apps when `own_icons` is
+/// on (Appearance Studio), otherwise its tile in pack `pack`.
+pub fn app_rgba(pack: &str, own_icons: bool, app: &App, px: u32) -> Vec<u8> {
+    if own_icons {
+        if let Some(rgba) = app.own_icon.as_deref().and_then(|n| own_rgba(n, px)) {
+            return rgba;
+        }
+    }
+    tile_rgba(pack, app, px)
+}
+
 /// An app's tile in pack `pack` ("standard", "outline", "monochrome" or
 /// "custom:NAME"), as RGBA at `px`.
 pub fn tile_rgba(pack: &str, app: &App, px: u32) -> Vec<u8> {
@@ -340,7 +417,23 @@ mod tests {
             },
             tile_key: key.into(),
             exec: vec![program.into()],
+            own_icon: None,
         }
+    }
+
+    #[test]
+    fn own_icons_fall_back_to_the_tile() {
+        // Names that would reach outside the icon folders are refused.
+        assert!(find_icon("../../etc/passwd").is_none());
+        assert!(find_icon("a/b").is_none());
+        assert!(find_icon("").is_none());
+        // A Flathub app whose icon can't be found keeps its tile.
+        let mut flathub = app("com.example.Missing", "Missing", "flatpak");
+        flathub.own_icon = Some("com.example.Missing.NoSuchIcon".into());
+        assert_eq!(
+            app_rgba("standard", true, &flathub, 16),
+            tile_rgba("standard", &flathub, 16)
+        );
     }
 
     #[test]

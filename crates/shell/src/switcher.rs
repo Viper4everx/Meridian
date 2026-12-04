@@ -137,7 +137,7 @@ enum Message {
     Resized(Size),
     Desktop(u8),
     Windows(Vec<WindowInfo>, Vec<u8>),
-    /// Ctrl+Alt+W.
+    /// Super+M.
     OpenByKeyboard,
     /// The next/previous window shortcut (+1 or -1).
     CycleBy(i32),
@@ -1428,6 +1428,7 @@ mod tests {
             },
             tile_key: String::new(),
             exec: Vec::new(),
+            own_icon: None,
         }
     }
 

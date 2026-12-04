@@ -669,6 +669,7 @@ mod tests {
             },
             tile_key: String::new(),
             exec: vec![name.to_lowercase()],
+            own_icon: None,
         }
     }
 

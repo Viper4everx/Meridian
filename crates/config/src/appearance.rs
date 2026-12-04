@@ -28,6 +28,8 @@
 //! | top_bar_transparency | auto (the standard 42) or 0 to 80: how see-through |
 //! |                   | the top bar is, in percent (your request after D34) |
 //! | icon_pack         | standard, outline, monochrome, or custom:NAME       |
+//! | flathub_icons     | amana (the pack's tiles) or own (the apps' own      |
+//! |                   | icons) for apps installed from Flathub              |
 //!
 //! Anything unreadable or unknown falls back to the default, so a bad value
 //! can never leave the screen unusable.
@@ -216,6 +218,8 @@ pub struct Appearance {
     /// Islands drawn with glowing coloured edges (your request).
     pub island_outline: bool,
     pub icon_pack: String,
+    /// Apps from Flathub show their own icons instead of the pack's tiles.
+    pub flathub_own_icons: bool,
     pub wallpaper: Wallpaper,
 }
 
@@ -445,6 +449,8 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         })
         .unwrap_or_else(|| "standard".to_string());
 
+    let flathub_own_icons = get("flathub_icons").as_deref() == Some("own");
+
     let wallpaper = Wallpaper::parse(&get("wallpaper").unwrap_or_default());
 
     Appearance {
@@ -460,6 +466,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         top_bar_transparency,
         island_outline,
         icon_pack,
+        flathub_own_icons,
     }
 }
 

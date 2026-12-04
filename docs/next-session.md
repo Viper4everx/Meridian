@@ -9,10 +9,9 @@ Everything below is saved on GitHub (branch `main`).
 - Battery: the plug stays (it only shows on computers without a battery).
 
 ## Open questions for you
-1. Should apps installed from Flathub show their own icons in the app
-   drawer, instead of Meridian's tile?
-2. Should the window switcher's default shortcut change from Ctrl+Alt+W?
-   (People can already choose their own in Shortcuts.)
+(Answered in D60: Flathub icons are a choice in Appearance Studio, done;
+the window switcher opens with Super+M, done; roles are Admin and User,
+to be planned.)
 
 ## Hardening answers already given (D50, D51)
 - Fingerprint works as the admin password on personal computers; organization

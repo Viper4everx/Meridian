@@ -63,6 +63,9 @@ pub struct App {
     pub tile_key: String,
     /// Program and arguments, ready to start.
     pub exec: Vec<String>,
+    /// Apps installed from Flathub: their own icon's name (`Icon=`), shown
+    /// instead of the tile when chosen in Appearance Studio.
+    pub own_icon: Option<String>,
 }
 
 /// What Meridian knows about an app it ships, matched by the program that
@@ -295,6 +298,8 @@ pub struct Entry {
     pub not_show_in: Vec<String>,
     /// `X-Meridian-Auditors-Only=true`: the Audit Log (Milestone 10).
     pub auditors_only: bool,
+    /// `Icon=`: the app's own icon (a name, or a full path).
+    pub icon: String,
 }
 
 fn list(value: &str) -> Vec<String> {
@@ -336,6 +341,7 @@ pub fn parse_entry(text: &str) -> Entry {
             "OnlyShowIn" => entry.only_show_in = list(value),
             "NotShowIn" => entry.not_show_in = list(value),
             "X-Meridian-Auditors-Only" => entry.auditors_only = value == "true",
+            "Icon" => entry.icon = value.to_string(),
             _ => {}
         }
     }
@@ -552,6 +558,7 @@ pub fn build_for(
                 },
                 tile_key: known.tile.to_string(),
                 exec,
+                own_icon: None,
             });
         } else {
             unknown.push((id, entry, exec, aliases));
@@ -565,6 +572,9 @@ pub fn build_for(
     for (n, (id, entry, exec, aliases)) in unknown.into_iter().enumerate() {
         let rgb = colours.next().unwrap_or_else(|| generated_colour(n));
         let tile_key = id.trim_end_matches(".desktop").to_string();
+        // Flathub apps start through `flatpak run`.
+        let own_icon = (program_name(&exec) == "flatpak" && !entry.icon.is_empty())
+            .then(|| entry.icon.clone());
         apps.push(App {
             id,
             name: entry.name.clone(),
@@ -577,6 +587,7 @@ pub fn build_for(
             },
             tile_key,
             exec,
+            own_icon,
         });
     }
     apps.sort_by(|a, b| {

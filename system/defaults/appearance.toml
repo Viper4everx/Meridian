@@ -51,6 +51,10 @@ top_bar_transparency = "auto"
 # standard, outline, monochrome, or custom:NAME (an uploaded pack).
 icon_pack = "standard"
 
+# Apps installed from Flathub: amana (the icon pack's tiles) or own (the
+# icons they come with).
+flathub_icons = "amana"
+
 # tide (default), ridges, aurora, bloom, grey, or the full path of your
 # own PNG or JPEG picture.
 wallpaper = "tide"

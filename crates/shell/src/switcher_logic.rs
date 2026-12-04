@@ -275,7 +275,7 @@ pub struct Nav {
 }
 
 impl Nav {
-    /// Opening with Ctrl+Alt+W: the window after the current one is
+    /// Opening with Super+M: the window after the current one is
     /// highlighted (blueprint), so Enter switches straight away.
     pub fn opened(focused: Option<usize>, rows: usize) -> Self {
         let row = match focused {

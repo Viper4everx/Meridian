@@ -1636,6 +1636,29 @@ fn packs_section(a: &App) -> Element<'_, Message> {
         Some(Err(e)) => list = list.push(text(e.clone()).size(12).color(look.red)),
         None => {}
     }
+    // Apps from Flathub: the pack's tiles or their own icons (your answer).
+    let can_own = a.can_change() && !a.managed("flathub_icons");
+    let own = a.appearance.flathub_own_icons;
+    let mut row_own = Row::new().spacing(10).align_y(Alignment::Center);
+    row_own = row_own.push(
+        column![
+            text("Apps from Flathub").size(14).color(look.text),
+            text("Show them with Amana's icons, or with the icons they come with.")
+                .size(12)
+                .color(look.text_2),
+        ]
+        .spacing(2)
+        .width(Length::Fill),
+    );
+    for (key, name) in [("amana", "Amana icons"), ("own", "Their own icons")] {
+        row_own = row_own.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            own == (key == "own"),
+            can_own.then(|| Message::Set("flathub_icons", key.to_string())),
+        ));
+    }
+    list = list.push(container(row_own).padding(iced::Padding::ZERO.top(10)));
     card(look, list.into())
 }
 

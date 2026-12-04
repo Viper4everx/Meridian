@@ -168,7 +168,7 @@ pub const CATALOGUE: &[SystemShortcut] = &[
     sys(
         "window_switcher",
         "Open the window switcher",
-        "Ctrl+Alt+W",
+        "Super+M",
         Action::WindowSwitcher,
         true,
     ),
@@ -803,7 +803,7 @@ mod tests {
         // keeps it.
         let s = Shortcuts::build(
             |id| (id == "all_apps").then(|| "Super+L".to_string()),
-            &[opener("", "web", "intranet.example.org", "Ctrl+Alt+W")],
+            &[opener("", "web", "intranet.example.org", "Super+M")],
             &[opener(
                 "Open the intranet",
                 "web",
@@ -813,7 +813,7 @@ mod tests {
         );
         assert_eq!(s.lookup(&combo("Super+L")), Some(Action::Lock));
         // The custom shortcut clashes with the switcher: the switcher wins.
-        assert_eq!(s.lookup(&combo("Ctrl+Alt+W")), Some(Action::WindowSwitcher));
+        assert_eq!(s.lookup(&combo("Super+M")), Some(Action::WindowSwitcher));
         let Some(Action::Open(n)) = s.lookup(&combo("Ctrl+Alt+I")) else {
             panic!("IT shortcut missing")
         };
@@ -848,16 +848,16 @@ mod tests {
             Err(Refusal::Protected(..))
         ));
         assert_eq!(
-            s.check(&combo("Ctrl+Alt+W"), &me),
+            s.check(&combo("Ctrl+Alt+M"), &me),
             Err(Refusal::UsedBy {
-                name: "Open the window switcher".into(),
+                name: "Open Messages".into(),
                 later: false
             })
         );
         assert_eq!(
-            s.check(&combo("Ctrl+Alt+W"), &me)
+            s.check(&combo("Ctrl+Alt+M"), &me)
                 .map_err(|r| r.to_string()),
-            Err("Already used for Open the window switcher".to_string())
+            Err("Already used for Open Messages".to_string())
         );
         // Its own keys are fine, and so is something free.
         assert_eq!(s.check(&combo("Ctrl+Alt+D"), &me), Ok(()));

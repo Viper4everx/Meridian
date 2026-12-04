@@ -1026,3 +1026,20 @@ shell).
 - **Date:** 2026-12-03
 - **Your answer:** with the Mist theme the top bar is pale grey, matching
   the theme (choice A). Only its colour; the design is unchanged (D53).
+
+## D60. App icons from Flathub, the window switcher's keys, and roles
+
+- **Date:** 2026-12-04
+- **Your answers:**
+  - Apps from Flathub: people choose in Appearance Studio between Amana's
+    icons (the icon pack's tiles, as before) and the icons the apps come
+    with. Setting `flathub_icons` (`amana`, the default, or `own`); IT can
+    lock it like the other appearance settings. Replaces the D49 note.
+  - The window switcher opens with **Super+M** by default (was
+    Ctrl+Alt+W). People can still choose their own in Shortcuts; recorded
+    shortcuts still need Ctrl or Alt (blueprint), and Reset brings Super+M
+    back.
+  - Roles: only two, **Admin** and **User**. In an organization the admin
+    has full access: adds the contacts, gives roles, sets the themes, sets
+    the network settings, and so on. At home everyone has full access, like
+    an admin. (How it is built: to be planned with you first.)

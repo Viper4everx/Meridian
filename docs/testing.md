@@ -1093,6 +1093,8 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 | Your change: Expand shows in the panel even with no conversations; it opens the larger window with "+ New room" | ✅ | `m18-22`, `m18-23` |
 | Your change: a lost recovery key. New account (Hana Ito) on a second computer: "Lost your recovery key?" → "Make a new recovery key" (warning + work password). A wrong password is refused and nothing is lost (the old key still works, checked in the live test); the right password shows a new key and the locked card goes away | ✅ after fix 6 | `m18-24`, `m18-25` |
 | Live test `a_lost_recovery_key_is_replaced`: wrong password refused, old key still works after the mistake, new key made; on a third computer the old key is refused and the new key unlocks the message sent after it | ✅ | |
+| D60: Appearance Studio → Icon packs → "Apps from Flathub": Amana icons (default) or Their own icons. A stand-in Flathub app (desktop entry starting `flatpak run`, its own SVG icon) shows Amana's tile, then its own icon; other apps keep their tiles; switching back works | ✅ after fix 7 | `icons-01`, `icons-02`, `icons-03` |
+| D60: window switcher default Super+M (shortcut tests: Super+M opens the switcher; a custom shortcut on Super+M loses to it) | ✅ (tests); on a test computer with the next ISO | |
 
 ### Problems found and fixed
 
@@ -1104,6 +1106,7 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 | 4 | Linking failed: the chat toolkit needs SQLite | SQLite is built into the program (no extra package) |
 | 5 | After unblocking, Matrix handed back what the person sent while blocked | Meridian remembers when someone was blocked and keeps those messages hidden (D57: nothing a blocked person sends reaches you) |
 | 6 | Making a new recovery key deleted the old backup before the password was checked, so a mistyped password lost the old messages for good | The password is checked first (a short sign-in, signed out at once); nothing is changed until it's right |
+| 7 | Choosing "Their own icons" did nothing: the settings service only accepts settings listed in the defaults file | `flathub_icons = "amana"` added to the defaults |
 
 ### Not yet
 

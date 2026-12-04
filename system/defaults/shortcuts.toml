@@ -3,7 +3,7 @@
 
 search = "Ctrl+Space"
 all_apps = "Ctrl+Alt+D"
-window_switcher = "Ctrl+Alt+W"
+window_switcher = "Super+M"
 messages = "Ctrl+Alt+M"
 clipboard = "Ctrl+Alt+V"
 screenshot = "Ctrl+Shift+S"

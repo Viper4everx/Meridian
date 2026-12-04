@@ -299,6 +299,11 @@ pub fn apply(look: &Appearance, apps: &[crate::apps::App]) -> Vec<String> {
         );
         let dir = theme.join(format!("{ICON_PX}x{ICON_PX}/apps"));
         for app in apps {
+            // Flathub apps showing their own icons keep them in their
+            // windows too.
+            if look.flathub_own_icons && app.own_icon.is_some() {
+                continue;
+            }
             let rgba = crate::icon_packs::tile_rgba(&look.icon_pack, app, ICON_PX);
             let png = tiny_skia::IntSize::from_wh(ICON_PX, ICON_PX)
                 .and_then(|size| {
