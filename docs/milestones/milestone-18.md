@@ -3,6 +3,13 @@
 Date: 2026-12-03. ISO: `amana-20261203-milestone-18-amd64.iso` (in `out/milestone-18-final/`).
 SHA-256: `80f8af18d9e19d999b4eefa16acb29752acdabaa0b243f4664140b362fd777bb` (1.32 GB). Starts with UEFI Secure Boot (checked).
 
+Newer ISO (2026-12-04), with your changes after the milestone (no name in
+the sidebar corner, "+ New room" only when expanded) and the key backup:
+`amana-20261204-milestone-18-amd64.iso` (in `out/milestone-18-keybackup/`).
+SHA-256: `5a551f291a47b99879807dbb031c8e0439f980d2573cada5b254daede4baa114`
+(1.32 GB). Starts with UEFI Secure Boot (checked); a new work account is
+shown its recovery key straight from this ISO.
+
 ## What works (tested with two computers on separate networks)
 
 - **The server comes from IT:** IT's policy sets
