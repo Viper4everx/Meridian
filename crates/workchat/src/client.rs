@@ -75,7 +75,7 @@ pub enum KeyBackup {
 
 #[derive(Clone)]
 pub struct WorkChat {
-    client: Client,
+    pub(crate) client: Client,
     dir: PathBuf,
     server: String,
 }
@@ -394,10 +394,17 @@ impl WorkChat {
     }
 
     /// The two-person chat with `other`, if there is one: (room, state).
-    async fn direct_with(&self, other: &str) -> Option<Room> {
+    pub(crate) async fn direct_with(&self, other: &str) -> Option<Room> {
+        let me = self.me();
         for room in self.client.rooms() {
             if room.state() == RoomState::Left {
                 continue;
+            }
+            // A contact chat an Admin made (Milestone 19).
+            if room.state() == RoomState::Joined
+                && crate::org::pair_other(&room, &me).as_deref() == Some(other)
+            {
+                return Some(room);
             }
             if room.is_direct().await.unwrap_or(false)
                 && room.direct_targets().iter().any(|t| t.as_str() == other)
@@ -446,6 +453,8 @@ impl WorkChat {
                     .unwrap_or("")
                     .to_string()
             });
+        // Contact chats an Admin made: join them first (Milestone 19).
+        let _ = self.tidy().await;
         let mut book = Book::new(&me, &my_name);
         let blocked = self.blocked().await;
         let block_times = self.block_times();
@@ -456,7 +465,25 @@ impl WorkChat {
             if state == RoomState::Left {
                 continue;
             }
-            let direct = room.is_direct().await.unwrap_or(false);
+            // Contact chats an Admin made: `tidy` joins them, and the Admin
+            // who made one for two colleagues doesn't see it.
+            let named_pair = room
+                .name()
+                .and_then(|n| crate::org::pair_from_name(&n))
+                .is_some();
+            let pair_other = crate::org::pair_other(&room, &me);
+            if named_pair && (pair_other.is_none() || state == RoomState::Invited) {
+                continue;
+            }
+            // The organization room holds roles and the look; nobody chats
+            // in it.
+            if room
+                .canonical_alias()
+                .is_some_and(|al| al.alias() == crate::org::ORG_ALIAS)
+            {
+                continue;
+            }
+            let direct = pair_other.is_some() || room.is_direct().await.unwrap_or(false);
             if state == RoomState::Invited {
                 let Ok(inv) = room.invite_details().await else {
                     continue;
@@ -512,12 +539,12 @@ impl WorkChat {
             }
             let texts = Self::texts(&room).await;
             if direct {
-                let Some(other) = room
-                    .direct_targets()
-                    .into_iter()
-                    .map(|t| t.to_string())
-                    .find(|t| *t != me)
-                else {
+                let Some(other) = pair_other.clone().or_else(|| {
+                    room.direct_targets()
+                        .into_iter()
+                        .map(|t| t.to_string())
+                        .find(|t| *t != me)
+                }) else {
                     continue;
                 };
                 let state = if blocked.contains(&other) {
@@ -613,13 +640,16 @@ impl WorkChat {
         let arg = |i: usize| args.get(i).cloned().unwrap_or_default();
         match op {
             "request" => {
+                // In an organization only an Admin adds contacts, and they
+                // are added at once (Milestone 19).
                 let user = Self::user(&arg(0))?;
-                if self.direct_with(user.as_str()).await.is_some() {
-                    return Err(WorkError::Rule(
-                        "Already in your contacts, or already asked.",
-                    ));
+                if self.org_room().await?.is_none() {
+                    return Err(WorkError::Rule("Your organization has no Admin yet. Ask IT."));
                 }
-                self.client.create_dm(&user).await?;
+                self.pair(&self.me(), user.as_str()).await?;
+            }
+            "pair" => {
+                self.pair(&arg(0), &arg(1)).await?;
             }
             "answer" => {
                 let room = self

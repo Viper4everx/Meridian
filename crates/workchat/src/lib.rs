@@ -15,5 +15,7 @@
 //! Messages and Contacts work the same for both.
 
 pub mod client;
+pub mod org;
 
 pub use client::{KeyBackup, WorkChat, WorkError};
+pub use org::Role;

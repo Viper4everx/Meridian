@@ -1,4 +1,4 @@
-//! A check against a real chat server (Milestone 18). Not run normally:
+//! Checks against a real chat server (Milestones 18 and 19). Not run normally:
 //! start a test server with accounts `ada` and `ben` (password
 //! `test-password`), then:
 //!
@@ -50,22 +50,18 @@ async fn two_people_at_work() {
         "the directory finds Ben"
     );
 
-    // Ada asks to add Ben: he sees a request, she sees "waiting".
+    // Milestone 19: Ada is the organization's first Admin, so her "add"
+    // puts Ben in her contacts at once; Ben (a User) can't add anyone.
+    assert!(ada.ensure_org(&a).await.expect("org room"));
+    assert!(ben.ensure_org(&a).await.expect("org room"));
+    assert!(ben.act("request", &args(&[&a])).await.is_err());
     ada.act("request", &args(&[&b])).await.expect("request");
     settle(&[&ada, &ben]).await;
-    let book = ben.book().await.unwrap();
-    let c = book.contact(&a).expect("Ben sees Ada's request");
-    assert_eq!(c.state, ContactState::Incoming);
-    assert_eq!(
-        ada.book().await.unwrap().contact(&b).unwrap().state,
-        ContactState::Requested
-    );
-
-    // Ben adds her; both are contacts; messages go both ways (encrypted).
-    ben.act("answer", &args(&[&a, "add"]))
-        .await
-        .expect("answer");
     settle(&[&ada, &ben]).await;
+    assert_eq!(
+        ben.book().await.unwrap().contact(&a).unwrap().state,
+        ContactState::Accepted
+    );
     assert_eq!(
         ada.book().await.unwrap().contact(&b).unwrap().state,
         ContactState::Accepted
@@ -298,5 +294,121 @@ async fn a_lost_recovery_key_is_replaced() {
     eprintln!("third computer sees: {seen:?}");
     assert_eq!(seen, ["After the new key"]);
     eprintln!("NEW KEY GOOD");
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+/// Roles (Milestone 19). Needs a chat server with no organization room yet
+/// and four fresh accounts named in WORKCHAT_ORG, e.g. `it,ana,bo,cy`:
+/// the first is the first Admin.
+#[tokio::test]
+#[ignore]
+async fn roles_in_an_organization() {
+    use meridian_workchat::Role;
+    let server = std::env::var("WORKCHAT_SERVER").expect("WORKCHAT_SERVER");
+    let names = std::env::var("WORKCHAT_ORG").expect("WORKCHAT_ORG");
+    let names: Vec<&str> = names.split(',').collect();
+    let tmp = std::env::temp_dir().join(format!("workchat-org-{}", std::process::id()));
+    let mut people = Vec::new();
+    for n in &names {
+        people.push(
+            WorkChat::sign_in(&tmp.join(n), &server, n, PASSWORD)
+                .await
+                .expect("sign in"),
+        );
+    }
+    let [it, ana, bo, cy] = &people[..] else {
+        panic!("four accounts")
+    };
+    let (i, a, b, c) = (it.me(), ana.me(), bo.me(), cy.me());
+
+    // Before the first Admin signs in there is no organization room.
+    assert!(!ana.ensure_org(&i).await.unwrap());
+    assert!(ana.act("request", &args(&[&b])).await.is_err());
+    // The first Admin makes it; everyone else joins it.
+    assert!(it.ensure_org(&i).await.unwrap());
+    for p in [ana, bo, cy] {
+        assert!(p.ensure_org(&i).await.unwrap());
+    }
+    assert_eq!(it.role_of(&i).await.unwrap(), Role::Admin);
+    assert_eq!(it.role_of(&a).await.unwrap(), Role::User);
+    eprintln!("admins: {:?}", it.admins().await.unwrap());
+
+    // A User can't add contacts, give roles or change the look; the
+    // server itself refuses the look.
+    let err = ana.act("request", &args(&[&b])).await.unwrap_err();
+    eprintln!("Ana's request: {err}");
+    assert!(ana.set_role(&a, Role::Admin).await.is_err());
+    let mut look = std::collections::BTreeMap::new();
+    look.insert("theme".to_string(), serde_json::json!("dark"));
+    let err = ana.set_org_look(&look).await.unwrap_err();
+    eprintln!("Ana's look: {err}");
+    assert_eq!(err.to_string(), "Your organization's admin chooses the look.");
+
+    // Roles.
+    it.set_role(&a, Role::Admin).await.expect("it makes Ana Admin");
+    assert_eq!(bo.role_of(&a).await.unwrap(), Role::Admin);
+    ana.set_role(&b, Role::Admin).await.expect("Ana makes Bo Admin");
+    let err = ana.set_role(&b, Role::User).await.unwrap_err();
+    eprintln!("Ana lowers Bo: {err}");
+    it.set_role(&b, Role::User).await.expect("the first Admin lowers Bo");
+    assert_eq!(cy.role_of(&b).await.unwrap(), Role::User);
+    assert!(it.set_role(&i, Role::User).await.is_err(), "first Admin stays");
+    ana.set_role(&a, Role::User).await.expect("Ana steps down");
+    assert_eq!(it.role_of(&a).await.unwrap(), Role::User);
+
+    // The look: the Admin saves it, everyone reads it.
+    it.set_org_look(&look).await.expect("it saves the look");
+    assert_eq!(cy.org_look().await.unwrap(), Some(look.clone()));
+
+    // The Admin puts Bo and Cy in each other's contacts: no request, no
+    // answer, and the Admin leaves their chat.
+    it.act("pair", &args(&[&b, &c])).await.expect("pair");
+    for _ in 0..3 {
+        settle(&[it, bo, cy]).await;
+        for p in [it, bo, cy] {
+            p.book().await.unwrap();
+        }
+    }
+    assert_eq!(bo.book().await.unwrap().contact(&c).unwrap().state, ContactState::Accepted);
+    assert_eq!(cy.book().await.unwrap().contact(&b).unwrap().state, ContactState::Accepted);
+    let its = it.book().await.unwrap();
+    // (The test server's own "Admin Room" for its first account is not ours.)
+    assert!(
+        its.contact(&b).is_none() && its.rooms.iter().all(|r| r.name.ends_with("Admin Room")),
+        "the Admin is out: {:?} {:?}",
+        its.contacts,
+        its.rooms
+    );
+    bo.act("send", &args(&["direct", &c, "Hello Cy"])).await.expect("send");
+    settle(&[bo, cy]).await;
+    let seen: Vec<_> = cy
+        .book()
+        .await
+        .unwrap()
+        .conversation(&Conversation::Direct(b.clone()))
+        .into_iter()
+        .map(|m| m.text.clone())
+        .collect();
+    assert_eq!(seen, ["Hello Cy"]);
+
+    // A User can't pretend to be an Admin with a look-alike chat.
+    let fake = format!("{} {} {}", meridian_workchat::org::PAIR_MARK, a, c);
+    ana.act("create-room", &args(&[&fake, &c])).await.expect("room");
+    for _ in 0..2 {
+        settle(&[ana, cy]).await;
+        cy.book().await.unwrap();
+    }
+    let cys = cy.book().await.unwrap();
+    assert!(cys.contact(&a).is_none() && cys.invitations.is_empty() && cys.rooms.is_empty());
+
+    // The Admin adds someone themselves: at once, no answer needed.
+    it.act("request", &args(&[&c])).await.expect("it adds Cy");
+    for _ in 0..2 {
+        settle(&[it, cy]).await;
+        cy.book().await.unwrap();
+    }
+    assert_eq!(it.book().await.unwrap().contact(&c).unwrap().state, ContactState::Accepted);
+    assert_eq!(cy.book().await.unwrap().contact(&i).unwrap().state, ContactState::Accepted);
+    eprintln!("ALL GOOD");
     let _ = std::fs::remove_dir_all(&tmp);
 }
