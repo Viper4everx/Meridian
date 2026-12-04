@@ -232,6 +232,12 @@ impl Chat {
         let needs_key = work_status
             .as_ref()
             .is_some_and(|w| w.signed_in && w.needs_key);
+        // A recovery key not saved yet: shown again until "I've saved it".
+        let key = work_status
+            .as_ref()
+            .filter(|w| w.signed_in)
+            .and_then(|w| w.unsaved_key.clone())
+            .map(KeyPage::Show);
         let source = if let Some(w) = work_status {
             if !w.signed_in {
                 work = Some(WorkForm {
@@ -267,7 +273,7 @@ impl Chat {
             known: BTreeMap::new(),
             pictures: RefCell::new(HashMap::new()),
             work,
-            key: None,
+            key,
             needs_key,
         };
         let last = current_file()
@@ -522,7 +528,22 @@ impl Chat {
                     self.problem = Some(work_problem(&e));
                 }
             },
-            Msg::KeySaved | Msg::KeyLater => {
+            Msg::KeySaved => {
+                self.key = None;
+                self.problem = None;
+                return (
+                    Task::perform(
+                        async {
+                            let _ =
+                                tokio::task::spawn_blocking(crate::home_source::work_key_saved)
+                                    .await;
+                        },
+                        |()| Msg::Done,
+                    ),
+                    None,
+                );
+            }
+            Msg::KeyLater => {
                 self.key = None;
                 self.problem = None;
             }

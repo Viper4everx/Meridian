@@ -1089,6 +1089,7 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 | Key backup, first computer: a new account (Dana Reyes) signs in and is shown the recovery key once, with "I've saved it" | ✅ | `m18-17` |
 | Key backup, new computer: Dana signs in on a second computer and is asked for the recovery key; "Not now" leaves the old message locked (hidden) with a card "Earlier messages are locked on this computer" | ✅ | `m18-18`, `m18-19` |
 | A wrong key is refused ("That recovery key is not right"); the right key unlocks the old message "The budget is in the blue folder" and the card goes away | ✅ | `m18-20` |
+| Your change: the recovery key keeps showing until "I've saved it". New account (Erin Walsh): closing Messages, and restarting the desktop services, both bring back the same key; after "I've saved it" it's gone | ✅ | `m18-21` |
 
 ### Problems found and fixed
 

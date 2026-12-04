@@ -26,6 +26,34 @@ fn dir() -> PathBuf {
     home.join(".local/state/meridian/workchat")
 }
 
+/// The new recovery key, kept until the person says they saved it, so
+/// Messages can show it again if it was closed first. Readable only by them.
+fn unsaved_key_file() -> PathBuf {
+    dir().join("recovery-key-unsaved")
+}
+
+fn keep_unsaved_key(key: &str) {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let written = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(unsaved_key_file())
+        .and_then(|mut f| f.write_all(key.as_bytes()));
+    if let Err(e) = written {
+        warn!(%e, "work chat: couldn't keep the recovery key until it's saved");
+    }
+}
+
+fn unsaved_key() -> Option<String> {
+    std::fs::read_to_string(unsaved_key_file())
+        .ok()
+        .map(|k| k.trim().to_string())
+        .filter(|k| !k.is_empty())
+}
+
 fn purpose() -> meridian_config::Purpose {
     meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE)).0
 }
@@ -113,7 +141,8 @@ impl WorkChatService {
 #[zbus::interface(name = "org.meridian.WorkChat1")]
 impl WorkChatService {
     /// JSON: {"organization": bool, "server": IT's server or null,
-    /// "signed_in": bool, "me": the account}.
+    /// "signed_in": bool, "me": the account, "needs_key": bool,
+    /// "unsaved_key": the new recovery key until it's saved, or null}.
     async fn status(&self) -> String {
         let chat = self.chat.lock().await.clone();
         serde_json::json!({
@@ -124,6 +153,8 @@ impl WorkChatService {
             // This computer can't read earlier messages until the
             // recovery key is entered (the key backup).
             "needs_key": chat.as_ref().is_some_and(WorkChat::needs_key),
+            // The new recovery key, until the person says they saved it.
+            "unsaved_key": chat.as_ref().and_then(|_| unsaved_key()),
         })
         .to_string()
     }
@@ -162,6 +193,7 @@ impl WorkChatService {
         let answer = match backup {
             KeyBackup::NewKey(key) => {
                 record("set up the key backup", &chat.me()).await;
+                keep_unsaved_key(&key);
                 serde_json::json!({ "recovery_key": key })
             }
             KeyBackup::NeedKey => serde_json::json!({ "needs_key": true }),
@@ -192,7 +224,13 @@ impl WorkChatService {
         Ok(())
     }
 
+    /// The person saved their recovery key: stop keeping it.
+    async fn key_saved(&self) {
+        let _ = std::fs::remove_file(unsaved_key_file());
+    }
+
     async fn sign_out(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
+        let _ = std::fs::remove_file(unsaved_key_file());
         if let Some(chat) = self.chat.lock().await.take() {
             record("signed out of work chat", &chat.me()).await;
             *self.book.lock().await = None;

@@ -43,7 +43,11 @@ by invitation only, messages waiting while a computer is off, encrypted.
   sending records the conversation only (as before). Message text never.
 - **Key backup (your answer: yes):** the first time someone signs in, a
   copy of their message keys is stored on the server, locked with a
-  recovery key that only they see (once, "write it down"). On a new
+  recovery key that only they see ("write it down"). Messages keeps
+  showing it until they click "I've saved it", even after closing Messages
+  or restarting: until then it waits in a file only they can read
+  (`~/.local/state/meridian/workchat/recovery-key-unsaved`, next to the
+  chat's own keys), which is deleted on "I've saved it" or signing out. On a new
   computer Messages asks for that key ("Unlock earlier messages"); with it,
   earlier messages can be read there too. "Not now" leaves a card at the
   top of the sidebar until the key is typed. The server and IT can't use

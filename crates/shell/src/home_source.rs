@@ -65,7 +65,7 @@ pub fn call_on(
                     .map_err(|e| e.to_string())?;
                 let at = |m| (Some(WORK_NAME), WORK_PATH, Some(WORK_IFACE), m);
                 match method {
-                    "Status" | "Book" | "SignOut" => {
+                    "Status" | "Book" | "SignOut" | "KeySaved" => {
                         let (n, p, i, m) = at(method);
                         conn.call_method(n, p, i, m, &()).await
                     }
@@ -166,6 +166,9 @@ pub struct WorkStatus {
     /// encrypted messages can't be read yet.
     #[serde(default)]
     pub needs_key: bool,
+    /// The new recovery key, until the person says they saved it.
+    #[serde(default)]
+    pub unsaved_key: Option<String>,
 }
 
 pub fn work_status() -> Option<WorkStatus> {
@@ -201,6 +204,13 @@ pub fn work_sign_in(user: &str, password: &str) -> Result<KeyStep, String> {
         return Ok(KeyStep::NeedKey);
     }
     Ok(KeyStep::Ready)
+}
+
+/// The person saved their recovery key: it's no longer shown.
+pub fn work_key_saved() {
+    if let Err(e) = call_on(Backend::Work, "KeySaved", (String::new(), Vec::new())) {
+        tracing::warn!("work chat: key saved: {e}");
+    }
 }
 
 /// Unlocks earlier messages on a new computer with the recovery key.

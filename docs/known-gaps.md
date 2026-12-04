@@ -206,7 +206,6 @@ and can be rolled back.
 | Organization computers whose IT hasn't set a chat server still show the made-up (mock) conversations | Work chat (Milestone 18) needs the organization's server address from IT | When IT sets `[messages] chat_server` |
 | Work chat: text only (no files, pictures or calls); no Active / Away; Announcements stays made-up | Same scope as home chat (your answer) | Later |
 | Work chat: if the recovery key is lost there is no way to make a new one, so earlier messages stay locked on new computers | Making a new key needs its own screens (not in the blueprint) | Ask you |
-| Work chat: the recovery key is shown only once; closing Messages before "I've saved it" means it can't be shown again | Same as above | Ask you |
 | On home computers Messages only says that home-network chat comes later | Home-network chat is its own milestone (D40) | 16 |
 | Pretend replies (a made-up person answers a few seconds after you send) happen on the live system only | Test data, so the badge and the sound can be seen and heard (D40) | removed with real chat |
 | ~~One chime for channel messages; it can't be changed yet~~ | Done in Milestone 14: Chime, Bell, Pop, Rising or Off in Settings → Sound | 14 |
