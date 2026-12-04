@@ -73,6 +73,11 @@ pub fn call_on(
                         let (n, p, i, m) = at(method);
                         conn.call_method(n, p, i, m, &(args.0,)).await
                     }
+                    "SetRole" => {
+                        let (n, p, i, m) = at(method);
+                        let admin = args.1.first().is_some_and(|r| r == "admin");
+                        conn.call_method(n, p, i, m, &(args.0, admin)).await
+                    }
                     "SignIn" => {
                         let (n, p, i, m) = at(method);
                         let password = args.1.first().cloned().unwrap_or_default();
@@ -169,6 +174,32 @@ pub struct WorkStatus {
     /// The new recovery key, until the person says they saved it.
     #[serde(default)]
     pub unsaved_key: Option<String>,
+    /// Milestone 19: this person's role, "admin" or "user"; None until the
+    /// organization's first Admin has signed in.
+    #[serde(default)]
+    pub role: Option<String>,
+    /// The Admins: account → whether it is the first Admin.
+    #[serde(default)]
+    pub admins: std::collections::BTreeMap<String, bool>,
+}
+
+impl WorkStatus {
+    pub fn is_admin(&self) -> bool {
+        self.role.as_deref() == Some("admin")
+    }
+
+    /// Whether this person is the organization's first Admin.
+    pub fn is_first_admin(&self) -> bool {
+        self.me
+            .as_ref()
+            .is_some_and(|me| self.admins.get(me).copied().unwrap_or(false))
+    }
+}
+
+/// An Admin makes `who` an Admin or a User (Milestone 19).
+pub fn work_set_role(who: &str, admin: bool) -> Result<(), String> {
+    let role = if admin { "admin" } else { "user" };
+    call_on(Backend::Work, "SetRole", (who.to_string(), vec![role.to_string()])).map(|_| ())
 }
 
 pub fn work_status() -> Option<WorkStatus> {

@@ -159,6 +159,9 @@ enum Access {
     Locked(Option<String>),
     Unlocked,
     Hidden,
+    /// A User in an organization (Milestone 19): the look is shown, but
+    /// only an Admin changes it.
+    ViewOnly,
 }
 
 #[derive(Debug, Clone)]
@@ -309,12 +312,30 @@ where
     })
 }
 
-/// "open", "locked", "unlocked" or "hidden" (personal computers: open).
+/// "open", "locked", "unlocked", "hidden" (personal computers: open), or
+/// "view-only" for a User in an organization (Milestone 19).
 async fn check_access() -> String {
-    match system_call("AppearanceAccess", ()).await {
+    let answer: String = match system_call("AppearanceAccess", ()).await {
         Ok(reply) => reply.body().deserialize().unwrap_or_else(|_| "open".into()),
         Err(_) => "open".into(),
+    };
+    if answer == "hidden" {
+        return answer;
     }
+    let (purpose, _) =
+        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+    if purpose.is_organization() {
+        let role = tokio::task::spawn_blocking(|| {
+            meridian_shell::home_source::work_status().and_then(|s| s.role)
+        })
+        .await
+        .ok()
+        .flatten();
+        if role.as_deref() == Some("user") {
+            return "view-only".into();
+        }
+    }
+    answer
 }
 
 impl App {
@@ -402,6 +423,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 "locked" => Access::Locked(None),
                 "unlocked" => Access::Unlocked,
                 "hidden" => Access::Hidden,
+                "view-only" => Access::ViewOnly,
                 _ => Access::Open,
             };
         }
@@ -1702,7 +1724,7 @@ fn locked_view(a: &App) -> Element<'_, Message> {
 fn view(a: &App) -> Element<'_, Message> {
     let look = a.look;
     let body: Element<'_, Message> = match a.access {
-        Access::Open | Access::Unlocked => {
+        Access::Open | Access::Unlocked | Access::ViewOnly => {
             // No name heading: the title bar already says "Appearance
             // Studio" (your request). Only the Lock button, when unlocked.
             let mut page = Column::new().spacing(0);
@@ -1715,6 +1737,13 @@ fn view(a: &App) -> Element<'_, Message> {
                     top.reverse();
                 }
                 page = page.push(Row::with_children(top).align_y(Alignment::Center));
+            }
+            if a.access == Access::ViewOnly {
+                page = page.push(
+                    text("Your organization's admin chooses the look.")
+                        .size(14)
+                        .color(look.text_2),
+                );
             }
             if let Some((n, good)) = &a.note {
                 page = page.push(text(n.clone()).size(13).color(if *good {
