@@ -68,7 +68,15 @@ pub enum Msg {
     WorkAccount(String),
     WorkPassword(String),
     WorkSignIn,
-    WorkSignedIn(Result<(), String>),
+    WorkSignedIn(Result<crate::home_source::KeyStep, String>),
+    /// The key backup: "I've saved it", the recovery key box, Unlock and its
+    /// answer, "Not now", and the card that opens the box again.
+    KeySaved,
+    KeyText(String),
+    KeyUnlock,
+    KeyUnlocked(Result<(), String>),
+    KeyLater,
+    KeyOpen,
     /// Tab (or Shift+Tab): the next (or previous) box.
     NextField(bool),
     Done,
@@ -133,6 +141,18 @@ pub struct Chat {
     pictures: RefCell<HashMap<PictureKey, image::Handle>>,
     /// Work chat, not signed in yet: the sign-in form.
     work: Option<WorkForm>,
+    /// The key backup page, when it's showing.
+    key: Option<KeyPage>,
+    /// A new computer whose earlier messages are still locked.
+    needs_key: bool,
+}
+
+/// The key backup pages (Milestone 18).
+enum KeyPage {
+    /// Shown once, right after the backup is made.
+    Show(String),
+    /// A new computer: type the recovery key.
+    Ask { key: String, busy: bool },
 }
 
 /// The work chat sign-in form.
@@ -209,6 +229,9 @@ impl Chat {
             None
         };
         let mut work = None;
+        let needs_key = work_status
+            .as_ref()
+            .is_some_and(|w| w.signed_in && w.needs_key);
         let source = if let Some(w) = work_status {
             if !w.signed_in {
                 work = Some(WorkForm {
@@ -244,6 +267,8 @@ impl Chat {
             known: BTreeMap::new(),
             pictures: RefCell::new(HashMap::new()),
             work,
+            key: None,
+            needs_key,
         };
         let last = current_file()
             .and_then(|f| std::fs::read_to_string(f).ok())
@@ -470,7 +495,19 @@ impl Chat {
                 }
             }
             Msg::WorkSignedIn(result) => match result {
-                Ok(()) => {
+                Ok(step) => {
+                    use crate::home_source::KeyStep;
+                    match step {
+                        KeyStep::Ready => {}
+                        KeyStep::NewKey(k) => self.key = Some(KeyPage::Show(k)),
+                        KeyStep::NeedKey => {
+                            self.needs_key = true;
+                            self.key = Some(KeyPage::Ask {
+                                key: String::new(),
+                                busy: false,
+                            });
+                        }
+                    }
                     self.work = None;
                     self.problem = None;
                     self.source = crate::home_source::HomeSource::open_work().map(Source::Home);
@@ -483,6 +520,62 @@ impl Chat {
                         f.password.clear();
                     }
                     self.problem = Some(work_problem(&e));
+                }
+            },
+            Msg::KeySaved | Msg::KeyLater => {
+                self.key = None;
+                self.problem = None;
+            }
+            Msg::KeyOpen => {
+                self.key = Some(KeyPage::Ask {
+                    key: String::new(),
+                    busy: false,
+                });
+                self.problem = None;
+            }
+            Msg::KeyText(t) => {
+                if let Some(KeyPage::Ask { key, .. }) = self.key.as_mut() {
+                    *key = t;
+                }
+                self.problem = None;
+            }
+            Msg::KeyUnlock => {
+                if let Some(KeyPage::Ask { key, busy }) = self.key.as_mut() {
+                    if *busy || key.trim().is_empty() {
+                        return (Task::none(), None);
+                    }
+                    *busy = true;
+                    let typed = key.trim().to_string();
+                    return (
+                        Task::perform(
+                            async move {
+                                tokio::task::spawn_blocking(move || {
+                                    crate::home_source::work_recover(&typed)
+                                })
+                                .await
+                                .unwrap_or_else(|e| Err(e.to_string()))
+                            },
+                            Msg::KeyUnlocked,
+                        ),
+                        None,
+                    );
+                }
+            }
+            Msg::KeyUnlocked(result) => match result {
+                Ok(()) => {
+                    self.key = None;
+                    self.needs_key = false;
+                    self.problem = None;
+                }
+                Err(e) => {
+                    if let Some(KeyPage::Ask { busy, .. }) = self.key.as_mut() {
+                        *busy = false;
+                    }
+                    self.problem = Some(if e.contains("not right") {
+                        "That recovery key is not right. Check it and try again.".to_string()
+                    } else {
+                        "Couldn't reach the chat server. Try again in a moment.".to_string()
+                    });
                 }
             },
             Msg::Done => {}
@@ -523,6 +616,13 @@ impl Chat {
                 .padding([6, 10])
                 .size(13),
         );
+        if self.needs_key {
+            col = col.push(home_card(
+                look,
+                "Earlier messages are locked on this computer.".to_string(),
+                vec![("Enter recovery key", Msg::KeyOpen, true)],
+            ));
+        }
         let requests = h.requests();
         let invitations = h.invitations();
         if !requests.is_empty() || !invitations.is_empty() {
@@ -566,8 +666,12 @@ impl Chat {
             return button(text("+ New room").size(13).color(look.text_2))
                 .padding([5, 10])
                 .style(move |_, status| button::Style {
-                    background: (status == button::Status::Hovered)
-                        .then_some(Background::Color(Color { a: 0.08, ..look.ink })),
+                    background: (status == button::Status::Hovered).then_some(Background::Color(
+                        Color {
+                            a: 0.08,
+                            ..look.ink
+                        },
+                    )),
                     text_color: look.text,
                     border: Border {
                         radius: 6.0.into(),
@@ -587,7 +691,11 @@ impl Chat {
         );
         let contacts = h.contacts();
         if contacts.is_empty() {
-            form = form.push(text("Add contacts first to invite them.").size(12).color(look.text_2));
+            form = form.push(
+                text("Add contacts first to invite them.")
+                    .size(12)
+                    .color(look.text_2),
+            );
         } else {
             form = form.push(text("Invite:").size(12).color(look.text_2));
             for (id, who) in contacts {
@@ -611,7 +719,10 @@ impl Chat {
         container(form)
             .padding(8)
             .style(move |_: &Theme| container::Style {
-                background: Some(Background::Color(Color { a: 0.06, ..look.ink })),
+                background: Some(Background::Color(Color {
+                    a: 0.06,
+                    ..look.ink
+                })),
                 border: Border {
                     radius: 8.0.into(),
                     ..Border::default()
@@ -694,10 +805,99 @@ impl Chat {
         container(col).center(Length::Fill).into()
     }
 
+    /// The key backup pages: the new recovery key (shown once), or the box
+    /// to type it on a new computer.
+    fn key_page<'a>(&'a self, page: &'a KeyPage) -> Element<'a, Msg> {
+        let look = self.look;
+        let mut col = column![self.picture(Symbol::Messages, 40, look.text_2)]
+            .spacing(10)
+            .align_x(Alignment::Center)
+            .max_width(380);
+        let center = iced::alignment::Horizontal::Center;
+        match page {
+            KeyPage::Show(k) => {
+                col = col
+                    .push(text("Your recovery key").size(18).color(look.text))
+                    .push(
+                        text(
+                            "Write this key down and keep it somewhere safe. You need it \
+                             to read your earlier work messages on a new computer. \
+                             Nobody else can unlock them for you, not even IT.",
+                        )
+                        .size(13)
+                        .color(look.text_2)
+                        .align_x(center),
+                    )
+                    .push(
+                        container(
+                            text(k.clone())
+                                .size(15)
+                                .font(iced::Font::MONOSPACE)
+                                .color(look.text)
+                                .align_x(center),
+                        )
+                        .padding(12)
+                        .style(move |_| container::Style {
+                            background: Some(Background::Color(Color {
+                                a: 0.08,
+                                ..look.ink
+                            })),
+                            border: Border {
+                                radius: 8.0.into(),
+                                ..Border::default()
+                            },
+                            ..container::Style::default()
+                        }),
+                    )
+                    .push(home_button(look, "I've saved it", Msg::KeySaved, true));
+            }
+            KeyPage::Ask { key, busy } => {
+                col = col
+                    .push(text("Unlock earlier messages").size(18).color(look.text))
+                    .push(
+                        text(
+                            "This is a new computer. To read the work messages you got \
+                             before, type the recovery key you wrote down when you first \
+                             signed in.",
+                        )
+                        .size(13)
+                        .color(look.text_2)
+                        .align_x(center),
+                    )
+                    .push(
+                        text_input("Recovery key", key)
+                            .on_input(Msg::KeyText)
+                            .on_submit(Msg::KeyUnlock)
+                            .padding([8, 10])
+                            .size(14),
+                    );
+                if let Some(p) = &self.problem {
+                    col = col.push(text(p.clone()).size(13).color(look.red));
+                }
+                col = col.push(
+                    row![
+                        home_button(look, "Not now", Msg::KeyLater, false),
+                        home_button(
+                            look,
+                            if *busy { "Unlocking…" } else { "Unlock" },
+                            Msg::KeyUnlock,
+                            true
+                        ),
+                    ]
+                    .spacing(8),
+                );
+            }
+        }
+        container(col).center(Length::Fill).into()
+    }
+
     pub fn view(&self) -> Element<'_, Msg> {
         let look = self.look;
         if let Some(f) = &self.work {
             return self.work_form(f);
+        }
+        if let Some(page) = &self.key {
+            return self.key_page(page);
         }
         let Some(s) = self.source.as_ref().map(Source::get) else {
             return container(
@@ -801,7 +1001,9 @@ impl Chat {
         }
         if let Some(problem) = &self.problem {
             if home.is_some() {
-                col = col.push(container(text(problem.clone()).size(12).color(look.red)).padding([6, 10]));
+                col = col.push(
+                    container(text(problem.clone()).size(12).color(look.red)).padding([6, 10]),
+                );
             }
         }
         let list = scrollable(col.padding(8)).height(Length::Fill);
@@ -821,7 +1023,11 @@ impl Chat {
         sidebar.into()
     }
 
-    fn sidebar_row<'a>(&'a self, s: &'a dyn MessageSource, c: &'a Conversation) -> Element<'a, Msg> {
+    fn sidebar_row<'a>(
+        &'a self,
+        s: &'a dyn MessageSource,
+        c: &'a Conversation,
+    ) -> Element<'a, Msg> {
         let look = self.look;
         let active = c.id == self.selected;
         let unread = s.unread(&c.id);
@@ -1353,7 +1559,11 @@ fn work_problem(e: &str) -> String {
     }
 }
 
-fn home_card<'a>(look: Look, words: String, answers: Vec<(&'a str, Msg, bool)>) -> Element<'a, Msg> {
+fn home_card<'a>(
+    look: Look,
+    words: String,
+    answers: Vec<(&'a str, Msg, bool)>,
+) -> Element<'a, Msg> {
     let mut buttons = Row::new().spacing(6);
     for (label, msg, main) in answers {
         buttons = buttons.push(home_button(look, label, msg, main));
@@ -1362,7 +1572,10 @@ fn home_card<'a>(look: Look, words: String, answers: Vec<(&'a str, Msg, bool)>) 
         .padding(8)
         .width(Length::Fill)
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(Color { a: 0.12, ..look.accent })),
+            background: Some(Background::Color(Color {
+                a: 0.12,
+                ..look.accent
+            })),
             border: Border {
                 radius: 8.0.into(),
                 ..Border::default()

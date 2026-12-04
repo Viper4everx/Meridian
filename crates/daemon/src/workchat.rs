@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use meridian_config::settings::{Layers, SettingsDirs};
-use meridian_workchat::WorkChat;
+use meridian_workchat::{KeyBackup, WorkChat};
 use tokio::sync::Mutex;
 use tracing::{info, warn};
 use zbus::object_server::SignalEmitter;
@@ -20,7 +20,9 @@ use zbus::object_server::SignalEmitter;
 pub const PATH: &str = "/org/meridian/WorkChat";
 
 fn dir() -> PathBuf {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
     home.join(".local/state/meridian/workchat")
 }
 
@@ -119,31 +121,73 @@ impl WorkChatService {
             "server": chat_server(),
             "signed_in": chat.is_some(),
             "me": chat.as_ref().map(WorkChat::me),
+            // This computer can't read earlier messages until the
+            // recovery key is entered (the key backup).
+            "needs_key": chat.as_ref().is_some_and(WorkChat::needs_key),
         })
         .to_string()
     }
 
-    /// Signs in with the work account, on the server IT set.
+    /// Signs in with the work account, on the server IT set. Answers with
+    /// the key backup's state as JSON: {"recovery_key": "…"} the first
+    /// time (shown once, never logged), {"needs_key": true} on a new
+    /// computer, or {} when all is set.
     async fn sign_in(
         &self,
         user: String,
         password: String,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
-    ) -> zbus::fdo::Result<()> {
+    ) -> zbus::fdo::Result<String> {
         if !purpose().is_organization() {
             return Err(zbus::fdo::Error::NotSupported(
                 "Work chat is for organization computers.".into(),
             ));
         }
-        let server = chat_server()
-            .ok_or_else(|| failed("Your IT department hasn't set up work chat on this computer yet."))?;
+        let server = chat_server().ok_or_else(|| {
+            failed("Your IT department hasn't set up work chat on this computer yet.")
+        })?;
         let chat = WorkChat::sign_in(&dir(), &server, user.trim(), &password)
             .await
             .map_err(failed)?;
         info!("signed in to work chat");
         *self.book.lock().await = None;
         record("signed in to work chat", &chat.me()).await;
+        let backup = match chat.key_backup().await {
+            Ok(b) => b,
+            Err(e) => {
+                warn!(%e, "work chat: the key backup couldn't be set up now");
+                KeyBackup::Ready
+            }
+        };
+        let answer = match backup {
+            KeyBackup::NewKey(key) => {
+                record("set up the key backup", &chat.me()).await;
+                serde_json::json!({ "recovery_key": key })
+            }
+            KeyBackup::NeedKey => serde_json::json!({ "needs_key": true }),
+            KeyBackup::Ready => serde_json::json!({}),
+        };
         *self.chat.lock().await = Some(chat);
+        let _ = Self::changed(&emitter).await;
+        Ok(answer.to_string())
+    }
+
+    /// Unlocks the key backup with the recovery key, so this computer can
+    /// read earlier messages.
+    async fn recover(
+        &self,
+        recovery_key: String,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> zbus::fdo::Result<()> {
+        let chat = self.current().await?;
+        chat.recover(&recovery_key).await.map_err(failed)?;
+        record(
+            "unlocked earlier messages with the recovery key",
+            &chat.me(),
+        )
+        .await;
+        let _ = chat.sync(0).await;
+        let _ = self.rebuild(&chat).await;
         let _ = Self::changed(&emitter).await;
         Ok(())
     }
@@ -246,7 +290,10 @@ mod tests {
 
     #[test]
     fn audit_never_holds_message_text() {
-        assert_eq!(audit_words("send", &v(&["direct", "@ben:x", "secret"])), None);
+        assert_eq!(
+            audit_words("send", &v(&["direct", "@ben:x", "secret"])),
+            None
+        );
         assert_eq!(
             audit_words("answer", &v(&["@ada:x", "block"])),
             Some(("blocked a person", "@ada:x".into()))

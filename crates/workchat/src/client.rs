@@ -59,6 +59,20 @@ struct Saved {
     session: MatrixSession,
 }
 
+/// The encrypted key backup after signing in (your request): the keys
+/// that unlock your messages are kept on the organization's server,
+/// locked with a recovery key only you have, so a new computer can read
+/// earlier messages.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KeyBackup {
+    /// Set up and working on this computer.
+    Ready,
+    /// Just set up for the first time: show this recovery key once.
+    NewKey(String),
+    /// The account has a backup, but this computer needs the recovery key.
+    NeedKey,
+}
+
 #[derive(Clone)]
 pub struct WorkChat {
     client: Client,
@@ -89,8 +103,17 @@ fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
 }
 
 async fn build(dir: &Path, server: &str) -> Result<Client, WorkError> {
+    // Cross-signing (one identity for all your computers) and the key
+    // backup are set up by themselves; with the recovery key, a new
+    // computer downloads all the keys at once.
+    let encryption = matrix_sdk::encryption::EncryptionSettings {
+        auto_enable_cross_signing: true,
+        backup_download_strategy: matrix_sdk::encryption::BackupDownloadStrategy::OneShot,
+        auto_enable_backups: true,
+    };
     Client::builder()
         .homeserver_url(server)
+        .with_encryption_settings(encryption)
         .sqlite_store(dir.join("store"), None)
         .build()
         .await
@@ -98,7 +121,9 @@ async fn build(dir: &Path, server: &str) -> Result<Client, WorkError> {
 }
 
 /// A text message from a timeline event, if it is one: (id, sender, time, text).
-fn text_of(raw: &matrix_sdk::deserialized_responses::TimelineEvent) -> Option<(String, String, u64, String)> {
+fn text_of(
+    raw: &matrix_sdk::deserialized_responses::TimelineEvent,
+) -> Option<(String, String, u64, String)> {
     let event = raw.raw().deserialize().ok()?;
     let AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(
         SyncMessageLikeEvent::Original(ev),
@@ -131,9 +156,11 @@ fn now_ms() -> u64 {
 type BlockTimes = BTreeMap<String, Vec<(u64, Option<u64>)>>;
 
 fn was_blocked(times: &BlockTimes, who: &str, sent: u64) -> bool {
-    times
-        .get(who)
-        .is_some_and(|spans| spans.iter().any(|(from, until)| sent >= *from && until.is_none_or(|u| sent < u)))
+    times.get(who).is_some_and(|spans| {
+        spans
+            .iter()
+            .any(|(from, until)| sent >= *from && until.is_none_or(|u| sent < u))
+    })
 }
 
 impl WorkChat {
@@ -169,7 +196,12 @@ impl WorkChat {
     }
 
     /// Signs in with a work account, and remembers the session in `dir`.
-    pub async fn sign_in(dir: &Path, server: &str, user: &str, password: &str) -> Result<Self, WorkError> {
+    pub async fn sign_in(
+        dir: &Path,
+        server: &str,
+        user: &str,
+        password: &str,
+    ) -> Result<Self, WorkError> {
         let _ = std::fs::remove_dir_all(dir.join("store"));
         let client = build(dir, server).await?;
         client
@@ -213,6 +245,48 @@ impl WorkChat {
         }))
     }
 
+    /// Where the key backup stands; sets it up the first time (the recovery
+    /// key is then shown once).
+    pub async fn key_backup(&self) -> Result<KeyBackup, WorkError> {
+        use matrix_sdk::encryption::recovery::RecoveryState;
+        self.sync(0).await?;
+        self.client
+            .encryption()
+            .wait_for_e2ee_initialization_tasks()
+            .await;
+        let recovery = self.client.encryption().recovery();
+        Ok(match recovery.state() {
+            RecoveryState::Enabled => KeyBackup::Ready,
+            RecoveryState::Incomplete => KeyBackup::NeedKey,
+            RecoveryState::Disabled | RecoveryState::Unknown => {
+                let key = recovery
+                    .enable()
+                    .wait_for_backups_to_upload()
+                    .await
+                    .map_err(|e| WorkError::Server(e.to_string()))?;
+                KeyBackup::NewKey(key)
+            }
+        })
+    }
+
+    /// Whether this computer still needs the recovery key.
+    pub fn needs_key(&self) -> bool {
+        self.client.encryption().recovery().state()
+            == matrix_sdk::encryption::recovery::RecoveryState::Incomplete
+    }
+
+    /// Unlocks the key backup with the recovery key; earlier messages can
+    /// then be read on this computer.
+    pub async fn recover(&self, recovery_key: &str) -> Result<(), WorkError> {
+        self.client
+            .encryption()
+            .recovery()
+            .recover(recovery_key.trim())
+            .await
+            .map_err(|_| WorkError::Rule("That recovery key is not right."))?;
+        Ok(())
+    }
+
     /// Signs out and forgets everything kept on this computer.
     pub async fn sign_out(self) {
         let _ = self.client.matrix_auth().logout().await;
@@ -225,7 +299,10 @@ impl WorkChat {
     }
 
     pub fn me(&self) -> String {
-        self.client.user_id().map(|u| u.to_string()).unwrap_or_default()
+        self.client
+            .user_id()
+            .map(|u| u.to_string())
+            .unwrap_or_default()
     }
 
     /// Fetches what is new from the server (waits up to `wait_ms` for
@@ -252,7 +329,12 @@ impl WorkChat {
     /// People blocked: Matrix's "ignore" list.
     async fn blocked(&self) -> Vec<String> {
         use matrix_sdk::ruma::events::ignored_user_list::IgnoredUserListEventContent;
-        match self.client.account().account_data::<IgnoredUserListEventContent>().await {
+        match self
+            .client
+            .account()
+            .account_data::<IgnoredUserListEventContent>()
+            .await
+        {
             Ok(Some(raw)) => raw
                 .deserialize()
                 .map(|c| c.ignored_users.keys().map(|u| u.to_string()).collect())
@@ -307,7 +389,13 @@ impl WorkChat {
             .await
             .ok()
             .flatten()
-            .unwrap_or_else(|| me.trim_start_matches('@').split(':').next().unwrap_or("").to_string());
+            .unwrap_or_else(|| {
+                me.trim_start_matches('@')
+                    .split(':')
+                    .next()
+                    .unwrap_or("")
+                    .to_string()
+            });
         let mut book = Book::new(&me, &my_name);
         let blocked = self.blocked().await;
         let block_times = self.block_times();
@@ -320,7 +408,9 @@ impl WorkChat {
             }
             let direct = room.is_direct().await.unwrap_or(false);
             if state == RoomState::Invited {
-                let Ok(inv) = room.invite_details().await else { continue };
+                let Ok(inv) = room.invite_details().await else {
+                    continue;
+                };
                 let from = inv.inviter_id.to_string();
                 let from_name = inv
                     .inviter
@@ -354,12 +444,20 @@ impl WorkChat {
                 continue;
             }
             // Joined.
-            let joined = room.members(RoomMemberships::JOIN).await.unwrap_or_default();
-            let invited = room.members(RoomMemberships::INVITE).await.unwrap_or_default();
+            let joined = room
+                .members(RoomMemberships::JOIN)
+                .await
+                .unwrap_or_default();
+            let invited = room
+                .members(RoomMemberships::INVITE)
+                .await
+                .unwrap_or_default();
             for m in joined.iter().chain(invited.iter()) {
                 names.insert(
                     m.user_id().to_string(),
-                    m.display_name().map(str::to_string).unwrap_or_else(|| m.user_id().to_string()),
+                    m.display_name()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| m.user_id().to_string()),
                 );
             }
             let texts = Self::texts(&room).await;
@@ -467,7 +565,9 @@ impl WorkChat {
             "request" => {
                 let user = Self::user(&arg(0))?;
                 if self.direct_with(user.as_str()).await.is_some() {
-                    return Err(WorkError::Rule("Already in your contacts, or already asked."));
+                    return Err(WorkError::Rule(
+                        "Already in your contacts, or already asked.",
+                    ));
                 }
                 self.client.create_dm(&user).await?;
             }
@@ -482,7 +582,10 @@ impl WorkChat {
                     }
                     "reject" => room.leave().await?,
                     "block" => {
-                        self.client.account().ignore_user(&Self::user(&arg(0))?).await?;
+                        self.client
+                            .account()
+                            .ignore_user(&Self::user(&arg(0))?)
+                            .await?;
                         self.note_block(&arg(0), true);
                         room.leave().await?;
                     }
@@ -548,7 +651,8 @@ impl WorkChat {
                         .ok_or(WorkError::Rule("Not in your contacts."))?,
                     _ => self.room(&arg(1))?,
                 };
-                room.send(RoomMessageEventContent::text_plain(text.trim())).await?;
+                room.send(RoomMessageEventContent::text_plain(text.trim()))
+                    .await?;
             }
             _ => return Err(WorkError::Rule("Unknown action.")),
         }

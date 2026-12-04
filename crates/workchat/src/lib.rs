@@ -16,4 +16,4 @@
 
 pub mod client;
 
-pub use client::{WorkChat, WorkError};
+pub use client::{KeyBackup, WorkChat, WorkError};

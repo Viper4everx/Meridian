@@ -21,7 +21,7 @@ by invitation only, messages waiting while a computer is off, encrypted.
         │  same "book" as home chat: contacts, rooms, invitations, messages
         ▼
  meridian-daemon user  ── org.meridian.WorkChat1 (session bus, /org/meridian/WorkChat)
-        │  Status · SignIn · SignOut · Book · Search · Act · Changed signal
+        │  Status · SignIn · Recover · SignOut · Book · Search · Act · Changed signal
         ▼
  crates/workchat  (matrix-sdk: encryption keys and the session kept in
         │          ~/.local/state/meridian/workchat/, readable only by you)
@@ -41,6 +41,14 @@ by invitation only, messages waiting while a computer is off, encrypted.
 - **Audit log:** signing in and out, contact requests and answers, blocking,
   rooms created, joined, left and invitations are recorded (who and what);
   sending records the conversation only (as before). Message text never.
+- **Key backup (your answer: yes):** the first time someone signs in, a
+  copy of their message keys is stored on the server, locked with a
+  recovery key that only they see (once, "write it down"). On a new
+  computer Messages asks for that key ("Unlock earlier messages"); with it,
+  earlier messages can be read there too. "Not now" leaves a card at the
+  top of the sidebar until the key is typed. The server and IT can't use
+  the backup without the key. Recorded in the audit log: "set up the key
+  backup" and "unlocked earlier messages with the recovery key".
 - **SQLite** (the small database matrix-sdk keeps its keys in) is built into
   the program, so no extra package is needed.
 
@@ -54,6 +62,7 @@ by invitation only, messages waiting while a computer is off, encrypted.
 | Rooms by invitation only | Matrix rooms set to "invite only"; nobody is in a room until they accept |
 | Messages wait while a computer is off | The server keeps them; they arrive when the computer is back on |
 | Encrypted | Matrix's end-to-end encryption, always on: even the server can't read messages |
+| Reading old messages on a new computer | Matrix's key backup, locked with a recovery key only the person has |
 | IT's audit log | Joining / leaving rooms and adding contacts are recorded; message text never is |
 
 Not in this milestone: files and pictures (text only, as for home chat),

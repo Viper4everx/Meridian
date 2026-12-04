@@ -60,14 +60,16 @@ pub fn call_on(
             .map_err(|e| e.to_string())?;
         rt.block_on(async move {
             let reply = if backend == Backend::Work {
-                let conn = zbus::Connection::session().await.map_err(|e| e.to_string())?;
+                let conn = zbus::Connection::session()
+                    .await
+                    .map_err(|e| e.to_string())?;
                 let at = |m| (Some(WORK_NAME), WORK_PATH, Some(WORK_IFACE), m);
                 match method {
                     "Status" | "Book" | "SignOut" => {
                         let (n, p, i, m) = at(method);
                         conn.call_method(n, p, i, m, &()).await
                     }
-                    "Search" => {
+                    "Search" | "Recover" => {
                         let (n, p, i, m) = at(method);
                         conn.call_method(n, p, i, m, &(args.0,)).await
                     }
@@ -82,13 +84,17 @@ pub fn call_on(
                     }
                 }
             } else {
-                let conn = zbus::Connection::system().await.map_err(|e| e.to_string())?;
+                let conn = zbus::Connection::system()
+                    .await
+                    .map_err(|e| e.to_string())?;
                 match method {
                     "Status" | "Book" | "Leave" | "ShowCode" => {
-                        conn.call_method(Some(NAME), PATH, Some(IFACE), method, &()).await
+                        conn.call_method(Some(NAME), PATH, Some(IFACE), method, &())
+                            .await
                     }
                     "Create" | "Join" => {
-                        conn.call_method(Some(NAME), PATH, Some(IFACE), method, &(args.0,)).await
+                        conn.call_method(Some(NAME), PATH, Some(IFACE), method, &(args.0,))
+                            .await
                     }
                     _ => {
                         conn.call_method(Some(NAME), PATH, Some(IFACE), "Act", &(args.0, args.1))
@@ -156,6 +162,10 @@ pub struct WorkStatus {
     pub server: Option<String>,
     pub signed_in: bool,
     pub me: Option<String>,
+    /// True on a new computer until the recovery key is typed in: earlier
+    /// encrypted messages can't be read yet.
+    #[serde(default)]
+    pub needs_key: bool,
 }
 
 pub fn work_status() -> Option<WorkStatus> {
@@ -165,14 +175,37 @@ pub fn work_status() -> Option<WorkStatus> {
     serde_json::from_str(&text).ok()
 }
 
+/// What happened to the key backup when signing in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeyStep {
+    /// Nothing to do.
+    Ready,
+    /// A new key backup was made: show this recovery key to the person once.
+    NewKey(String),
+    /// This is a new computer: ask for the recovery key.
+    NeedKey,
+}
+
 /// Signs in to work chat with the work account.
-pub fn work_sign_in(user: &str, password: &str) -> Result<(), String> {
-    call_on(
+pub fn work_sign_in(user: &str, password: &str) -> Result<KeyStep, String> {
+    let text = call_on(
         Backend::Work,
         "SignIn",
         (user.to_string(), vec![password.to_string()]),
-    )
-    .map(|_| ())
+    )?;
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    if let Some(key) = v.get("recovery_key").and_then(|k| k.as_str()) {
+        return Ok(KeyStep::NewKey(key.to_string()));
+    }
+    if v.get("needs_key").and_then(|k| k.as_bool()) == Some(true) {
+        return Ok(KeyStep::NeedKey);
+    }
+    Ok(KeyStep::Ready)
+}
+
+/// Unlocks earlier messages on a new computer with the recovery key.
+pub fn work_recover(key: &str) -> Result<(), String> {
+    call_on(Backend::Work, "Recover", (key.to_string(), Vec::new())).map(|_| ())
 }
 
 /// People in the organization's directory: (id, name).
@@ -378,9 +411,7 @@ impl HomeSource {
     /// Whether anybody else is on the home network (always, for work chat:
     /// the organization is there).
     pub fn others(&self) -> bool {
-        self.backend == Backend::Work
-            || self
-                .book.network.iter().any(|(id, _)| *id != self.book.me)
+        self.backend == Backend::Work || self.book.network.iter().any(|(id, _)| *id != self.book.me)
     }
 
     /// Contact requests waiting for my answer: (id, name).

@@ -1086,6 +1086,9 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 | Ben blocks Ada again, Ada sends "Sent while blocked", Ben unblocks: Ada is back in his contacts but that message stays hidden | ✅ after fix 5 | `m18-13` |
 | The top bar's badge counts work chat (gone once read); after restarting the user services both stay signed in | ✅ after fix 2 | `m18-14` |
 | Your changes after the milestone: no name in the sidebar's bottom corner; "+ New room" only in the expanded window (home and work chat) | ✅ | `m18-15`, `m18-16` |
+| Key backup, first computer: a new account (Dana Reyes) signs in and is shown the recovery key once, with "I've saved it" | ✅ | `m18-17` |
+| Key backup, new computer: Dana signs in on a second computer and is asked for the recovery key; "Not now" leaves the old message locked (hidden) with a card "Earlier messages are locked on this computer" | ✅ | `m18-18`, `m18-19` |
+| A wrong key is refused ("That recovery key is not right"); the right key unlocks the old message "The budget is in the blue folder" and the card goes away | ✅ | `m18-20` |
 
 ### Problems found and fixed
 
