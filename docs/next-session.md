@@ -1,4 +1,4 @@
-# Where we left off (2026-12-03)
+# Where we left off (2026-12-04)
 
 Everything below is saved on GitHub (branch `main`).
 
@@ -64,7 +64,7 @@ Everything below is saved on GitHub (branch `main`).
   ovmf swtpm swtpm-tools python3-pil.
 
 ## New look (architecture/new-look.md)
-- Done and in an ISO (out/new-look/): five themes, matched wallpapers,
+- Done (its ISO was deleted at your request; the Milestone 18 ISOs include it): five themes, matched wallpapers,
   terminal colours, gaps for snapped windows; starts in BIOS, UEFI and
   Secure Boot.
 - Mist's top bar stays pale (D59).
@@ -79,8 +79,18 @@ Everything below is saved on GitHub (branch `main`).
   Test accounts adapark / benortiz, password test-password.
 - Live check: `WORKCHAT_SERVER=http://127.0.0.1:8008 cargo test -p
   meridian-workchat --test live -- --ignored` (needs fresh accounts ada/ben).
-- Open: the suggestion about showing the account name under people with
-  the same name; the "please check" list in the write-up.
+- After the milestone (your requests): no name in the sidebar corner;
+  "+ New room" only when expanded; key backup with a recovery key, shown
+  until "I've saved it"; asked for on a new computer (card in the sidebar
+  until entered). Newest ISO: out/milestone-18-keybackup/ (SHA-256
+  5a551f29…, Secure Boot checked). out/milestone-18-final/ kept.
+- Test accounts added: dana, erin, fay (password test-password).
+- Open questions:
+  1. A lost recovery key can't be replaced: add "make a new key"?
+  2. With no conversations, "+ New room" can't be reached (Expand only
+     shows inside a conversation; Messages isn't in the app drawer).
+  3. Show the account name under people with the same name?
+  4. The "please check" list in the write-up.
 
 ## Next in the plan
 - Nothing more is planned after Milestone 18. Waiting for your choice.
