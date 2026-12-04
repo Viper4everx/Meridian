@@ -5,8 +5,6 @@ Everything below is saved on GitHub (branch `main`).
 ## Last finished
 - **Milestone 19 (roles: Admin and User) is finished.** Write-up:
   `milestones/milestone-19.md`; ISO in `out/milestone-19-final/`.
-- Still to decide: the first Milestone 19 test ISO in `out/milestone-19/`
-  can be deleted (only with your OK).
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real
