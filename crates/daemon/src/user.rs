@@ -134,6 +134,7 @@ impl Settings {
     ) -> zbus::fdo::Result<()> {
         let value = parse_value(&value).map_err(zbus::fdo::Error::InvalidArgs)?;
         let (layers, purpose) = self.layers();
+        admin_chooses_look(&section, &key, purpose).await?;
         appearance_allowed(&section, &key, purpose).await?;
         layers
             .check_change(&section, &key, &value)
@@ -155,6 +156,11 @@ impl Settings {
                 .await;
         }
         Self::changed(&emitter, &section, &key).await?;
+        if purpose.is_organization() && is_appearance_setting(&section, &key) {
+            // An Admin's look is the organization's look (Milestone 19).
+            let (layers, _) = self.layers();
+            tokio::spawn(crate::workchat::publish_look(shareable_look(&layers)));
+        }
         if section == "appearance" {
             if key == "wallpaper" {
                 tokio::spawn(publish_login_wallpaper());
@@ -173,6 +179,7 @@ impl Settings {
         key: String,
     ) -> zbus::fdo::Result<()> {
         let (layers, purpose) = self.layers();
+        admin_chooses_look(&section, &key, purpose).await?;
         appearance_allowed(&section, &key, purpose).await?;
         if meridian_config::settings::SYSTEM_ONLY_SECTIONS.contains(&section.as_str()) {
             return Err(zbus::fdo::Error::AccessDenied(format!(
@@ -199,6 +206,11 @@ impl Settings {
                 .await;
         }
         Self::changed(&emitter, &section, &key).await?;
+        if purpose.is_organization() && is_appearance_setting(&section, &key) {
+            // An Admin's look is the organization's look (Milestone 19).
+            let (layers, _) = self.layers();
+            tokio::spawn(crate::workchat::publish_look(shareable_look(&layers)));
+        }
         if section == "appearance" {
             if key == "wallpaper" {
                 tokio::spawn(publish_login_wallpaper());
@@ -405,6 +417,127 @@ pub fn is_appearance_setting(section: &str, key: &str) -> bool {
         || (section == "switcher" && matches!(key, "button_color" | "border_and_icon_color"))
 }
 
+/// In an organization only an Admin changes the look (Milestone 19, D60).
+/// Before work chat is signed in, or before the organization room exists,
+/// the role isn't known and IT's lock (below) decides alone.
+async fn admin_chooses_look(section: &str, key: &str, purpose: Purpose) -> zbus::fdo::Result<()> {
+    if !is_appearance_setting(section, key) || !purpose.is_organization() {
+        return Ok(());
+    }
+    if crate::workchat::my_role().await == Some(meridian_workchat::Role::User) {
+        return Err(zbus::fdo::Error::AccessDenied(
+            "Your organization's admin chooses the look.".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// A wallpaper every organization computer has: Amana's own (by name) or
+/// a picture in the system's folders. The Admin's own photo is only on
+/// their computer, so it isn't shared.
+fn shareable_wallpaper(value: &toml::Value) -> bool {
+    value
+        .as_str()
+        .is_some_and(|v| !v.starts_with('/') || v.starts_with("/usr/share/"))
+}
+
+/// The look this computer's person chose (their own values for Appearance
+/// Studio's settings), to share as the organization's look.
+pub fn shareable_look(layers: &Layers) -> crate::workchat::Look {
+    let mut look = crate::workchat::Look::new();
+    for (section, key) in layers.keys() {
+        if !is_appearance_setting(section, key) {
+            continue;
+        }
+        let Some(e) = layers.get(section, key) else { continue };
+        if e.source != meridian_config::settings::Source::User {
+            continue;
+        }
+        if (section, key) == ("appearance", "wallpaper") && !shareable_wallpaper(&e.value) {
+            continue;
+        }
+        look.insert(
+            format!("{section}.{key}"),
+            serde_json::Value::String(value_text(&e.value)),
+        );
+    }
+    look
+}
+
+/// What applying the organization's look changes on this computer:
+/// (section, key, the value to keep, or None to go back to the default).
+/// IT's locked settings are left alone (policy wins), and so is a
+/// wallpaper when the look has none to share.
+pub fn org_look_changes(
+    layers: &Layers,
+    look: &crate::workchat::Look,
+) -> Vec<(String, String, Option<toml::Value>)> {
+    let mut out = Vec::new();
+    for (section, key) in layers.keys() {
+        if !is_appearance_setting(section, key) {
+            continue;
+        }
+        let Some(e) = layers.get(section, key) else { continue };
+        let name = format!("{section}.{key}");
+        let wanted = look
+            .get(&name)
+            .and_then(|v| v.as_str())
+            .and_then(|t| parse_value(t).ok());
+        match wanted {
+            Some(v) => {
+                let mine = e.source == meridian_config::settings::Source::User;
+                if (mine && e.value == v) || layers.check_change(section, key, &v).is_err() {
+                    continue;
+                }
+                out.push((section.to_string(), key.to_string(), Some(v)));
+            }
+            None => {
+                if name == "appearance.wallpaper" {
+                    continue;
+                }
+                if e.source == meridian_config::settings::Source::User {
+                    out.push((section.to_string(), key.to_string(), None));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Writes the organization's look into this person's settings and tells
+/// open programs to redraw.
+pub async fn apply_org_look(connection: &zbus::Connection, look: &crate::workchat::Look) {
+    let dirs = SettingsDirs::installed(true);
+    let (purpose, _) = read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+    if !purpose.is_organization() {
+        return;
+    }
+    let Some(dir) = dirs.user.clone() else { return };
+    let layers = Layers::load(&dirs, purpose);
+    let changes = org_look_changes(&layers, look);
+    if changes.is_empty() {
+        return;
+    }
+    for (section, key, value) in &changes {
+        let result = match value {
+            Some(v) => save_user_value(&dir, section, key, v.clone()),
+            None => remove_user_value(&dir, section, key),
+        };
+        if let Err(e) = result {
+            warn!(%section, %key, "could not apply the organization's look: {e}");
+            continue;
+        }
+        if let Ok(emitter) =
+            SignalEmitter::new(connection, meridian_audit::client::SETTINGS_PATH)
+        {
+            let _ = Settings::changed(&emitter, section, key).await;
+        }
+    }
+    info!(count = changes.len(), "applied the organization's look");
+    tokio::spawn(publish_login_wallpaper());
+    tokio::spawn(publish_login_colors());
+}
+
 async fn appearance_allowed(section: &str, key: &str, purpose: Purpose) -> zbus::fdo::Result<()> {
     if !is_appearance_setting(section, key) || !purpose.is_organization() {
         return Ok(());
@@ -434,6 +567,56 @@ async fn appearance_allowed(section: &str, key: &str, purpose: Purpose) -> zbus:
         Err(err) => Err(zbus::fdo::Error::AccessDenied(format!(
             "the security service did not answer ({err})"
         ))),
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod look_tests {
+    use super::*;
+
+    fn layers_with(user: &str, policy: &str) -> Layers {
+        let table = |t: &str| -> toml::Table { t.parse().unwrap() };
+        let defaults = table("theme = \"navy\"\naccent = \"auto\"\nwallpaper = \"tide\"\n");
+        Layers::from_tables(
+            &[("appearance", defaults)],
+            Some(&table(policy)),
+            &[("appearance", table(user))],
+        )
+    }
+
+    #[test]
+    fn an_admins_own_photo_is_not_shared() {
+        let layers = layers_with(
+            "theme = \"daylight\"\nwallpaper = \"/home/it/me.png\"\n",
+            "",
+        );
+        let look = shareable_look(&layers);
+        assert_eq!(look.get("appearance.theme"), Some(&serde_json::json!("\"daylight\"")));
+        assert!(!look.contains_key("appearance.wallpaper"));
+    }
+
+    #[test]
+    fn the_organization_look_is_applied_but_policy_wins() {
+        // The person had their own accent; the Admins chose a theme;
+        // IT locked the wallpaper.
+        let layers = layers_with(
+            "accent = \"red\"\n",
+            "[appearance]\nwallpaper = \"grey\"\n",
+        );
+        let mut look = crate::workchat::Look::new();
+        look.insert("appearance.theme".into(), serde_json::json!("\"daylight\""));
+        look.insert("appearance.wallpaper".into(), serde_json::json!("\"bloom\""));
+        let changes = org_look_changes(&layers, &look);
+        assert!(changes.contains(&(
+            "appearance".into(),
+            "theme".into(),
+            Some(toml::Value::String("daylight".into()))
+        )));
+        // Not in the Admins' look: back to the default.
+        assert!(changes.contains(&("appearance".into(), "accent".into(), None)));
+        // Locked by IT: left alone.
+        assert!(!changes.iter().any(|(_, k, _)| k == "wallpaper"));
     }
 }
 

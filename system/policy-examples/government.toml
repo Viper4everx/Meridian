@@ -24,3 +24,5 @@ appearance_studio = true
 [messages]
 # Work chat (Milestone 18): the organization's Matrix server.
 chat_server = "https://chat.example.gov"
+# Roles (Milestone 19): the first Admin's work account.
+first_admin = "@it-admin:example.gov"

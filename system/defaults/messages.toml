@@ -6,3 +6,9 @@ sound = "chime"
 # "https://chat.example.org". Empty here: IT sets it in its policy on
 # organization computers; people sign in with their work account.
 chat_server = ""
+
+# Roles (Milestone 19, D60): the work account that is the organization's
+# first Admin, like "@it-admin:example.org". It makes the organization room
+# when it first signs in; after that, Admins are given in Contacts. Empty
+# here: IT sets it in its policy.
+first_admin = ""
