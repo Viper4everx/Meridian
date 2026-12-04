@@ -1094,7 +1094,7 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 | Your change: a lost recovery key. New account (Hana Ito) on a second computer: "Lost your recovery key?" → "Make a new recovery key" (warning + work password). A wrong password is refused and nothing is lost (the old key still works, checked in the live test); the right password shows a new key and the locked card goes away | ✅ after fix 6 | `m18-24`, `m18-25` |
 | Live test `a_lost_recovery_key_is_replaced`: wrong password refused, old key still works after the mistake, new key made; on a third computer the old key is refused and the new key unlocks the message sent after it | ✅ | |
 | D60: Appearance Studio → Icon packs → "Apps from Flathub": Amana icons (default) or Their own icons. A stand-in Flathub app (desktop entry starting `flatpak run`, its own SVG icon) shows Amana's tile, then its own icon; other apps keep their tiles; switching back works | ✅ after fix 7 | `icons-01`, `icons-02`, `icons-03` |
-| D60: window switcher default Super+M (shortcut tests: Super+M opens the switcher; a custom shortcut on Super+M loses to it) | ✅ (tests); on a test computer with the next ISO | |
+| D60: window switcher default Super+M (shortcut tests: Super+M opens the switcher; a custom shortcut on Super+M loses to it) | ✅ (tests); on a test computer with the Milestone 19 ISO ✅ | `milestone-19/10` |
 
 ### Problems found and fixed
 
@@ -1113,3 +1113,32 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 - In the test machines, keys typed quickly were sometimes dropped or repeated (an "a" became "aaaaaa"); typing one letter at a time worked. This is the test tool sending keys faster than the slow test machines take them, as in Milestone 17, but Tab followed at once by typing should be checked on a real computer.
 - Signing in takes about 20 seconds in the test machines (setting up encryption keys) and "Signing in…" wasn't seen on screen in that time.
 - Two people with the same name look the same in the directory search (suggestion below).
+
+## Milestone 19 (roles in an organization: Admin and User)
+
+Live tests against a fresh test chat server, then two test computers from
+the Milestone 19 ISO (Ida Admin, the first Admin named in IT's policy, on
+UEFI with Secure Boot; Dana Reyes, a User, on UEFI). Screenshots in
+`screenshots/milestone-19/`.
+
+| Check | Result | Screenshot |
+| :-- | :-- | :-- |
+| Live test `roles_in_an_organization`: no organization room until the first Admin signs in; then everyone joins it. A User's contact request, role change and look change are refused (the look by the server itself). The first Admin makes Ana Admin; Ana makes Bo Admin but can't make him a User; the first Admin can; Ana steps down; the first Admin can't. The look saved by the Admin is read by a User. The Admin pairs Bo and Cy: both are contacts with no request or answer, they message each other, the Admin is out of their chat. A User's look-alike pairing chat is turned down. The Admin's own Add is accepted at once | ✅ | |
+| Live test `two_people_at_work` (Milestone 18), now with Ada as first Admin: Ben (a User) can't add; Ada's Add makes them contacts at once; messages, rooms and Block as before | ✅ | |
+| The ISO starts with UEFI Secure Boot | ✅ | `00` |
+| Ida (first Admin): Contacts says "You're your organization's first Admin."; searching shows each colleague with their role and Add, Add to someone's contacts, Make Admin | ✅ | `01` |
+| Ida adds Dana to someone's contacts: the note "Adding Dana Reyes to someone's contacts…" with Cancel, search Erin, Choose | ✅ | |
+| Dana (User): roles shown, no buttons; Erin is in Dana's contacts by herself (Message, Block, Remove) | ✅ after fix 1 | `02`, `03` |
+| Dana's Appearance Studio: the current look, every control off, "Your organization's admin chooses the look."; clicking a theme does nothing | ✅ | `04` |
+| Ida chooses Forest: Dana's whole screen (windows, top bar colours, the button) turns Forest within a minute | ✅ | `05` |
+| Ida: Make Admin on Dana; the button becomes Make User (first Admin only). On Dana's computer: "You're an Admin in your organization." with Make me a User, and Make Admin on Erin | ✅ | `06`, `07` |
+| Dana: Make me a User → back to a User (no buttons) | ✅ | `08` |
+| IT's audit log: "gave the Admin role" and "made an Admin a User" with the account | ✅ | `09` |
+| Super+M opens the window switcher (the default from D60) | ✅ | `10` |
+
+### Problems found and fixed
+
+| # | Problem | Fixed by |
+| :-- | :-- | :-- |
+| 1 | A computer that signed in before the first Admin made the organization room never learned it appeared, so Dana stayed without a role | While there is no organization room, the computer looks again every 30 seconds |
+| 2 | The test server uses Matrix room version 12, where the maker of a room outranks everyone and must not be listed; making the organization room failed | Amana lets the server give the maker the top level (version 12, or 100 in older versions) and counts the maker as first Admin |

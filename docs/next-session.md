@@ -3,6 +3,12 @@
 Everything below is saved on GitHub (branch `main`).
 
 ## Last finished
+- **Milestone 19 (roles: Admin and User) is finished.** Write-up:
+  `milestones/milestone-19.md`; ISO in `out/milestone-19-final/`.
+- Still to decide: the first Milestone 19 test ISO in `out/milestone-19/`
+  can be deleted (only with your OK).
+
+## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real
   cable, crossed-out Wi-Fi icon with no connection. Wi-Fi is the default
   for any other connection type. Screenshot: `screenshots/top-bar/network-icons.png`.
@@ -11,7 +17,7 @@ Everything below is saved on GitHub (branch `main`).
 ## Open questions for you
 (Answered in D60: Flathub icons are a choice in Appearance Studio, done;
 the window switcher opens with Super+M, done; roles are Admin and User,
-to be planned.)
+done in Milestone 19.)
 
 ## Hardening answers already given (D50, D51)
 - Fingerprint works as the admin password on personal computers; organization

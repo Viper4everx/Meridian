@@ -76,3 +76,21 @@ Written 2026-12-04 from your answers. You approved it the same day (D61).
   other's contacts.
 - Two test computers: Admin and User, with screenshots of Contacts and
   Appearance Studio on each.
+
+## How it was built
+
+- **Library** (`crates/workchat/src/org.rs`): the organization room
+  `#amana-organization:<server>` (made by the first Admin, joined by
+  everyone); roles as Matrix levels; the look in an `org.amana.look` entry;
+  everything read straight from the server, not from the computer's copy.
+  An Admin's contact chat is named `Amana contacts: @a @b`; each colleague's
+  computer joins it only when an Admin sent it, and the Admin leaves once
+  one of them is in.
+- **Daemon** (`crates/daemon/src/workchat.rs`, `user.rs`): work chat's
+  status has the role and the Admins; `SetRole`; a User's appearance
+  changes are refused; an Admin's are saved to the organization room; a
+  new look is written into each person's settings, skipping what IT's
+  policy locks.
+- **Screens:** Contacts (roles, Add, Add to someone's contacts, Make Admin /
+  Make User / Make me a User) and Appearance Studio (view-only for Users).
+- **IT's policy:** `[messages] first_admin = "@it-admin:example.org"`.

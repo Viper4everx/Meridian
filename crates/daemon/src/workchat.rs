@@ -442,7 +442,22 @@ pub async fn run(service: WorkChatService, connection: zbus::Connection) {
     };
     // The organization look last written into this person's settings.
     let mut applied: Option<Look> = None;
+    // Before the first Admin has made the organization room, nothing tells
+    // this computer it appeared: look again every 30 seconds.
+    let mut org_checked = std::time::Instant::now();
     loop {
+        if org_checked.elapsed() >= std::time::Duration::from_secs(30) {
+            org_checked = std::time::Instant::now();
+            let chat = service.chat.lock().await.clone();
+            if let Some(c) = chat {
+                if !service.org.lock().await.ready {
+                    service.refresh_org(&c).await;
+                    if service.org.lock().await.ready {
+                        let _ = WorkChatService::changed(&emitter).await;
+                    }
+                }
+            }
+        }
         let look = service.org.lock().await.look.clone();
         if look.is_some() && look != applied {
             crate::user::apply_org_look(&connection, look.as_ref().unwrap_or(&Look::new())).await;
