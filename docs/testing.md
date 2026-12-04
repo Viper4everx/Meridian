@@ -1090,6 +1090,9 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 | Key backup, new computer: Dana signs in on a second computer and is asked for the recovery key; "Not now" leaves the old message locked (hidden) with a card "Earlier messages are locked on this computer" | ✅ | `m18-18`, `m18-19` |
 | A wrong key is refused ("That recovery key is not right"); the right key unlocks the old message "The budget is in the blue folder" and the card goes away | ✅ | `m18-20` |
 | Your change: the recovery key keeps showing until "I've saved it". New account (Erin Walsh): closing Messages, and restarting the desktop services, both bring back the same key; after "I've saved it" it's gone | ✅ | `m18-21` |
+| Your change: Expand shows in the panel even with no conversations; it opens the larger window with "+ New room" | ✅ | `m18-22`, `m18-23` |
+| Your change: a lost recovery key. New account (Hana Ito) on a second computer: "Lost your recovery key?" → "Make a new recovery key" (warning + work password). A wrong password is refused and nothing is lost (the old key still works, checked in the live test); the right password shows a new key and the locked card goes away | ✅ after fix 6 | `m18-24`, `m18-25` |
+| Live test `a_lost_recovery_key_is_replaced`: wrong password refused, old key still works after the mistake, new key made; on a third computer the old key is refused and the new key unlocks the message sent after it | ✅ | |
 
 ### Problems found and fixed
 
@@ -1100,6 +1103,7 @@ Before the screens: `crates/workchat/tests/live.rs` (run by hand against a test 
 | 3 | Every second each window asked the server for every conversation again (heavy for a real organization's server) | The user daemon keeps a ready copy, made again only when the server says something new arrived |
 | 4 | Linking failed: the chat toolkit needs SQLite | SQLite is built into the program (no extra package) |
 | 5 | After unblocking, Matrix handed back what the person sent while blocked | Meridian remembers when someone was blocked and keeps those messages hidden (D57: nothing a blocked person sends reaches you) |
+| 6 | Making a new recovery key deleted the old backup before the password was checked, so a mistyped password lost the old messages for good | The password is checked first (a short sign-in, signed out at once); nothing is changed until it's right |
 
 ### Not yet
 

@@ -213,3 +213,90 @@ async fn new_computer_reads_old_messages_with_the_recovery_key() {
     eprintln!("KEYS GOOD");
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// A lost recovery key: a new one is made on the new computer (with the
+/// password). Messages from after that can be read on a third computer with
+/// the new key; the old key no longer works.
+#[tokio::test]
+#[ignore = "needs a test server: WORKCHAT_SERVER and a fresh account WORKCHAT_LOST"]
+async fn a_lost_recovery_key_is_replaced() {
+    use meridian_workchat::KeyBackup;
+    let server = std::env::var("WORKCHAT_SERVER").expect("WORKCHAT_SERVER");
+    let user = std::env::var("WORKCHAT_LOST").expect("WORKCHAT_LOST");
+    let tmp = std::env::temp_dir().join(format!("workchat-lost-{}", std::process::id()));
+
+    let first = WorkChat::sign_in(&tmp.join("first"), &server, &user, PASSWORD)
+        .await
+        .expect("sign in");
+    let old_key = match first.key_backup().await.expect("key backup") {
+        KeyBackup::NewKey(k) => k,
+        other => panic!("expected a new recovery key, got {other:?}"),
+    };
+    first
+        .act("create-room", &args(&["Notes"]))
+        .await
+        .expect("room");
+    settle(&[&first]).await;
+    let room = first.book().await.unwrap().rooms.first().expect("the room").id.clone();
+    first
+        .act("send", &args(&["room", &room, "Before the new key"]))
+        .await
+        .expect("send");
+    settle(&[&first]).await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+
+    // A new computer, and the key is lost: make a new one.
+    let second = WorkChat::sign_in(&tmp.join("second"), &server, &user, PASSWORD)
+        .await
+        .expect("sign in 2");
+    assert_eq!(second.key_backup().await.expect("state"), KeyBackup::NeedKey);
+    assert!(
+        second.new_key("wrong password").await.is_err(),
+        "a wrong password is refused"
+    );
+    // The mistake lost nothing: the old key still unlocks.
+    assert_eq!(second.key_backup().await.expect("state"), KeyBackup::NeedKey);
+    let spare = WorkChat::sign_in(&tmp.join("spare"), &server, &user, PASSWORD)
+        .await
+        .expect("sign in spare");
+    let _ = spare.key_backup().await;
+    spare.recover(&old_key).await.expect("the old key still works");
+    let new_key = second.new_key(PASSWORD).await.expect("new key");
+    assert_ne!(new_key, old_key);
+    assert!(!second.needs_key());
+    settle(&[&second]).await;
+    second
+        .act("send", &args(&["room", &room, "After the new key"]))
+        .await
+        .expect("send 2");
+    settle(&[&second]).await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+
+    // A third computer: the old key doesn't work, the new one does.
+    let third = WorkChat::sign_in(&tmp.join("third"), &server, &user, PASSWORD)
+        .await
+        .expect("sign in 3");
+    assert_eq!(third.key_backup().await.expect("state"), KeyBackup::NeedKey);
+    assert!(third.recover(&old_key).await.is_err(), "the old key is refused");
+    third.recover(&new_key).await.expect("recover with the new key");
+    let mut seen = Vec::new();
+    for _ in 0..10 {
+        settle(&[&third]).await;
+        seen = third
+            .book()
+            .await
+            .unwrap()
+            .conversation(&Conversation::Room(room.clone()))
+            .into_iter()
+            .map(|m| m.text.clone())
+            .collect();
+        if !seen.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    eprintln!("third computer sees: {seen:?}");
+    assert_eq!(seen, ["After the new key"]);
+    eprintln!("NEW KEY GOOD");
+    let _ = std::fs::remove_dir_all(&tmp);
+}

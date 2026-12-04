@@ -224,6 +224,23 @@ impl WorkChatService {
         Ok(())
     }
 
+    /// The recovery key was lost: makes a new one (needs the work
+    /// password). Earlier messages stay locked on new computers for good.
+    /// Answers with the new key, which is kept until "I've saved it".
+    async fn new_key(
+        &self,
+        password: String,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> zbus::fdo::Result<String> {
+        let chat = self.current().await?;
+        let key = chat.new_key(&password).await.map_err(failed)?;
+        record("made a new recovery key (the old one was lost)", &chat.me()).await;
+        keep_unsaved_key(&key);
+        let _ = self.rebuild(&chat).await;
+        let _ = Self::changed(&emitter).await;
+        Ok(key)
+    }
+
     /// The person saved their recovery key: stop keeping it.
     async fn key_saved(&self) {
         let _ = std::fs::remove_file(unsaved_key_file());

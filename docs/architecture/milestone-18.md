@@ -21,7 +21,7 @@ by invitation only, messages waiting while a computer is off, encrypted.
         │  same "book" as home chat: contacts, rooms, invitations, messages
         ▼
  meridian-daemon user  ── org.meridian.WorkChat1 (session bus, /org/meridian/WorkChat)
-        │  Status · SignIn · Recover · SignOut · Book · Search · Act · Changed signal
+        │  Status · SignIn · Recover · NewKey · KeySaved · SignOut · Book · Search · Act · Changed signal
         ▼
  crates/workchat  (matrix-sdk: encryption keys and the session kept in
         │          ~/.local/state/meridian/workchat/, readable only by you)
@@ -51,7 +51,12 @@ by invitation only, messages waiting while a computer is off, encrypted.
   computer Messages asks for that key ("Unlock earlier messages"); with it,
   earlier messages can be read there too. "Not now" leaves a card at the
   top of the sidebar until the key is typed. The server and IT can't use
-  the backup without the key. Recorded in the audit log: "set up the key
+  the backup without the key. A lost key: "Lost your recovery key?" on the unlock page
+  makes a new one after a warning and the work password (checked first, so
+  a typing mistake loses nothing). The old backup is replaced: earlier
+  messages stay locked on new computers for good; new ones are backed up
+  with the new key. Recorded: "made a new recovery key (the old one was
+  lost)". Recorded in the audit log: "set up the key
   backup" and "unlocked earlier messages with the recovery key".
 - **SQLite** (the small database matrix-sdk keeps its keys in) is built into
   the program, so no extra package is needed.

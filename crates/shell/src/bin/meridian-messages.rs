@@ -137,7 +137,7 @@ fn main() -> iced::Result {
     if let Some(file) = pid_file() {
         let _ = std::fs::write(file, std::process::id().to_string());
     }
-    let conversation = args.first().cloned();
+    let conversation = args.first().cloned().filter(|c| !c.is_empty());
     let look = Look::load();
     let result = iced::application(
         move || {

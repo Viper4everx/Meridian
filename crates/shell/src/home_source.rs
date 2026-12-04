@@ -69,7 +69,7 @@ pub fn call_on(
                         let (n, p, i, m) = at(method);
                         conn.call_method(n, p, i, m, &()).await
                     }
-                    "Search" | "Recover" => {
+                    "Search" | "Recover" | "NewKey" => {
                         let (n, p, i, m) = at(method);
                         conn.call_method(n, p, i, m, &(args.0,)).await
                     }
@@ -211,6 +211,12 @@ pub fn work_key_saved() {
     if let Err(e) = call_on(Backend::Work, "KeySaved", (String::new(), Vec::new())) {
         tracing::warn!("work chat: key saved: {e}");
     }
+}
+
+/// The recovery key was lost: makes a new one with the work password.
+pub fn work_new_key(password: &str) -> Result<String, String> {
+    call_on(Backend::Work, "NewKey", (password.to_string(), Vec::new()))
+        .map(|k| k.trim().to_string())
 }
 
 /// Unlocks earlier messages on a new computer with the recovery key.

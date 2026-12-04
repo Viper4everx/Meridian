@@ -86,11 +86,9 @@ Everything below is saved on GitHub (branch `main`).
   5a551f29…, Secure Boot checked). out/milestone-18-final/ kept.
 - Test accounts added: dana, erin, fay (password test-password).
 - Open questions:
-  1. A lost recovery key can't be replaced: add "make a new key"?
-  2. With no conversations, "+ New room" can't be reached (Expand only
-     shows inside a conversation; Messages isn't in the app drawer).
-  3. Show the account name under people with the same name?
-  4. The "please check" list in the write-up.
+  1. The "please check" list in the write-up.
+- Done since (your answers): "make a new key" for a lost recovery key;
+  Expand always shows in the panel. Same-name accounts: not needed (you).
 
 ## Next in the plan
 - Nothing more is planned after Milestone 18. Waiting for your choice.

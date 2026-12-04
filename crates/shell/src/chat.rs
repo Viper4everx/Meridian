@@ -77,6 +77,12 @@ pub enum Msg {
     KeyUnlocked(Result<(), String>),
     KeyLater,
     KeyOpen,
+    /// A lost recovery key: the page to make a new one, its password box,
+    /// "Make a new key" and its answer, and Back.
+    KeyLost,
+    KeyPassword(String),
+    KeyMakeNew,
+    KeyMade(Result<String, String>),
     /// Tab (or Shift+Tab): the next (or previous) box.
     NextField(bool),
     Done,
@@ -153,6 +159,8 @@ enum KeyPage {
     Show(String),
     /// A new computer: type the recovery key.
     Ask { key: String, busy: bool },
+    /// The key was lost: make a new one (with the work password).
+    Lost { password: String, busy: bool },
 }
 
 /// The work chat sign-in form.
@@ -554,6 +562,61 @@ impl Chat {
                 });
                 self.problem = None;
             }
+            Msg::KeyLost => {
+                self.key = Some(KeyPage::Lost {
+                    password: String::new(),
+                    busy: false,
+                });
+                self.problem = None;
+            }
+            Msg::KeyPassword(t) => {
+                if let Some(KeyPage::Lost { password, .. }) = self.key.as_mut() {
+                    *password = t;
+                }
+                self.problem = None;
+            }
+            Msg::KeyMakeNew => {
+                if let Some(KeyPage::Lost { password, busy }) = self.key.as_mut() {
+                    if *busy || password.is_empty() {
+                        return (Task::none(), None);
+                    }
+                    *busy = true;
+                    let typed = password.clone();
+                    return (
+                        Task::perform(
+                            async move {
+                                tokio::task::spawn_blocking(move || {
+                                    crate::home_source::work_new_key(&typed)
+                                })
+                                .await
+                                .unwrap_or_else(|e| Err(e.to_string()))
+                            },
+                            Msg::KeyMade,
+                        ),
+                        None,
+                    );
+                }
+            }
+            Msg::KeyMade(result) => match result {
+                Ok(k) => {
+                    self.needs_key = false;
+                    self.problem = None;
+                    self.key = Some(KeyPage::Show(k));
+                }
+                Err(e) => {
+                    if let Some(KeyPage::Lost { busy, password }) = self.key.as_mut() {
+                        *busy = false;
+                        password.clear();
+                    }
+                    self.problem = Some(if e.contains("password") {
+                        "That password is not right.".to_string()
+                    } else if e.contains("Ask IT") {
+                        "Your organization's chat server signs in another way. Ask IT.".to_string()
+                    } else {
+                        "Couldn't reach the chat server. Try again in a moment.".to_string()
+                    });
+                }
+            },
             Msg::KeyText(t) => {
                 if let Some(KeyPage::Ask { key, .. }) = self.key.as_mut() {
                     *key = t;
@@ -902,6 +965,50 @@ impl Chat {
                             look,
                             if *busy { "Unlocking…" } else { "Unlock" },
                             Msg::KeyUnlock,
+                            true
+                        ),
+                    ]
+                    .spacing(8),
+                );
+                col = col.push(
+                    button(text("Lost your recovery key?").size(12).color(look.text_2))
+                        .style(|_, _| button::Style::default())
+                        .padding([2, 4])
+                        .on_press(Msg::KeyLost),
+                );
+            }
+            KeyPage::Lost { password, busy } => {
+                col = col
+                    .push(text("Make a new recovery key").size(18).color(look.text))
+                    .push(
+                        text(
+                            "If you can't find your recovery key, you can make a new one. \
+                             Your earlier work messages will then stay locked on this \
+                             computer and on any new computer, for good. New messages \
+                             are kept safe with the new key.",
+                        )
+                        .size(13)
+                        .color(look.text_2)
+                        .align_x(center),
+                    )
+                    .push(
+                        text_input("Work password", password)
+                            .on_input(Msg::KeyPassword)
+                            .on_submit(Msg::KeyMakeNew)
+                            .secure(true)
+                            .padding([8, 10])
+                            .size(14),
+                    );
+                if let Some(p) = &self.problem {
+                    col = col.push(text(p.clone()).size(13).color(look.red));
+                }
+                col = col.push(
+                    row![
+                        home_button(look, "Back", Msg::KeyOpen, false),
+                        home_button(
+                            look,
+                            if *busy { "Making a new key…" } else { "Make a new key" },
+                            Msg::KeyMakeNew,
                             true
                         ),
                     ]
@@ -1263,21 +1370,7 @@ impl Chat {
         }
         parts.push(encrypted.into());
         if self.mode == Mode::Compact {
-            parts.push(
-                plain(
-                    look,
-                    row![
-                        self.picture(Symbol::Screen, 15, look.text),
-                        text("Expand").size(13).color(look.text)
-                    ]
-                    .spacing(6)
-                    .align_y(Alignment::Center)
-                    .into(),
-                )
-                .padding([5, 10])
-                .on_press(Msg::Expand)
-                .into(),
-            );
+            parts.push(self.expand_button());
         }
         if self.rtl {
             parts.reverse();
@@ -1293,12 +1386,45 @@ impl Chat {
         .into()
     }
 
+    /// Expand: opens the larger Messages window (the panel only).
+    fn expand_button(&self) -> Element<'_, Msg> {
+        let look = self.look;
+        plain(
+            look,
+            row![
+                self.picture(Symbol::Screen, 15, look.text),
+                text("Expand").size(13).color(look.text)
+            ]
+            .spacing(6)
+            .align_y(Alignment::Center)
+            .into(),
+        )
+        .padding([5, 10])
+        .on_press(Msg::Expand)
+        .into()
+    }
+
     fn conversation_view<'a>(&'a self, s: &'a dyn MessageSource, narrow: bool) -> Element<'a, Msg> {
         let look = self.look;
         let Some(c) = s.conversation(&self.selected) else {
-            return container(text("Choose a conversation.").size(14).color(look.text_2))
-                .center(Length::Fill)
-                .into();
+            let empty = container(text("Choose a conversation.").size(14).color(look.text_2))
+                .center(Length::Fill);
+            if self.mode != Mode::Compact {
+                return empty.into();
+            }
+            // Expand is here too, so the larger window (with "+ New room")
+            // can be opened before there are any conversations.
+            let mut top = vec![Space::new().width(Length::Fill).into(), self.expand_button()];
+            if self.rtl {
+                top.reverse();
+            }
+            return column![
+                container(Row::with_children(top).align_y(Alignment::Center))
+                    .padding([10, 14])
+                    .width(Length::Fill),
+                empty,
+            ]
+            .into();
         };
         let now = meridian_messages::now_ms();
         let offset = dates::local_offset();

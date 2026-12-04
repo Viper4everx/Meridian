@@ -287,6 +287,56 @@ impl WorkChat {
         Ok(())
     }
 
+    /// The recovery key was lost: throws away the old key backup and this
+    /// account's old encryption keys, makes new ones, and answers with the
+    /// new recovery key. Messages from before stay locked on new computers
+    /// for good; new ones are backed up again. Needs the account password.
+    pub async fn new_key(&self, password: &str) -> Result<String, WorkError> {
+        use matrix_sdk::encryption::CrossSigningResetAuthType;
+        use matrix_sdk::ruma::api::client::uiaa::{MatrixUserIdentifier, UserIdentifier};
+        // Check the password first: the reset deletes the old backup
+        // before it asks for the password, and a typing mistake must not
+        // lose anything. A short sign-in with no keys, signed out at once.
+        let check = Client::builder()
+            .homeserver_url(&self.server)
+            .build()
+            .await
+            .map_err(|e| WorkError::Server(e.to_string()))?;
+        check
+            .matrix_auth()
+            .login_username(self.me(), password)
+            .initial_device_display_name("Amana (password check)")
+            .send()
+            .await
+            .map_err(|_| WorkError::SignIn)?;
+        let _ = check.matrix_auth().logout().await;
+
+        let recovery = self.client.encryption().recovery();
+        let handle = recovery
+            .reset_identity()
+            .await
+            .map_err(|e| WorkError::Server(e.to_string()))?;
+        if let Some(handle) = handle {
+            let auth = match handle.auth_type() {
+                CrossSigningResetAuthType::Uiaa(uiaa) => uiaa.as_password_auth_data(
+                    UserIdentifier::from(MatrixUserIdentifier::new(self.me())),
+                    password.to_string(),
+                ),
+                CrossSigningResetAuthType::OAuth(_) => {
+                    return Err(WorkError::Rule(
+                        "Your organization's chat server signs in another way. Ask IT.",
+                    ))
+                }
+            };
+            handle.reset(auth).await.map_err(|_| WorkError::SignIn)?;
+        }
+        recovery
+            .enable()
+            .wait_for_backups_to_upload()
+            .await
+            .map_err(|e| WorkError::Server(e.to_string()))
+    }
+
     /// Signs out and forgets everything kept on this computer.
     pub async fn sign_out(self) {
         let _ = self.client.matrix_auth().logout().await;
