@@ -31,8 +31,13 @@ Written 2026-12-04 from your answers. You approved it the same day (D61).
 - **The first Admin:** IT names the account in its policy
   (`[messages] first_admin = "@it-admin:example.org"`). When that account
   first signs in to work chat, it creates the organization room. From then
-  on, Admins are given and taken away in Contacts. The last Admin can't
-  remove their own role, so there is always at least one.
+  on, Admins are given and taken away in Contacts.
+- **Taking the role away (D62, your answer):** Matrix never lets someone
+  lower a person with the same level as themselves, so: any Admin can make
+  a User an Admin; only the first Admin can make another Admin a User;
+  any Admin can go back to User themselves; the first Admin always stays
+  Admin, so there is always one. On the server: first Admin 100 (in room
+  version 12, the room's maker, above everyone), other Admins 50, Users 0.
 
 ### Contacts in an organization
 - **Admin:**

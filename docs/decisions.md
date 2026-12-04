@@ -1059,3 +1059,19 @@ shell).
     make anyone a system administrator.
   - Home computers: no roles, and Contacts shows none.
 - **How:** `architecture/milestone-19.md` (you approved the plan).
+
+## D62. Who can take the Admin role away (Milestone 19)
+
+- **Date:** 2026-12-04
+- **Why it came up:** Matrix, the chat system on the organization's chat
+  server, never lets someone lower a person who has the same permission
+  level as themselves. So equal Admins can't take the role from each
+  other on the server.
+- **Your answer:** any Admin can make a User an Admin; only the **first
+  Admin** (the account IT names in its policy) can make another Admin a
+  User again; any Admin can go back to User themselves; the first Admin
+  always stays Admin, so there is always one. The chat server enforces
+  all of it.
+- **How:** on the server the first Admin has level 100 (in Matrix room
+  version 12, the room's maker, who outranks everyone), other Admins 50,
+  Users 0.
