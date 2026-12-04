@@ -34,7 +34,8 @@ done in Milestone 19.)
 
 ## Contacts and roles (D52)
 - Roles for people are given in the Contacts app, on home and organization
-  networks. Still to ask: which roles, and what each one allows.
+  networks. Decided and built in Milestone 19 (D60–D62): Admin and User,
+  organizations only.
 
 ## New look (D53)
 - Whole-system themes, window gaps + thin accent border, matched
@@ -94,7 +95,9 @@ done in Milestone 19.)
   Expand always shows in the panel. Same-name accounts: not needed (you).
 
 ## Next in the plan
-- Nothing more is planned after Milestone 18. Waiting for your choice.
+- Nothing more is planned after Milestone 19. Waiting for your choice.
+- Open: the "Please check" lists in the Milestone 18 and 19 write-ups,
+  and the "your call" rows in `known-gaps.md`.
 
 ## Notes for testing in a virtual machine
 - Start test machines with `CPU=Nehalem VGA=virtio`; other settings make
