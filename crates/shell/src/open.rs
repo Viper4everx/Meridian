@@ -60,7 +60,6 @@ mod tests {
             tile_key: String::new(),
             exec: exec.iter().map(|s| (*s).to_string()).collect(),
             own_icon: None,
-            description: String::new(),
         }
     }
 

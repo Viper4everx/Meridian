@@ -1132,15 +1132,15 @@ shell).
 - **Your answers:**
   - Search stays at the **bottom** (as in the blueprint).
   - **One A–Z list**: no category headings (Office, System…).
-  - A **short line under each name** saying what the app is ("Web
-    browser", "Videos and music").
+  - **Just the app's name** on each row (you first said yes to a short
+    line under it, then changed your mind).
   - **No F1–F4 keys.**
-- **How:** bigger rows (60 pixels) with 32-pixel icons; the highlighted
-  row is a filled, rounded band (the thin accent bar on its edge is
-  gone, as in the example); the search box is a filled field. The drawer
-  is wider (560 × 600). Colours come from the theme, so it follows
-  Light and Dark. Amana's own apps have their line written by us; other
-  apps use their own description (`GenericName`, else `Comment`), cut
-  short if long.
+  - **More square**, like the example.
+- **How:** bigger rows (60 pixels) with 32-pixel icons; square corners on
+  the drawer, the rows and the search box; the highlighted row is a filled
+  band (the thin accent bar on its edge is gone, as in the example); the
+  search box is a filled field. The drawer is 600 × 580. Colours come
+  from the theme, so it follows Light and Dark. The accent outline stays
+  (blueprint).
 - **Differs from the blueprint** (section 4.3): no category headings.
-- Screenshots: `screenshots/app-drawer/03`–`06`.
+- Screenshot: `screenshots/app-drawer/03-new-style.png`.

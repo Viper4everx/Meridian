@@ -13,7 +13,7 @@ Everything below is saved on GitHub (branch `main`).
   window buttons, and files drag out of Nexus. Tested with Text Editor,
   Kate, Obsidian and xterm (`testing.md`, Third-party apps). ISO in
   `out/apps-compat-2/`. Remaining gaps in `known-gaps.md`.
-- App drawer new look (D65): one A–Z list, a line under each name.
+- App drawer new look (D65): one A–Z list, names only, square.
   Tested on a test computer; not in an ISO yet.
 
 ## Earlier

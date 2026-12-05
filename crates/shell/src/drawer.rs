@@ -1,8 +1,8 @@
 //! The All apps drawer (blueprint 4.3, with your changes in decision D21):
 //! centred, list only, search at the bottom, right-click "Open on
 //! desktop". Since D65 (your example picture): one A–Z list without
-//! category headings, bigger rows with a short line under each name, in
-//! the theme's colours. Started by the compositor on Super tap or Ctrl+Alt+D,
+//! category headings, bigger rows, square corners, in the theme's
+//! colours. Started by the compositor on Super tap or Ctrl+Alt+D,
 //! and closed again by it on the next tap.
 
 use std::collections::HashMap;
@@ -23,8 +23,8 @@ use crate::search;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
 
-const WIDTH: f32 = 560.0;
-const HEIGHT: f32 = 600.0;
+const WIDTH: f32 = 600.0;
+const HEIGHT: f32 = 580.0;
 const ROW_H: f32 = 60.0;
 const SEARCH_H: f32 = 72.0;
 const TILE_PX: u32 = 32;
@@ -231,7 +231,7 @@ fn row_style(look: Look, highlighted: bool) -> impl Fn(&Theme, button::Status) -
         })),
         text_color: look.text,
         border: Border {
-            radius: look.radius.into(),
+            radius: 0.0.into(),
             ..Border::default()
         },
         ..button::Style::default()
@@ -262,11 +262,8 @@ fn view(d: &Drawer) -> Element<'_, Message> {
         } else {
             Alignment::Start
         };
-        let mut words = column![text(app.name.clone()).size(15).color(look.text)].align_x(side);
-        if !app.description.is_empty() {
-            words = words.push(text(app.description.clone()).size(12).color(look.text_2));
-        }
-        let mut parts: Vec<Element<'_, Message>> = vec![tile, words.into()];
+        let name = text(app.name.clone()).size(16).color(look.text);
+        let mut parts: Vec<Element<'_, Message>> = vec![tile, name.into()];
         if d.rtl {
             parts.reverse();
         }
@@ -354,7 +351,7 @@ fn view(d: &Drawer) -> Element<'_, Message> {
             ..look.ink
         })),
         border: Border {
-            radius: look.radius.into(),
+            radius: 0.0.into(),
             ..Border::default()
         },
         ..container::Style::default()
@@ -395,7 +392,7 @@ fn view(d: &Drawer) -> Element<'_, Message> {
                         ..look.accent
                     },
                     width: 1.0,
-                    radius: look.radius.into(),
+                    radius: 0.0.into(),
                 },
                 ..container::Style::default()
             }),
@@ -407,7 +404,7 @@ fn view(d: &Drawer) -> Element<'_, Message> {
         border: Border {
             color: look.accent,
             width: 1.0,
-            radius: (look.radius + 1.0).into(),
+            radius: 0.0.into(),
         },
         ..container::Style::default()
     });
