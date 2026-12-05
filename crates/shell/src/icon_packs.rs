@@ -326,7 +326,9 @@ fn find_icon(name: &str) -> Option<PathBuf> {
     if name.is_empty() || name.contains('/') || name.contains("..") {
         return None;
     }
-    let sizes = ["scalable", "512x512", "256x256", "128x128", "96x96", "64x64", "48x48"];
+    let sizes = [
+        "scalable", "512x512", "256x256", "128x128", "96x96", "64x64", "48x48",
+    ];
     for dir in icon_dirs() {
         for size in sizes {
             for ext in ["svg", "png"] {
@@ -418,6 +420,7 @@ mod tests {
             tile_key: key.into(),
             exec: vec![program.into()],
             own_icon: None,
+            description: String::new(),
         }
     }
 

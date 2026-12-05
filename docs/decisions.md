@@ -1122,3 +1122,25 @@ shell).
      sandboxed apps, through the document portal (read-only).
 - The fourth gap (GTK 4 and Qt apps showing light) is mostly fixed by the
   Settings portal.
+
+## D65. App drawer: a new look
+
+- **Date:** 2026-12-05
+- **Why it came up:** you sent an example picture of a launcher you like
+  and asked for that style in Amana's colours, without its bottom row of
+  key hints.
+- **Your answers:**
+  - Search stays at the **bottom** (as in the blueprint).
+  - **One A–Z list**: no category headings (Office, System…).
+  - A **short line under each name** saying what the app is ("Web
+    browser", "Videos and music").
+  - **No F1–F4 keys.**
+- **How:** bigger rows (60 pixels) with 32-pixel icons; the highlighted
+  row is a filled, rounded band (the thin accent bar on its edge is
+  gone, as in the example); the search box is a filled field. The drawer
+  is wider (560 × 600). Colours come from the theme, so it follows
+  Light and Dark. Amana's own apps have their line written by us; other
+  apps use their own description (`GenericName`, else `Comment`), cut
+  short if long.
+- **Differs from the blueprint** (section 4.3): no category headings.
+- Screenshots: `screenshots/app-drawer/03`–`06`.

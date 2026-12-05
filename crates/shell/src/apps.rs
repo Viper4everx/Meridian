@@ -66,6 +66,8 @@ pub struct App {
     /// Apps installed from Flathub: their own icon's name (`Icon=`), shown
     /// instead of the tile when chosen in Appearance Studio.
     pub own_icon: Option<String>,
+    /// The short line under the name in the drawer ("Web browser").
+    pub description: String,
 }
 
 /// What Meridian knows about an app it ships, matched by the program that
@@ -287,6 +289,8 @@ const EXTRA_COLOURS: &[(u8, u8, u8)] = &[
 pub struct Entry {
     pub name: String,
     pub generic_name: String,
+    /// `Comment=`: a sentence about the app.
+    pub comment: String,
     pub exec: String,
     pub categories: Vec<String>,
     pub keywords: Vec<String>,
@@ -332,6 +336,7 @@ pub fn parse_entry(text: &str) -> Entry {
             "Type" => entry.is_application = value == "Application",
             "Name" => entry.name = value.to_string(),
             "GenericName" => entry.generic_name = value.to_string(),
+            "Comment" => entry.comment = value.to_string(),
             "Exec" => entry.exec = value.to_string(),
             "Categories" => entry.categories = list(value),
             "Keywords" => entry.keywords = list(value),
@@ -559,6 +564,7 @@ pub fn build_for(
                 tile_key: known.tile.to_string(),
                 exec,
                 own_icon: None,
+                description: known_description(known.name).to_string(),
             });
         } else {
             unknown.push((id, entry, exec, aliases));
@@ -588,12 +594,50 @@ pub fn build_for(
             tile_key,
             exec,
             own_icon,
+            description: description_of(&entry),
         });
     }
     apps.sort_by(|a, b| {
         (a.category, a.name.to_lowercase()).cmp(&(b.category, b.name.to_lowercase()))
     });
     apps
+}
+
+/// The line under the name for the apps Amana ships.
+fn known_description(name: &str) -> &'static str {
+    match name {
+        "PDF Reader" => "Read PDF files",
+        "Brave" => "Web browser",
+        "VLC" => "Videos and music",
+        "Shortcuts" => "Keyboard shortcuts",
+        "Audit Log" => "What happened on this computer",
+        "Appearance Studio" => "Themes, colors and icons",
+        "Image Viewer" => "Look at pictures",
+        "Contacts" => "People you can message",
+        "Calculator" => "Add, subtract, multiply, divide",
+        "Calendar" => "Your month and events",
+        "App Center" => "Install and update apps",
+        "Settings" => "Network, sound, display and more",
+        "Task Manager" => "See and stop running programs",
+        "Terminal" => "Type commands",
+        _ => "",
+    }
+}
+
+/// The line under the name for other apps: what kind of app it is
+/// (`GenericName=`), else its own sentence (`Comment=`), cut to fit.
+pub fn description_of(entry: &Entry) -> String {
+    const MAX: usize = 48;
+    let text = if entry.generic_name.is_empty() {
+        entry.comment.trim()
+    } else {
+        entry.generic_name.trim()
+    };
+    if text.chars().count() <= MAX {
+        return text.to_string();
+    }
+    let cut: String = text.chars().take(MAX - 1).collect();
+    format!("{}\u{2026}", cut.trim_end())
 }
 
 /// More colours once the fixed list runs out: hues around the colour wheel,
@@ -936,5 +980,22 @@ mod tests {
             "[Desktop Entry]\nType=Application\nName=A\nExec=a\nX-Meridian-Auditors-Only=true\n",
         );
         assert!(parsed.auditors_only);
+    }
+
+    #[test]
+    fn the_line_under_an_apps_name() {
+        let mut e = Entry {
+            generic_name: "Web Browser".into(),
+            comment: "Access the Internet".into(),
+            ..Entry::default()
+        };
+        assert_eq!(description_of(&e), "Web Browser");
+        e.generic_name.clear();
+        assert_eq!(description_of(&e), "Access the Internet");
+        e.comment = "A very long sentence about what this app does for the person using it".into();
+        let line = description_of(&e);
+        assert!(line.chars().count() <= 48 && line.ends_with('\u{2026}'));
+        assert_eq!(known_description("Brave"), "Web browser");
+        assert_eq!(known_description("Terminal"), "Type commands");
     }
 }

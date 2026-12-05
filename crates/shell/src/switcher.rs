@@ -1429,6 +1429,7 @@ mod tests {
             tile_key: String::new(),
             exec: Vec::new(),
             own_icon: None,
+            description: String::new(),
         }
     }
 

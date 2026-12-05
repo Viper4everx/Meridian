@@ -1,6 +1,8 @@
 //! The All apps drawer (blueprint 4.3, with your changes in decision D21):
-//! centred, list only, categories, search at the bottom, right-click
-//! "Open on desktop". Started by the compositor on Super tap or Ctrl+Alt+D,
+//! centred, list only, search at the bottom, right-click "Open on
+//! desktop". Since D65 (your example picture): one A–Z list without
+//! category headings, bigger rows with a short line under each name, in
+//! the theme's colours. Started by the compositor on Super tap or Ctrl+Alt+D,
 //! and closed again by it on the next tap.
 
 use std::collections::HashMap;
@@ -16,25 +18,25 @@ use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer};
 use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
 use iced_layershell::to_layer_message;
 
-use crate::apps::{App, Category};
+use crate::apps::App;
 use crate::search;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
 
-const WIDTH: f32 = 440.0;
-const HEIGHT: f32 = 540.0;
-const ROW_H: f32 = 40.0;
-const HEADING_H: f32 = 30.0;
-const SEARCH_H: f32 = 52.0;
-const TILE_PX: u32 = 24;
+const WIDTH: f32 = 560.0;
+const HEIGHT: f32 = 600.0;
+const ROW_H: f32 = 60.0;
+const SEARCH_H: f32 = 72.0;
+const TILE_PX: u32 = 32;
+/// Space around the rows inside the list.
+const LIST_PAD: f32 = 12.0;
 const LIST_ID: &str = "apps";
 const SEARCH_ID: &str = "search";
 
 /// One line of the list.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Line {
-    Heading(Category),
-    /// Index into `Drawer::apps`, and the app's position among app lines.
+    /// Index into `Drawer::apps`, and the app's position in the list.
     App(usize, usize),
 }
 
@@ -76,28 +78,18 @@ enum Message {
 }
 
 impl Drawer {
-    /// The list as shown: grouped by category, or ranked by the search.
+    /// The list as shown: A–Z by name, or ranked by the search.
     fn lines(&self) -> Vec<Line> {
         let mut lines = Vec::new();
         if self.query.trim().is_empty() {
-            let mut position = 0;
-            for category in Category::ALL {
-                let mut first = true;
-                for (i, app) in self
-                    .apps
-                    .iter()
+            let mut order: Vec<usize> = (0..self.apps.len()).collect();
+            order.sort_by_key(|&i| self.apps[i].name.to_lowercase());
+            lines.extend(
+                order
+                    .into_iter()
                     .enumerate()
-                    .filter(|(_, a)| a.category == category)
-                {
-                    let _ = app;
-                    if first {
-                        lines.push(Line::Heading(category));
-                        first = false;
-                    }
-                    lines.push(Line::App(i, position));
-                    position += 1;
-                }
-            }
+                    .map(|(pos, i)| Line::App(i, pos)),
+            );
         } else {
             let mut ranked: Vec<(u32, usize)> = self
                 .apps
@@ -125,29 +117,20 @@ impl Drawer {
     }
 
     fn app_count(&self) -> usize {
-        self.lines()
-            .iter()
-            .filter(|l| matches!(l, Line::App(..)))
-            .count()
+        self.lines().len()
     }
 
     fn app_at(&self, position: usize) -> Option<usize> {
         self.lines().into_iter().find_map(|l| match l {
             Line::App(i, p) if p == position => Some(i),
-            _ => None,
+            Line::App(..) => None,
         })
     }
 
     /// Scrolls so the highlighted app is visible.
     fn reveal(&self) -> Task<Message> {
-        let mut y = 0.0;
-        for line in self.lines() {
-            match line {
-                Line::Heading(_) => y += HEADING_H,
-                Line::App(_, p) if p == self.selected => break,
-                Line::App(..) => y += ROW_H,
-            }
-        }
+        // The list's top padding, then one row per app.
+        let y = LIST_PAD + ROW_H * self.selected as f32;
         let target = if y < self.scroll_y {
             Some(y)
         } else if y + ROW_H > self.scroll_y + self.list_h {
@@ -243,12 +226,12 @@ fn update(d: &mut Drawer, message: Message) -> Task<Message> {
 fn row_style(look: Look, highlighted: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |_, _| button::Style {
         background: highlighted.then_some(Background::Color(Color {
-            a: 0.08,
+            a: 0.10,
             ..look.ink
         })),
         text_color: look.text,
         border: Border {
-            radius: 6.0.into(),
+            radius: look.radius.into(),
             ..Border::default()
         },
         ..button::Style::default()
@@ -261,79 +244,55 @@ fn view(d: &Drawer) -> Element<'_, Message> {
         weight: iced::font::Weight::Bold,
         ..Font::DEFAULT
     };
-    let mut list = Column::new().padding(iced::Padding::from([6, 8]));
+    let mut list = Column::new().padding(LIST_PAD);
     let lines = d.lines();
     for line in &lines {
-        let item: Element<'_, Message> = match *line {
-            Line::Heading(category) => container(
-                text(category.title())
-                    .size(12)
-                    .font(bold)
-                    .color(look.text_2),
-            )
-            .height(HEADING_H)
-            .padding(iced::Padding::from([10, 10]).bottom(2))
-            .width(Length::Fill)
-            .align_x(if d.rtl {
-                Alignment::End
-            } else {
-                Alignment::Start
-            })
-            .into(),
-            Line::App(i, p) => {
-                let app = &d.apps[i];
-                let highlighted = p == d.selected;
-                // The 2 px accent bar on the highlighted row's leading edge.
-                let bar = container(Space::new())
-                    .width(2)
-                    .height(22)
-                    .style(move |_: &Theme| container::Style {
-                        background: highlighted.then_some(Background::Color(look.accent)),
-                        ..container::Style::default()
-                    });
-                let tile: Element<'_, Message> = match d.tiles.get(&i) {
-                    Some(h) => image(h.clone())
-                        .width(TILE_PX as f32)
-                        .height(TILE_PX as f32)
-                        .into(),
-                    None => Space::new().width(TILE_PX as f32).into(),
-                };
-                let name = text(app.name.clone()).size(14).color(look.text);
-                let mut parts: Vec<Element<'_, Message>> = vec![bar.into(), tile, name.into()];
-                if d.rtl {
-                    parts.reverse();
-                }
-                let content = iced::widget::Row::with_children(parts)
-                    .spacing(10)
-                    .align_y(Alignment::Center);
-                let content: Element<'_, Message> = if d.rtl {
-                    container(content)
-                        .width(Length::Fill)
-                        .align_x(Alignment::End)
-                        .into()
-                } else {
-                    content.into()
-                };
-                // Centred vertically in the row.
-                let content = container(content)
-                    .height(Length::Fill)
-                    .align_y(Alignment::Center);
-                mouse_area(
-                    button(content)
-                        .width(Length::Fill)
-                        .height(ROW_H)
-                        .padding(iced::Padding::from([0, 6]))
-                        .style(row_style(look, highlighted))
-                        .on_press(Message::Open(p)),
-                )
-                .on_enter(Message::Hover(p))
-                .on_right_press(Message::Context(p))
-                .into()
-            }
+        let Line::App(i, p) = *line;
+        let app = &d.apps[i];
+        let highlighted = p == d.selected;
+        let tile: Element<'_, Message> = match d.tiles.get(&i) {
+            Some(h) => image(h.clone())
+                .width(TILE_PX as f32)
+                .height(TILE_PX as f32)
+                .into(),
+            None => Space::new().width(TILE_PX as f32).into(),
         };
-        list = list.push(item);
+        let side = if d.rtl {
+            Alignment::End
+        } else {
+            Alignment::Start
+        };
+        let mut words = column![text(app.name.clone()).size(15).color(look.text)].align_x(side);
+        if !app.description.is_empty() {
+            words = words.push(text(app.description.clone()).size(12).color(look.text_2));
+        }
+        let mut parts: Vec<Element<'_, Message>> = vec![tile, words.into()];
+        if d.rtl {
+            parts.reverse();
+        }
+        let content = iced::widget::Row::with_children(parts)
+            .spacing(14)
+            .align_y(Alignment::Center);
+        // Centred vertically in the row.
+        let content = container(content)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(side)
+            .align_y(Alignment::Center);
+        list = list.push(
+            mouse_area(
+                button(content)
+                    .width(Length::Fill)
+                    .height(ROW_H)
+                    .padding(iced::Padding::from([0, 12]))
+                    .style(row_style(look, highlighted))
+                    .on_press(Message::Open(p)),
+            )
+            .on_enter(Message::Hover(p))
+            .on_right_press(Message::Context(p)),
+        );
     }
-    if !lines.iter().any(|l| matches!(l, Line::App(..))) {
+    if lines.is_empty() {
         list = list.push(
             container(
                 text(format!("No apps match \u{201c}{}\u{201d}", d.query.trim()))
@@ -379,14 +338,31 @@ fn view(d: &Drawer) -> Element<'_, Message> {
     if d.rtl {
         search_parts.reverse();
     }
-    let search = container(
+    // A filled search field, like the example picture.
+    let field = container(
         iced::widget::Row::with_children(search_parts)
             .spacing(8)
             .align_y(Alignment::Center),
     )
-    .height(SEARCH_H)
-    .padding(iced::Padding::from([0, 16]))
-    .align_y(Alignment::Center);
+    .height(44)
+    .width(Length::Fill)
+    .padding(iced::Padding::from([0, 14]))
+    .align_y(Alignment::Center)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(Color {
+            a: 0.06,
+            ..look.ink
+        })),
+        border: Border {
+            radius: look.radius.into(),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    });
+    let search = container(field)
+        .height(SEARCH_H)
+        .padding(iced::Padding::from([0, 12]))
+        .align_y(Alignment::Center);
     let divider = container(Space::new())
         .height(1)
         .width(Length::Fill)
