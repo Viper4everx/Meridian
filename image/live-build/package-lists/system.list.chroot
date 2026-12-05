@@ -67,6 +67,52 @@ amd64-microcode
 libgl1-mesa-dri
 libegl1
 libgles2
+# Drivers and firmware for more hardware (D68, your request: "make sure
+# the majority of apps function"):
+# - NVIDIA's firmware, so the open NVIDIA driver works well on cards from
+#   2018 on; Broadcom Wi-Fi and Bluetooth (MacBooks, Dell, HP); Cirrus and
+#   Intel sound chips; TI Wi-Fi.
+firmware-nvidia-graphics
+firmware-brcm80211
+bluez-firmware
+firmware-cirrus
+firmware-intel-sound
+firmware-ti-connectivity
+# - Vulkan (games, Steam, many newer apps; Intel, AMD and NVIDIA's open
+#   driver), OpenGL for older X11 apps, and video played by the graphics
+#   card instead of the processor (smoother, saves battery).
+mesa-vulkan-drivers
+libvulkan1
+libglx-mesa0
+libgl1
+mesa-va-drivers
+intel-media-va-driver
+i965-va-driver
+# - Sound: the built-in speakers and microphones of many newer laptops
+#   (their layout files), Bluetooth headphones and speakers, and apps that
+#   talk to ALSA directly.
+alsa-ucm-conf
+alsa-topology-conf
+libspa-0.2-bluetooth
+pipewire-alsa
+# - Apps installed with apt: opening links and files in other apps, their
+#   standard icon folder, emoji, and fonts that match common office
+#   documents' fonts in size.
+xdg-utils
+hicolor-icon-theme
+fonts-noto-color-emoji
+fonts-liberation
+# - Printing (your answer): printers on the network or USB appear in apps'
+#   Print windows by themselves (no drivers to install for printers made
+#   in roughly the last ten years). No printer page in Amana.
+cups
+cups-client
+cups-filters
+cups-ipp-utils
+ipp-usb
+avahi-daemon
+ghostscript
+poppler-utils
 
 # --- Boot splash
 plymouth

@@ -1,0 +1,11 @@
+#!/bin/sh
+# D68: printing. The printer finder (avahi) only looks; it tells the
+# network nothing about this computer (Milestone 16 hardening: nothing
+# advertised, nothing listening for the network).
+set -e
+conf=/etc/avahi/avahi-daemon.conf
+sed -i 's/^#\?disable-publishing=.*/disable-publishing=yes/' "$conf"
+grep -q '^disable-publishing=yes' "$conf" || sed -i '/^\[publish\]/a disable-publishing=yes' "$conf"
+# CUPS needs no change: by default it shares no printers and listens only
+# on this computer; printers it finds on the network appear in apps' Print
+# windows.
