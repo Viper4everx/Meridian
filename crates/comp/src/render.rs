@@ -486,6 +486,27 @@ pub fn output_elements(
     elements
 }
 
+/// One window alone, for screen sharing (D68): the app's own picture and
+/// its menus, without the title bar, at the top left of the picture.
+pub fn window_elements(
+    renderer: &mut GlesRenderer,
+    scene: &mut Scene<'_>,
+    id: u64,
+    scale: f64,
+) -> Option<Vec<MeridianElement>> {
+    let m = scene
+        .windows
+        .iter()
+        .find(|m| m.id == meridian_wm::WindowId::from_raw(id))?;
+    let geo_loc = m.window.geometry().loc;
+    let at = SPoint::<i32, Logical>::from((-geo_loc.x, -geo_loc.y));
+    let scale = Scale::from(scale);
+    let elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> =
+        m.window
+            .render_elements(renderer, to_physical(at, scale), scale, 1.0);
+    Some(elements.into_iter().map(MeridianElement::from).collect())
+}
+
 /// The wallpaper: the chosen picture when it is ready, otherwise the grey
 /// (and the picture is asked for).
 fn background(

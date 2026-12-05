@@ -152,7 +152,15 @@ pub enum Request {
     RemotePhase(Option<meridian_remote::Phase>),
     /// Nexus drags files out (paths, the document portal's key).
     DragFiles(Vec<String>, String),
+    /// Screen sharing (D68): start sharing a screen or window.
+    StartCast(crate::cast::Target, bool, Shareable<crate::cast::Reply>),
+    StopCast(u32),
+    /// The screens, for the "what to share" window.
+    Screens(Shareable<tokio::sync::oneshot::Sender<Vec<(String, u32, u32)>>>),
 }
+
+/// A one-time answer channel inside a `Request` (which must be copyable).
+pub type Shareable<T> = Arc<Mutex<Option<T>>>;
 
 /// Where the main loop sends the captured screen. Shared, so `Request` can
 /// still be copied; only the first answer is sent.
@@ -341,6 +349,52 @@ impl Desktops {
         self.ask(Request::ScreenshotTaken(path, area))
     }
 
+    /// Screen sharing (D68), for the portal only: shares `kind` ("screen"
+    /// or "window") `target` (a screen's name or a window's number), with
+    /// the pointer drawn in or not. Answers the PipeWire stream's number,
+    /// the picture's width and height, and the cast's number for
+    /// `StopCast`.
+    async fn start_cast(
+        &self,
+        kind: String,
+        target: String,
+        pointer: bool,
+    ) -> zbus::fdo::Result<(u32, u32, u32)> {
+        let target = match kind.as_str() {
+            "screen" => crate::cast::Target::Screen(target),
+            "window" => crate::cast::Target::Window(
+                target
+                    .parse()
+                    .map_err(|_| zbus::fdo::Error::InvalidArgs("not a window".into()))?,
+            ),
+            _ => return Err(zbus::fdo::Error::InvalidArgs("screen or window".into())),
+        };
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        self.ask(Request::StartCast(
+            target,
+            pointer,
+            Arc::new(Mutex::new(Some(sender))),
+        ))?;
+        receiver
+            .await
+            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?
+            .map_err(zbus::fdo::Error::Failed)
+    }
+
+    /// Stops sharing; `node` is the stream number `StartCast` answered.
+    fn stop_cast(&self, node: u32) -> zbus::fdo::Result<()> {
+        self.ask(Request::StopCast(node))
+    }
+
+    /// The screens: name, width and height in points.
+    async fn screens(&self) -> zbus::fdo::Result<Vec<(String, u32, u32)>> {
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        self.ask(Request::Screens(Arc::new(Mutex::new(Some(sender)))))?;
+        receiver
+            .await
+            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
+    }
+
     /// Nexus drags these files out to another app, while the mouse button
     /// is held down in it (D64). `transfer_key` is the document portal's
     /// key for apps in a sandbox, or empty.
@@ -398,6 +452,17 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 Request::ScreenshotTaken(path, area) => state.screenshot_taken(&path, &area),
                 Request::ReloadSettings => state.reload_settings(),
                 Request::DragFiles(paths, key) => state.start_file_drag(paths, key),
+                Request::StartCast(target, pointer, reply) => {
+                    if let Some(reply) = reply.lock().ok().and_then(|mut r| r.take()) {
+                        state.start_cast(target, pointer, reply);
+                    }
+                }
+                Request::StopCast(id) => state.stop_cast(id),
+                Request::Screens(reply) => {
+                    if let Some(sender) = reply.lock().ok().and_then(|mut r| r.take()) {
+                        let _ = sender.send(state.cast_screens());
+                    }
+                }
                 Request::RemotePhase(phase) => {
                     if state.remote_frame.phase != phase {
                         state.remote_frame.phase = phase;

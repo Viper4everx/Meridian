@@ -17,6 +17,10 @@
 //! or dark, accent colour), **notifications**, and **opening links and
 //! files** in another app (an app chooser that picks the usual app).
 //!
+//! D68 (your answer): **screen sharing** for video calls and recorders,
+//! with a "what to share" window (screencast.rs), and a **camera**
+//! question for apps from Flathub.
+//!
 //! Started by D-Bus when xdg-desktop-portal first needs it (see
 //! system/dbus-1/services and system/xdg-desktop-portal).
 
@@ -31,6 +35,7 @@ const PATH: &str = "/org/freedesktop/portal/desktop";
 /// Portal answers: done, cancelled by the person, or something else.
 mod chooser;
 mod notify;
+mod screencast;
 mod settings;
 
 const SUCCESS: u32 = 0;
@@ -118,13 +123,22 @@ impl Screenshot {
     }
 }
 
-/// "Allow this app to …?" questions. xdg-desktop-portal offers screenshots
-/// to apps only when the backend also answers these. Meridian has no such
-/// prompt (the blueprint does not describe one), so the answer is always
-/// "not allowed": nothing is ever granted without the person. Apps asking
-/// for a screenshot in the usual way never reach this; they get the
-/// screenshot tool, where the person chooses.
+/// "Allow this app to …?" questions. xdg-desktop-portal asks these
+/// before it gives an app something. Only the camera gets a question (D68,
+/// your answer): the person sees "Allow … to use the camera?" and the
+/// standard portal service remembers the answer for that app. Anything
+/// else is "not allowed", as before: Meridian has no other such prompt, so
+/// nothing else is ever granted without the person (apps asking for a
+/// screenshot in the usual way get the screenshot tool instead).
 struct Access;
+
+/// The standard portal service marks its camera question with this icon.
+pub fn is_camera_question(options: &HashMap<String, OwnedValue>) -> bool {
+    matches!(
+        options.get("icon").map(|v| &**v),
+        Some(Value::Str(icon)) if icon.as_str() == "camera-web-symbolic"
+    )
+}
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.Access")]
 impl Access {
@@ -137,10 +151,23 @@ impl Access {
         _title: String,
         _subtitle: String,
         _body: String,
-        _options: HashMap<String, OwnedValue>,
+        options: HashMap<String, OwnedValue>,
     ) -> (u32, HashMap<String, OwnedValue>) {
-        tracing::info!(app = %app_id, "access question answered: not allowed");
-        (CANCELLED, HashMap::new())
+        if !is_camera_question(&options) {
+            tracing::info!(app = %app_id, "access question answered: not allowed");
+            return (CANCELLED, HashMap::new());
+        }
+        let mut args = vec!["ask-camera".to_string()];
+        if !app_id.is_empty() {
+            args.extend(["--app".to_string(), app_id.clone()]);
+        }
+        let answer = tokio::process::Command::new("meridian-shell")
+            .args(args)
+            .status()
+            .await;
+        let allowed = answer.is_ok_and(|s| s.success());
+        tracing::info!(app = %app_id, allowed, "camera question answered");
+        (if allowed { SUCCESS } else { CANCELLED }, HashMap::new())
     }
 }
 
@@ -294,6 +321,7 @@ async fn main() -> anyhow::Result<()> {
             },
         )?
         .serve_at(PATH, chooser::AppChooser)?
+        .serve_at(PATH, screencast::ScreenCast::default())?
         .build()
         .await?;
     tokio::spawn(settings::watch(connection.clone(), PATH, look));

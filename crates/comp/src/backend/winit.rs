@@ -139,6 +139,7 @@ fn redraw(state: &mut Meridian) {
         output
     };
     render::after_frame(state, &output);
+    crate::cast::after_draw(state, &output);
     state.space.refresh();
     state.popups.cleanup();
     let _ = state.display_handle.flush_clients();

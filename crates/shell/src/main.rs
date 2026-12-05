@@ -23,11 +23,13 @@
 
 mod bar;
 mod battery_panel;
+mod camera_ask;
 mod cards;
 mod clock_panel;
 mod messages_panel;
 mod remote_dialog;
 mod remote_panel;
+mod share;
 use meridian_shell::dates;
 mod desktop_menu;
 mod desktops;
@@ -63,6 +65,8 @@ fn main() {
         Some("cards") => cards::run(),
         Some("remote-help") => remote_dialog::run(),
         Some("search") => search_panel::run(),
+        Some("share") => share::run(&args[1..]),
+        Some("ask-camera") => camera_ask::run(&args[1..]),
         Some("screenshot") => {
             screenshot::run(args.get(1).map(String::as_str) == Some("--after-menu"))
         }

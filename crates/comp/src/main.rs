@@ -11,6 +11,7 @@
 
 mod audit;
 mod backend;
+mod cast;
 mod clipboard;
 mod cursor;
 mod deco;
@@ -129,6 +130,7 @@ fn run() -> anyhow::Result<()> {
         SessionMode::Desktop => {
             sleep::watch(&event_loop.handle());
             desktops_bus::start(&event_loop.handle(), &mut state);
+            cast::start(&mut state);
             xwayland::start(&event_loop.handle(), &mut state);
             clipboard::start(&event_loop.handle(), &mut state);
             wallpaper::start(&event_loop.handle(), &mut state);

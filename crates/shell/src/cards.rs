@@ -227,7 +227,9 @@ fn card<'a>(look: Look, r: &'a NoteRow, buttons: &'a Buttons) -> Element<'a, Mes
         );
     }
     if !buttons.is_empty() {
-        let mut row_of = iced::widget::Row::new().spacing(8).push(Space::new().width(Length::Fill));
+        let mut row_of = iced::widget::Row::new()
+            .spacing(8)
+            .push(Space::new().width(Length::Fill));
         // The last button is the main one (accent), like dialogs.
         let last = buttons.len() - 1;
         for (i, (key, label)) in buttons.iter().enumerate() {

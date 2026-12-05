@@ -259,6 +259,9 @@ pub struct Meridian {
     /// The desktops, offered to the top bar (see desktops_bus.rs).
     pub desktops_bus: crate::desktops_bus::DesktopsBus,
 
+    /// Screen sharing (D68, cast.rs); `None` without PipeWire.
+    pub casting: Option<crate::cast::Casting>,
+
     /// Events for the audit log (see audit.rs).
     pub audit: crate::audit::AuditSender,
 
@@ -427,6 +430,7 @@ impl Meridian {
             sleep_gate: crate::sleep::SleepGate::default(),
             audit: crate::audit::AuditSender::start(mode == SessionMode::Desktop),
             desktops_bus: crate::desktops_bus::DesktopsBus::default(),
+            casting: None,
             xwayland_shell_state,
             xwm: None,
             x_display: None,
