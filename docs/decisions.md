@@ -1256,3 +1256,26 @@ shell).
   signed (by the computer's own key).
 - **Not in the blueprint:** the share window, the camera question and the
   Graphics driver section (your answers).
+
+## D69. A sign while the screen is shared, and sharing in the activity log
+
+- **Date:** 2026-12-05
+- **Your answers:** "yes to both" (a sign that sharing is on, with Stop;
+  sharing in the activity log on organization computers). Where: a
+  floating label.
+- **The label:** while an app sees your screen or a window, a small pill
+  sits at the top centre, just under the top bar (the bar itself is
+  unchanged): **● Sharing your screen with Brave  [Stop]** ("a window"
+  when one window is shared). It stays above full-screen windows, so it
+  can't be hidden, and it never takes the keyboard.
+- **Stop** ends the sharing for the app at once, as if the app had
+  stopped it. The label goes away by itself when the app stops.
+- It appears as soon as the app sees the screen, which for browsers is
+  already their preview in their own picker.
+- **Activity log (organization computers only):** "Started sharing the
+  screen with APP" and "Stopped sharing the screen with APP", in the
+  Sharing category. Never what was shown. On personal computers nothing
+  is written. The log keeps the app's exact ID (for Brave:
+  `org.chromium.Chromium`, what Brave calls itself); the label shows its
+  name.
+- **Not in the blueprint** (your answers).

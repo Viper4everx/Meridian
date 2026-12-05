@@ -31,6 +31,10 @@ Everything below is saved on GitHub (branch `main`).
   sharing needed two fixes found in that test. Not testable here: a
   real NVIDIA card, camera and printer (`known-gaps.md`). ISO with
   everything above in `out/drivers/` (the older test ISO was deleted).
+- Sharing label and activity log (D69, your answers): a pill under the
+  top bar while an app sees the screen, with Stop; start and stop in the
+  activity log on organization computers. Tested on a test computer
+  (`testing.md`). Not yet in an ISO: `out/drivers/` was made before it.
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real

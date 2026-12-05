@@ -1229,3 +1229,15 @@ Found and fixed during the test:
 Not tested here (no such hardware in a test computer): installing
 NVIDIA's driver on a real NVIDIA card, a real camera, a real printer, and
 how fast sharing is with a graphics card (see `known-gaps.md`).
+
+### The sharing label and activity log (D69, 2026-12-05)
+
+Same test computer, made an organization computer.
+
+| Check | Result | Screenshot |
+| :-- | :-- | :-- |
+| Brave shares the screen: "● Sharing your screen with Chromium [Stop]" under the top bar; the bar is unchanged | ✅ | `05` |
+| Brave's preview tile in its own picker now shows the live screen | ✅ | |
+| Stop: the label goes, the sharing stops, Brave's own "is sharing" bar goes | ✅ | |
+| Activity log: "Started sharing the screen with org.chromium.Chromium" and "Stopped sharing …", category Sharing | ✅ | |
+| Unit tests: the label's words; clippy clean | ✅ | |

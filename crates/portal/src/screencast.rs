@@ -22,6 +22,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use meridian_audit::{AuditClient, Event};
+use tokio::sync::oneshot;
 use zbus::object_server::SignalEmitter;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 
@@ -56,13 +58,19 @@ struct Session {
     restored: Option<String>,
     /// The PipeWire streams the compositor made for it.
     nodes: Vec<u32>,
+    /// What is being shared ("screen" or "window") once sharing started.
+    what: Option<String>,
 }
 
 type Sessions = Arc<Mutex<HashMap<OwnedObjectPath, Session>>>;
+/// The "you are sharing" label of each session (D69). Dropping the
+/// sender closes the label.
+type Labels = Arc<Mutex<HashMap<OwnedObjectPath, oneshot::Sender<()>>>>;
 
 #[derive(Default)]
 pub struct ScreenCast {
     sessions: Sessions,
+    labels: Labels,
 }
 
 fn number(options: &HashMap<String, OwnedValue>, key: &str) -> Option<u32> {
@@ -155,11 +163,114 @@ async fn stop(nodes: &[u32]) {
     }
 }
 
+/// Writes "started/stopped sharing" into the activity log (D69). The
+/// log keeps it only on organization computers; elsewhere it is ignored.
+fn record(app_id: &str, what: &str, started: bool) {
+    let event = Event::ScreenShared {
+        app: if app_id.is_empty() {
+            "an app".into()
+        } else {
+            app_id.to_string()
+        },
+        what: what.to_string(),
+        started,
+    };
+    tokio::spawn(async move {
+        let result = match AuditClient::connect().await {
+            Ok(client) => client.record(&event).await,
+            Err(err) => Err(err),
+        };
+        if let Err(err) = result {
+            tracing::debug!("the activity log did not take the sharing: {err}");
+        }
+    });
+}
+
+/// Ends one sharing session: stops the streams, closes the label, logs
+/// the stop and tells the app. Does nothing if it already ended.
+async fn end(
+    sessions: &Sessions,
+    labels: &Labels,
+    connection: &zbus::Connection,
+    path: &OwnedObjectPath,
+) {
+    let Some(session) = sessions.lock().ok().and_then(|mut s| s.remove(path)) else {
+        return;
+    };
+    if let Ok(mut l) = labels.lock() {
+        l.remove(path);
+    }
+    stop(&session.nodes).await;
+    if let Some(what) = &session.what {
+        record(&session.app_id, what, false);
+    }
+    tracing::info!("sharing session closed");
+    if let Ok(emitter) = SignalEmitter::new(connection, path.clone()) {
+        let _ = SessionObject::closed(&emitter).await;
+    }
+    // Removed in its own task: a session can't remove itself while it is
+    // still answering the app's Close.
+    let connection = connection.clone();
+    let path = path.clone();
+    tokio::spawn(async move {
+        let _ = connection
+            .object_server()
+            .remove::<SessionObject, _>(path.as_ref())
+            .await;
+    });
+}
+
+/// Shows the label while sharing goes on. **Stop** on it ends the sharing.
+fn show_label(
+    sessions: &Sessions,
+    labels: &Labels,
+    connection: &zbus::Connection,
+    path: &OwnedObjectPath,
+    app_id: &str,
+    what: &str,
+) {
+    let mut command = tokio::process::Command::new("meridian-shell");
+    command.args(["sharing", "--what", what]);
+    if !app_id.is_empty() {
+        command.args(["--app", app_id]);
+    }
+    let mut child = match command.kill_on_drop(true).spawn() {
+        Ok(child) => child,
+        Err(err) => {
+            tracing::warn!("the sharing label did not start: {err}");
+            return;
+        }
+    };
+    let (closed, closing) = oneshot::channel();
+    if let Ok(mut l) = labels.lock() {
+        l.insert(path.clone(), closed);
+    }
+    let (sessions, labels) = (Arc::clone(sessions), Arc::clone(labels));
+    let connection = connection.clone();
+    let path = path.clone();
+    tokio::spawn(async move {
+        tokio::select! {
+            status = child.wait() => match status {
+                Ok(s) if s.success() => {
+                    tracing::info!("Stop pressed on the sharing label");
+                    end(&sessions, &labels, &connection, &path).await;
+                }
+                other => tracing::warn!("the sharing label closed by itself: {other:?}"),
+            },
+            // The sharing ended another way: the label goes.
+            _ = closing => {
+                let _ = child.kill().await;
+            }
+        }
+    });
+}
+
 impl ScreenCast {
     /// Asks the compositor to share `kind target` and makes the answer
     /// for the app.
     async fn begin(
         &self,
+        connection: &zbus::Connection,
         path: &OwnedObjectPath,
         session: &Session,
         kind: &str,
@@ -180,8 +291,18 @@ impl ScreenCast {
         if let Ok(mut s) = self.sessions.lock() {
             if let Some(session) = s.get_mut(path) {
                 session.nodes.push(node);
+                session.what = Some(kind.to_string());
             }
         }
+        record(&session.app_id, kind, true);
+        show_label(
+            &self.sessions,
+            &self.labels,
+            connection,
+            path,
+            &session.app_id,
+            kind,
+        );
         let source_type = if kind == "window" {
             SOURCE_WINDOW
         } else {
@@ -232,6 +353,7 @@ impl ScreenCast {
         let path = OwnedObjectPath::from(session_handle.clone());
         let object = SessionObject {
             sessions: Arc::clone(&self.sessions),
+            labels: Arc::clone(&self.labels),
             path: path.clone(),
         };
         if server.at(&session_handle, object).await.is_err() {
@@ -280,6 +402,7 @@ impl ScreenCast {
 
     async fn start(
         &self,
+        #[zbus(connection)] connection: &zbus::Connection,
         _handle: ObjectPath<'_>,
         session_handle: ObjectPath<'_>,
         _app_id: String,
@@ -298,7 +421,10 @@ impl ScreenCast {
         // Chosen earlier while this app was open: share that again, if
         // it is still there.
         if let Some((kind, target)) = session.restored.as_deref().and_then(parse_choice) {
-            match self.begin(&path, &session, &kind, &target).await {
+            match self
+                .begin(connection, &path, &session, &kind, &target)
+                .await
+            {
                 Ok(results) => return (SUCCESS, results),
                 Err(err) => tracing::info!("the earlier choice is gone ({err}); asking again"),
             }
@@ -319,7 +445,10 @@ impl ScreenCast {
         let Some((kind, target)) = choice else {
             return (CANCELLED, HashMap::new());
         };
-        match self.begin(&path, &session, &kind, &target).await {
+        match self
+            .begin(connection, &path, &session, &kind, &target)
+            .await
+        {
             Ok(results) => (SUCCESS, results),
             Err(err) => {
                 tracing::warn!("sharing could not start: {err}");
@@ -347,36 +476,14 @@ impl ScreenCast {
 /// The app's sharing session; closing it stops the sharing.
 struct SessionObject {
     sessions: Sessions,
+    labels: Labels,
     path: OwnedObjectPath,
 }
 
 #[zbus::interface(name = "org.freedesktop.impl.portal.Session")]
 impl SessionObject {
-    async fn close(
-        &self,
-        #[zbus(connection)] connection: &zbus::Connection,
-        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
-    ) {
-        let nodes = self
-            .sessions
-            .lock()
-            .ok()
-            .and_then(|mut s| s.remove(&self.path))
-            .map(|s| s.nodes)
-            .unwrap_or_default();
-        stop(&nodes).await;
-        tracing::info!("sharing session closed");
-        let _ = Self::closed(&emitter).await;
-        // Removed after this answer is sent (it can't remove itself while
-        // answering).
-        let connection = connection.clone();
-        let path = self.path.clone();
-        tokio::spawn(async move {
-            let _ = connection
-                .object_server()
-                .remove::<Self, _>(path.as_ref())
-                .await;
-        });
+    async fn close(&self, #[zbus(connection)] connection: &zbus::Connection) {
+        end(&self.sessions, &self.labels, connection, &self.path).await;
     }
 
     #[zbus(signal)]

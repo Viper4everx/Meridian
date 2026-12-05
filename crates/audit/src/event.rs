@@ -184,6 +184,13 @@ pub enum Event {
     AppsUpdated {
         apps: String,
     },
+    /// Screen sharing (D69): an app started or stopped seeing the screen
+    /// or one window (`what`: "screen" or "window"). Never what was shown.
+    ScreenShared {
+        app: String,
+        what: String,
+        started: bool,
+    },
 }
 
 /// The groups the Audit Log app (Milestone 10) filters by.
@@ -269,7 +276,7 @@ impl Event {
             | FileDeleted { .. }
             | StorageConnected { .. }
             | StorageRemoved { .. } => Category::Files,
-            FileShared { .. } => Category::Sharing,
+            FileShared { .. } | ScreenShared { .. } => Category::Sharing,
             MessageSent { .. } | ChatAction { .. } => Category::Messages,
             ClipboardCopied { .. } => Category::Clipboard,
             TerminalCommand { .. } | TerminalOpened { .. } => Category::Terminal,
@@ -352,6 +359,7 @@ impl Event {
             SignInReported { when } => vec![("when", when)],
             AppInstalled { app } | AppRemoved { app } => vec![("app", app)],
             AppsUpdated { apps } => vec![("apps", apps)],
+            ScreenShared { app, what, .. } => vec![("app", app), ("what", what)],
         }
     }
 
@@ -451,6 +459,18 @@ impl Event {
             AppInstalled { app } => format!("Installed {app} from Flathub"),
             AppRemoved { app } => format!("Removed {app}"),
             AppsUpdated { apps } => format!("Updated apps: {apps}"),
+            ScreenShared { app, what, started } => {
+                let thing = if what == "window" {
+                    "a window"
+                } else {
+                    "the screen"
+                };
+                if *started {
+                    format!("Started sharing {thing} with {app}")
+                } else {
+                    format!("Stopped sharing {thing} with {app}")
+                }
+            }
             TerminalOpened { password_required } => {
                 if *password_required {
                     "Opened Terminal (password required)".into()
@@ -556,6 +576,15 @@ impl Event {
             ),
             RemoteHelp { stage } => (a("Remote help"), stage.clone()),
             Screenshot { area } => (a("Took a screenshot"), area.clone()),
+            ScreenShared { app, what, started } => (
+                match (*started, what == "window") {
+                    (true, false) => a("Started sharing the screen"),
+                    (true, true) => a("Started sharing a window"),
+                    (false, false) => a("Stopped sharing the screen"),
+                    (false, true) => a("Stopped sharing a window"),
+                },
+                app.clone(),
+            ),
             AuditorChanged { user, added } => (
                 if *added {
                     a("Made an auditor")
