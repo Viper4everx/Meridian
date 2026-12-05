@@ -18,12 +18,15 @@ every milestone.
 
 | Gap | Why | Comes in |
 | :-- | :-- | :-- |
-| Flatpak apps can't show notifications | No Notification portal (regular apps' notifications work) | your call |
-| Flatpak apps don't follow light/dark or the accent colour | No Settings portal | your call |
-| Flatpak apps can't open links or files in another app | No OpenURI portal (it needs an app chooser) | your call |
-| Apps that draw their own window buttons (Obsidian, VS Code, Slack, Discord) show two sets | Amana always draws its title bar (blueprint section 3) | your call |
-| Files can't be dragged out of Files into an app | Files has no drag-out | your call |
-| Qt apps show light | They don't read Amana's theme | your call |
+| ~~Flatpak apps can't show notifications~~ | Done (D64): Notification portal | D64 |
+| ~~Flatpak apps don't follow light/dark or the accent colour~~ | Done (D64): Settings portal | D64 |
+| ~~Flatpak apps can't open links or files in another app~~ | Done (D64): OpenURI with an app chooser | D64 |
+| ~~Apps that draw their own window buttons show two sets~~ | Done (D64): they keep their own | D64 |
+| ~~Files can't be dragged out of Files into an app~~ | Done (D64) | D64 |
+| ~~Qt apps show light~~ | Done (D64): Qt 6 apps from Flathub read the Settings portal | D64 |
+| When several apps can open a link or file, Amana picks one without asking | The blueprint has no "Open with" window | your call |
+| Files dragged out of Nexus can't be dropped into X11 apps (xterm, older apps) | Only Wayland apps get the drag | your call |
+| Apps installed with `apt` (not Flatpak) may not follow light/dark | They don't all read the Settings portal | your call |
 
 ## Blocking: the prototype has not arrived
 

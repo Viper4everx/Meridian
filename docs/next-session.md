@@ -7,7 +7,12 @@ Everything below is saved on GitHub (branch `main`).
   `milestones/milestone-19.md`; ISO in `out/milestone-19-final/`.
 - After it (D63, your answers): Contacts at work is a directory of
   everyone; only an Admin removes someone; everyone chooses their own
-  wallpaper. Tested on two test computers. Not in an ISO yet.
+  wallpaper. Tested on two test computers.
+- Third-party apps (D64): three more portals (light/dark and accent,
+  Flatpak notifications, opening links and files), apps keep their own
+  window buttons, and files drag out of Nexus. Tested with Text Editor,
+  Kate, Obsidian and xterm (`testing.md`, Third-party apps). ISO in
+  `out/apps-compat/`. Remaining gaps in `known-gaps.md`.
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real

@@ -8,6 +8,10 @@
 //! - `accent-color`: red, green and blue from 0 to 1;
 //! - `contrast`: 0, normal contrast.
 //!
+//! GTK apps also read their window buttons from here
+//! (`org.gnome.desktop.wm.preferences`, `button-layout`): minimize,
+//! maximize and close, like Meridian's own title bar.
+//!
 //! When the look changes (Appearance Studio, or Auto at 7:00 and 19:00),
 //! the settings service says so and open apps are told at once.
 
@@ -20,6 +24,14 @@ use zbus::object_server::SignalEmitter;
 use zbus::zvariant::{OwnedValue, Value};
 
 pub const NAMESPACE: &str = "org.freedesktop.appearance";
+/// Where GTK reads which window buttons to draw.
+pub const WM_NAMESPACE: &str = "org.gnome.desktop.wm.preferences";
+/// The same buttons as Meridian's title bar.
+pub const BUTTON_LAYOUT: &str = "appmenu:minimize,maximize,close";
+
+fn button_layout() -> Option<OwnedValue> {
+    OwnedValue::try_from(Value::from(BUTTON_LAYOUT)).ok()
+}
 
 /// The values apps are given.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -64,16 +76,16 @@ impl Look {
     }
 }
 
-/// Whether an app's request for `pattern` covers our group. Apps may ask
-/// for everything (an empty list or ""), a group by name, or groups by a
-/// name ending in `*`.
-pub fn wanted(patterns: &[String]) -> bool {
+/// Whether an app's request for `patterns` covers the group `namespace`.
+/// Apps may ask for everything (an empty list or ""), a group by name, or
+/// groups by a name ending in `*`.
+pub fn wanted(patterns: &[String], namespace: &str) -> bool {
     patterns.is_empty()
         || patterns.iter().any(|p| {
             p.is_empty()
-                || p == NAMESPACE
+                || p == namespace
                 || p.strip_suffix('*')
-                    .is_some_and(|start| NAMESPACE.starts_with(start))
+                    .is_some_and(|start| namespace.starts_with(start))
         })
 }
 
@@ -94,7 +106,15 @@ impl Settings {
 impl Settings {
     fn read_all(&self, namespaces: Vec<String>) -> HashMap<String, HashMap<String, OwnedValue>> {
         let mut out = HashMap::new();
-        if wanted(&namespaces) {
+        if wanted(&namespaces, WM_NAMESPACE) {
+            if let Some(v) = button_layout() {
+                out.insert(
+                    WM_NAMESPACE.to_string(),
+                    HashMap::from([("button-layout".to_string(), v)]),
+                );
+            }
+        }
+        if wanted(&namespaces, NAMESPACE) {
             let group = self
                 .now()
                 .values()
@@ -107,6 +127,11 @@ impl Settings {
     }
 
     fn read(&self, namespace: String, key: String) -> zbus::fdo::Result<OwnedValue> {
+        if namespace == WM_NAMESPACE && key == "button-layout" {
+            if let Some(v) = button_layout() {
+                return Ok(v);
+            }
+        }
         if namespace == NAMESPACE {
             if let Some((_, v)) = self.now().values().into_iter().find(|(k, _)| *k == key) {
                 return Ok(v);
@@ -215,12 +240,14 @@ mod tests {
     }
 
     #[test]
-    fn apps_asking_for_other_groups_get_nothing() {
-        assert!(wanted(&[]));
-        assert!(wanted(&["org.freedesktop.appearance".into()]));
-        assert!(wanted(&["org.freedesktop.*".into()]));
-        assert!(wanted(&["".into()]));
-        assert!(!wanted(&["org.gnome.desktop.interface".into()]));
-        assert!(!wanted(&["org.kde.*".into()]));
+    fn apps_get_only_the_groups_they_ask_for() {
+        assert!(wanted(&[], NAMESPACE));
+        assert!(wanted(&["org.freedesktop.appearance".into()], NAMESPACE));
+        assert!(wanted(&["org.freedesktop.*".into()], NAMESPACE));
+        assert!(wanted(&["".into()], NAMESPACE));
+        assert!(!wanted(&["org.gnome.desktop.interface".into()], NAMESPACE));
+        assert!(!wanted(&["org.kde.*".into()], NAMESPACE));
+        assert!(wanted(&["org.gnome.*".into()], WM_NAMESPACE));
+        assert!(!wanted(&["org.freedesktop.*".into()], WM_NAMESPACE));
     }
 }

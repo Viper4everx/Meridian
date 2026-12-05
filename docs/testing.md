@@ -1176,3 +1176,24 @@ Apps: GNOME Text Editor (GTK 4, Flathub), Kate (Qt 6, Flathub), Obsidian
 | A regular app's notification shows | ✅ | `11` |
 | A Flatpak app's notification, light/dark setting, opening a link | ❌ Amana has no Notification, Settings or OpenURI portal | `04` |
 | Drag a file out of Files (Nexus) into an app | ❌ Files has no drag-out | |
+
+### After the fixes (D64), same day
+
+The next ISO, Secure Boot on, same apps.
+
+| Check | Result | Screenshot |
+| :-- | :-- | :-- |
+| GTK 4 app shows dark and has minimize, maximize and close | ✅ | `12` |
+| Flatpak app's notification shows as Amana's card, with its button | ✅ | `13` |
+| Flatpak app opens a web link: it opens in Brave | ✅ | `14` |
+| Electron app (Obsidian) shows one set of buttons (its own) | ✅ | `15` |
+| Qt app (Kate) shows dark | ✅ | `17` |
+| Drag a file from Nexus into the GTK app (Flatpak): it opens | ✅ | `16` |
+| Drag a file from Nexus into the Qt app (Flatpak): it opens | ✅ | `17` |
+| Switch to Light while apps are open: they turn light at once | ✅ | `18` |
+
+Found and fixed during the test: GTK apps lost minimize and maximize once
+the Settings portal existed (GTK's own default is close only), so the
+portal also tells them Amana's buttons. The drag first failed for Flatpak
+apps because Nexus closed its connection to the document portal too soon,
+which made the portal forget the files.

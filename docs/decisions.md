@@ -1093,3 +1093,32 @@ shell).
   (the same rules as roles: not yourself, not the first Admin, and another
   Admin only by the first Admin). The Admin's **Add** and **Add to
   someone's contacts** are gone.
+
+## D64. Third-party apps: portals, their own title bars, dragging files out
+
+- **Date:** 2026-12-05
+- **Why it came up:** testing real apps from Flathub and Debian (GTK,
+  Qt, X11, Electron) showed four gaps (`testing.md`, Third-party apps).
+- **Your answer:** build 1, 2 and 3:
+  1. **Three more portals** (the standard ways sandboxed apps ask the
+     desktop for things), in `meridian-portal`:
+     - **Settings:** apps are told light or dark and the accent colour, and
+       are told again when the look changes (Appearance Studio, Auto at
+       7:00 and 19:00). Only `org.freedesktop.appearance` is shared.
+     - **Notifications:** passed to Meridian's notification service, with
+       buttons; clicks go back to the app.
+     - **Opening links and files in another app:** an app chooser with no
+       window (the blueprint has no "Open with" window): web links go to
+       Brave; files to the app chosen last time, then this computer's
+       usual app, then the first app offered.
+     - GTK apps also read their window buttons from Settings, so they are
+       told Amana's: minimize, maximize and close.
+  2. **Apps that draw their own window buttons keep them** (Obsidian,
+     VS Code and other Electron apps), so there is one set, not two.
+     Apps that let Meridian draw the title bar still get it.
+  3. **Drag files out of Nexus:** press on a file and move the mouse
+     (8 pixels or more); the compositor runs the drag. Other apps get
+     the files as addresses (`text/uri-list`), as paths (text), and, for
+     sandboxed apps, through the document portal (read-only).
+- The fourth gap (GTK 4 and Qt apps showing light) is mostly fixed by the
+  Settings portal.

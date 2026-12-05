@@ -67,9 +67,25 @@ pub async fn transfer_key(conn: &zbus::Connection, paths: &[PathBuf]) -> String 
     }
 }
 
+/// One connection kept open for as long as Nexus runs: the document
+/// portal forgets the files as soon as the connection that gave them
+/// closes, which would be before the other app asks for them.
+static CONNECTION: std::sync::Mutex<Option<zbus::Connection>> = std::sync::Mutex::new(None);
+
+async fn connection() -> Option<zbus::Connection> {
+    if let Some(conn) = CONNECTION.lock().ok().and_then(|c| c.clone()) {
+        return Some(conn);
+    }
+    let conn = zbus::Connection::session().await.ok()?;
+    if let Ok(mut kept) = CONNECTION.lock() {
+        *kept = Some(conn.clone());
+    }
+    Some(conn)
+}
+
 /// Asks the compositor to drag `paths` while the button is still down.
 pub async fn drag_out(paths: Vec<PathBuf>) {
-    let Ok(conn) = zbus::Connection::session().await else {
+    let Some(conn) = connection().await else {
         return;
     };
     let key = transfer_key(&conn, &paths).await;
