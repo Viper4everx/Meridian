@@ -1144,3 +1144,28 @@ shell).
   (blueprint).
 - **Differs from the blueprint** (section 4.3): no category headings.
 - Screenshot: `screenshots/app-drawer/03-new-style.png`.
+
+## D66. Battery menu: laptop statistics and a tidier look
+
+- **Date:** 2026-12-05
+- **Your answers:** "improve it, add some statistics for laptop use, make
+  it more aesthetically cohesive"; keep the rounded look of the other
+  top-bar menus; change the Restart and Shut down buttons too. Statistics
+  chosen: battery health, power use now, time on battery.
+- **How:**
+  - Under the charge level, four tiles (two by two): **Battery health**
+    (how much it holds compared with new), **Charge cycles** (times fully
+    charged), **Power use now** (watts) and **On battery** (time since
+    unplugged, or "Plugged in"). A dash when the battery doesn't say.
+    Read from UPower; computers without a battery show none of this.
+  - **Lock, Sign out, Restart, Shut down** are tiles with a symbol above
+    the word (three new symbols: a door with an arrow, a circling arrow,
+    the power sign). The trying-Amana mode still shows only Restart and
+    Shut down.
+  - **Settings** is the last row, with an arrow.
+  - Every tile and button uses one style: filled, 8-pixel corners, a thin
+    line; the chosen power mode in the accent colour. The menu is a little
+    wider (360 pixels).
+- **Not in the blueprint:** the statistics (your request).
+- Screenshot: `screenshots/battery-menu/02-new-with-battery.png` (tested
+  with a pretend battery: the test computer has none).

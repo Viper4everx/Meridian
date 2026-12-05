@@ -91,6 +91,11 @@ pub enum Symbol {
     FolderPlus,
     /// Starred in Nexus (decision D38): a five-pointed star.
     Star,
+    /// Battery panel actions (D66): sign out (a door with an arrow going
+    /// out), restart (a circling arrow) and shut down (the power sign).
+    SignOut,
+    Restart,
+    Power,
 }
 
 impl Symbol {
@@ -149,6 +154,9 @@ impl Symbol {
             Symbol::Plus,
             Symbol::FolderPlus,
             Symbol::Star,
+            Symbol::SignOut,
+            Symbol::Restart,
+            Symbol::Power,
         ]);
         all
     }
@@ -894,6 +902,48 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.line_to(12.0, 19.0);
                 pb.move_to(5.0, 12.0);
                 pb.line_to(19.0, 12.0);
+            },
+            1.0,
+        ),
+        Symbol::SignOut => c.stroke_path(
+            |pb| {
+                // The door frame, open on the right.
+                pb.move_to(13.0, 4.5);
+                pb.line_to(6.5, 4.5);
+                pb.line_to(6.5, 19.5);
+                pb.line_to(13.0, 19.5);
+                // The arrow going out.
+                pb.move_to(10.5, 12.0);
+                pb.line_to(19.5, 12.0);
+                pb.move_to(16.0, 8.5);
+                pb.line_to(19.5, 12.0);
+                pb.line_to(16.0, 15.5);
+            },
+            1.0,
+        ),
+        Symbol::Restart => c.stroke_path(
+            |pb| {
+                // A circle open at the top left, with an arrowhead where
+                // it ends, pointing on round.
+                let (cx, cy, r, end) = (12.0_f32, 12.5_f32, 7.5_f32, 230.0_f32);
+                arc(pb, cx, cy, r, -80.0, end);
+                let a = end.to_radians();
+                let tip = (cx + r * a.cos(), cy + r * a.sin());
+                let dir = (-a.sin(), a.cos());
+                let side = (dir.1, -dir.0);
+                let back = (tip.0 - 3.0 * dir.0, tip.1 - 3.0 * dir.1);
+                pb.move_to(back.0 + 2.5 * side.0, back.1 + 2.5 * side.1);
+                pb.line_to(tip.0, tip.1);
+                pb.line_to(back.0 - 2.5 * side.0, back.1 - 2.5 * side.1);
+            },
+            1.0,
+        ),
+        Symbol::Power => c.stroke_path(
+            |pb| {
+                // A circle open at the top, and a line through the gap.
+                arc(pb, 12.0, 13.0, 7.5, -55.0, 235.0);
+                pb.move_to(12.0, 3.5);
+                pb.line_to(12.0, 11.5);
             },
             1.0,
         ),

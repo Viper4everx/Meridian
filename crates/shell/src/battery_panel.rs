@@ -4,6 +4,10 @@
 //! Shut down (decision D21, before in the battery indicator's menu). On a
 //! computer without a battery the same panel opens from the plug, without
 //! the battery parts. Live mode keeps only Restart and Shut down.
+//!
+//! D66 (your answers): laptop statistics under the charge level (battery
+//! health, charge cycles, power use now, time on battery), and the actions
+//! as tiles with symbols, in the same style as the power mode tiles.
 
 use std::time::Duration;
 
@@ -13,12 +17,14 @@ use iced_layershell::to_layer_message;
 
 use crate::apps::{self, App};
 use crate::panel;
-use crate::status::battery::{self, Details, Modes};
+use crate::status::battery::{self, Details, Modes, Stats};
 use crate::status::busy;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
 
-const W: f32 = 340.0;
+const W: f32 = 360.0;
+/// The corners of every tile in the panel.
+const TILE_RADIUS: f32 = 8.0;
 /// Below this share of one processor core over the minute, an app is not
 /// listed (1%: 60 s × 100 ticks × 1%).
 const MIN_TICKS: u64 = 60;
@@ -47,6 +53,7 @@ struct BatteryPanel {
     click_x: f32,
     screen_w: f32,
     details: Option<Details>,
+    stats: Option<Stats>,
     modes: Modes,
     /// (app, its tile) for the busiest apps.
     busy: Vec<(App, image::Handle)>,
@@ -56,7 +63,7 @@ struct BatteryPanel {
 #[to_layer_message]
 #[derive(Debug, Clone)]
 enum Message {
-    Loaded(Option<Details>, Modes),
+    Loaded(Option<Details>, Option<Stats>, Modes),
     Refresh,
     Resized(iced::Size),
     Mode(String),
@@ -67,10 +74,17 @@ enum Message {
     Nothing,
 }
 
-async fn load() -> (Option<Details>, Modes) {
+async fn load() -> (Option<Details>, Option<Stats>, Modes) {
     match zbus::Connection::system().await {
-        Ok(conn) => (battery::details(&conn).await, battery::modes(&conn).await),
-        Err(_) => (None, Modes::default()),
+        Ok(conn) => {
+            let details = battery::details(&conn).await;
+            let stats = match details {
+                Some(d) => battery::stats(&conn, d.state).await,
+                None => None,
+            };
+            (details, stats, battery::modes(&conn).await)
+        }
+        Err(_) => (None, None, Modes::default()),
     }
 }
 
@@ -122,11 +136,12 @@ fn busiest_apps(catalogue: &[App]) -> Vec<(App, image::Handle)> {
 
 fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
     match message {
-        Message::Loaded(details, modes) => {
+        Message::Loaded(details, stats, modes) => {
             p.details = details;
+            p.stats = stats;
             p.modes = modes;
         }
-        Message::Refresh => return Task::perform(load(), |(d, m)| Message::Loaded(d, m)),
+        Message::Refresh => return Task::perform(load(), |(d, s, m)| Message::Loaded(d, s, m)),
         Message::Resized(size) if size.width > 100.0 => p.screen_w = size.width,
         Message::Mode(mode) => {
             p.modes.active.clone_from(&mode);
@@ -194,53 +209,112 @@ fn level_bar<'a>(look: Look, percent: u8) -> Element<'a, Message> {
         .into()
 }
 
+/// The look shared by every tile and button in the panel: a filled,
+/// rounded tile with a thin line; the chosen one in the accent colour.
+fn tile_style(look: Look, on: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, status| button::Style {
+        background: Some(Background::Color(if on {
+            Color {
+                a: 0.30,
+                ..look.accent
+            }
+        } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
+            look.surface_3
+        } else {
+            look.surface_2
+        })),
+        text_color: look.text,
+        border: Border {
+            color: if on { look.accent } else { look.line },
+            width: 1.0,
+            radius: TILE_RADIUS.into(),
+        },
+        ..button::Style::default()
+    }
+}
+
 fn mode_tile<'a>(look: Look, id: &str, label: &'a str, on: bool) -> Element<'a, Message> {
     button(container(text(label).size(13)).center_x(Length::Fill))
         .width(Length::Fill)
         .padding(iced::Padding::from([10, 6]))
-        .style(move |_, status| button::Style {
-            background: Some(Background::Color(if on {
-                Color {
-                    a: 0.30,
-                    ..look.accent
-                }
-            } else if status == button::Status::Hovered {
-                look.surface_3
-            } else {
-                look.surface_2
-            })),
-            text_color: look.text,
-            border: Border {
-                color: if on { look.accent } else { look.line },
-                width: 1.0,
-                radius: 8.0.into(),
-            },
-            ..button::Style::default()
-        })
+        .style(tile_style(look, on))
         .on_press(Message::Mode(id.to_string()))
         .into()
 }
 
+/// One statistic: the number, and what it is underneath.
+fn stat_tile<'a>(look: Look, value: String, label: &'a str) -> Element<'a, Message> {
+    let bold = iced::Font {
+        weight: iced::font::Weight::Bold,
+        ..iced::Font::DEFAULT
+    };
+    container(
+        column![
+            text(value).size(15).font(bold).color(look.text),
+            text(label).size(11).color(look.text_2),
+        ]
+        .spacing(2),
+    )
+    .width(Length::Fill)
+    .padding(iced::Padding::from([9, 12]))
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(look.surface_2)),
+        border: Border {
+            color: look.line,
+            width: 1.0,
+            radius: TILE_RADIUS.into(),
+        },
+        ..container::Style::default()
+    })
+    .into()
+}
+
+/// The four statistics, two by two. Unknown ones show a dash.
+fn stats_grid<'a>(look: Look, s: Stats) -> Element<'a, Message> {
+    let dash = || "\u{2014}".to_string();
+    let health = s.health.map_or_else(dash, |h| format!("{h}%"));
+    let cycles = s.cycles.map_or_else(dash, |c| c.to_string());
+    let watts = s.watts.map_or_else(dash, |w| format!("{w:.1} W"));
+    let on_battery = s
+        .on_battery
+        .map_or_else(|| "Plugged in".to_string(), battery::short_duration);
+    column![
+        row![
+            stat_tile(look, health, "Battery health"),
+            stat_tile(look, cycles, "Charge cycles"),
+        ]
+        .spacing(8),
+        row![
+            stat_tile(look, watts, "Power use now"),
+            stat_tile(look, on_battery, "On battery"),
+        ]
+        .spacing(8),
+    ]
+    .spacing(8)
+    .into()
+}
+
 fn power_button<'a>(look: Look, choice: Power) -> Element<'a, Message> {
-    button(container(text(choice.label()).size(12)).center_x(Length::Fill))
-        .width(Length::Fill)
-        .padding(iced::Padding::from([7, 4]))
-        .style(move |_, status| button::Style {
-            background: Some(Background::Color(if status == button::Status::Hovered {
-                look.surface_3
-            } else {
-                look.surface_2
-            })),
-            text_color: look.text,
-            border: Border {
-                color: look.line,
-                width: 1.0,
-                radius: 6.0.into(),
-            },
-            ..button::Style::default()
-        })
-        .on_press(Message::Power(choice))
-        .into()
+    let symbol = match choice {
+        Power::Lock => Symbol::Padlock,
+        Power::SignOut => Symbol::SignOut,
+        Power::Restart => Symbol::Restart,
+        Power::ShutDown => Symbol::Power,
+    };
+    let icon = image(symbols::handle(symbol, 20, crate::style::rgb(look.text)))
+        .width(20)
+        .height(20);
+    button(
+        column![icon, text(choice.label()).size(12)]
+            .spacing(6)
+            .align_x(Alignment::Center)
+            .width(Length::Fill),
+    )
+    .width(Length::Fill)
+    .padding(iced::Padding::from([10, 4]))
+    .style(tile_style(look, false))
+    .on_press(Message::Power(choice))
+    .into()
 }
 
 fn view(p: &BatteryPanel) -> Element<'_, Message> {
@@ -271,6 +345,9 @@ fn view(p: &BatteryPanel) -> Element<'_, Message> {
             .align_y(Alignment::Center),
         );
         col = col.push(level_bar(look, d.percent));
+        if let Some(stats) = p.stats {
+            col = col.push(stats_grid(look, stats));
+        }
     }
     if !p.modes.available.is_empty() {
         col = col.push(panel::heading(look, "Power mode"));
@@ -312,32 +389,33 @@ fn view(p: &BatteryPanel) -> Element<'_, Message> {
             ..container::Style::default()
         },
     ));
-    col = col.push(
-        button(container(text("Settings").size(12)).center_x(Length::Fill))
-            .width(Length::Fill)
-            .padding(iced::Padding::from([7, 4]))
-            .style(move |_, status| button::Style {
-                background: Some(Background::Color(if status == button::Status::Hovered {
-                    look.surface_3
-                } else {
-                    look.surface_2
-                })),
-                text_color: look.text,
-                border: Border {
-                    color: look.line,
-                    width: 1.0,
-                    radius: 6.0.into(),
-                },
-                ..button::Style::default()
-            })
-            .on_press(Message::OpenSettings),
-    );
     let choices: &[Power] = if p.live {
         &[Power::Restart, Power::ShutDown]
     } else {
         &[Power::Lock, Power::SignOut, Power::Restart, Power::ShutDown]
     };
-    col = col.push(Row::with_children(choices.iter().map(|c| power_button(look, *c))).spacing(6));
+    col = col.push(Row::with_children(choices.iter().map(|c| power_button(look, *c))).spacing(8));
+    let chevron = image(symbols::handle(
+        Symbol::Chevron,
+        14,
+        crate::style::rgb(look.text_2),
+    ))
+    .width(14)
+    .height(14);
+    col = col.push(
+        button(
+            row![
+                text("Settings").size(13),
+                Space::new().width(Length::Fill),
+                chevron
+            ]
+            .align_y(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .padding(iced::Padding::from([9, 12]))
+        .style(tile_style(look, false))
+        .on_press(Message::OpenSettings),
+    );
     let x = panel::left(p.click_x, W, p.screen_w);
     panel::layer(
         look,
@@ -378,11 +456,12 @@ pub fn run(click_x: f32) -> anyhow::Result<()> {
                     click_x,
                     screen_w: 1280.0,
                     details: None,
+                    stats: None,
                     modes: Modes::default(),
                     busy: busy.clone(),
                     live,
                 },
-                Task::perform(load(), |(d, m)| Message::Loaded(d, m)),
+                Task::perform(load(), |(d, s, m)| Message::Loaded(d, s, m)),
             )
         },
         || "meridian-battery-panel".to_owned(),
