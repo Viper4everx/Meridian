@@ -1167,6 +1167,8 @@ shell).
   - **No Settings button** (your follow-up: "remove the setting button
     too"). This changes D21, which put Settings in this menu; Settings
     opens from the app drawer.
+  - **"Using the most power" shows only when an app uses a fair amount
+    of power**; no "Nothing is using much power" line (your follow-up).
   - Every tile and button uses one style: filled, 8-pixel corners, a thin
     line; the chosen power mode in the accent colour. The menu is a little
     wider (360 pixels).

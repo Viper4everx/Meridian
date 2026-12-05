@@ -391,14 +391,10 @@ fn view(p: &BatteryPanel) -> Element<'_, Message> {
             .collect();
         col = col.push(Row::with_children(tiles).spacing(8));
     }
-    col = col.push(panel::heading(look, "Using the most power"));
-    if p.busy.is_empty() {
-        col = col.push(
-            text("Nothing is using much power")
-                .size(13)
-                .color(look.text_2),
-        );
-    } else {
+    // Shown only while some app uses a fair amount of power (your
+    // answer, D66): no "Nothing is using much power" line.
+    if !p.busy.is_empty() {
+        col = col.push(panel::heading(look, "Using the most power"));
         let mut list = Column::new().spacing(6);
         for (app, tile) in &p.busy {
             list = list.push(
