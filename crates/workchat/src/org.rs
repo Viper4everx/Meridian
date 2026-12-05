@@ -15,10 +15,10 @@
 //! only the first Admin can make another Admin a User. The first Admin
 //! always stays Admin, so there is always one.
 //!
-//! Contacts: only an Admin adds them. The Admin makes a private two-person
-//! chat for two colleagues (its name starts with [`PAIR_MARK`]), and leaves
-//! it as soon as one of them is in. Each colleague's computer joins such an
-//! invitation by itself, but only when an Admin sent it.
+//! Contacts: everyone in the organization room is in everyone's contacts
+//! (the directory, your answer). A two-person chat starts with the first
+//! message (its name starts with [`PAIR_MARK`]); the other computer joins
+//! it by itself. Only an Admin removes someone from the organization.
 
 use std::collections::BTreeMap;
 
@@ -27,7 +27,7 @@ use matrix_sdk::ruma::api::client::state::{get_state_event_for_key, send_state_e
 use matrix_sdk::ruma::events::room::encryption::RoomEncryptionEventContent;
 use matrix_sdk::ruma::events::{InitialStateEvent, StateEventType};
 use matrix_sdk::ruma::serde::Raw;
-use matrix_sdk::ruma::{OwnedRoomId, OwnedUserId, RoomAliasId, UserId};
+use matrix_sdk::ruma::{OwnedRoomId, RoomAliasId, UserId};
 use matrix_sdk::{Room, RoomMemberships, RoomState};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -193,7 +193,14 @@ impl WorkChat {
                 .get_room(&id)
                 .is_some_and(|r| r.state() == RoomState::Joined);
             if !joined {
-                self.client.join_room_by_id(&id).await?;
+                match self.client.join_room_by_id(&id).await {
+                    Ok(_) => {}
+                    // Removed from the organization by an Admin.
+                    Err(e) if e.as_client_api_error().is_some_and(|x| x.status_code.as_u16() == 403) => {
+                        return Ok(false)
+                    }
+                    Err(e) => return Err(e.into()),
+                }
             }
             return Ok(true);
         }
@@ -210,7 +217,7 @@ impl WorkChat {
             "state_default": ADMIN,
             "invite": ADMIN,
             "kick": FIRST,
-            "ban": FIRST,
+            "ban": ADMIN,
             "redact": FIRST,
             "events": {
                 "m.room.power_levels": ADMIN,
@@ -360,42 +367,52 @@ impl WorkChat {
         .await
     }
 
-    /// An Admin puts `a` and `b` in each other's contacts. Either may be
-    /// the Admin themselves.
-    pub async fn pair(&self, a: &str, b: &str) -> Result<(), WorkError> {
+    /// Everyone in the organization's directory (the organization room's
+    /// members, from this computer's copy, kept fresh by syncing): (id,
+    /// name). Empty before the organization room exists.
+    pub async fn directory(&self) -> Vec<(String, String)> {
+        let Ok(Some(id)) = self.org_room().await else {
+            return Vec::new();
+        };
+        let Some(room) = self.client.get_room(&id) else {
+            return Vec::new();
+        };
+        room.members(RoomMemberships::JOIN)
+            .await
+            .unwrap_or_default()
+            .iter()
+            .map(|m| {
+                let id = m.user_id().to_string();
+                let name = m.display_name().map(str::to_string).unwrap_or_else(|| id.clone());
+                (id, name)
+            })
+            .collect()
+    }
+
+    /// Starts a two-person chat with a colleague from the directory. Their
+    /// computer joins it by itself (everyone in the organization is in
+    /// everyone's contacts, your answer).
+    pub async fn start_chat(&self, other: &str) -> Result<(), WorkError> {
         let me = self.me();
-        let ua = UserId::parse(a).map_err(|_| WorkError::Rule("That is not a work account."))?;
-        let ub = UserId::parse(b).map_err(|_| WorkError::Rule("That is not a work account."))?;
-        if ua == ub {
-            return Err(WorkError::Rule("Choose two different people."));
+        let user = UserId::parse(other).map_err(|_| WorkError::Rule("That is not a work account."))?;
+        if other == me {
+            return Err(WorkError::Rule("That is you."));
         }
-        if self.role_of(&me).await? != Role::Admin {
-            return Err(WorkError::Rule("In your organization, an Admin adds contacts."));
+        if self.direct_with(other).await.is_some() {
+            return Ok(());
         }
-        if a == me || b == me {
-            let other = if a == me { b } else { a };
-            if self.direct_with(other).await.is_some() {
-                return Err(WorkError::Rule("Already in your contacts, or already asked."));
-            }
+        if !self.directory().await.iter().any(|(id, _)| id == other) {
+            return Err(WorkError::Rule("That person isn't in your organization's directory."));
         }
-        let invite: Vec<OwnedUserId> = [ua.clone(), ub.clone()]
-            .into_iter()
-            .filter(|u| u.as_str() != me)
-            .collect();
-        // Both colleagues get full say over their own chat. The maker isn't
-        // listed (see `ensure_org`); they leave anyway.
-        let mut users = serde_json::Map::new();
-        for u in [a, b].into_iter().filter(|u| *u != me) {
-            users.insert(u.to_string(), json!(100));
-        }
-        let levels = json!({ "users": users });
+        // Both have full say over their own chat.
+        let levels = json!({ "users": { other: 100 } });
         let encryption = InitialStateEvent::with_empty_state_key(
             RoomEncryptionEventContent::with_recommended_defaults(),
         )
         .to_raw_any();
         let mut request = create_room::v3::Request::new();
-        request.name = Some(format!("{PAIR_MARK} {a} {b}"));
-        request.invite = invite;
+        request.name = Some(format!("{PAIR_MARK} {me} {other}"));
+        request.invite = vec![user.clone()];
         request.is_direct = true;
         request.preset = Some(create_room::v3::RoomPreset::PrivateChat);
         request.initial_state = vec![encryption];
@@ -403,63 +420,82 @@ impl WorkChat {
             serde_json::value::to_raw_value(&levels).map_err(|e| WorkError::Saving(e.to_string()))?,
         ));
         let room = self.client.create_room(request).await?;
-        if a == me || b == me {
-            let other = if a == me { ub } else { ua };
-            self.client
-                .account()
-                .mark_as_dm(room.room_id(), &[other])
-                .await?;
-        }
+        self.client.account().mark_as_dm(room.room_id(), &[user]).await?;
         Ok(())
     }
 
-    /// Housekeeping after a sync:
-    /// - joins contact chats an Admin made for this person, and turns down
-    ///   ones that pretend to be from an Admin;
-    /// - an Admin leaves the contact chats they made for two colleagues
-    ///   once one of them is in.
+    /// An Admin removes someone from the organization: they leave the
+    /// directory and can't come back by themselves. Only the first Admin
+    /// can remove another Admin (D62).
+    pub async fn remove_member(&self, who: &str) -> Result<(), WorkError> {
+        let user = UserId::parse(who).map_err(|_| WorkError::Rule("That is not a work account."))?;
+        let levels = self.levels().await?;
+        let me = self.me();
+        let mine = levels.get(&me).copied().unwrap_or(0);
+        let theirs = levels.get(who).copied().unwrap_or(0);
+        if mine < ADMIN {
+            return Err(WorkError::Rule("Only an Admin can remove someone from the organization."));
+        }
+        if who == me || theirs >= FIRST {
+            return Err(WorkError::Rule("That person can't be removed."));
+        }
+        if theirs >= ADMIN && mine < FIRST {
+            return Err(WorkError::Rule("Only the first Admin can remove another Admin."));
+        }
+        let id = self
+            .org_room()
+            .await?
+            .ok_or(WorkError::Rule("Your organization has no Admin yet. Ask IT."))?;
+        let room = self
+            .client
+            .get_room(&id)
+            .ok_or(WorkError::Rule("Your organization has no Admin yet. Ask IT."))?;
+        match room.ban_user(&user, Some("Removed from the organization")).await {
+            Ok(()) => Ok(()),
+            Err(e) if e.as_client_api_error().is_some_and(|x| x.status_code.as_u16() == 403) => {
+                Err(WorkError::Rule("Only the first Admin can remove another Admin."))
+            }
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Housekeeping after a sync: joins two-person chats a colleague from
+    /// the directory started with this person; turns down look-alikes
+    /// (from someone else, or from someone outside the directory).
     pub async fn tidy(&self) -> Result<(), WorkError> {
         let me = self.me();
-        let mut admins: Option<BTreeMap<String, bool>> = None;
+        let mut directory: Option<Vec<(String, String)>> = None;
         for room in self.client.rooms() {
+            if room.state() != RoomState::Invited {
+                continue;
+            }
             let Some(name) = room.name() else { continue };
             let Some((a, b)) = pair_from_name(&name) else {
                 continue;
             };
-            match room.state() {
-                RoomState::Invited if a == me || b == me => {
-                    let Ok(inv) = room.invite_details().await else {
-                        continue;
-                    };
-                    if admins.is_none() {
-                        admins = Some(self.admins().await?);
-                    }
-                    let from_admin = admins
-                        .as_ref()
-                        .is_some_and(|ad| ad.contains_key(inv.inviter_id.as_str()));
-                    if !from_admin {
-                        room.leave().await?;
-                        continue;
-                    }
-                    let other = if a == me { &b } else { &a };
-                    room.join().await?;
-                    if let Ok(other) = UserId::parse(other.as_str()) {
-                        self.client
-                            .account()
-                            .mark_as_dm(room.room_id(), &[other])
-                            .await?;
-                    }
-                }
-                RoomState::Joined if a != me && b != me => {
-                    let joined = room.members(RoomMemberships::JOIN).await.unwrap_or_default();
-                    if joined
-                        .iter()
-                        .any(|m| m.user_id().as_str() == a || m.user_id().as_str() == b)
-                    {
-                        room.leave().await?;
-                    }
-                }
-                _ => {}
+            if a != me && b != me {
+                continue;
+            }
+            let other = if a == me { b } else { a };
+            let Ok(inv) = room.invite_details().await else {
+                continue;
+            };
+            if directory.is_none() {
+                directory = Some(self.directory().await);
+            }
+            let known = directory
+                .as_ref()
+                .is_some_and(|d| d.iter().any(|(id, _)| *id == other));
+            if inv.inviter_id.as_str() != other || !known {
+                room.leave().await?;
+                continue;
+            }
+            room.join().await?;
+            if let Ok(other) = UserId::parse(other.as_str()) {
+                self.client
+                    .account()
+                    .mark_as_dm(room.room_id(), &[other])
+                    .await?;
             }
         }
         Ok(())

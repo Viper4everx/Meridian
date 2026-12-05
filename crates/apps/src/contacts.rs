@@ -12,17 +12,13 @@
 //! Everything goes through `meridian-daemon` (the home network service),
 //! which only ever shows you your own contacts.
 //!
-//! On organization computers (Milestone 18) the same lists come from work
-//! chat, and instead of "On your home network", searching finds people in
-//! the organization's directory ("In your organization").
-//!
-//! Roles (Milestone 19, D60–D62), organization computers only:
-//! - **Admin:** Add (to your own contacts, at once), **Add to someone's
-//!   contacts** (choose one colleague, then search for the other), and
-//!   **Make Admin** / **Make User** on colleagues (only the first Admin
-//!   makes another Admin a User). "Make me a User" to step down.
-//! - **User:** no Add buttons; an Admin adds your contacts.
-//! - Everyone in an organization sees each colleague's role.
+//! On organization computers (Milestone 19, your answer) Contacts is the
+//! organization's directory: everyone is in everyone's contacts ("Your
+//! organization"), with their role.
+//! - **Everyone:** Message (starts the chat), Block.
+//! - **Admin:** also **Make Admin** / **Make User** (only the first Admin
+//!   makes another Admin a User, D62) and **Remove** (from the whole
+//!   organization). "Make me a User" to step down.
 
 use std::time::Duration;
 
@@ -41,19 +37,14 @@ struct Contacts {
     /// Work chat: home or work, once loaded.
     backend: Backend,
     search: String,
-    /// Work chat: people found in the organization's directory.
-    found: Vec<(String, String)>,
     problem: Option<String>,
     /// Work chat's status: the role and the Admins (Milestone 19).
     status: Option<WorkStatus>,
-    /// An Admin adding this colleague to someone's contacts: (id, name).
-    pair_first: Option<(String, String)>,
 }
 
 #[derive(Debug, Clone)]
 enum Message {
     Loaded(Box<Loaded>),
-    Found(String, Vec<(String, String)>),
     Tick,
     Search(String),
     /// An action on my book (see the service's `Act`).
@@ -62,9 +53,9 @@ enum Message {
     OpenMessages(String),
     /// Admin: make someone an Admin (true) or a User.
     SetRole(String, bool),
-    /// Admin: start adding this colleague to someone's contacts.
-    PairStart(String, String),
-    PairCancel,
+    /// Work: start the chat with a colleague (if needed), then open it.
+    Chat(String),
+    Chatted(String, Result<(), String>),
 }
 
 type Loaded = (Option<(Book, String, Backend)>, Option<WorkStatus>);
@@ -119,6 +110,20 @@ fn role_button(st: Option<&WorkStatus>, id: &str) -> Option<(&'static str, bool)
     }
 }
 
+/// Whether an Admin may remove this colleague from the organization: never
+/// the first Admin or themselves; another Admin only by the first Admin.
+fn can_remove(st: Option<&WorkStatus>, id: &str) -> bool {
+    let Some(st) = st else { return false };
+    if !st.is_admin() || st.me.as_deref() == Some(id) {
+        return false;
+    }
+    match st.admins.get(id) {
+        None => true,
+        Some(true) => false,
+        Some(false) => st.is_first_admin(),
+    }
+}
+
 fn update(c: &mut Contacts, message: Message) -> Task<Message> {
     match message {
         Message::Loaded(loaded) => {
@@ -146,42 +151,27 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
                 Message::Done,
             )
         }
-        Message::PairStart(id, name) => {
-            c.pair_first = Some((id, name));
-            c.search.clear();
-            c.found.clear();
+        Message::Chat(id) => {
+            return Task::perform(
+                async move {
+                    let who = id.clone();
+                    let r = tokio::task::spawn_blocking(move || {
+                        home_source::act_on(Backend::Work, "start-chat", &[&who])
+                    })
+                    .await
+                    .unwrap_or_else(|e| Err(e.to_string()));
+                    (id, r)
+                },
+                |(id, r)| Message::Chatted(id, r),
+            )
         }
-        Message::PairCancel => c.pair_first = None,
+        Message::Chatted(id, r) => match r {
+            Ok(()) => return update(c, Message::OpenMessages(format!("dm:{id}"))),
+            Err(e) => c.problem = Some(e),
+        },
         Message::Tick => return Task::perform(load(c.organization), |l| Message::Loaded(Box::new(l))),
-        Message::Search(t) => {
-            c.search = t.clone();
-            if c.backend == Backend::Work && t.trim().chars().count() >= 2 {
-                return Task::perform(
-                    async move {
-                        let term = t.trim().to_string();
-                        let found = tokio::task::spawn_blocking({
-                            let term = term.clone();
-                            move || home_source::work_search(&term).unwrap_or_default()
-                        })
-                        .await
-                        .unwrap_or_default();
-                        (t, found)
-                    },
-                    |(t, found)| Message::Found(t, found),
-                );
-            }
-            c.found.clear();
-        }
-        Message::Found(term, found) => {
-            // Only the answer for what is typed now.
-            if term == c.search {
-                c.found = found;
-            }
-        }
+        Message::Search(t) => c.search = t,
         Message::Act(op, args) => {
-            if op == "pair" {
-                c.pair_first = None;
-            }
             let backend = c.backend;
             return Task::perform(
                 async move {
@@ -342,26 +332,64 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             small(look, label, Message::SetRole(id.to_string(), admin), false)
         })
     };
-    let contacts: Vec<Element<'_, Message>> = by_state(ContactState::Accepted)
-        .into_iter()
-        .map(|x| {
-            let mut buttons = vec![small(
-                look,
-                "Message",
-                Message::OpenMessages(format!("dm:{}", x.id)),
-                true,
-            )];
-            buttons.extend(role_btn(&x.id));
-            buttons.push(small(
-                look,
-                "Block",
-                Message::Act("block", vec![x.id.clone(), x.name.clone()]),
-                false,
-            ));
-            buttons.push(small(look, "Remove", Message::Act("remove", vec![x.id.clone()]), false));
-            person(look, &x.name, role_note(st, &x.id), buttons)
-        })
-        .collect();
+    let work = c.backend == Backend::Work;
+    // Home: my contacts. Work: everyone in the organization's directory
+    // (Milestone 19, your answer), except people I blocked.
+    let contacts: Vec<Element<'_, Message>> = if work {
+        let blocked = |id: &str| {
+            book.contact(id)
+                .is_some_and(|x| x.state == ContactState::Blocked)
+        };
+        let mut everyone: Vec<_> = book
+            .network
+            .iter()
+            .filter(|(id, name)| *id != book.me && !blocked(id) && matches(name))
+            .collect();
+        everyone.sort_by_key(|(_, n)| n.to_lowercase());
+        everyone
+            .into_iter()
+            .map(|(id, name)| {
+                let mut buttons = vec![small(look, "Message", Message::Chat(id.clone()), true)];
+                buttons.extend(role_btn(id));
+                buttons.push(small(
+                    look,
+                    "Block",
+                    Message::Act("block", vec![id.clone(), name.clone()]),
+                    false,
+                ));
+                if can_remove(st, id) {
+                    buttons.push(small(
+                        look,
+                        "Remove",
+                        Message::Act("remove", vec![id.clone()]),
+                        false,
+                    ));
+                }
+                person(look, name, role_note(st, id), buttons)
+            })
+            .collect()
+    } else {
+        by_state(ContactState::Accepted)
+            .into_iter()
+            .map(|x| {
+                person(
+                    look,
+                    &x.name,
+                    None,
+                    vec![
+                        small(look, "Message", Message::OpenMessages(format!("dm:{}", x.id)), true),
+                        small(
+                            look,
+                            "Block",
+                            Message::Act("block", vec![x.id.clone(), x.name.clone()]),
+                            false,
+                        ),
+                        small(look, "Remove", Message::Act("remove", vec![x.id.clone()]), false),
+                    ],
+                )
+            })
+            .collect()
+    };
     let asking: Vec<Element<'_, Message>> = by_state(ContactState::Incoming)
         .into_iter()
         .map(|x| {
@@ -380,6 +408,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
         .collect();
     let waiting: Vec<Element<'_, Message>> = by_state(ContactState::Requested)
         .into_iter()
+        .filter(|_| !work)
         .map(|x| {
             person(
                 look,
@@ -389,58 +418,27 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             )
         })
         .collect();
-    let work = c.backend == Backend::Work;
-    let admin = st.is_some_and(WorkStatus::is_admin);
-    // Home: everyone on the home network. Work: who the directory search
-    // found (while pairing, your own contacts too).
-    let pool = if work { &c.found } else { &book.network };
-    let pairing = c.pair_first.clone();
-    let mut others: Vec<_> = pool
+    // Home only: everyone else on the home network, to add.
+    let mut others: Vec<_> = book
+        .network
         .iter()
-        .filter(|(id, name)| {
-            let shown = match &pairing {
-                Some((first, _)) => id != first,
-                None => book.contact(id).is_none(),
-            };
-            *id != book.me && shown && (work || matches(name))
-        })
+        .filter(|(id, name)| !work && *id != book.me && book.contact(id).is_none() && matches(name))
         .collect();
     others.sort_by_key(|(_, n)| n.to_lowercase());
     let others: Vec<Element<'_, Message>> = others
         .into_iter()
         .map(|(id, name)| {
-            let add = small(
+            person(
                 look,
-                "Add",
-                Message::Act("request", vec![id.clone(), name.clone()]),
-                true,
-            );
-            let buttons = if !work {
-                vec![add]
-            } else if let Some((first, _)) = &pairing {
+                name,
+                None,
                 vec![small(
                     look,
-                    "Choose",
-                    Message::Act("pair", vec![first.clone(), id.clone()]),
+                    "Add",
+                    Message::Act("request", vec![id.clone(), name.clone()]),
                     true,
-                )]
-            } else if admin {
-                let mut b = vec![
-                    add,
-                    small(
-                        look,
-                        "Add to someone's contacts",
-                        Message::PairStart(id.clone(), name.clone()),
-                        false,
-                    ),
-                ];
-                b.extend(role_btn(id));
-                b
-            } else {
-                // A User: an Admin adds contacts (Milestone 19).
-                Vec::new()
-            };
-            person(look, name, role_note(st, id), buttons)
+                )],
+            )
         })
         .collect();
     let blocked: Vec<Element<'_, Message>> = by_state(ContactState::Blocked)
@@ -471,7 +469,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
     if let Some(p) = &c.problem {
         page = page.push(text(p.clone()).size(13).color(look.red));
     }
-    // Roles (Milestone 19): who you are, and the colleague being added.
+    // Roles (Milestone 19): who you are.
     if let Some(st) = st {
         if st.is_first_admin() {
             page = page.push(
@@ -499,51 +497,16 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             );
         }
     }
-    if let Some((_, name)) = &c.pair_first {
-        page = page.push(
-            container(
-                row![
-                    text(format!(
-                        "Adding {name} to someone's contacts. Search for the other \
-                         colleague, then press Choose."
-                    ))
-                    .size(13)
-                    .color(look.text)
-                    .width(Length::Fill),
-                    small(look, "Cancel", Message::PairCancel, false),
-                ]
-                .spacing(12)
-                .align_y(Alignment::Center),
-            )
-            .padding([8, 12])
-            .style(move |_: &Theme| container::Style {
-                background: Some(look.depth()),
-                border: Border {
-                    radius: look.radius.into(),
-                    color: look.accent,
-                    width: 1.0,
-                },
-                ..container::Style::default()
-            }),
-        );
-    }
     let empty = contacts.is_empty()
         && asking.is_empty()
         && waiting.is_empty()
         && others.is_empty()
         && blocked.is_empty();
     for (title, rows) in [
-        ("Contacts", contacts),
+        (if work { "Your organization" } else { "Contacts" }, contacts),
         ("Asked to add you", asking),
         ("Waiting for their answer", waiting),
-        (
-            if work {
-                "In your organization"
-            } else {
-                "On your home network"
-            },
-            others,
-        ),
+        ("On your home network", others),
         ("Blocked", blocked),
     ] {
         if let Some(s) = section(look, title, rows) {
@@ -552,10 +515,8 @@ fn view(c: &Contacts) -> Element<'_, Message> {
     }
     if empty {
         page = page.push(
-            text(if wanted.is_empty() && work && !admin {
-                "No contacts yet. Your organization's Admin adds your contacts."
-            } else if wanted.is_empty() && work {
-                "No contacts yet. Search for people in your organization to add them."
+            text(if wanted.is_empty() && work {
+                "Nobody else is in your organization's directory yet."
             } else if wanted.is_empty() {
                 "Nobody else is on the home network yet. When other computers join, the people on them show up here."
             } else {
@@ -595,10 +556,8 @@ fn main() -> iced::Result {
                     organization: purpose.is_organization(),
                     backend: Backend::Home,
                     search: String::new(),
-                    found: Vec::new(),
                     problem: None,
                     status: None,
-                    pair_first: None,
                 },
                 Task::perform(load(purpose.is_organization()), |l| Message::Loaded(Box::new(l))),
             )
@@ -657,5 +616,18 @@ mod tests {
         // Before the organization has an Admin: no labels.
         let none = status("@bo:x", None, &[]);
         assert_eq!(role_note(Some(&none), "@cy:x"), None);
+    }
+
+    #[test]
+    fn who_an_admin_may_remove() {
+        let admins = [("@it:x", true), ("@ana:x", false)];
+        let first = status("@it:x", Some("admin"), &admins);
+        let ana = status("@ana:x", Some("admin"), &admins);
+        let user = status("@bo:x", Some("user"), &admins);
+        assert!(can_remove(Some(&ana), "@bo:x"));
+        assert!(!can_remove(Some(&ana), "@it:x"));
+        assert!(!can_remove(Some(&ana), "@ana:x"));
+        assert!(can_remove(Some(&first), "@ana:x"));
+        assert!(!can_remove(Some(&user), "@cy:x"));
     }
 }

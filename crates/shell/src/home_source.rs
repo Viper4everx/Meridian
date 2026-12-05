@@ -480,8 +480,25 @@ impl HomeSource {
             .collect()
     }
 
-    /// My contacts I can invite: (id, name).
+    /// My contacts I can invite: (id, name). Work chat: everyone in the
+    /// organization's directory (Milestone 19).
     pub fn contacts(&self) -> Vec<(String, String)> {
+        if self.backend == Backend::Work {
+            let blocked = |id: &str| {
+                self.book
+                    .contact(id)
+                    .is_some_and(|c| c.state == ContactState::Blocked)
+            };
+            let mut out: Vec<_> = self
+                .book
+                .network
+                .iter()
+                .filter(|(id, _)| *id != self.book.me && !blocked(id))
+                .cloned()
+                .collect();
+            out.sort_by_key(|(_, n)| n.to_lowercase());
+            return out;
+        }
         let mut out: Vec<_> = self
             .book
             .contacts

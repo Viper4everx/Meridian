@@ -50,12 +50,13 @@ async fn two_people_at_work() {
         "the directory finds Ben"
     );
 
-    // Milestone 19: Ada is the organization's first Admin, so her "add"
-    // puts Ben in her contacts at once; Ben (a User) can't add anyone.
+    // Milestone 19: everyone in the organization is in everyone's
+    // contacts; Ada starts a chat with Ben, his computer joins it.
     assert!(ada.ensure_org(&a).await.expect("org room"));
     assert!(ben.ensure_org(&a).await.expect("org room"));
-    assert!(ben.act("request", &args(&[&a])).await.is_err());
-    ada.act("request", &args(&[&b])).await.expect("request");
+    settle(&[&ada, &ben]).await;
+    assert!(ben.book().await.unwrap().network.iter().any(|(id, _)| *id == a));
+    ada.act("start-chat", &args(&[&b])).await.expect("start chat");
     settle(&[&ada, &ben]).await;
     settle(&[&ada, &ben]).await;
     assert_eq!(
@@ -333,10 +334,8 @@ async fn roles_in_an_organization() {
     assert_eq!(it.role_of(&a).await.unwrap(), Role::User);
     eprintln!("admins: {:?}", it.admins().await.unwrap());
 
-    // A User can't add contacts, give roles or change the look; the
-    // server itself refuses the look.
-    let err = ana.act("request", &args(&[&b])).await.unwrap_err();
-    eprintln!("Ana's request: {err}");
+    // A User can't give roles or change the look; the server itself
+    // refuses the look.
     assert!(ana.set_role(&a, Role::Admin).await.is_err());
     let mut look = std::collections::BTreeMap::new();
     look.insert("theme".to_string(), serde_json::json!("dark"));
@@ -360,27 +359,24 @@ async fn roles_in_an_organization() {
     it.set_org_look(&look).await.expect("it saves the look");
     assert_eq!(cy.org_look().await.unwrap(), Some(look.clone()));
 
-    // The Admin puts Bo and Cy in each other's contacts: no request, no
-    // answer, and the Admin leaves their chat.
-    it.act("pair", &args(&[&b, &c])).await.expect("pair");
-    for _ in 0..3 {
-        settle(&[it, bo, cy]).await;
-        for p in [it, bo, cy] {
-            p.book().await.unwrap();
-        }
+    // The directory: everyone is in everyone's contacts.
+    settle(&[it, ana, bo, cy]).await;
+    let dir: Vec<String> = bo.book().await.unwrap().network.into_iter().map(|(id, _)| id).collect();
+    eprintln!("Bo's directory: {dir:?}");
+    for p in [&i, &a, &c] {
+        assert!(dir.contains(p), "{p} in the directory");
     }
+
+    // Bo writes to Cy straight away: the chat starts, Cy's computer joins
+    // it by itself and reads the message (sent before Cy joined).
+    bo.act("start-chat", &args(&[&c])).await.expect("start chat");
+    bo.sync(0).await.expect("sync");
     assert_eq!(bo.book().await.unwrap().contact(&c).unwrap().state, ContactState::Accepted);
-    assert_eq!(cy.book().await.unwrap().contact(&b).unwrap().state, ContactState::Accepted);
-    let its = it.book().await.unwrap();
-    // (The test server's own "Admin Room" for its first account is not ours.)
-    assert!(
-        its.contact(&b).is_none() && its.rooms.iter().all(|r| r.name.ends_with("Admin Room")),
-        "the Admin is out: {:?} {:?}",
-        its.contacts,
-        its.rooms
-    );
     bo.act("send", &args(&["direct", &c, "Hello Cy"])).await.expect("send");
-    settle(&[bo, cy]).await;
+    for _ in 0..3 {
+        settle(&[bo, cy]).await;
+        cy.book().await.unwrap();
+    }
     let seen: Vec<_> = cy
         .book()
         .await
@@ -390,25 +386,36 @@ async fn roles_in_an_organization() {
         .map(|m| m.text.clone())
         .collect();
     assert_eq!(seen, ["Hello Cy"]);
+    cy.act("send", &args(&["direct", &b, "Hi Bo"])).await.expect("reply");
+    settle(&[bo, cy]).await;
+    let seen: Vec<_> = bo
+        .book()
+        .await
+        .unwrap()
+        .conversation(&Conversation::Direct(c.clone()))
+        .into_iter()
+        .map(|m| m.text.clone())
+        .collect();
+    assert_eq!(seen, ["Hello Cy", "Hi Bo"]);
 
-    // A User can't pretend to be an Admin with a look-alike chat.
-    let fake = format!("{} {} {}", meridian_workchat::org::PAIR_MARK, a, c);
+    // A look-alike chat for two other people is turned down.
+    let fake = format!("{} {} {}", meridian_workchat::org::PAIR_MARK, b, c);
     ana.act("create-room", &args(&[&fake, &c])).await.expect("room");
     for _ in 0..2 {
         settle(&[ana, cy]).await;
         cy.book().await.unwrap();
     }
     let cys = cy.book().await.unwrap();
-    assert!(cys.contact(&a).is_none() && cys.invitations.is_empty() && cys.rooms.is_empty());
+    assert!(cys.invitations.is_empty() && cys.rooms.is_empty(), "{cys:?}");
 
-    // The Admin adds someone themselves: at once, no answer needed.
-    it.act("request", &args(&[&c])).await.expect("it adds Cy");
-    for _ in 0..2 {
-        settle(&[it, cy]).await;
-        cy.book().await.unwrap();
-    }
-    assert_eq!(it.book().await.unwrap().contact(&c).unwrap().state, ContactState::Accepted);
-    assert_eq!(cy.book().await.unwrap().contact(&i).unwrap().state, ContactState::Accepted);
+    // Only an Admin removes someone, from the whole organization.
+    let err = ana.act("remove", &args(&[&c])).await.unwrap_err();
+    eprintln!("Ana removes Cy: {err}");
+    assert!(it.act("remove", &args(&[&i])).await.is_err(), "not yourself");
+    it.act("remove", &args(&[&a])).await.expect("it removes Ana");
+    settle(&[it, ana, cy]).await;
+    assert!(!ana.ensure_org(&i).await.unwrap(), "Ana can't come back");
+    assert!(!cy.book().await.unwrap().network.iter().any(|(id, _)| *id == a));
     eprintln!("ALL GOOD");
     let _ = std::fs::remove_dir_all(&tmp);
 }

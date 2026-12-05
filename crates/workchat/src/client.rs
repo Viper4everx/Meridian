@@ -547,9 +547,13 @@ impl WorkChat {
                 }) else {
                     continue;
                 };
+                // A chat with a colleague counts at once: their computer
+                // joins it by itself (Milestone 19 directory).
+                let colleague_invited =
+                    pair_other.is_some() && invited.iter().any(|m| m.user_id().as_str() == other);
                 let state = if blocked.contains(&other) {
                     ContactState::Blocked
-                } else if joined.iter().any(|m| m.user_id().as_str() == other) {
+                } else if colleague_invited || joined.iter().any(|m| m.user_id().as_str() == other) {
                     ContactState::Accepted
                 } else {
                     ContactState::Requested
@@ -615,7 +619,14 @@ impl WorkChat {
                 });
             }
         }
-        book.network = names.into_iter().collect();
+        // In an organization, `network` is the directory: everyone
+        // (Contacts lists them; Messages lists only started chats).
+        let directory = self.directory().await;
+        book.network = if directory.is_empty() {
+            names.into_iter().collect()
+        } else {
+            directory
+        };
         Ok(book)
     }
 
@@ -639,17 +650,13 @@ impl WorkChat {
     pub async fn act(&self, op: &str, args: &[String]) -> Result<(), WorkError> {
         let arg = |i: usize| args.get(i).cloned().unwrap_or_default();
         match op {
-            "request" => {
-                // In an organization only an Admin adds contacts, and they
-                // are added at once (Milestone 19).
-                let user = Self::user(&arg(0))?;
+            // Everyone in the organization is in everyone's contacts
+            // (Milestone 19): a chat starts with the first message.
+            "request" | "start-chat" => {
                 if self.org_room().await?.is_none() {
                     return Err(WorkError::Rule("Your organization has no Admin yet. Ask IT."));
                 }
-                self.pair(&self.me(), user.as_str()).await?;
-            }
-            "pair" => {
-                self.pair(&arg(0), &arg(1)).await?;
+                self.start_chat(&arg(0)).await?;
             }
             "answer" => {
                 let room = self
@@ -682,10 +689,9 @@ impl WorkChat {
                 self.client.account().unignore_user(&user).await?;
                 self.note_block(&arg(0), false);
             }
+            // Only an Admin removes someone, from the whole organization.
             "remove" => {
-                if let Some(room) = self.direct_with(&arg(0)).await {
-                    room.leave().await?;
-                }
+                self.remove_member(&arg(0)).await?;
             }
             "create-room" => {
                 let name = arg(0);

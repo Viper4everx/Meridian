@@ -142,14 +142,14 @@ async fn record(action: &str, target: &str) {
 fn audit_words(op: &str, args: &[String]) -> Option<(&'static str, String)> {
     let first = args.first().cloned().unwrap_or_default();
     let action = match (op, args.get(1).map(String::as_str)) {
-        // Only an Admin adds contacts, and at once (Milestone 19).
-        ("request", _) => "added a contact",
-        ("pair", _) => "added two colleagues to each other's contacts",
+        // Everyone is in the directory (Milestone 19): a chat just starts.
+        ("request" | "start-chat", _) => "started a chat",
         ("answer", Some("add")) => "added a contact",
         ("answer", Some("reject")) => "rejected a contact request",
         ("answer", Some("block")) | ("block", _) => "blocked a person",
         ("unblock", _) => "unblocked a person",
-        ("remove", _) => "removed a contact",
+        // Only an Admin removes someone, from the whole organization.
+        ("remove", _) => "removed someone from the organization",
         ("create-room", _) => "created a room",
         ("invite", _) => "invited someone to a room",
         ("accept", _) => "joined a room",
@@ -157,9 +157,7 @@ fn audit_words(op: &str, args: &[String]) -> Option<(&'static str, String)> {
         ("leave", _) => "left a room",
         _ => return None,
     };
-    let target = if op == "pair" {
-        format!("{first} ↔ {}", args.get(1).cloned().unwrap_or_default())
-    } else if op == "invite" {
+    let target = if op == "invite" {
         format!("{} → {first}", args.get(1).cloned().unwrap_or_default())
     } else {
         first
@@ -516,11 +514,8 @@ mod tests {
             Some(("blocked a person", "@ada:x".into()))
         );
         assert_eq!(
-            audit_words("pair", &v(&["@ada:x", "@ben:x"])),
-            Some((
-                "added two colleagues to each other's contacts",
-                "@ada:x ↔ @ben:x".into()
-            ))
+            audit_words("remove", &v(&["@ada:x"])),
+            Some(("removed someone from the organization", "@ada:x".into()))
         );
         assert_eq!(
             audit_words("create-room", &v(&["Planning", "@ben:x"])),

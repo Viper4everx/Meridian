@@ -391,6 +391,12 @@ impl App {
         matches!(self.access, Access::Open | Access::Unlocked)
     }
 
+    /// The wallpaper: everyone in an organization chooses their own (your
+    /// answer), so a User can change it too.
+    fn can_change_wallpaper(&self) -> bool {
+        self.can_change() || self.access == Access::ViewOnly
+    }
+
     fn preview(&mut self, pack: &str) -> Vec<image::Handle> {
         if let Some(p) = self.previews.get(pack) {
             return p.clone();
@@ -456,7 +462,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             );
         }
         Message::Set(key, value) => {
-            if a.can_change() {
+            if a.can_change() || (key == "wallpaper" && a.can_change_wallpaper()) {
                 return save(key, value);
             }
         }
@@ -1361,7 +1367,7 @@ fn parallelogram(
 fn wallpaper_section(a: &App) -> Element<'_, Message> {
     use meridian_config::appearance::{Wallpaper, WALLPAPERS};
     let look = a.look;
-    let can = a.can_change() && !a.managed("wallpaper");
+    let can = a.can_change_wallpaper() && !a.managed("wallpaper");
     let current = a.appearance.wallpaper.setting();
     let card_for = |key: String, name: String| -> Element<'_, Message> {
         let picture: Element<'_, Message> = match a.walls.get(&key) {
@@ -1740,7 +1746,7 @@ fn view(a: &App) -> Element<'_, Message> {
             }
             if a.access == Access::ViewOnly {
                 page = page.push(
-                    text("Your organization's admin chooses the look.")
+                    text("Your organization's admin chooses the look. You choose your own wallpaper.")
                         .size(14)
                         .color(look.text_2),
                 );

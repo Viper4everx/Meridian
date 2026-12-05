@@ -421,7 +421,8 @@ pub fn is_appearance_setting(section: &str, key: &str) -> bool {
 /// Before work chat is signed in, or before the organization room exists,
 /// the role isn't known and IT's lock (below) decides alone.
 async fn admin_chooses_look(section: &str, key: &str, purpose: Purpose) -> zbus::fdo::Result<()> {
-    if !is_appearance_setting(section, key) || !purpose.is_organization() {
+    if !is_appearance_setting(section, key) || !purpose.is_organization() || is_own_choice(section, key)
+    {
         return Ok(());
     }
     if crate::workchat::my_role().await == Some(meridian_workchat::Role::User) {
@@ -432,13 +433,10 @@ async fn admin_chooses_look(section: &str, key: &str, purpose: Purpose) -> zbus:
     Ok(())
 }
 
-/// A wallpaper every organization computer has: Amana's own (by name) or
-/// a picture in the system's folders. The Admin's own photo is only on
-/// their computer, so it isn't shared.
-fn shareable_wallpaper(value: &toml::Value) -> bool {
-    value
-        .as_str()
-        .is_some_and(|v| !v.starts_with('/') || v.starts_with("/usr/share/"))
+/// Settings everyone in an organization chooses for themselves, outside
+/// the organization's look: the wallpaper (your answer).
+fn is_own_choice(section: &str, key: &str) -> bool {
+    (section, key) == ("appearance", "wallpaper")
 }
 
 /// The look this computer's person chose (their own values for Appearance
@@ -453,7 +451,7 @@ pub fn shareable_look(layers: &Layers) -> crate::workchat::Look {
         if e.source != meridian_config::settings::Source::User {
             continue;
         }
-        if (section, key) == ("appearance", "wallpaper") && !shareable_wallpaper(&e.value) {
+        if is_own_choice(section, key) {
             continue;
         }
         look.insert(
@@ -466,15 +464,15 @@ pub fn shareable_look(layers: &Layers) -> crate::workchat::Look {
 
 /// What applying the organization's look changes on this computer:
 /// (section, key, the value to keep, or None to go back to the default).
-/// IT's locked settings are left alone (policy wins), and so is a
-/// wallpaper when the look has none to share.
+/// IT's locked settings are left alone (policy wins), and so is each
+/// person's own wallpaper.
 pub fn org_look_changes(
     layers: &Layers,
     look: &crate::workchat::Look,
 ) -> Vec<(String, String, Option<toml::Value>)> {
     let mut out = Vec::new();
     for (section, key) in layers.keys() {
-        if !is_appearance_setting(section, key) {
+        if !is_appearance_setting(section, key) || is_own_choice(section, key) {
             continue;
         }
         let Some(e) = layers.get(section, key) else { continue };
@@ -492,9 +490,6 @@ pub fn org_look_changes(
                 out.push((section.to_string(), key.to_string(), Some(v)));
             }
             None => {
-                if name == "appearance.wallpaper" {
-                    continue;
-                }
                 if e.source == meridian_config::settings::Source::User {
                     out.push((section.to_string(), key.to_string(), None));
                 }
@@ -586,9 +581,9 @@ mod look_tests {
     }
 
     #[test]
-    fn an_admins_own_photo_is_not_shared() {
+    fn the_wallpaper_is_never_shared() {
         let layers = layers_with(
-            "theme = \"daylight\"\nwallpaper = \"/home/it/me.png\"\n",
+            "theme = \"daylight\"\nwallpaper = \"bloom\"\n",
             "",
         );
         let look = shareable_look(&layers);
