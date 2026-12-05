@@ -12,7 +12,8 @@ use tracing::warn;
 const AFTER: Duration = Duration::from_secs(60);
 
 pub const TITLE: &str = "Set up a start-up PIN";
-pub const BODY: &str = "Unlock the disk with the security chip and a short PIN instead of the long passphrase.";
+pub const BODY: &str =
+    "Unlock the disk with the security chip and a short PIN instead of the long passphrase.";
 
 /// Whether to remind: encrypted with the passphrase only, and a chip.
 pub fn should_remind(unlocking: &str, chip: bool) -> bool {
@@ -84,8 +85,7 @@ pub async fn watch(session: zbus::Connection) {
     else {
         return;
     };
-    let Ok(mut signals) = zbus::MessageStream::for_match_rule(rule, &session, Some(8)).await
-    else {
+    let Ok(mut signals) = zbus::MessageStream::for_match_rule(rule, &session, Some(8)).await else {
         return;
     };
     while let Some(Ok(m)) = signals.next().await {

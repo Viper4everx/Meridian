@@ -12,6 +12,7 @@ mod app_updates;
 mod apps;
 mod caller;
 mod disk;
+mod drivers;
 mod firewall;
 mod homenet;
 mod notifications;
@@ -134,7 +135,9 @@ pub fn first_person(passwd: &str) -> Option<String> {
         .filter_map(|l| {
             let f: Vec<&str> = l.split(':').collect();
             let uid: u32 = f.get(2)?.parse().ok()?;
-            (1000..60000).contains(&uid).then(|| (uid, f[0].to_string()))
+            (1000..60000)
+                .contains(&uid)
+                .then(|| (uid, f[0].to_string()))
         })
         .min()
         .map(|(_, name)| name)
@@ -146,7 +149,11 @@ fn make_installer_account_it() -> anyhow::Result<()> {
     let Some(user) = first_person(&passwd) else {
         return Ok(());
     };
-    let run = |args: &[&str]| std::process::Command::new(args[0]).args(&args[1..]).status();
+    let run = |args: &[&str]| {
+        std::process::Command::new(args[0])
+            .args(&args[1..])
+            .status()
+    };
     run(&["groupadd", "--system", "--force", system::IT_GROUP])?;
     run(&["gpasswd", "--add", &user, system::IT_GROUP])?;
     Ok(())

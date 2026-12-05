@@ -22,7 +22,8 @@ const EVERY: Duration = Duration::from_secs(3600);
 const ASK_AGAIN: Duration = Duration::from_secs(8 * 3600);
 
 pub const TITLE: &str = "Restart to finish security updates";
-pub const BODY: &str = "Updates are installed. Restart when it suits you; nothing restarts by itself.";
+pub const BODY: &str =
+    "Updates are installed. Restart when it suits you; nothing restarts by itself.";
 
 /// Whether a restart is needed, from what was found on disk.
 ///
@@ -67,7 +68,8 @@ fn restart_needed_now() -> bool {
 
 /// The live system (Try without installing) gets no updates.
 fn is_live() -> bool {
-    std::fs::read_to_string("/proc/cmdline").is_ok_and(|c| c.split_whitespace().any(|w| w == "boot=live"))
+    std::fs::read_to_string("/proc/cmdline")
+        .is_ok_and(|c| c.split_whitespace().any(|w| w == "boot=live"))
 }
 
 /// Runs for the whole session.
@@ -146,7 +148,10 @@ async fn answer(connection: zbus::Connection, ours: Arc<Mutex<Vec<u32>>>) {
         let mine = ours.lock().is_ok_and(|v| v.contains(&id));
         if mine && action == "restart" {
             info!("restarting for security updates");
-            if let Err(e) = std::process::Command::new("systemctl").arg("reboot").spawn() {
+            if let Err(e) = std::process::Command::new("systemctl")
+                .arg("reboot")
+                .spawn()
+            {
                 warn!("restart: {e}");
             }
         }

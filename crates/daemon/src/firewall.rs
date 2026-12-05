@@ -56,15 +56,20 @@ fn failed(e: impl std::fmt::Display) -> zbus::fdo::Error {
 /// Whether the firewall rules are loaded right now.
 pub async fn is_on(conn: &zbus::Connection) -> bool {
     let unit: zbus::zvariant::OwnedObjectPath = match conn
-        .call_method(Some(SYSTEMD), SYSTEMD_PATH, Some(MANAGER), "LoadUnit", &(UNIT,))
+        .call_method(
+            Some(SYSTEMD),
+            SYSTEMD_PATH,
+            Some(MANAGER),
+            "LoadUnit",
+            &(UNIT,),
+        )
         .await
         .and_then(|r| r.body().deserialize())
     {
         Ok(path) => path,
         Err(_) => return false,
     };
-    let Ok(proxy) =
-        zbus::Proxy::new(conn, SYSTEMD, unit, "org.freedesktop.systemd1.Unit").await
+    let Ok(proxy) = zbus::Proxy::new(conn, SYSTEMD, unit, "org.freedesktop.systemd1.Unit").await
     else {
         return false;
     };

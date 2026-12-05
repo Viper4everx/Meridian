@@ -139,9 +139,18 @@ pub fn buttons_from(actions: &[String]) -> Vec<(String, String)> {
 mod button_tests {
     #[test]
     fn actions_become_buttons() {
-        let a: Vec<String> = ["default", "Open", "restart", "Restart now", "later", "Later", "x", "More"]
-            .map(String::from)
-            .to_vec();
+        let a: Vec<String> = [
+            "default",
+            "Open",
+            "restart",
+            "Restart now",
+            "later",
+            "Later",
+            "x",
+            "More",
+        ]
+        .map(String::from)
+        .to_vec();
         assert_eq!(
             super::buttons_from(&a),
             vec![
@@ -397,7 +406,9 @@ impl Meridian {
             .store
             .lock()
             .map(|mut s| {
-                let had = s.get(id).is_some_and(|n| n.buttons.iter().any(|(k, _)| *k == key));
+                let had = s
+                    .get(id)
+                    .is_some_and(|n| n.buttons.iter().any(|(k, _)| *k == key));
                 s.dismiss(id);
                 had
             })

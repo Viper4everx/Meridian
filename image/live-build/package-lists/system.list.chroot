@@ -104,7 +104,7 @@ fonts-noto-color-emoji
 fonts-liberation
 # - Printing (your answer): printers on the network or USB appear in apps'
 #   Print windows by themselves (no drivers to install for printers made
-#   in roughly the last ten years). No printer page in Amana.
+#   in roughly the last ten years). No printer page in Settings.
 cups
 cups-client
 cups-filters

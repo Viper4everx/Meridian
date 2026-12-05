@@ -45,7 +45,13 @@ pub fn step_for(result: &str, done: bool, touches: u32) -> Step {
 
 async fn device(conn: &zbus::Connection) -> zbus::Result<zbus::Proxy<'static>> {
     let path: OwnedObjectPath = conn
-        .call_method(Some(FPRINT), MANAGER_PATH, Some(MANAGER), "GetDefaultDevice", &())
+        .call_method(
+            Some(FPRINT),
+            MANAGER_PATH,
+            Some(MANAGER),
+            "GetDefaultDevice",
+            &(),
+        )
         .await?
         .body()
         .deserialize()?;
@@ -67,7 +73,9 @@ pub async fn enrolled(user: &str) -> Option<usize> {
 
 /// Removes all of `user`'s fingerprints.
 pub async fn remove_all(user: String) -> Result<(), String> {
-    let conn = zbus::Connection::system().await.map_err(|e| e.to_string())?;
+    let conn = zbus::Connection::system()
+        .await
+        .map_err(|e| e.to_string())?;
     let dev = device(&conn).await.map_err(|e| e.to_string())?;
     dev.call::<_, _, ()>("Claim", &(user.as_str(),))
         .await
@@ -147,8 +155,17 @@ mod tests {
     fn fprintd_words_become_steps() {
         assert_eq!(step_for("enroll-stage-passed", false, 2), Step::Touch(3));
         assert_eq!(step_for("enroll-completed", true, 4), Step::Done);
-        assert!(matches!(step_for("enroll-retry-scan", false, 1), Step::Retry(_)));
-        assert!(matches!(step_for("enroll-failed", true, 1), Step::Failed(_)));
-        assert!(matches!(step_for("enroll-duplicate", true, 0), Step::Failed(_)));
+        assert!(matches!(
+            step_for("enroll-retry-scan", false, 1),
+            Step::Retry(_)
+        ));
+        assert!(matches!(
+            step_for("enroll-failed", true, 1),
+            Step::Failed(_)
+        ));
+        assert!(matches!(
+            step_for("enroll-duplicate", true, 0),
+            Step::Failed(_)
+        ));
     }
 }

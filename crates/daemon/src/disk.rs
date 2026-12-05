@@ -162,7 +162,10 @@ impl DiskService {
                 let why = String::from_utf8_lossy(&out.stderr);
                 warn!(%name, why = %why.trim(), "security chip set-up failed");
                 return Err(failed(
-                    if why.contains("No key") || why.contains("passphrase") || why.contains("Password") {
+                    if why.contains("No key")
+                        || why.contains("passphrase")
+                        || why.contains("Password")
+                    {
                         "Incorrect Passphrase"
                     } else {
                         "The security chip could not be set up."

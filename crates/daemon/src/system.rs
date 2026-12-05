@@ -1195,10 +1195,7 @@ impl Audit {
         let _ = outside_sandbox(&["gpasswd", flag, &user, "sudo"]).await;
         self.add(
             &daemon_sender(&caller.user, caller.uid),
-            Event::ItAdminChanged {
-                user,
-                added: admin,
-            },
+            Event::ItAdminChanged { user, added: admin },
         )
         .await?;
         Ok(())
@@ -1289,6 +1286,10 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
             crate::apps::AppsService::new(audit.clone()),
         )?
         .serve_at(crate::disk::PATH, crate::disk::DiskService)?
+        .serve_at(
+            crate::drivers::PATH,
+            crate::drivers::DriversService::new(audit.clone()),
+        )?
         .serve_at(crate::homenet::PATH, homenet)?
         .serve_at(
             crate::firewall::PATH,
@@ -1297,7 +1298,10 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
         .build()
         .await?;
     info!("audit, remote help, app and firewall services ready");
-    tokio::spawn(crate::homenet::forward_changes(connection.clone(), homenet_changes));
+    tokio::spawn(crate::homenet::forward_changes(
+        connection.clone(),
+        homenet_changes,
+    ));
     tokio::spawn(crate::firewall::keep_on_for_organization(
         connection.clone(),
         audit.clone(),

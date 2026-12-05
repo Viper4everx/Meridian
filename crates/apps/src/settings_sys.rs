@@ -69,6 +69,68 @@ pub struct About {
     pub processor: String,
     pub memory: String,
     pub disk: String,
+    /// The graphics cards and their drivers, in words (D68).
+    pub graphics: String,
+    /// NVIDIA's driver: "" (no NVIDIA card), "offer", "installed",
+    /// "managed" (the organization decides) or "live" (Try Amana).
+    pub nvidia: String,
+}
+
+const DAEMON: &str = "org.meridian.Daemon";
+const DRIVERS_PATH: &str = "/org/meridian/Drivers";
+const DRIVERS_IFACE: &str = "org.meridian.Drivers1";
+
+/// The graphics cards and what may be done about NVIDIA's driver.
+async fn graphics() -> (String, String) {
+    let asked = async {
+        let conn = zbus::Connection::system().await?;
+        let reply = conn
+            .call_method(
+                Some(DAEMON),
+                DRIVERS_PATH,
+                Some(DRIVERS_IFACE),
+                "Graphics",
+                &(),
+            )
+            .await?;
+        reply.body().deserialize::<(String, String)>()
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(3), asked)
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or_else(|| ("Unknown".into(), String::new()))
+}
+
+/// Installs NVIDIA's driver (D68). Answers the one-time code for the key
+/// approval at the next restart ("" when none is needed), or why not.
+pub async fn install_nvidia() -> Result<String, String> {
+    let conn = zbus::Connection::system()
+        .await
+        .map_err(|e| e.to_string())?;
+    let reply = conn
+        .call_method(
+            Some(DAEMON),
+            DRIVERS_PATH,
+            Some(DRIVERS_IFACE),
+            "InstallNvidia",
+            &(),
+        )
+        .await
+        .map_err(|e| match e {
+            zbus::Error::MethodError(name, Some(detail), _) => {
+                if name.as_str().contains("NotAuthorized") || detail.contains("Not authorized") {
+                    "Nothing was changed: the administrator password was not given.".into()
+                } else {
+                    detail
+                }
+            }
+            other => other.to_string(),
+        })?;
+    reply
+        .body()
+        .deserialize::<String>()
+        .map_err(|e| e.to_string())
 }
 
 /// A value from /etc/os-release's text (`NAME="Meridian"`).
@@ -130,6 +192,7 @@ pub fn disk_in(df: &str) -> Option<(u64, u64)> {
 pub async fn about() -> About {
     let os = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
     let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default();
+    let (graphics, nvidia) = graphics().await;
     let disk = run("df", &["-B1", "--output=size,avail", "/"])
         .await
         .ok()
@@ -150,6 +213,8 @@ pub async fn about() -> About {
             .map(size_text)
             .unwrap_or_else(|| "Unknown".into()),
         disk,
+        graphics,
+        nvidia,
     }
 }
 

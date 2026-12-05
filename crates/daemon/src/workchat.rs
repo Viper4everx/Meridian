@@ -112,7 +112,9 @@ pub async fn publish_look(look: Look) {
     if service.role().await != Some(Role::Admin) {
         return;
     }
-    let Ok(chat) = service.current().await else { return };
+    let Ok(chat) = service.current().await else {
+        return;
+    };
     match chat.set_org_look(&look).await {
         Ok(()) => {
             info!("saved the organization's look");

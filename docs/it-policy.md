@@ -58,6 +58,7 @@ A complete example for a government deployment is in
 | Accent color | `[appearance] accent` | a color like `"#8F86FF"` |
 | Wallpaper | `[appearance] wallpaper` | path to a picture |
 | Firewall | `[security] firewall` | `true` / `false` |
+| NVIDIA's graphics driver may be installed (D68) | `[drivers] nvidia_driver` | `true` / `false` (default `false`: not offered) |
 | Lock screen time limit | `[security] lock_screen_timeout_minutes` | minutes; people may choose shorter, never longer |
 | USB storage | `[security] usb_storage` | `"allow"`, `"read-only"`, `"block"` |
 | Bluetooth device kinds | `[security] bluetooth_device_classes` | list of `"audio"`, `"mouse"`, `"keyboard"`, `"hearing-aid"` |

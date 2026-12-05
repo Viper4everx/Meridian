@@ -173,6 +173,8 @@ struct App {
     /// A message under the page title: text and whether it is good news.
     note: Option<(String, bool)>,
     busy: bool,
+    /// Installing NVIDIA's driver (D68).
+    nvidia_job: NvidiaJob,
     account: Account,
     name_edit: String,
     password: String,
@@ -205,9 +207,23 @@ struct App {
     speed: f32,
 }
 
+/// Where installing NVIDIA's driver is (D68).
+#[derive(Debug, Clone, Default, PartialEq)]
+enum NvidiaJob {
+    #[default]
+    Idle,
+    Working,
+    /// Installed; the one-time code for the key approval ("" = none).
+    Done(String),
+    Failed(String),
+}
+
 #[derive(Debug, Clone)]
 enum Message {
     Open(Page),
+    /// Install NVIDIA's driver, and its result (D68).
+    InstallNvidia,
+    NvidiaDone(Result<String, String>),
     ShowList,
     Query(String),
     Loaded(Loaded),
@@ -350,7 +366,10 @@ async fn disk_state() -> (String, bool) {
         return (String::new(), false);
     };
     (
-        proxy.get_property::<String>("Unlocking").await.unwrap_or_default(),
+        proxy
+            .get_property::<String>("Unlocking")
+            .await
+            .unwrap_or_default(),
         proxy.get_property::<bool>("Chip").await.unwrap_or(false),
     )
 }
@@ -574,6 +593,16 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 Loaded::Security(s) => a.security = s,
                 Loaded::About(ab) => a.about = ab,
             }
+        }
+        Message::InstallNvidia => {
+            a.nvidia_job = NvidiaJob::Working;
+            return Task::perform(settings_sys::install_nvidia(), Message::NvidiaDone);
+        }
+        Message::NvidiaDone(result) => {
+            a.nvidia_job = match result {
+                Ok(code) => NvidiaJob::Done(code),
+                Err(why) => NvidiaJob::Failed(why),
+            };
         }
         Message::Set(section, key, value) => return save(section, key, value),
         Message::Saved(result) => {
@@ -801,26 +830,33 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             a.disk_pin2.clear();
             return Task::perform(
                 async move { system_unit(DISK, "SetUpChipPin", (pass, pin)).await },
-                |r| {
-                    Message::Done(
-                        r,
-                        "Done. At start-up, type your PIN to unlock the disk.",
-                    )
-                },
+                |r| Message::Done(r, "Done. At start-up, type your PIN to unlock the disk."),
             );
         }
         Message::HomeName(t) => a.hn_name = t,
         Message::HomeCode(t) => a.hn_code = t,
         Message::HomeCreate | Message::HomeJoin | Message::HomeShowCode | Message::HomeLeave => {
             let (method, arg, good) = match message {
-                Message::HomeCreate => ("Create", a.hn_name.trim().to_string(), "Your home network is ready."),
+                Message::HomeCreate => (
+                    "Create",
+                    a.hn_name.trim().to_string(),
+                    "Your home network is ready.",
+                ),
                 Message::HomeJoin => (
                     "Join",
                     a.hn_code.clone(),
                     "This computer joined the home network.",
                 ),
-                Message::HomeShowCode => ("ShowCode", String::new(), "Type the code on the other computer."),
-                _ => ("Leave", String::new(), "This computer left the home network."),
+                Message::HomeShowCode => (
+                    "ShowCode",
+                    String::new(),
+                    "Type the code on the other computer.",
+                ),
+                _ => (
+                    "Leave",
+                    String::new(),
+                    "This computer left the home network.",
+                ),
             };
             a.busy = true;
             if method == "Join" {
@@ -1077,7 +1113,10 @@ fn fingerprint_line(a: &App) -> El<'_> {
     if let Some(step) = &a.finger {
         // Adding one now.
         let (words, more) = match step {
-            fprint::Step::Touch(0) => ("Touch the fingerprint reader with your finger.".into(), true),
+            fprint::Step::Touch(0) => (
+                "Touch the fingerprint reader with your finger.".into(),
+                true,
+            ),
             fprint::Step::Touch(n) => (
                 format!("Good. Lift your finger and touch the reader again ({n} so far)."),
                 true,
@@ -1326,7 +1365,10 @@ fn home_network_section(a: &App) -> Vec<El<'_>> {
     let Some(status) = &a.homenet else {
         return vec![
             heading(look, "Home network"),
-            card(look, vec![note_text(look, "The home network service isn't running.")]),
+            card(
+                look,
+                vec![note_text(look, "The home network service isn't running.")],
+            ),
         ];
     };
     let rows: Vec<El<'_>> = match &status.network {
@@ -1339,8 +1381,13 @@ fn home_network_section(a: &App) -> Vec<El<'_>> {
             column![
                 text("Start a home network").size(14).color(look.text),
                 row![
-                    input(look, "A name, for example Smith Home", &a.hn_name, Message::HomeName)
-                        .on_submit(Message::HomeCreate),
+                    input(
+                        look,
+                        "A name, for example Smith Home",
+                        &a.hn_name,
+                        Message::HomeName
+                    )
+                    .on_submit(Message::HomeCreate),
                     primary_button(
                         look,
                         "Create",
@@ -1365,8 +1412,7 @@ fn home_network_section(a: &App) -> Vec<El<'_>> {
                     primary_button(
                         look,
                         "Join",
-                        (ready
-                            && a.hn_code.chars().filter(char::is_ascii_digit).count() == 6)
+                        (ready && a.hn_code.chars().filter(char::is_ascii_digit).count() == 6)
                             .then_some(Message::HomeJoin)
                     ),
                 ]
@@ -1378,24 +1424,37 @@ fn home_network_section(a: &App) -> Vec<El<'_>> {
         ],
         Some(name) => {
             let mut rows = vec![
-                line(a, "Network", None, text(name.clone()).size(14).color(look.text_2).into()),
+                line(
+                    a,
+                    "Network",
+                    None,
+                    text(name.clone()).size(14).color(look.text_2).into(),
+                ),
                 line(
                     a,
                     "This computer",
                     None,
-                    text(status.computer.clone()).size(14).color(look.text_2).into(),
+                    text(status.computer.clone())
+                        .size(14)
+                        .color(look.text_2)
+                        .into(),
                 ),
                 line(
                     a,
                     "Other computers",
                     Some("Seen on this network so far.".into()),
-                    text(status.computers.to_string()).size(14).color(look.text_2).into(),
+                    text(status.computers.to_string())
+                        .size(14)
+                        .color(look.text_2)
+                        .into(),
                 ),
             ];
             match &status.code {
                 Some(code) => rows.push(
                     column![
-                        text("Type this code on the other computer").size(14).color(look.text),
+                        text("Type this code on the other computer")
+                            .size(14)
+                            .color(look.text),
                         text(code.clone()).size(32).color(look.text),
                         note_text(look, "It works once, for 5 minutes."),
                     ]
@@ -1406,7 +1465,11 @@ fn home_network_section(a: &App) -> Vec<El<'_>> {
                     a,
                     "Add a computer",
                     Some("Shows a code to type on the other computer.".into()),
-                    small_button(look, "Add a computer", ready.then_some(Message::HomeShowCode)),
+                    small_button(
+                        look,
+                        "Add a computer",
+                        ready.then_some(Message::HomeShowCode),
+                    ),
                 )),
             }
             rows.push(line(
@@ -2118,7 +2181,11 @@ fn disk_section(a: &App) -> Vec<El<'_>> {
                     .on_submit(Message::DiskSetUp),
                 primary_button(
                     look,
-                    if sec.disk == "chip" { "Change PIN" } else { "Set up PIN" },
+                    if sec.disk == "chip" {
+                        "Change PIN"
+                    } else {
+                        "Set up PIN"
+                    },
                     (ready && !a.disk_pass.is_empty() && a.disk_pin.chars().count() >= 4)
                         .then_some(Message::DiskSetUp)
                 ),
@@ -2141,15 +2208,27 @@ fn security_page(a: &App) -> Vec<El<'_>> {
         Some(on) => segments(
             look,
             vec![
-                ("On".into(), on, (!on && !a.busy).then_some(Message::Firewall(true))),
-                ("Off".into(), !on, (on && !a.busy).then_some(Message::Firewall(false))),
+                (
+                    "On".into(),
+                    on,
+                    (!on && !a.busy).then_some(Message::Firewall(true)),
+                ),
+                (
+                    "Off".into(),
+                    !on,
+                    (on && !a.busy).then_some(Message::Firewall(false)),
+                ),
             ],
         ),
     };
     let firewall_note = match a.security.firewall {
         Some(false) => "Off: other computers on the network can try to connect to this one.",
-        _ if org => "Blocks connections nobody asked for. Always on; managed by your IT department.",
-        _ => "Blocks connections nobody asked for. Turning it off needs the administrator password.",
+        _ if org => {
+            "Blocks connections nobody asked for. Always on; managed by your IT department."
+        }
+        _ => {
+            "Blocks connections nobody asked for. Turning it off needs the administrator password."
+        }
     };
     let mut out = vec![
         heading(look, "Protection"),
@@ -2157,9 +2236,24 @@ fn security_page(a: &App) -> Vec<El<'_>> {
             look,
             vec![
                 line(a, "Firewall", Some(firewall_note.into()), firewall_control),
-                line(a, "Malware protection", None, if org { managed_badge(look) } else { later() }),
-                line(a, "Safe browsing", None, if org { managed_badge(look) } else { later() }),
-                line(a, "Phishing warnings", None, if org { managed_badge(look) } else { later() }),
+                line(
+                    a,
+                    "Malware protection",
+                    None,
+                    if org { managed_badge(look) } else { later() },
+                ),
+                line(
+                    a,
+                    "Safe browsing",
+                    None,
+                    if org { managed_badge(look) } else { later() },
+                ),
+                line(
+                    a,
+                    "Phishing warnings",
+                    None,
+                    if org { managed_badge(look) } else { later() },
+                ),
             ],
         ),
         heading(look, "Recent sign-ins"),
@@ -2309,7 +2403,7 @@ fn about_page(a: &App) -> Vec<El<'_>> {
             text(value.to_string()).size(14).color(look.text_2).into(),
         )
     };
-    vec![
+    let mut page = vec![
         heading(look, "This computer"),
         card(
             look,
@@ -2320,9 +2414,101 @@ fn about_page(a: &App) -> Vec<El<'_>> {
                 item("Processor", &ab.processor),
                 item("Memory", &ab.memory),
                 item("Disk", &ab.disk),
+                item("Graphics", &ab.graphics),
             ],
         ),
-    ]
+    ];
+    if let Some(rows) = nvidia_rows(a) {
+        page.push(heading(look, "Graphics driver"));
+        page.push(card(look, rows));
+    }
+    page
+}
+
+/// NVIDIA's own driver (D68, your answers): offered on computers with an
+/// NVIDIA card; every computer starts on the open driver.
+fn nvidia_rows(a: &App) -> Option<Vec<El<'_>>> {
+    let look = a.look;
+    let explain = match (a.about.nvidia.as_str(), &a.nvidia_job) {
+        (_, NvidiaJob::Working) => {
+            return Some(vec![line(
+                a,
+                "Installing NVIDIA's driver…",
+                Some(
+                    "This takes a few minutes. Keep the computer on and connected to \
+                     the internet."
+                        .into(),
+                ),
+                Space::new().into(),
+            )])
+        }
+        (_, NvidiaJob::Done(code)) => {
+            let mut rows = vec![line(
+                a,
+                "NVIDIA's driver is installed",
+                Some("Restart the computer to start using it.".into()),
+                Space::new().into(),
+            )];
+            if !code.is_empty() {
+                rows.push(
+                    column![
+                        text("One more step at the next restart")
+                            .size(14)
+                            .color(look.text),
+                        note_text(
+                            look,
+                            "Secure Boot checks every driver. At the next restart a blue \
+                             screen asks about a new key: choose \"Enroll MOK\", then \
+                             \"Continue\", then \"Yes\", type the code below and choose \
+                             \"Reboot\". This is needed only once.",
+                        ),
+                        text(format!(
+                            "{} {}",
+                            &code[..code.len().min(4)],
+                            &code[code.len().min(4)..]
+                        ))
+                        .size(22)
+                        .color(look.text),
+                        note_text(
+                            look,
+                            "Write the code down now; it is not shown again. If you skip \
+                             the blue screen, the open driver keeps working.",
+                        ),
+                    ]
+                    .spacing(6)
+                    .into(),
+                );
+            }
+            return Some(rows);
+        }
+        ("offer", _) => {
+            "This computer's NVIDIA card uses the open driver. NVIDIA's own driver is \
+             often faster, especially in games. Installing needs the administrator \
+             password and the internet."
+        }
+        ("installed", _) => "NVIDIA's driver is installed.",
+        ("managed", _) => "Your organization chooses the graphics driver.",
+        ("live", _) => "To use NVIDIA's driver, install the system first.",
+        _ => return None,
+    };
+    let mut rows = vec![line(
+        a,
+        "NVIDIA's driver",
+        Some(explain.into()),
+        if a.about.nvidia == "offer" {
+            small_button(
+                look,
+                "Install NVIDIA's driver",
+                Some(Message::InstallNvidia),
+            )
+        } else {
+            Space::new().into()
+        },
+    )];
+    if let NvidiaJob::Failed(why) = &a.nvidia_job {
+        rows.push(text(why.clone()).size(12).color(look.red).into());
+    }
+    Some(rows)
 }
 
 // ------------------------------------------------------------ window
@@ -2588,6 +2774,7 @@ fn main() -> iced::Result {
                 disk_pin: String::new(),
                 disk_pin2: String::new(),
                 about: About::default(),
+                nvidia_job: NvidiaJob::Idle,
                 dnd_from: String::new(),
                 dnd_to: String::new(),
                 speed: 0.0,

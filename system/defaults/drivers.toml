@@ -1,0 +1,9 @@
+# Graphics drivers (D68). Every computer starts on the open drivers.
+# On computers with an NVIDIA card, Settings → About → Graphics offers
+# NVIDIA's own driver.
+#
+# nvidia_driver: on organization computers, whether people with the
+# administrator password may install NVIDIA's driver. IT sets it to true in
+# a policy file to allow it. Personal computers ignore it (they may, with
+# the administrator password).
+nvidia_driver = false

@@ -1202,3 +1202,51 @@ shell).
     Studio." Contacts itself (adding, blocking, roles) still works.
 - **Not in the blueprint:** the switch (your request).
 - Screenshots: `screenshots/messages-off/`.
+
+## D68. Drivers and app compatibility
+
+- **Date:** 2026-12-05
+- **Your request:** "work on gpu drivers and other driver compatibility. I
+  want to make sure the majority of apps function on here." Your answers:
+  NVIDIA: offer both (the open driver for everyone, NVIDIA's own driver
+  for those who want it), in Settings; on organization computers IT
+  decides. Printing: yes, with no printer page. Screen sharing and the
+  camera question: yes, both.
+- **More drivers on the system** (nothing to set up):
+  - **Graphics:** Vulkan (games, Steam, many newer apps) for Intel, AMD
+    and NVIDIA's open driver; OpenGL for older X11 apps; videos played by
+    the graphics card (smoother, less battery). NVIDIA's firmware file, so
+    the open driver works well on NVIDIA cards from 2018 on.
+  - **Sound:** the built-in speakers and microphones of many newer
+    laptops, **Bluetooth headphones and speakers** (they didn't work
+    before), and apps that use ALSA directly.
+  - **Wi-Fi and Bluetooth:** Broadcom (MacBooks, many Dell and HP), TI;
+    Cirrus and Intel sound chips.
+  - **Apps installed with apt:** opening links and files in other apps,
+    their icons, emoji, and fonts that match Microsoft Office documents in
+    size.
+- **Printing:** printers on the network or USB show up in apps' Print
+  windows by themselves (printers from about the last ten years need no
+  driver). The printer finder only looks: it announces nothing about this
+  computer. The firewall lets in only the printers' answers, and only
+  from the local network.
+- **Screen sharing:** video calls and recorders can share a screen or one
+  window. A **"Share your screen"** window asks what to share; nothing is
+  shared without that choice. Pictures are sent at most 30 times a second.
+- **Camera:** an app from Flathub that wants the camera asks once:
+  **"Allow … to use the camera?"** (Allow / Don't allow). The answer is
+  remembered for that app. Apps installed with apt (like Brave) use the
+  camera directly, as before.
+- **NVIDIA's own driver:** Settings → About shows the graphics card and
+  its driver. On computers with an NVIDIA card, a **Graphics driver**
+  section offers **Install NVIDIA's driver** (administrator password,
+  internet, a few minutes). With Secure Boot on, the driver is signed with
+  a key made on that computer; at the next restart a blue screen asks the
+  person to approve that key once, with a code Settings shows. On
+  organization computers this is offered only when IT allows it
+  (`[drivers] nvidia_driver = true`). Not offered in "Try" mode.
+- **Changes the blueprint rule** "no unsigned kernel modules" (question
+  C5), only for people who choose NVIDIA's driver; the driver is still
+  signed (by the computer's own key).
+- **Not in the blueprint:** the share window, the camera question and the
+  Graphics driver section (your answers).

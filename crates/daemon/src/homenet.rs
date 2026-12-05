@@ -18,9 +18,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use meridian_homenet::book::{Answer, Conversation};
+use meridian_homenet::discovery;
 use meridian_homenet::network::{self, NetworkInfo, CHAT_PORT, CODE_SECONDS, PAIRING_PORT};
 use meridian_homenet::node::{self, Node};
-use meridian_homenet::discovery;
 use tracing::{info, warn};
 use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
@@ -79,8 +79,12 @@ pub fn rules(opening: Opening) -> Vec<String> {
     const LOCAL6: &str = "{ fe80::/10, fc00::/7 }";
     let mut out = vec!["flush chain inet meridian homenet".to_string()];
     let mut add = |what: &str| {
-        out.push(format!("add rule inet meridian homenet ip saddr {LOCAL4} {what} accept"));
-        out.push(format!("add rule inet meridian homenet ip6 saddr {LOCAL6} {what} accept"));
+        out.push(format!(
+            "add rule inet meridian homenet ip saddr {LOCAL4} {what} accept"
+        ));
+        out.push(format!(
+            "add rule inet meridian homenet ip6 saddr {LOCAL6} {what} accept"
+        ));
     };
     match opening {
         Opening::Closed => {}
@@ -176,7 +180,9 @@ pub fn start(audit: Audit) -> (HomeNetService, tokio::sync::mpsc::UnboundedRecei
     let (changed, changed_rx) = tokio::sync::mpsc::unbounded_channel();
     let (wake, wake_rx) = std::sync::mpsc::channel();
     let node = Node::load(&PathBuf::from(DIR), &computer_name());
-    let mdns = discovery::start().map_err(|e| warn!(%e, "home network: mDNS")).ok();
+    let mdns = discovery::start()
+        .map_err(|e| warn!(%e, "home network: mDNS"))
+        .ok();
     let shared = Arc::new(Shared {
         node: Mutex::new(node),
         mdns,
@@ -242,7 +248,9 @@ fn listen(shared: &Arc<Shared>) {
 /// Learns where the other computers of this network are.
 fn watch(shared: &Arc<Shared>) {
     let Some(mdns) = &shared.mdns else { return };
-    let Ok(events) = discovery::watch(mdns) else { return };
+    let Ok(events) = discovery::watch(mdns) else {
+        return;
+    };
     loop {
         let Some(found) = discovery::next(&events, Duration::from_secs(3600)) else {
             continue;
@@ -258,7 +266,12 @@ fn watch(shared: &Arc<Shared>) {
         if !ours {
             continue;
         }
-        let Some(addr) = found.addrs.iter().find(|a| a.is_ipv4()).or(found.addrs.first()) else {
+        let Some(addr) = found
+            .addrs
+            .iter()
+            .find(|a| a.is_ipv4())
+            .or(found.addrs.first())
+        else {
             continue;
         };
         if let Ok(mut n) = shared.node.lock() {
@@ -373,7 +386,9 @@ impl HomeNetService {
         self.caller(conn, &header).await?;
         let name = name.trim().to_string();
         if name.is_empty() || name.chars().count() > 40 {
-            return Err(zbus::fdo::Error::InvalidArgs("Give the network a name (up to 40 characters).".into()));
+            return Err(zbus::fdo::Error::InvalidArgs(
+                "Give the network a name (up to 40 characters).".into(),
+            ));
         }
         {
             let mut n = self.shared.node.lock().map_err(failed)?;
@@ -450,7 +465,9 @@ impl HomeNetService {
         }
         let code = network::clean_code(&code);
         if code.len() != 6 {
-            return Err(zbus::fdo::Error::InvalidArgs("The code has 6 digits.".into()));
+            return Err(zbus::fdo::Error::InvalidArgs(
+                "The code has 6 digits.".into(),
+            ));
         }
         let shared = self.shared.clone();
         let result = tokio::task::spawn_blocking(move || -> Result<NetworkInfo, String> {
@@ -590,10 +607,17 @@ impl HomeNetService {
 }
 
 /// Turns "changed" notices into the D-Bus signal.
-pub async fn forward_changes(conn: zbus::Connection, mut rx: tokio::sync::mpsc::UnboundedReceiver<()>) {
+pub async fn forward_changes(
+    conn: zbus::Connection,
+    mut rx: tokio::sync::mpsc::UnboundedReceiver<()>,
+) {
     while rx.recv().await.is_some() {
         while rx.try_recv().is_ok() {}
-        if let Ok(iface) = conn.object_server().interface::<_, HomeNetService>(PATH).await {
+        if let Ok(iface) = conn
+            .object_server()
+            .interface::<_, HomeNetService>(PATH)
+            .await
+        {
             let _ = HomeNetService::changed(iface.signal_emitter()).await;
         }
     }
@@ -605,7 +629,10 @@ mod tests {
 
     #[test]
     fn firewall_opens_only_for_the_local_network() {
-        assert_eq!(rules(Opening::Closed), vec!["flush chain inet meridian homenet".to_string()]);
+        assert_eq!(
+            rules(Opening::Closed),
+            vec!["flush chain inet meridian homenet".to_string()]
+        );
         let chat = rules(Opening::Chat).join("\n");
         assert!(chat.contains("192.168.0.0/16"));
         assert!(chat.contains("fe80::/10"));

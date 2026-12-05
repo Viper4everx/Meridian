@@ -40,6 +40,18 @@
     </defaults>
   </action>
 
+  <action id="org.meridian.drivers.manage">
+    <description>Install NVIDIA's graphics driver</description>
+    <message>Installing NVIDIA's graphics driver needs the administrator password. This is recorded.</message>
+    <defaults>
+      <!-- Asked on every computer (D68); on organization computers only
+           when IT allows it (meridian-daemon decides). -->
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
   <action id="org.meridian.audit.read">
     <description>Read the audit log</description>
     <message>Opening the audit log needs an auditor's password. This is recorded in the log.</message>
