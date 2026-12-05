@@ -655,7 +655,25 @@ impl ClientDndGrabHandler for Meridian {
         self.queue_redraw();
     }
 }
-impl ServerDndGrabHandler for Meridian {}
+/// Drags the compositor runs itself: files dragged out of Nexus.
+impl ServerDndGrabHandler for Meridian {
+    fn send(&mut self, mime_type: String, fd: std::os::fd::OwnedFd, _seat: Seat<Self>) {
+        self.send_file_drag(&mime_type, fd);
+    }
+
+    fn dropped(&mut self, _seat: Seat<Self>) {
+        self.file_drag_ended();
+    }
+
+    fn cancelled(&mut self, _seat: Seat<Self>) {
+        self.file_drag_ended();
+        self.file_drag = None;
+    }
+
+    fn finished(&mut self, _seat: Seat<Self>) {
+        self.file_drag = None;
+    }
+}
 
 delegate_data_device!(Meridian);
 

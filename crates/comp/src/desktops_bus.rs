@@ -6,7 +6,9 @@
 //! * `Current` and `Count` properties (desktops are numbered from 1);
 //! * `Switch(desktop)` method, used when a pill is clicked;
 //! * `Changed(current, count)` signal, sent whenever either changes;
-//! * `WindowArrived(desktop)` signal, so that desktop's pill can pulse.
+//! * `WindowArrived(desktop)` signal, so that desktop's pill can pulse;
+//! * `DragFiles(paths, transfer_key)`: Nexus drags files out to other apps
+//!   (D64); the compositor runs the drag.
 //!
 //! Like the sleep watch, the D-Bus side runs on its own thread. It talks to
 //! the compositor through two mailboxes: requests come in through a calloop
@@ -148,6 +150,8 @@ pub enum Request {
     ReloadSettings,
     /// Remote help's phase changed (the frame around the screen).
     RemotePhase(Option<meridian_remote::Phase>),
+    /// Nexus drags files out (paths, the document portal's key).
+    DragFiles(Vec<String>, String),
 }
 
 /// Where the main loop sends the captured screen. Shared, so `Request` can
@@ -337,6 +341,13 @@ impl Desktops {
         self.ask(Request::ScreenshotTaken(path, area))
     }
 
+    /// Nexus drags these files out to another app, while the mouse button
+    /// is held down in it (D64). `transfer_key` is the document portal's
+    /// key for apps in a sandbox, or empty.
+    fn drag_files(&self, paths: Vec<String>, transfer_key: String) -> zbus::fdo::Result<()> {
+        self.ask(Request::DragFiles(paths, transfer_key))
+    }
+
     #[zbus(signal)]
     async fn windows_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
@@ -386,6 +397,7 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 }
                 Request::ScreenshotTaken(path, area) => state.screenshot_taken(&path, &area),
                 Request::ReloadSettings => state.reload_settings(),
+                Request::DragFiles(paths, key) => state.start_file_drag(paths, key),
                 Request::RemotePhase(phase) => {
                     if state.remote_frame.phase != phase {
                         state.remote_frame.phase = phase;

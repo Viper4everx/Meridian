@@ -240,6 +240,8 @@ pub struct Meridian {
 
     /// Something (a file, text) is being dragged between apps.
     pub dragging_data: bool,
+    /// Files Nexus is dragging out (the compositor runs that drag, D64).
+    pub file_drag: Option<crate::file_drag::FileDrag>,
     /// The shell menu open now (desktop menu, clipboard, Send to desktop).
     pub menu: Option<crate::spawn::Running>,
     /// The window Cut, Copy and Paste act on (focused when the menu opened).
@@ -431,6 +433,7 @@ impl Meridian {
             waiting_for_x: None,
             x11_popups: Vec::new(),
             dragging_data: false,
+            file_drag: None,
             menu: None,
             edit_target: None,
             clipboard: crate::clipboard::History::default(),

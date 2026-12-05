@@ -6,6 +6,7 @@ pub mod chooser;
 pub mod clipboard;
 pub mod colors;
 pub mod devices;
+pub mod drag;
 pub mod drives;
 pub mod files;
 pub mod md5;

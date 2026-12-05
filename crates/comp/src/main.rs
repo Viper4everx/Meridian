@@ -16,6 +16,7 @@ mod cursor;
 mod deco;
 mod desktop;
 mod desktops_bus;
+mod file_drag;
 mod focus;
 mod grabs;
 mod handlers;

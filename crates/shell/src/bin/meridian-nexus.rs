@@ -29,7 +29,7 @@ use meridian_shell::nexus::files::{self, Entry, SortBy};
 use meridian_shell::nexus::places::{self, Location};
 use meridian_shell::nexus::starred::Starred;
 use meridian_shell::nexus::trash::{self, Trash, Trashed};
-use meridian_shell::nexus::{art, chooser, clipboard, thumbs};
+use meridian_shell::nexus::{art, chooser, clipboard, drag, thumbs};
 use meridian_shell::style::{self, Look};
 use meridian_shell::symbols::{self, Symbol};
 
@@ -109,6 +109,9 @@ struct Nexus {
     covers: HashMap<PathBuf, image::Handle>,
     menu: Option<Menu>,
     pointer: Point,
+    /// A file pressed with the mouse, and where: moving away with the
+    /// button down drags it out to another app (D64).
+    press: Option<(PathBuf, Point)>,
     size: iced::Size,
     renaming: Option<(PathBuf, String, Option<&'static str>)>,
     dialog: Option<Dialog>,
@@ -189,6 +192,8 @@ enum Message {
     BackgroundClick,
     RightClick(Option<PathBuf>),
     Pointer(Point),
+    /// The left mouse button went up.
+    Released,
     Counts(Vec<u8>),
     CloseMenu,
     ToggleDesktops,
@@ -304,6 +309,7 @@ fn boot() -> (Nexus, Task<Message>) {
         covers: HashMap::new(),
         menu: None,
         pointer: Point::ORIGIN,
+        press: None,
         size: iced::Size::new(960.0, 620.0),
         renaming: None,
         dialog: None,
@@ -732,6 +738,7 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
             h.selected.clear();
             h.selected.insert(path.clone());
             h.anchor = h.index_of(&path);
+            h.press = (h.location != Location::Trash).then_some((path, h.pointer));
         }
         Message::Activate(path) => {
             if h.location == Location::Trash {
@@ -763,6 +770,7 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         Message::BackgroundClick => {
             h.menu = None;
             h.selected.clear();
+            h.press = None;
         }
         Message::RightClick(target) => {
             if let Some(t) = &target {
@@ -780,7 +788,24 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
             });
             return Task::perform(window_counts(), Message::Counts);
         }
-        Message::Pointer(p) => h.pointer = p,
+        Message::Pointer(p) => {
+            h.pointer = p;
+            // Pressed on a file and moved away: drag it (once per press).
+            let moved = h
+                .press
+                .as_ref()
+                .is_some_and(|(_, at)| drag::starts_drag((at.x, at.y), (p.x, p.y)));
+            if moved {
+                if let Some((path, _)) = h.press.take() {
+                    let mut paths: Vec<PathBuf> = h.selected.iter().cloned().collect();
+                    if !paths.contains(&path) {
+                        paths = vec![path];
+                    }
+                    return Task::perform(drag::drag_out(paths), |()| Message::Recorded);
+                }
+            }
+        }
+        Message::Released => h.press = None,
         Message::Counts(c) => h.window_counts = c,
         Message::Star(on) => {
             h.menu = None;
@@ -3930,6 +3955,9 @@ fn subscription(_: &Nexus) -> Subscription<Message> {
             Some(Message::Key(key, modifiers))
         }
         iced::Event::Window(iced::window::Event::Resized(size)) => Some(Message::Resized(size)),
+        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => {
+            Some(Message::Released)
+        }
         iced::Event::Window(iced::window::Event::Opened { size, .. }) => {
             Some(Message::Resized(size))
         }
