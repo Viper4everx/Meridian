@@ -15,7 +15,7 @@ Everything below is saved on GitHub (branch `main`).
   `out/apps-compat-2/`. Remaining gaps in `known-gaps.md`.
 - App drawer new look (D65): one A–Z list, names only, square.
   Tested on a test computer; not in an ISO yet.
-- Battery menu (D66): statistics tiles, action tiles with symbols.
+- Battery menu (D66): statistics tiles; actions as circles, top right.
   Tested on a test computer; not in an ISO yet.
 
 ## Earlier

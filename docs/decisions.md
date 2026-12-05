@@ -1158,14 +1158,16 @@ shell).
     charged), **Power use now** (watts) and **On battery** (time since
     unplugged, or "Plugged in"). A dash when the battery doesn't say.
     Read from UPower; computers without a battery show none of this.
-  - **Lock, Sign out, Restart, Shut down** are tiles with a symbol above
-    the word (three new symbols: a door with an arrow, a circling arrow,
-    the power sign). The trying-Amana mode still shows only Restart and
-    Shut down.
+  - **Lock, Sign out, Restart, Shut down** are small circles with a
+    symbol in the top right corner (your follow-up: "don't need to be so
+    big and square"); the name shows when the pointer rests on one. Three
+    new symbols: a door with an arrow, a circling arrow, the power sign.
+    The time left moved under the percentage to make room. The
+    trying-Amana mode still shows only Restart and Shut down.
   - **Settings** is the last row, with an arrow.
   - Every tile and button uses one style: filled, 8-pixel corners, a thin
     line; the chosen power mode in the accent colour. The menu is a little
     wider (360 pixels).
 - **Not in the blueprint:** the statistics (your request).
-- Screenshot: `screenshots/battery-menu/02-new-with-battery.png` (tested
+- Screenshots: `screenshots/battery-menu/02` and `03` (tested
   with a pretend battery: the test computer has none).

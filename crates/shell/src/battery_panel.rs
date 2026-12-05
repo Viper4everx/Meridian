@@ -11,7 +11,7 @@
 
 use std::time::Duration;
 
-use iced::widget::{button, column, container, image, row, text, Column, Row, Space};
+use iced::widget::{button, column, container, image, row, text, tooltip, Column, Row, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
 use iced_layershell::to_layer_message;
 
@@ -294,6 +294,11 @@ fn stats_grid<'a>(look: Look, s: Stats) -> Element<'a, Message> {
     .into()
 }
 
+/// Size of the round action buttons in the top right corner.
+const CIRCLE: f32 = 32.0;
+
+/// One action as a small circle with its symbol; its name shows when the
+/// pointer rests on it.
 fn power_button<'a>(look: Look, choice: Power) -> Element<'a, Message> {
     let symbol = match choice {
         Power::Lock => Symbol::Padlock,
@@ -301,19 +306,37 @@ fn power_button<'a>(look: Look, choice: Power) -> Element<'a, Message> {
         Power::Restart => Symbol::Restart,
         Power::ShutDown => Symbol::Power,
     };
-    let icon = image(symbols::handle(symbol, 20, crate::style::rgb(look.text)))
-        .width(20)
-        .height(20);
-    button(
-        column![icon, text(choice.label()).size(12)]
-            .spacing(6)
-            .align_x(Alignment::Center)
-            .width(Length::Fill),
+    let icon = image(symbols::handle(symbol, 16, crate::style::rgb(look.text)))
+        .width(16)
+        .height(16);
+    let circle = button(container(icon).center(Length::Fill))
+        .width(CIRCLE)
+        .height(CIRCLE)
+        .padding(0)
+        .style(move |theme, status| button::Style {
+            border: Border {
+                radius: (CIRCLE / 2.0).into(),
+                ..tile_style(look, false)(theme, status).border
+            },
+            ..tile_style(look, false)(theme, status)
+        })
+        .on_press(Message::Power(choice));
+    tooltip(
+        circle,
+        container(text(choice.label()).size(12).color(look.text))
+            .padding(iced::Padding::from([4, 8]))
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(look.surface_3)),
+                border: Border {
+                    color: look.line,
+                    width: 1.0,
+                    radius: 6.0.into(),
+                },
+                ..container::Style::default()
+            }),
+        tooltip::Position::Bottom,
     )
-    .width(Length::Fill)
-    .padding(iced::Padding::from([10, 4]))
-    .style(tile_style(look, false))
-    .on_press(Message::Power(choice))
+    .gap(6)
     .into()
 }
 
@@ -324,8 +347,16 @@ fn view(p: &BatteryPanel) -> Element<'_, Message> {
         ..iced::Font::DEFAULT
     };
     let mut col = Column::new().spacing(12);
-    if let Some(d) = p.details {
-        col = col.push(
+    // The top line: the charge on the left (with a battery), the actions
+    // as circles in the top right corner (your answer, D66).
+    let choices: &[Power] = if p.live {
+        &[Power::Restart, Power::ShutDown]
+    } else {
+        &[Power::Lock, Power::SignOut, Power::Restart, Power::ShutDown]
+    };
+    let circles = Row::with_children(choices.iter().map(|c| power_button(look, *c))).spacing(6);
+    let charge: Element<'_, Message> = match p.details {
+        Some(d) => column![
             row![
                 image(symbols::handle(
                     Symbol::Battery {
@@ -338,12 +369,18 @@ fn view(p: &BatteryPanel) -> Element<'_, Message> {
                 .width(24)
                 .height(24),
                 text(format!("{}%", d.percent)).size(20).font(bold),
-                Space::new().width(Length::Fill),
-                text(battery::summary(d)).size(12).color(look.text_2),
             ]
             .spacing(10)
             .align_y(Alignment::Center),
-        );
+            text(battery::summary(d)).size(12).color(look.text_2),
+        ]
+        .spacing(2)
+        .into(),
+        None => Space::new().into(),
+    };
+    col = col
+        .push(row![charge, Space::new().width(Length::Fill), circles].align_y(Alignment::Center));
+    if let Some(d) = p.details {
         col = col.push(level_bar(look, d.percent));
         if let Some(stats) = p.stats {
             col = col.push(stats_grid(look, stats));
@@ -389,12 +426,6 @@ fn view(p: &BatteryPanel) -> Element<'_, Message> {
             ..container::Style::default()
         },
     ));
-    let choices: &[Power] = if p.live {
-        &[Power::Restart, Power::ShutDown]
-    } else {
-        &[Power::Lock, Power::SignOut, Power::Restart, Power::ShutDown]
-    };
-    col = col.push(Row::with_children(choices.iter().map(|c| power_button(look, *c))).spacing(8));
     let chevron = image(symbols::handle(
         Symbol::Chevron,
         14,
