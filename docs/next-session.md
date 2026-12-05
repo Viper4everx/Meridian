@@ -12,7 +12,7 @@ Everything below is saved on GitHub (branch `main`).
   Flatpak notifications, opening links and files), apps keep their own
   window buttons, and files drag out of Nexus. Tested with Text Editor,
   Kate, Obsidian and xterm (`testing.md`, Third-party apps). ISO in
-  `out/apps-compat/`. Remaining gaps in `known-gaps.md`.
+  `out/apps-compat-2/`. Remaining gaps in `known-gaps.md`.
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real
