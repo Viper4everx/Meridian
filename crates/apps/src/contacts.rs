@@ -40,6 +40,8 @@ struct Contacts {
     problem: Option<String>,
     /// Work chat's status: the role and the Admins (Milestone 19).
     status: Option<WorkStatus>,
+    /// Messaging is on (D67): off hides the Message buttons.
+    messaging: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -169,7 +171,9 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
             Ok(()) => return update(c, Message::OpenMessages(format!("dm:{id}"))),
             Err(e) => c.problem = Some(e),
         },
-        Message::Tick => return Task::perform(load(c.organization), |l| Message::Loaded(Box::new(l))),
+        Message::Tick => {
+            return Task::perform(load(c.organization), |l| Message::Loaded(Box::new(l)))
+        }
         Message::Search(t) => c.search = t,
         Message::Act(op, args) => {
             let backend = c.backend;
@@ -183,7 +187,7 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
                     .unwrap_or_else(|e| Err(e.to_string()))
                 },
                 Message::Done,
-            )
+            );
         }
         Message::Done(r) => {
             c.problem = r.err();
@@ -308,11 +312,9 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             "This computer isn't in a home network yet. Set one up in Settings → \
              Network & Bluetooth → Home network; then add the people at home here."
         };
-        return container(
-            column![text(words).size(14).color(look.text_2)].max_width(420),
-        )
-        .center(Length::Fill)
-        .into();
+        return container(column![text(words).size(14).color(look.text_2)].max_width(420))
+            .center(Length::Fill)
+            .into();
     };
     let wanted = c.search.trim().to_lowercase();
     let matches = |name: &str| wanted.is_empty() || name.to_lowercase().contains(&wanted);
@@ -349,7 +351,10 @@ fn view(c: &Contacts) -> Element<'_, Message> {
         everyone
             .into_iter()
             .map(|(id, name)| {
-                let mut buttons = vec![small(look, "Message", Message::Chat(id.clone()), true)];
+                let mut buttons = Vec::new();
+                if c.messaging {
+                    buttons.push(small(look, "Message", Message::Chat(id.clone()), true));
+                }
                 buttons.extend(role_btn(id));
                 buttons.push(small(
                     look,
@@ -376,16 +381,31 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                     look,
                     &x.name,
                     None,
-                    vec![
-                        small(look, "Message", Message::OpenMessages(format!("dm:{}", x.id)), true),
-                        small(
-                            look,
-                            "Block",
-                            Message::Act("block", vec![x.id.clone(), x.name.clone()]),
-                            false,
-                        ),
-                        small(look, "Remove", Message::Act("remove", vec![x.id.clone()]), false),
-                    ],
+                    c.messaging
+                        .then(|| {
+                            small(
+                                look,
+                                "Message",
+                                Message::OpenMessages(format!("dm:{}", x.id)),
+                                true,
+                            )
+                        })
+                        .into_iter()
+                        .chain([
+                            small(
+                                look,
+                                "Block",
+                                Message::Act("block", vec![x.id.clone(), x.name.clone()]),
+                                false,
+                            ),
+                            small(
+                                look,
+                                "Remove",
+                                Message::Act("remove", vec![x.id.clone()]),
+                                false,
+                            ),
+                        ])
+                        .collect(),
                 )
             })
             .collect()
@@ -396,13 +416,22 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             person(
                 look,
                 &x.name,
-                Some("Wants to add you. Answer in Messages."),
-                vec![small(
-                    look,
-                    "Open Messages",
-                    Message::OpenMessages(String::new()),
-                    true,
-                )],
+                Some(if c.messaging {
+                    "Wants to add you. Answer in Messages."
+                } else {
+                    "Wants to add you. To answer, turn Messages on in Appearance Studio."
+                }),
+                c.messaging
+                    .then(|| {
+                        small(
+                            look,
+                            "Open Messages",
+                            Message::OpenMessages(String::new()),
+                            true,
+                        )
+                    })
+                    .into_iter()
+                    .collect(),
             )
         })
         .collect();
@@ -414,7 +443,12 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                 look,
                 &x.name,
                 Some("Waiting for their answer"),
-                vec![small(look, "Cancel", Message::Act("remove", vec![x.id.clone()]), false)],
+                vec![small(
+                    look,
+                    "Cancel",
+                    Message::Act("remove", vec![x.id.clone()]),
+                    false,
+                )],
             )
         })
         .collect();
@@ -448,7 +482,12 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                 look,
                 &x.name,
                 Some("Can't message you"),
-                vec![small(look, "Unblock", Message::Act("unblock", vec![x.id.clone()]), false)],
+                vec![small(
+                    look,
+                    "Unblock",
+                    Message::Act("unblock", vec![x.id.clone()]),
+                    false,
+                )],
             )
         })
         .collect();
@@ -503,7 +542,14 @@ fn view(c: &Contacts) -> Element<'_, Message> {
         && others.is_empty()
         && blocked.is_empty();
     for (title, rows) in [
-        (if work { "Your organization" } else { "Contacts" }, contacts),
+        (
+            if work {
+                "Your organization"
+            } else {
+                "Contacts"
+            },
+            contacts,
+        ),
         ("Asked to add you", asking),
         ("Waiting for their answer", waiting),
         ("On your home network", others),
@@ -558,8 +604,11 @@ fn main() -> iced::Result {
                     search: String::new(),
                     problem: None,
                     status: None,
+                    messaging: meridian_config::appearance::Appearance::load(true).messages,
                 },
-                Task::perform(load(purpose.is_organization()), |l| Message::Loaded(Box::new(l))),
+                Task::perform(load(purpose.is_organization()), |l| {
+                    Message::Loaded(Box::new(l))
+                }),
             )
         },
         update,
@@ -607,7 +656,10 @@ mod tests {
         // Any Admin makes a User an Admin.
         assert_eq!(role_button(Some(&ana), "@bo:x"), Some(("Make Admin", true)));
         // Only the first Admin makes another Admin a User.
-        assert_eq!(role_button(Some(&first), "@ana:x"), Some(("Make User", false)));
+        assert_eq!(
+            role_button(Some(&first), "@ana:x"),
+            Some(("Make User", false))
+        );
         assert_eq!(role_button(Some(&ana), "@it:x"), None);
         // A User sees no role buttons, only labels.
         assert_eq!(role_button(Some(&user), "@cy:x"), None);

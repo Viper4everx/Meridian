@@ -133,6 +133,10 @@ fn main() -> iced::Result {
         }
         return Ok(());
     }
+    // Messaging turned off in Appearance Studio (D67): no window.
+    if !meridian_config::appearance::Appearance::load(true).messages {
+        return Ok(());
+    }
     close_older_window();
     if let Some(file) = pid_file() {
         let _ = std::fs::write(file, std::process::id().to_string());

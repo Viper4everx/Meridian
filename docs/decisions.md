@@ -1194,7 +1194,11 @@ shell).
     can change it, and it reaches everyone's computer with the rest of
     the organization's look (D61). On home computers each person
     chooses. IT can also lock it in policy.
-- **Not changed:** the Message buttons in Contacts still open a
-  conversation (not asked; suggested to you).
+  - **Off means the whole Messages app is off** (your follow-up: "if they
+    don't want to use it, it means they don't want to use the messaging
+    app"): the Messages window and drop-down don't open from anywhere,
+    and Contacts hides its **Message** and **Open Messages** buttons. A
+    contact request then says "To answer, turn Messages on in Appearance
+    Studio." Contacts itself (adding, blocking, roles) still works.
 - **Not in the blueprint:** the switch (your request).
 - Screenshots: `screenshots/messages-off/`.

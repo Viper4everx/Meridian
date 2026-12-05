@@ -21,7 +21,9 @@ Everything below is saved on GitHub (branch `main`).
   and badge go away and come back at once (tested on a test computer).
   The shortcut doing nothing when Off is not tested yet: the compositor
   can't be swapped in a running test computer, so check it in the next
-  ISO. Not in an ISO yet.
+  ISO. Off also stops the Messages window and drop-down from opening
+  (tested) and hides the Message buttons in Contacts (not seen yet: the
+  test computer has no contacts). Not in an ISO yet.
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real

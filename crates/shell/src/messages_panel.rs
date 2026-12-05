@@ -350,6 +350,10 @@ fn close_open_one() -> bool {
 
 /// `click_x` is where the icon was clicked; 0 or less from the keyboard.
 pub fn run(click_x: f32, conversation: Option<String>) -> anyhow::Result<()> {
+    // Messaging turned off in Appearance Studio (D67): nothing opens.
+    if !meridian_config::appearance::Appearance::load(true).messages {
+        return Ok(());
+    }
     if close_open_one() {
         return Ok(());
     }
