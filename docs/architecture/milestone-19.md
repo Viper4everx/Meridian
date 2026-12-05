@@ -94,3 +94,19 @@ Written 2026-12-04 from your answers. You approved it the same day (D61).
 - **Screens:** Contacts (roles, Add, Add to someone's contacts, Make Admin /
   Make User / Make me a User) and Appearance Studio (view-only for Users).
 - **IT's policy:** `[messages] first_admin = "@it-admin:example.org"`.
+
+## Changed after Milestone 19 (D63, your answers)
+
+- **Directory:** Contacts at work lists everyone who has joined the
+  organization room (`directory()`), so everyone sees everyone. **Message**
+  makes a private chat named `Amana contacts: @me @other` and invites the
+  colleague (`start_chat`); their computer joins it by itself only when the
+  inviter is the other person in its name and is in the directory
+  (`tidy`). Messages lists only chats that have been started.
+- **Remove** (Admins only, `remove_member`): bans the person from the
+  organization room, so they leave the directory and can't join again.
+  Not yourself, not the first Admin, another Admin only by the first Admin.
+- **Wallpaper:** never part of the organization's look. Users can change
+  it in Appearance Studio; everything else stays view-only.
+- Removed: the Admin's Add, Add to someone's contacts, and contact search
+  on the server.

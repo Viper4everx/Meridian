@@ -1075,3 +1075,21 @@ shell).
 - **How:** on the server the first Admin has level 100 (in Matrix room
   version 12, the room's maker, who outranks everyone), other Admins 50,
   Users 0.
+
+## D63. The organization directory and own wallpapers (after Milestone 19)
+
+- **Date:** 2026-12-05
+- **Your answers:**
+  - Everyone in an organization chooses their own wallpaper. It is no
+    longer part of the organization's look; the rest of the look stays the
+    Admin's choice.
+  - Contacts at work is a directory of everyone in the organization:
+    **everyone sees everyone**, with no adding and no requests. Only an
+    Admin removes someone, and that removes them from the whole
+    organization.
+- **How:** the directory is everyone who has joined the organization room.
+  **Message** starts a private chat at once; Messages lists only chats that
+  have been started. **Remove** bans the person from the organization room
+  (the same rules as roles: not yourself, not the first Admin, and another
+  Admin only by the first Admin). The Admin's **Add** and **Add to
+  someone's contacts** are gone.

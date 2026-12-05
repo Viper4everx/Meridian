@@ -20,24 +20,19 @@ Appearance Studio, and Super+M for the window switcher (checked).
   User an Admin (**Make Admin** in Contacts); only the first Admin can
   make another Admin a User (**Make User**); any Admin can step down
   (**Make me a User**); the first Admin always stays Admin.
-- **Contacts:**
-  - **Admin:** **Add** puts a colleague in your contacts at once. **Add
-    to someone's contacts**: choose one colleague, search for the other,
-    press **Choose**, and they are in each other's contacts with no
-    request or answer.
-  - **User:** no Add buttons; contacts an Admin added appear by
-    themselves. A look-alike made by a User is turned down.
-  - Everyone sees each colleague's role. Messages, rooms and Block work as
-    before.
+- **Contacts (changed after the milestone, D63):** a directory of everyone
+  in the organization. Everyone sees everyone, with each colleague's role.
+  **Message** starts a chat at once. Only an Admin has **Remove**, which
+  removes the person from the whole organization. Block works as before.
 - **The look:** an Admin's changes in Appearance Studio go to every
   organization computer within about a minute. IT's policy still wins:
   settings IT locked are left alone. A User's Appearance Studio shows the
-  look with every control off and "Your organization's admin chooses the
-  look."
+  look with every control off except the wallpaper: "Your organization's
+  admin chooses the look. You choose your own wallpaper." (D63)
 - **System settings** (network, firewall, disks, apps) still need an IT
   administrator password on the computer (D56).
-- **IT's audit log:** roles given and taken away, contacts added, and two
-  colleagues added to each other's contacts by an Admin.
+- **IT's audit log:** roles given and taken away, chats started, and people
+  removed from the organization.
 
 How it is built: `architecture/milestone-19.md`. Tests: `testing.md`,
 Milestone 19 (12 checks, 2 problems found and fixed). Screenshots:
@@ -45,12 +40,12 @@ Milestone 19 (12 checks, 2 problems found and fixed). Screenshots:
 
 ## Please check (my choices)
 
-- The words on the screens: "Add to someone's contacts", "Make Admin",
+- The words on the screens: "Your organization", "Remove", "Make Admin",
   "Make User", "Make me a User", "You're your organization's first Admin."
-- Before the first Admin has signed in, nobody can add contacts, and
-  Contacts says "Your organization has no Admin yet. Ask IT."
-- An Admin's own photo as wallpaper isn't shared (it is only on their
-  computer); Amana's own wallpapers are.
+- Before the first Admin has signed in, Contacts says "Your organization
+  has no Admin yet. Ask IT."
+- **Remove** works with one click, with no "Are you sure?" question.
+  Should it ask first?
 
 ## Known gaps
 

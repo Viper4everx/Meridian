@@ -1,10 +1,13 @@
-# Where we left off (2026-12-04)
+# Where we left off (2026-12-05)
 
 Everything below is saved on GitHub (branch `main`).
 
 ## Last finished
 - **Milestone 19 (roles: Admin and User) is finished.** Write-up:
   `milestones/milestone-19.md`; ISO in `out/milestone-19-final/`.
+- After it (D63, your answers): Contacts at work is a directory of
+  everyone; only an Admin removes someone; everyone chooses their own
+  wallpaper. Tested on two test computers. Not in an ISO yet.
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real
@@ -95,7 +98,7 @@ done in Milestone 19.)
   Expand always shows in the panel. Same-name accounts: not needed (you).
 
 ## Next in the plan
-- Nothing more is planned after Milestone 19. Waiting for your choice.
+- Testing third-party apps (Flathub and Debian; GTK, Qt, X11, Electron).
 - Open: the "Please check" lists in the Milestone 18 and 19 write-ups,
   and the "your call" rows in `known-gaps.md`.
 

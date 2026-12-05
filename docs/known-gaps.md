@@ -7,12 +7,12 @@ every milestone.
 
 | Gap | Why | Comes in |
 | :-- | :-- | :-- |
-| An Admin's own photo as wallpaper isn't shared with the organization (Amana's wallpapers are) | The photo is only on the Admin's computer; sharing it means uploading it to the chat server | your call |
 | Before someone signs in to work chat, their computer doesn't know their role, so Appearance Studio follows IT's lock alone | The role is kept on the organization's chat server | stays |
 | If IT later names a different first Admin in its policy, the old first Admin keeps the top level | Matrix never lets anyone lower the room's maker | later (IT tool) |
-| The Admin stays in a contact chat they made until one of the two colleagues' computers has joined it (no messages are sent before that) | If the Admin left first, the chat would have nobody in it and could no longer be joined | stays |
+| A colleague appears in the directory only after signing in to work chat once | The directory is the organization room, which a computer joins at its first sign-in | stays |
+| Remove doesn't ask "Are you sure?" | Not in your answers | your call |
+| A removed person's chats already started stay on their computer | Matrix leaves existing chats alone; they can't start new ones | later (IT tool) |
 | One click in Appearance Studio can save the organization's look two or three times (one per setting it changes) | Each setting is saved on its own | later |
-| Users can still Remove a contact an Admin added | Kept as before; not in your answers | your call |
 
 ## Blocking: the prototype has not arrived
 

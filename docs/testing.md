@@ -1136,6 +1136,16 @@ UEFI with Secure Boot; Dana Reyes, a User, on UEFI). Screenshots in
 | IT's audit log: "gave the Admin role" and "made an Admin a User" with the account | ✅ | `09` |
 | Super+M opens the window switcher (the default from D60) | ✅ | `10` |
 
+### After the milestone: directory and own wallpapers (D63)
+
+| Check | Result | Screenshot |
+| :-- | :-- | :-- |
+| Live tests `roles_in_an_organization` and `two_people_at_work`: everyone is in the directory; Message starts a chat the colleague joins by themselves; a look-alike chat is turned down; a User's Remove is refused, the first Admin can't remove itself, then removes Ana, who can't rejoin | ✅ | |
+| Ida (first Admin): "Your organization" lists Dana and Erin with Message, Make Admin, Block, Remove | ✅ | `11` |
+| Dana (User): Erin and Ida (Admin) with Message and Block only; Message on Ida opens the chat; Ida gets "Hello Ida" | ✅ | `12` |
+| Ida presses Remove on Erin: Erin is gone for Ida and Dana; IT's audit log says "removed someone from the organization" | ✅ | `13`, `15` |
+| Dana chooses the Jade wallpaper in a view-only Appearance Studio; it stays after the look syncs | ✅ | `14` |
+
 ### Problems found and fixed
 
 | # | Problem | Fixed by |
