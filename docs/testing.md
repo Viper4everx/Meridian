@@ -1241,3 +1241,13 @@ Same test computer, made an organization computer.
 | Stop: the label goes, the sharing stops, Brave's own "is sharing" bar goes | ✅ | |
 | Activity log: "Started sharing the screen with org.chromium.Chromium" and "Stopped sharing …", category Sharing | ✅ | |
 | Unit tests: the label's words; clippy clean | ✅ | |
+
+## Compressed memory and AppImages (D70, 2026-12-05)
+
+Test computer from the new ISO (UEFI, Secure Boot on, 4 GB memory).
+
+| Check | Result |
+| :-- | :-- |
+| Compressed memory is on: `/dev/zram0`, about half the memory (1.9 GB), zstd, used before anything else | ✅ |
+| Memory settings for zram: swappiness 180, page-cluster 0 | ✅ |
+| An AppImage from 2019 that needs `libfuse.so.2` starts and answers | ✅ |

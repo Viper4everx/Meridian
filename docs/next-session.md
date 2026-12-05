@@ -36,6 +36,9 @@ Everything below is saved on GitHub (branch `main`).
   activity log on organization computers. Tested on a test computer
   (`testing.md`). ISO with D68 and D69: `out/sharing-label/` (the
   older `out/drivers/` and `out/messages-off/` ISOs were deleted).
+- Fewer app crashes (D70, your answer "do 1 and 3"): compressed memory
+  (zram) and AppImage support. Tested (`testing.md`). ISO with D68 to
+  D70: `out/zram/`.
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real
