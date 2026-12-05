@@ -44,6 +44,10 @@ top_bar = "full"
 island_shape = "rounded"
 island_outline = "off"
 
+# Messages: on or off. Off hides the Messages icon on the top bar and its
+# keyboard shortcut does nothing.
+messages = "on"
+
 # How see-through the top bar is: auto (the standard 42) or 0 to 80
 # percent.
 top_bar_transparency = "auto"

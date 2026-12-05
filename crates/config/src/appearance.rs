@@ -25,6 +25,8 @@
 //! |                   | full width with no see-through)                     |
 //! | island_shape      | rounded, rectangle, parallelogram                   |
 //! | island_outline    | on or off: glowing coloured edges on islands        |
+//! | messages          | on or off: off hides the Messages icon on the top    |
+//! |                   | bar and its shortcut does nothing (D67)             |
 //! | top_bar_transparency | auto (the standard 42) or 0 to 80: how see-through |
 //! |                   | the top bar is, in percent (your request after D34) |
 //! | icon_pack         | standard, outline, monochrome, or custom:NAME       |
@@ -217,6 +219,8 @@ pub struct Appearance {
     pub top_bar_transparency: u8,
     /// Islands drawn with glowing coloured edges (your request).
     pub island_outline: bool,
+    /// Messaging is used: the top bar shows its icon (D67, your request).
+    pub messages: bool,
     pub icon_pack: String,
     /// Apps from Flathub show their own icons instead of the pack's tiles.
     pub flathub_own_icons: bool,
@@ -442,6 +446,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
             standard_bar.min(MAX_BAR_TRANSPARENCY)
         });
     let island_outline = get("island_outline").as_deref() == Some("on");
+    let messages = get("messages").as_deref() != Some("off");
     let icon_pack = get("icon_pack")
         .filter(|p| {
             matches!(p.as_str(), "standard" | "outline" | "monochrome")
@@ -465,6 +470,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         island_shape,
         top_bar_transparency,
         island_outline,
+        messages,
         icon_pack,
         flathub_own_icons,
     }
@@ -648,6 +654,8 @@ mod tests {
         assert_eq!(n2.colors.accent_2, n.colors.accent_2);
         assert!(!with(&[]).island_outline);
         assert!(with(&[("island_outline", "on")]).island_outline);
+        assert!(with(&[]).messages);
+        assert!(!with(&[("messages", "off")]).messages);
     }
 
     #[test]

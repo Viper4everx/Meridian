@@ -1175,3 +1175,26 @@ shell).
 - **Not in the blueprint:** the statistics (your request).
 - Screenshots: `screenshots/battery-menu/02` and `03` (tested
   with a pretend battery: the test computer has none).
+
+## D67. Messages can be turned off
+
+- **Date:** 2026-12-05
+- **Your request:** "give people the option to remove [the Messages icon]
+  if they don't want to use the feature." Your answers: the switch is in
+  Appearance Studio; Off turns messaging off completely; on organization
+  computers the Admin decides.
+- **How:**
+  - Appearance Studio, Top bar section: a **Messages** row with **On**
+    and **Off** (setting `messages` in the `appearance` section; On is
+    the standard).
+  - **Off:** the top bar shows no Messages icon and no red badge, and
+    stops checking for unread messages. The Messages keyboard shortcut
+    does nothing. **On** brings everything back right away.
+  - Like every look setting, on organization computers only the Admin
+    can change it, and it reaches everyone's computer with the rest of
+    the organization's look (D61). On home computers each person
+    chooses. IT can also lock it in policy.
+- **Not changed:** the Message buttons in Contacts still open a
+  conversation (not asked; suggested to you).
+- **Not in the blueprint:** the switch (your request).
+- Screenshots: `screenshots/messages-off/`.

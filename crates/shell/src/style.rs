@@ -48,6 +48,8 @@ pub struct Look {
     pub island_shape: meridian_config::appearance::IslandShape,
     /// Islands with glowing coloured edges (your request after D34).
     pub island_outline: bool,
+    /// Messaging is on: the top bar shows its icon (D67).
+    pub messages: bool,
     /// The theme's second accent: outlined islands alternate between it
     /// and the accent (the Neon theme's cyan and purple).
     pub accent_2: Color,
@@ -96,6 +98,7 @@ impl Look {
             top_bar: a.top_bar,
             island_shape: a.island_shape,
             island_outline: a.island_outline,
+            messages: a.messages,
             accent_2: color(c.accent_2),
             bar_bottom: crate::bar_style::bottom(a.top_bar, tokens.top_bar.height_px),
         }

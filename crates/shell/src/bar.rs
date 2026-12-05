@@ -323,8 +323,12 @@ fn view(bar: &Bar) -> Element<'_, Message> {
             .into(),
         );
     }
+    // People who don't use messaging can turn it off in Appearance
+    // Studio (D67): then there is no icon and no badge.
+    if look.messages {
+        tools.push(messages);
+    }
     tools.extend([
-        messages,
         bar_button(look, bar.icon(Symbol::Search), Message::Search),
         bar_button(look, bar.icon(Symbol::Camera), Message::Screenshot),
     ]);
@@ -782,11 +786,14 @@ fn subscription(bar: &Bar) -> Subscription<Message> {
         Subscription::run(sound_feed).map(Message::Sound),
         Subscription::run(battery_feed).map(Message::Battery),
         Subscription::run(clock_feed).map(Message::Clock),
-        Subscription::run(unread_feed).map(Message::Unread),
         Subscription::run(meridian_shell::remote_help::feed).map(Message::Remote),
         Subscription::run(busy_feed),
         Subscription::run(crate::style::appearance_changes).map(|()| Message::Restyle),
     ];
+    // Unread messages are only checked while messaging is on (D67).
+    if bar.look.messages {
+        subs.push(Subscription::run(unread_feed).map(Message::Unread));
+    }
     // Redraw smoothly only while a pill pulses.
     if bar.pills.clone().animating(Instant::now()) {
         subs.push(iced::time::every(Duration::from_millis(16)).map(|_| Message::Tick));

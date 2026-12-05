@@ -369,8 +369,13 @@ impl Meridian {
             // The Messages drop-down (Milestone 12); pressed again while
             // open, it closes (the program sees to that). 0: no click, so
             // it opens at the right, under the Messages icon's side.
+            // Turned off in Appearance Studio (D67): the shortcut does
+            // nothing.
             Action::Messages => {
-                if !self.lock.is_locked() && self.mode == SessionMode::Desktop {
+                if !self.lock.is_locked()
+                    && self.mode == SessionMode::Desktop
+                    && meridian_config::appearance::Appearance::load(true).messages
+                {
                     let _ =
                         crate::spawn::spawn(self, "meridian-shell", &["panel", "messages", "0"]);
                 }

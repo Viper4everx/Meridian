@@ -17,6 +17,11 @@ Everything below is saved on GitHub (branch `main`).
   Tested on a test computer; not in an ISO yet.
 - Battery menu (D66): statistics tiles; actions as circles, top right.
   Tested on a test computer; not in an ISO yet.
+- Messages can be turned off (D67): Appearance Studio, Top bar. The icon
+  and badge go away and come back at once (tested on a test computer).
+  The shortcut doing nothing when Off is not tested yet: the compositor
+  can't be swapped in a running test computer, so check it in the next
+  ISO. Not in an ISO yet.
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real

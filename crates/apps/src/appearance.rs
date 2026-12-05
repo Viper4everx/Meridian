@@ -1497,6 +1497,31 @@ fn bar_section(a: &App) -> Element<'_, Message> {
         col = col.push(row_edge);
     }
 
+    // Messaging on or off (D67, your request): off hides the Messages
+    // icon and its shortcut does nothing. On organization computers the
+    // Admin chooses, like the rest of the look.
+    let can_msg = a.can_change() && !a.managed("messages");
+    let mut row_msg = Row::new().spacing(10).align_y(Alignment::Center);
+    row_msg = row_msg.push(
+        column![
+            text("Messages").size(14).color(look.text),
+            text("Off removes the Messages icon from the top bar and turns off its shortcut.")
+                .size(12)
+                .color(look.text_2),
+        ]
+        .spacing(2)
+        .width(Length::Fill),
+    );
+    for (key, name) in [("on", "On"), ("off", "Off")] {
+        row_msg = row_msg.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            a.appearance.messages == (key == "on"),
+            can_msg.then(|| Message::Set("messages", key.to_string())),
+        ));
+    }
+    col = col.push(row_msg);
+
     // How see-through the bar is (your request after D34).
     let can_see = a.can_change() && !a.managed("top_bar_transparency");
     let auto = a.value("top_bar_transparency") == "auto";
