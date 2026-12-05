@@ -14,6 +14,17 @@ every milestone.
 | A removed person's chats already started stay on their computer | Matrix leaves existing chats alone; they can't start new ones | later (IT tool) |
 | One click in Appearance Studio can save the organization's look two or three times (one per setting it changes) | Each setting is saved on its own | later |
 
+## Third-party apps (tested 2026-12-05)
+
+| Gap | Why | Comes in |
+| :-- | :-- | :-- |
+| Flatpak apps can't show notifications | No Notification portal (regular apps' notifications work) | your call |
+| Flatpak apps don't follow light/dark or the accent colour | No Settings portal | your call |
+| Flatpak apps can't open links or files in another app | No OpenURI portal (it needs an app chooser) | your call |
+| Apps that draw their own window buttons (Obsidian, VS Code, Slack, Discord) show two sets | Amana always draws its title bar (blueprint section 3) | your call |
+| Files can't be dragged out of Files into an app | Files has no drag-out | your call |
+| Qt apps show light | They don't read Amana's theme | your call |
+
 ## Blocking: the prototype has not arrived
 
 `reference/test-desktop.html` is missing. Until it arrives:

@@ -1152,3 +1152,27 @@ UEFI with Secure Boot; Dana Reyes, a User, on UEFI). Screenshots in
 | :-- | :-- | :-- |
 | 1 | A computer that signed in before the first Admin made the organization room never learned it appeared, so Dana stayed without a role | While there is no organization room, the computer looks again every 30 seconds |
 | 2 | The test server uses Matrix room version 12, where the maker of a room outranks everyone and must not be listed; making the organization room failed | Amana lets the server give the maker the top level (version 12, or 100 in older versions) and counts the maker as first Admin |
+
+## Third-party apps (2026-12-05)
+
+One test computer from the Milestone 19 ISO (UEFI), with real apps
+installed the normal way: from Flathub (`flatpak install`) and from Debian
+(`apt install`). Screenshots in `screenshots/third-party-apps/`.
+
+Apps: GNOME Text Editor (GTK 4, Flathub), Kate (Qt 6, Flathub), Obsidian
+(Electron, Flathub), xterm (X11, Debian).
+
+| Check | Result | Screenshot |
+| :-- | :-- | :-- |
+| Flathub and Debian installs work; the new app appears in the launcher | ✅ | |
+| GTK 4 app opens | ✅ (draws its own title bar; shows light, not Amana's theme) | `01` |
+| GTK app's Save opens Amana's Save window (Nexus); the file is saved | ✅ | `02` |
+| Copy in the GTK app, paste in Amana's Terminal | ✅ | `03` |
+| Qt app opens with Amana's title bar | ✅ (shows light) | `05` |
+| Qt app's Open opens Amana's Open window and opens the GTK app's file | ✅ | `06`, `07` |
+| Drag text from the GTK app into the Qt app | ✅ | `08` |
+| X11 app (xterm) opens through Xwayland with Amana's title bar | ✅ | `09` |
+| Electron app (Obsidian) opens | ✅ but two sets of window buttons (Amana's title bar and the app's own) | `10` |
+| A regular app's notification shows | ✅ | `11` |
+| A Flatpak app's notification, light/dark setting, opening a link | ❌ Amana has no Notification, Settings or OpenURI portal | `04` |
+| Drag a file out of Files (Nexus) into an app | ❌ Files has no drag-out | |
