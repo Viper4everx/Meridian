@@ -1233,6 +1233,12 @@ shell).
 - **Screen sharing:** video calls and recorders can share a screen or one
   window. A **"Share your screen"** window asks what to share; nothing is
   shared without that choice. Pictures are sent at most 30 times a second.
+  When an app asks for its choice to be kept (browsers do, because they
+  show a small preview first and then start the real sharing), the choice
+  is kept **only while that app stays open**, never after it quits;
+  without this, the person was asked twice for one share.
+  The pictures are put in memory the app can open (a memory-only file per
+  picture): browsers drop pictures in any other kind of memory.
 - **Camera:** an app from Flathub that wants the camera asks once:
   **"Allow … to use the camera?"** (Allow / Don't allow). The answer is
   remembered for that app. Apps installed with apt (like Brave) use the

@@ -11,6 +11,13 @@
 //!    app gets the stream's number.
 //! 4. The session is closed (the app stops sharing, or quits): the
 //!    compositor stops the stream.
+//!
+//! Remembering the choice: an app may ask for its choice to be kept
+//! ("persist mode"). Browsers do this because they first show a small
+//! preview and then start the real sharing; without it the person would
+//! be asked twice. Meridian keeps the choice only while the app stays
+//! open (the portal service keeps it in memory, never on disk); after the
+//! app quits, the person is asked again.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -30,6 +37,11 @@ const SOURCE_WINDOW: u32 = 2;
 /// The pointer can be left out (1) or drawn into the picture (2).
 const CURSOR_HIDDEN: u32 = 1;
 const CURSOR_EMBEDDED: u32 = 2;
+/// Keep the choice only while the app runs (never 2, "until revoked").
+const PERSIST_WHILE_OPEN: u32 = 1;
+/// The label on remembered choices, so only Meridian's own are read back.
+const RESTORE_VENDOR: &str = "meridian";
+const RESTORE_VERSION: u32 = 1;
 
 /// One app's sharing request.
 #[derive(Debug, Clone, Default)]
@@ -38,6 +50,10 @@ struct Session {
     /// What the app can take (SOURCE_*), 0 = not said yet.
     types: u32,
     pointer: bool,
+    /// The app wants the choice kept while it is open.
+    remember: bool,
+    /// The choice kept from earlier ("screen NAME" or "window ID").
+    restored: Option<String>,
     /// The PipeWire streams the compositor made for it.
     nodes: Vec<u32>,
 }
@@ -64,6 +80,41 @@ pub fn parse_choice(stdout: &str) -> Option<(String, String)> {
     matches!(kind, "screen" | "window")
         .then(|| (kind.to_string(), target.trim().to_string()))
         .filter(|(_, t)| !t.is_empty())
+}
+
+/// A choice kept from earlier: `restore_data` is ("meridian", 1, "screen
+/// NAME" or "window ID"). Anything else is ignored (the person is asked).
+pub fn restored_choice(value: &Value<'_>) -> Option<String> {
+    let Value::Structure(s) = value else {
+        return None;
+    };
+    let [Value::Str(vendor), Value::U32(version), data] = s.fields() else {
+        return None;
+    };
+    if vendor.as_str() != RESTORE_VENDOR || *version != RESTORE_VERSION {
+        return None;
+    }
+    let data = match data {
+        Value::Value(inner) => &**inner,
+        other => other,
+    };
+    match data {
+        Value::Str(choice) => parse_choice(choice.as_str()).map(|(k, t)| format!("{k} {t}")),
+        _ => None,
+    }
+}
+
+/// The `restore_data` to keep for this choice.
+fn restore_data(kind: &str, target: &str) -> Option<OwnedValue> {
+    let structure = zbus::zvariant::StructureBuilder::new()
+        .add_field(RESTORE_VENDOR)
+        .add_field(RESTORE_VERSION)
+        .append_field(Value::Value(Box::new(Value::from(format!(
+            "{kind} {target}"
+        )))))
+        .build()
+        .ok()?;
+    OwnedValue::try_from(Value::Structure(structure)).ok()
 }
 
 /// The arguments for the "what to share" window.
@@ -101,6 +152,70 @@ async fn stop(nodes: &[u32]) {
                 &(*node,),
             )
             .await;
+    }
+}
+
+impl ScreenCast {
+    /// Asks the compositor to share `kind target` and makes the answer
+    /// for the app.
+    async fn begin(
+        &self,
+        path: &OwnedObjectPath,
+        session: &Session,
+        kind: &str,
+        target: &str,
+    ) -> zbus::Result<HashMap<String, OwnedValue>> {
+        let conn = compositor().await?;
+        let reply = conn
+            .call_method(
+                Some(COMPOSITOR),
+                COMPOSITOR_PATH,
+                Some(COMPOSITOR_IFACE),
+                "StartCast",
+                &(kind, target, session.pointer),
+            )
+            .await?;
+        let (node, width, height): (u32, u32, u32) = reply.body().deserialize()?;
+        tracing::info!(app = %session.app_id, %kind, node, "sharing started");
+        if let Ok(mut s) = self.sessions.lock() {
+            if let Some(session) = s.get_mut(path) {
+                session.nodes.push(node);
+            }
+        }
+        let source_type = if kind == "window" {
+            SOURCE_WINDOW
+        } else {
+            SOURCE_SCREEN
+        };
+        let mut props: HashMap<String, OwnedValue> = HashMap::new();
+        let mut put = |k: &str, v: Value<'_>| {
+            if let Ok(v) = OwnedValue::try_from(v) {
+                props.insert(k.to_string(), v);
+            }
+        };
+        put("size", Value::from((width as i32, height as i32)));
+        put("position", Value::from((0_i32, 0_i32)));
+        put("source_type", Value::from(source_type));
+        let streams = vec![(node, props)];
+        let mut results = HashMap::new();
+        if let Ok(v) = OwnedValue::try_from(Value::from(streams)) {
+            results.insert("streams".to_string(), v);
+        }
+        // Kept only while the app is open, and only when it asked.
+        let persist = if session.remember {
+            PERSIST_WHILE_OPEN
+        } else {
+            0
+        };
+        if let Ok(v) = OwnedValue::try_from(Value::from(persist)) {
+            results.insert("persist_mode".to_string(), v);
+        }
+        if session.remember {
+            if let Some(data) = restore_data(kind, target) {
+                results.insert("restore_data".to_string(), data);
+            }
+        }
+        Ok(results)
     }
 }
 
@@ -152,6 +267,14 @@ impl ScreenCast {
         session.types =
             number(&options, "types").unwrap_or(SOURCE_SCREEN) & (SOURCE_SCREEN | SOURCE_WINDOW);
         session.pointer = number(&options, "cursor_mode") == Some(CURSOR_EMBEDDED);
+        session.remember = number(&options, "persist_mode").is_some_and(|m| m > 0);
+        session.restored = options.get("restore_data").and_then(|v| restored_choice(v));
+        tracing::info!(
+            types = session.types,
+            remember = session.remember,
+            restored = session.restored.is_some(),
+            "what the app can share"
+        );
         (SUCCESS, HashMap::new())
     }
 
@@ -172,6 +295,14 @@ impl ScreenCast {
         else {
             return (OTHER, HashMap::new());
         };
+        // Chosen earlier while this app was open: share that again, if
+        // it is still there.
+        if let Some((kind, target)) = session.restored.as_deref().and_then(parse_choice) {
+            match self.begin(&path, &session, &kind, &target).await {
+                Ok(results) => return (SUCCESS, results),
+                Err(err) => tracing::info!("the earlier choice is gone ({err}); asking again"),
+            }
+        }
         // The person chooses; Escape or Cancel shares nothing.
         let picked = tokio::process::Command::new("meridian-shell")
             .args(picker_args(session.types, &session.app_id))
@@ -188,58 +319,13 @@ impl ScreenCast {
         let Some((kind, target)) = choice else {
             return (CANCELLED, HashMap::new());
         };
-        let started: zbus::Result<(u32, u32, u32)> = async {
-            let conn = compositor().await?;
-            let reply = conn
-                .call_method(
-                    Some(COMPOSITOR),
-                    COMPOSITOR_PATH,
-                    Some(COMPOSITOR_IFACE),
-                    "StartCast",
-                    &(kind.as_str(), target.as_str(), session.pointer),
-                )
-                .await?;
-            reply.body().deserialize()
-        }
-        .await;
-        let (node, width, height) = match started {
-            Ok(v) => v,
+        match self.begin(&path, &session, &kind, &target).await {
+            Ok(results) => (SUCCESS, results),
             Err(err) => {
                 tracing::warn!("sharing could not start: {err}");
-                return (OTHER, HashMap::new());
-            }
-        };
-        tracing::info!(app = %session.app_id, %kind, node, "sharing started");
-        if let Ok(mut s) = self.sessions.lock() {
-            if let Some(session) = s.get_mut(&path) {
-                session.nodes.push(node);
+                (OTHER, HashMap::new())
             }
         }
-        let source_type = if kind == "window" {
-            SOURCE_WINDOW
-        } else {
-            SOURCE_SCREEN
-        };
-        let mut props: HashMap<String, OwnedValue> = HashMap::new();
-        let mut put = |k: &str, v: Value<'_>| {
-            if let Ok(v) = OwnedValue::try_from(v) {
-                props.insert(k.to_string(), v);
-            }
-        };
-        put("size", Value::from((width as i32, height as i32)));
-        put("position", Value::from((0_i32, 0_i32)));
-        put("source_type", Value::from(source_type));
-        let streams = vec![(node, props)];
-        let mut results = HashMap::new();
-        if let Ok(v) = OwnedValue::try_from(Value::from(streams)) {
-            results.insert("streams".to_string(), v);
-        }
-        // Not remembered: the app asks again next time (and the person
-        // chooses again).
-        if let Ok(v) = OwnedValue::try_from(Value::from(0_u32)) {
-            results.insert("persist_mode".to_string(), v);
-        }
-        (SUCCESS, results)
     }
 
     #[zbus(property)]
@@ -319,6 +405,25 @@ mod tests {
         assert_eq!(parse_choice(""), None);
         assert_eq!(parse_choice("camera 1"), None);
         assert_eq!(parse_choice("screen "), None);
+    }
+
+    #[test]
+    fn remembered_choices_are_read_back() {
+        let kept = restore_data("screen", "Virtual-1").map(Value::from);
+        assert_eq!(
+            kept.as_ref().and_then(restored_choice).as_deref(),
+            Some("screen Virtual-1")
+        );
+        // Another portal's data, or nonsense, is ignored.
+        let other = zbus::zvariant::StructureBuilder::new()
+            .add_field("gnome")
+            .add_field(1_u32)
+            .append_field(Value::Value(Box::new(Value::from("screen X"))))
+            .build()
+            .map(Value::Structure)
+            .ok();
+        assert_eq!(other.as_ref().and_then(restored_choice), None);
+        assert_eq!(restored_choice(&Value::from("screen X")), None);
     }
 
     #[test]

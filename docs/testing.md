@@ -1197,3 +1197,35 @@ the Settings portal existed (GTK's own default is close only), so the
 portal also tells them Amana's buttons. The drag first failed for Flatpak
 apps because Nexus closed its connection to the document portal too soon,
 which made the portal forget the files.
+
+## Drivers and app compatibility (D68, 2026-12-05)
+
+One test computer from the test ISO (UEFI, Secure Boot on, no graphics
+card: everything is drawn in software). Screenshots in
+`screenshots/drivers/`.
+
+| Check | Result | Screenshot |
+| :-- | :-- | :-- |
+| Vulkan drivers (Intel, AMD, NVIDIA open, virtual) and video drivers are installed | ✅ | |
+| Sound files for newer laptops, Bluetooth audio, emoji and Office-size fonts, `xdg-open` | ✅ | |
+| Printing service and printer finder run; finder announces nothing (`disable-publishing=yes`) | ✅ | |
+| Firewall lets in only printers' answers from the local network | ✅ | |
+| NVIDIA install script and the portal's ScreenCast entry are in place | ✅ | |
+| Settings → About shows the graphics card; no NVIDIA section without an NVIDIA card | ✅ | `04` |
+| Brave → share screen → Meridian's "Share your screen" window | ✅ | `01` |
+| The shared screen shows live in Brave, right colours | ✅ (after the fixes below) | `02` |
+| Brave asks once, not twice | ✅ (after the fixes below) | |
+| "Allow Discord to use the camera?"; Allow answers yes | ✅ | `03` |
+
+Found and fixed during the test:
+
+- Brave got no pictures: the compositor told PipeWire it would provide the
+  picture memory and then didn't; and the memory PipeWire provides on its
+  own is a kind browsers silently drop. Now the compositor provides
+  memory-only files (checked by reading Brave's capture code).
+- Brave asked twice (preview, then the real sharing): the portal now keeps
+  the choice while the app stays open, when the app asks for that.
+
+Not tested here (no such hardware in a test computer): installing
+NVIDIA's driver on a real NVIDIA card, a real camera, a real printer, and
+how fast sharing is with a graphics card (see `known-gaps.md`).

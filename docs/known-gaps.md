@@ -294,3 +294,14 @@ and can be rolled back.
 | A personal computer switched to organization later: the person's account stops being an administrator, so IT must add its own account first (`meridianctl it-admin add NAME`) | There is no real IT management system yet to do this for them | later |
 | Malware protection, safe browsing and phishing warnings say "Not available yet" | Not part of Milestone 16's plan | later |
 | The PIN is set up after the first sign-in, not in the installer | The installer (Calamares) has no page that can ask for a PIN | stays |
+
+## Drivers and app compatibility (D68)
+
+| Gap | Why | Comes in |
+| :-- | :-- | :-- |
+| Installing NVIDIA's driver is untested on a real NVIDIA card (with and without Secure Boot) | Test computers have no NVIDIA card | real hardware test |
+| The camera question and real cameras are untested with a camera | Test computers have no camera | real hardware test |
+| Printing is untested with a real printer | Test computers have no printer | real hardware test |
+| Screen sharing in the test computer sends about 1 picture a second | With no graphics card, the screen, Brave and the shared picture are all drawn by the processor, which is fully busy; speed with a graphics card is untested | real hardware test |
+| Brave's own preview tile in its share picker stays empty | Brave's picker on Wayland desktops shows no live preview; the real sharing works | stays |
+| No sign on screen that sharing is on (apart from the app's own) | Not in your answers | your call |

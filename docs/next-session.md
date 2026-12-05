@@ -23,6 +23,13 @@ Everything below is saved on GitHub (branch `main`).
   `out/messages-off/`, which also has D65 and D66. Not seen yet: the
   hidden Message buttons in Contacts (needs a home network with a
   contact).
+- Drivers and app compatibility (D68, your answers): more graphics,
+  sound, Wi-Fi/Bluetooth and font packages; printing with no printer
+  page; screen sharing with a "Share your screen" window; the camera
+  question; NVIDIA's own driver as a choice in Settings → About (IT
+  decides at work). Tested on a test computer (`testing.md`, Drivers);
+  sharing needed two fixes found in that test. Not testable here: a
+  real NVIDIA card, camera and printer (`known-gaps.md`).
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real

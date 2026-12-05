@@ -24,7 +24,11 @@
 //! that is checked while running), which the drawing code reads.
 
 use std::cell::RefCell;
+use std::fs::File;
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{FileExt, OpenOptionsExt};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use pipewire as pw;
@@ -74,6 +78,9 @@ struct Shared {
     /// Waiting to tell the portal the stream's number.
     reply: Option<Reply>,
     size: (u32, u32),
+    /// The picture memory, one file per picture slot: (which slot, its
+    /// file number, the file).
+    memory: Vec<(usize, i64, File)>,
 }
 
 struct Cast {
@@ -83,6 +90,12 @@ struct Cast {
     pointer: bool,
     size: (u32, u32),
     last: Option<Instant>,
+    /// A picture failed already (warned once, not 30 times a second).
+    warned: bool,
+    /// The first picture was sent (logged once).
+    sent: bool,
+    /// Why no picture was sent last time (logged when it changes).
+    waiting: &'static str,
     shared: Rc<RefCell<Shared>>,
     stream: pw::stream::Stream,
     _listener: pw::stream::StreamListener<()>,
@@ -180,9 +193,20 @@ fn buffers_pod(width: u32, height: u32) -> Option<Vec<u8>> {
                 Value::Int(stride * height as i32),
             ),
             prop(sys::SPA_PARAM_BUFFERS_stride, Value::Int(stride)),
+            // Shared memory (a "memory file"): browsers only accept this
+            // kind (or graphics-card memory). Written as a list of allowed
+            // kinds, the way apps write it, so PipeWire matches both sides;
+            // as a plain number it fell back to private memory, which
+            // browsers silently drop.
             prop(
                 sys::SPA_PARAM_BUFFERS_dataType,
-                Value::Int(1 << sys::SPA_DATA_MemFd),
+                Value::Choice(pw::spa::pod::ChoiceValue::Int(spa::utils::Choice(
+                    spa::utils::ChoiceFlags::empty(),
+                    spa::utils::ChoiceEnum::Flags {
+                        default: 1 << sys::SPA_DATA_MemFd,
+                        flags: vec![1 << sys::SPA_DATA_MemFd],
+                    },
+                ))),
             ),
         ],
     };
@@ -292,6 +316,9 @@ impl Meridian {
                     pointer,
                     size,
                     last: None,
+                    warned: false,
+                    sent: false,
+                    waiting: "",
                     shared,
                     stream,
                     _listener: listener,
@@ -400,6 +427,8 @@ fn make_stream(
     };
     let on_state = Rc::clone(&shared);
     let on_param = Rc::clone(&shared);
+    let on_add = Rc::clone(&shared);
+    let on_remove = Rc::clone(&shared);
     let listener = stream
         .add_local_listener_with_user_data(())
         .state_changed(move |stream, _, _, new| {
@@ -448,6 +477,31 @@ fn make_stream(
                 }
             }
         })
+        .add_buffer(move |_, _, buffer| {
+            let (w, h) = {
+                let s = on_add.borrow();
+                s.agreed.unwrap_or(s.size)
+            };
+            let size = w.saturating_mul(4).saturating_mul(h);
+            let file = match memory_file(size) {
+                Ok(file) => file,
+                Err(err) => {
+                    warn!("no memory for screen sharing: {err}");
+                    return;
+                }
+            };
+            let fd = i64::from(file.as_raw_fd());
+            if describe_memory(buffer, fd, size) {
+                on_add.borrow_mut().memory.push((buffer as usize, fd, file));
+            }
+        })
+        .remove_buffer(move |_, _, buffer| {
+            // Dropping the file frees the memory.
+            on_remove
+                .borrow_mut()
+                .memory
+                .retain(|(slot, _, _)| *slot != buffer as usize);
+        })
         .register();
     let listener = match listener {
         Ok(l) => l,
@@ -462,9 +516,11 @@ fn make_stream(
     let connected = stream.connect(
         spa::utils::Direction::Output,
         None,
-        pw::stream::StreamFlags::DRIVER
-            | pw::stream::StreamFlags::ALLOC_BUFFERS
-            | pw::stream::StreamFlags::MAP_BUFFERS,
+        // DRIVER: the compositor sets the pace (a picture when the screen
+        // changes). ALLOC_BUFFERS: the compositor provides the picture
+        // memory itself (see `memory_file`), as memory the app can open:
+        // memory PipeWire provides on its own is a kind browsers drop.
+        pw::stream::StreamFlags::DRIVER | pw::stream::StreamFlags::ALLOC_BUFFERS,
         &mut [pod],
     );
     if connected.is_err() {
@@ -484,9 +540,17 @@ pub fn after_draw(state: &mut Meridian, output: &Output) {
     let locked = state.lock.is_locked();
     let mut redraw_soon = false;
     for cast in &mut casting.casts {
+        let wait = |cast: &mut Cast, why: &'static str| {
+            if cast.waiting != why {
+                cast.waiting = why;
+                info!(cast = cast.id, "screen sharing waits: {why}");
+            }
+        };
         {
             let s = cast.shared.borrow();
             if !s.streaming || s.ended {
+                drop(s);
+                wait(cast, "the app isn't reading yet");
                 continue;
             }
         }
@@ -540,11 +604,23 @@ pub fn after_draw(state: &mut Meridian, output: &Output) {
             }
         }
         if cast.shared.borrow().agreed != Some(cast.size) {
+            wait(cast, "the picture size isn't agreed yet");
             continue;
         }
         cast.last = Some(now);
-        if let Err(err) = send_picture(state, output, cast) {
-            warn!(cast = cast.id, "screen sharing picture failed: {err}");
+        match send_picture(state, output, cast) {
+            Ok(true) if !cast.sent => {
+                cast.sent = true;
+                info!(cast = cast.id, "screen sharing: first picture sent");
+            }
+            // Sent: a later wait is worth logging again.
+            Ok(true) => cast.waiting = "",
+            Ok(false) => wait(cast, "the app hasn't read the earlier pictures"),
+            Err(err) if !cast.warned => {
+                cast.warned = true;
+                warn!(cast = cast.id, "screen sharing picture failed: {err}");
+            }
+            Err(_) => {}
         }
     }
     if redraw_soon && !casting.timer_pending {
@@ -562,7 +638,8 @@ pub fn after_draw(state: &mut Meridian, output: &Output) {
 }
 
 /// Draws what the cast shows into memory and copies it into the stream.
-fn send_picture(state: &mut Meridian, output: &Output, cast: &Cast) -> Result<(), String> {
+/// `Ok(false)`: skipped, because the app hasn't read the earlier pictures.
+fn send_picture(state: &mut Meridian, output: &Output, cast: &Cast) -> Result<bool, String> {
     let scale = output.current_scale().fractional_scale();
     let (w, h) = cast.size;
     let size: Size<i32, Physical> = Size::from((w as i32, h as i32));
@@ -578,26 +655,90 @@ fn send_picture(state: &mut Meridian, output: &Output, cast: &Cast) -> Result<()
     };
     let Some(mut buffer) = cast.stream.dequeue_buffer() else {
         // The app hasn't read the earlier pictures yet: skip this one.
-        return Ok(());
+        return Ok(false);
     };
     let datas = buffer.datas_mut();
     let Some(data) = datas.first_mut() else {
         return Err("the stream has no picture memory".into());
     };
     let stride = (w * 4) as usize;
+    let fd = data.as_raw().fd;
+    let mut written = Ok(());
     draw_into(renderer, &elements, size, scale, |pixels| {
-        if let Some(target) = data.data() {
-            let n = pixels.len().min(target.len());
-            target[..n].copy_from_slice(&pixels[..n]);
-        }
+        let shared = cast.shared.borrow();
+        written = match shared.memory.iter().find(|(_, f, _)| *f == fd) {
+            Some((_, _, file)) => {
+                let n = pixels.len().min(stride * h as usize);
+                file.write_all_at(&pixels[..n], 0)
+                    .map_err(|e| format!("could not write the picture: {e}"))
+            }
+            None => Err("the picture memory is missing".to_string()),
+        };
     })?;
+    written?;
     let chunk = data.chunk_mut();
     *chunk.offset_mut() = 0;
     *chunk.stride_mut() = stride as i32;
     *chunk.size_mut() = (stride * h as usize) as u32;
     drop(buffer);
     let _ = cast.stream.trigger_process();
-    Ok(())
+    Ok(true)
+}
+
+/// A file that lives only in memory, `size` bytes, for one picture. It is
+/// made in the session's runtime folder (kept in memory, never on disk)
+/// and its name is removed at once: only the open file remains, shared
+/// with the app by its number.
+fn memory_file(size: u32) -> std::io::Result<File> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    let path = dir.join(format!(
+        "meridian-cast-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)?;
+    std::fs::remove_file(&path)?;
+    file.set_len(u64::from(size))?;
+    Ok(file)
+}
+
+/// Tells PipeWire that the picture slot `buffer` uses the memory file `fd`
+/// of `size` bytes. False when the slot has no room for it.
+fn describe_memory(buffer: *mut pw::sys::pw_buffer, fd: i64, size: u32) -> bool {
+    // SAFETY: PipeWire calls `add_buffer` with a valid slot that only this
+    // thread uses until `remove_buffer`; every pointer is checked for null
+    // and the count of memory blocks is checked before the first is
+    // written. Only plain number fields are set (no memory is handed over:
+    // the file stays owned by `Shared::memory`). PipeWire's Rust crate has
+    // no safe way to set these, which is why this block is needed.
+    #[allow(unsafe_code)]
+    unsafe {
+        let Some(buffer) = buffer.as_mut() else {
+            return false;
+        };
+        let Some(spa) = buffer.buffer.as_mut() else {
+            return false;
+        };
+        if spa.n_datas < 1 || spa.datas.is_null() {
+            return false;
+        }
+        let data = &mut *spa.datas;
+        data.type_ = spa::sys::SPA_DATA_MemFd;
+        data.flags = spa::sys::SPA_DATA_FLAG_READWRITE | spa::sys::SPA_DATA_FLAG_MAPPABLE;
+        data.fd = fd;
+        data.mapoffset = 0;
+        data.maxsize = size;
+        data.data = std::ptr::null_mut();
+    }
+    true
 }
 
 /// Draws `elements` into a picture in memory and hands its bytes (red,
