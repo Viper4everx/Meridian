@@ -12,7 +12,7 @@ Everything below is saved on GitHub (branch `main`).
   Flatpak notifications, opening links and files), apps keep their own
   window buttons, and files drag out of Nexus. Tested with Text Editor,
   Kate, Obsidian and xterm (`testing.md`, Third-party apps). ISO in
-  `out/apps-compat-2/`. Remaining gaps in `known-gaps.md`.
+  `out/messages-off/` (the older ISO was deleted). Remaining gaps in `known-gaps.md`.
 - App drawer new look (D65): one A–Z list, names only, square.
   Tested on a test computer; in the ISO in `out/messages-off/`.
 - Battery menu (D66): statistics tiles; actions as circles, top right.
