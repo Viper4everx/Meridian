@@ -8,6 +8,8 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+futures-util = { version = "0.3", default-features = false }
+meridian-config = { path = "../config" }
 tokio = { version = "1", features = ["rt", "macros", "process"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true

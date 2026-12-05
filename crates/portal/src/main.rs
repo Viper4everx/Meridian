@@ -13,10 +13,15 @@
 //! (`meridian-nexus --choose …`), with its sidebar and folders. Sharing the
 //! screen joins with remote help.
 //!
+//! After the third-party app tests (your answer, D64): **settings** (light
+//! or dark, accent colour), **notifications**, and **opening links and
+//! files** in another app (an app chooser that picks the usual app).
+//!
 //! Started by D-Bus when xdg-desktop-portal first needs it (see
 //! system/dbus-1/services and system/xdg-desktop-portal).
 
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use zbus::zvariant::{ObjectPath, OwnedValue, Value};
 
@@ -24,6 +29,10 @@ const BUS_NAME: &str = "org.freedesktop.impl.portal.desktop.meridian";
 const PATH: &str = "/org/freedesktop/portal/desktop";
 
 /// Portal answers: done, cancelled by the person, or something else.
+mod chooser;
+mod notify;
+mod settings;
+
 const SUCCESS: u32 = 0;
 const CANCELLED: u32 = 1;
 const OTHER: u32 = 2;
@@ -270,13 +279,25 @@ async fn main() -> anyhow::Result<()> {
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
         .init();
-    let _connection = zbus::connection::Builder::session()?
+    let look = Arc::new(Mutex::new(settings::Look::current()));
+    let notes = notify::Notes::default();
+    let connection = zbus::connection::Builder::session()?
         .name(BUS_NAME)?
         .serve_at(PATH, Screenshot)?
         .serve_at(PATH, Access)?
         .serve_at(PATH, FileChooser)?
+        .serve_at(PATH, settings::Settings { look: look.clone() })?
+        .serve_at(
+            PATH,
+            notify::Notification {
+                notes: notes.clone(),
+            },
+        )?
+        .serve_at(PATH, chooser::AppChooser)?
         .build()
         .await?;
+    tokio::spawn(settings::watch(connection.clone(), PATH, look));
+    tokio::spawn(notify::watch(connection.clone(), PATH, notes));
     tracing::info!("portal ready");
     std::future::pending::<()>().await;
     Ok(())
