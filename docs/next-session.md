@@ -14,16 +14,15 @@ Everything below is saved on GitHub (branch `main`).
   Kate, Obsidian and xterm (`testing.md`, Third-party apps). ISO in
   `out/apps-compat-2/`. Remaining gaps in `known-gaps.md`.
 - App drawer new look (D65): one A–Z list, names only, square.
-  Tested on a test computer; not in an ISO yet.
+  Tested on a test computer; in the ISO in `out/messages-off/`.
 - Battery menu (D66): statistics tiles; actions as circles, top right.
-  Tested on a test computer; not in an ISO yet.
-- Messages can be turned off (D67): Appearance Studio, Top bar. The icon
-  and badge go away and come back at once (tested on a test computer).
-  The shortcut doing nothing when Off is not tested yet: the compositor
-  can't be swapped in a running test computer, so check it in the next
-  ISO. Off also stops the Messages window and drop-down from opening
-  (tested) and hides the Message buttons in Contacts (not seen yet: the
-  test computer has no contacts). Not in an ISO yet.
+  Tested on a test computer; in the ISO in `out/messages-off/`.
+- Messages can be turned off (D67): Appearance Studio, Top bar. Off hides
+  the icon and badge, the shortcut (Ctrl+Alt+M) does nothing, and the
+  Messages window and drop-down don't open. Tested on the new ISO in
+  `out/messages-off/`, which also has D65 and D66. Not seen yet: the
+  hidden Message buttons in Contacts (needs a home network with a
+  contact).
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real
