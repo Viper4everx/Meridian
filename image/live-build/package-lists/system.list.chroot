@@ -88,6 +88,12 @@ libgl1
 mesa-va-drivers
 intel-media-va-driver
 i965-va-driver
+# Fewer app crashes (your answer, 2026-12-05):
+# - zram: memory is compressed when it runs low, so apps aren't closed
+#   by force when memory is full. Part of systemd, written in Rust.
+# - AppImages (single-file apps from websites) need this older library.
+systemd-zram-generator
+libfuse2t64
 # - Sound: the built-in speakers and microphones of many newer laptops
 #   (their layout files), Bluetooth headphones and speakers, and apps that
 #   talk to ALSA directly.

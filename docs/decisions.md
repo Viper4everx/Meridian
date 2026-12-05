@@ -1279,3 +1279,22 @@ shell).
   `org.chromium.Chromium`, what Brave calls itself); the label shows its
   name.
 - **Not in the blueprint** (your answers).
+
+## D70. Fewer app crashes: compressed memory and AppImages
+
+- **Date:** 2026-12-05
+- **Your question:** "do we have everything that ensures optimum
+  compatibility for user applications? I don't want any crashes
+  happening." Your answer to the gaps found: "do 1 and 3 now".
+- **Compressed memory (zram):** when memory runs low, little-used memory
+  is compressed instead of the system closing an app by force (which
+  looks like a crash). Up to half the memory, at most 8 GB, compressed
+  with zstd. `systemd-zram-generator` (part of systemd, written in Rust;
+  no GNOME). Settings: `/etc/systemd/zram-generator.conf`,
+  `/etc/sysctl.d/90-meridian-zram.conf`.
+- **AppImages** (single-file apps downloaded from websites) start:
+  `libfuse2t64`, the older library they need.
+- **Left for later:** a password keyring (Milestone 16, already planned);
+  Chinese, Japanese and Korean fonts (only if you want them); 32-bit
+  graphics drivers (your choice: left out).
+- **Not in the blueprint** (your answer).
