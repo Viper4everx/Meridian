@@ -429,10 +429,20 @@ impl XdgDecorationHandler for Meridian {
         }
     }
 
-    /// Whatever the app asks for, Meridian draws the title bar: every window
-    /// in the family looks the same (blueprint section 3).
-    fn request_mode(&mut self, toplevel: ToplevelSurface, _mode: DecorationMode) {
-        self.new_decoration(toplevel);
+    /// Meridian draws the title bar, unless the app says it draws its own
+    /// window buttons (Obsidian, VS Code and other Electron apps): then it
+    /// keeps them, so there is one set, not two (your answer, D64).
+    fn request_mode(&mut self, toplevel: ToplevelSurface, mode: DecorationMode) {
+        if mode != DecorationMode::ClientSide {
+            self.new_decoration(toplevel);
+            return;
+        }
+        toplevel.with_pending_state(|state| {
+            state.decoration_mode = Some(DecorationMode::ClientSide);
+        });
+        if toplevel.is_initial_configure_sent() {
+            toplevel.send_pending_configure();
+        }
     }
 
     fn unset_mode(&mut self, toplevel: ToplevelSurface) {
