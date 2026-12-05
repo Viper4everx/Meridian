@@ -1164,7 +1164,9 @@ shell).
     new symbols: a door with an arrow, a circling arrow, the power sign.
     The time left moved under the percentage to make room. The
     trying-Amana mode still shows only Restart and Shut down.
-  - **Settings** is the last row, with an arrow.
+  - **No Settings button** (your follow-up: "remove the setting button
+    too"). This changes D21, which put Settings in this menu; Settings
+    opens from the app drawer.
   - Every tile and button uses one style: filled, 8-pixel corners, a thin
     line; the chosen power mode in the accent colour. The menu is a little
     wider (360 pixels).

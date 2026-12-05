@@ -6,8 +6,8 @@
 //! the battery parts. Live mode keeps only Restart and Shut down.
 //!
 //! D66 (your answers): laptop statistics under the charge level (battery
-//! health, charge cycles, power use now, time on battery), and the actions
-//! as tiles with symbols, in the same style as the power mode tiles.
+//! health, charge cycles, power use now, time on battery); the actions as
+//! small circles in the top right corner; no Settings button.
 
 use std::time::Duration;
 
@@ -68,8 +68,6 @@ enum Message {
     Resized(iced::Size),
     Mode(String),
     Power(Power),
-    /// Opens Settings (decision D21: "Settings once it exists").
-    OpenSettings,
     Close,
     Nothing,
 }
@@ -146,12 +144,6 @@ fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
         Message::Mode(mode) => {
             p.modes.active.clone_from(&mode);
             return Task::perform(set_mode(mode), |()| Message::Refresh);
-        }
-        Message::OpenSettings => {
-            if let Err(err) = std::process::Command::new("meridian-settings").spawn() {
-                tracing::warn!("meridian-settings: {err}");
-            }
-            return iced::exit();
         }
         Message::Power(choice) => {
             let run = |program: &str, args: &[&str]| {
@@ -420,33 +412,6 @@ fn view(p: &BatteryPanel) -> Element<'_, Message> {
         }
         col = col.push(list);
     }
-    col = col.push(container(Space::new()).height(1).width(Length::Fill).style(
-        move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.line)),
-            ..container::Style::default()
-        },
-    ));
-    let chevron = image(symbols::handle(
-        Symbol::Chevron,
-        14,
-        crate::style::rgb(look.text_2),
-    ))
-    .width(14)
-    .height(14);
-    col = col.push(
-        button(
-            row![
-                text("Settings").size(13),
-                Space::new().width(Length::Fill),
-                chevron
-            ]
-            .align_y(Alignment::Center),
-        )
-        .width(Length::Fill)
-        .padding(iced::Padding::from([9, 12]))
-        .style(tile_style(look, false))
-        .on_press(Message::OpenSettings),
-    );
     let x = panel::left(p.click_x, W, p.screen_w);
     panel::layer(
         look,
