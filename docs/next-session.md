@@ -29,7 +29,8 @@ Everything below is saved on GitHub (branch `main`).
   question; NVIDIA's own driver as a choice in Settings → About (IT
   decides at work). Tested on a test computer (`testing.md`, Drivers);
   sharing needed two fixes found in that test. Not testable here: a
-  real NVIDIA card, camera and printer (`known-gaps.md`).
+  real NVIDIA card, camera and printer (`known-gaps.md`). ISO with
+  everything above in `out/drivers/` (the older test ISO was deleted).
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real
