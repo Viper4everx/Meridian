@@ -1,0 +1,14 @@
+[package]
+name = "meridian-keyring"
+version = "0.1.0"
+description = "Meridian's password keyring (D72): builds oo7, a Secret Service keyring written in Rust, and its sign-in (PAM) module."
+edition.workspace = true
+license.workspace = true
+rust-version = "1.95"
+publish = false
+
+# Pinned exactly: the ISO build compiles these two packages' programs with
+# `cargo build --release -p oo7-daemon -p oo7-pam` (xtask does it).
+[dependencies]
+oo7-daemon = "=0.7.3"
+oo7-pam = "=0.7.3"

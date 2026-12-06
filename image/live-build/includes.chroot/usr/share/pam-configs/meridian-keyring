@@ -1,0 +1,6 @@
+Name: Meridian keyring (oo7): the keyring's password follows the person's password
+Default: yes
+Priority: 0
+Password-Type: Additional
+Password:
+	optional	pam_oo7.so

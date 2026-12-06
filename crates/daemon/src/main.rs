@@ -40,7 +40,7 @@ pub async fn wait_for_stop() -> anyhow::Result<()> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: meridian-daemon system | user | device-rules | set-purpose --install personal|organization | pam-fingerprint [--admin] | pam-admin-allowed | purpose");
+    eprintln!("usage: meridian-daemon system | user | device-rules | set-purpose --install personal|organization | pam-fingerprint [--admin] | pam-keyring-note | pam-keyring-skip | pam-admin-allowed | purpose");
     std::process::exit(2);
 }
 
@@ -103,6 +103,20 @@ fn main() {
         // fingerprint reader instead of the password check.
         ["pam-fingerprint"] => pam_fingerprint(false),
         ["pam-fingerprint", "--admin"] => pam_fingerprint(true),
+        // The keyring (D72), called by PAM at sign-in: remembers whether the
+        // fingerprint was used (no password to unlock the keyring with) ...
+        ["pam-keyring-note"] => pam_keyring_note(),
+        // ... and, when the session opens, says so (exit 0 = fingerprint:
+        // the keyring step is skipped, so the marker never becomes the
+        // keyring's password).
+        ["pam-keyring-skip"] => {
+            let user = std::env::var("PAM_USER").unwrap_or_default();
+            let note = keyring_note(&user);
+            let used = note
+                .as_deref()
+                .is_some_and(|n| std::fs::remove_file(n).is_ok());
+            std::process::exit(if used { 0 } else { 1 });
+        }
         _ => usage(),
     };
     if let Err(err) = result {
@@ -123,6 +137,39 @@ fn pam_fingerprint(admin_prompt: bool) -> ! {
         meridian_config::fingerprint::use_reader(&given, admin_prompt, purpose.is_organization());
     given.fill(0);
     std::process::exit(if yes { 0 } else { 1 });
+}
+
+/// Where the "fingerprint was used" note for `user` is kept until the
+/// session opens (only in memory: /run is emptied at start-up).
+fn keyring_note(user: &str) -> Option<std::path::PathBuf> {
+    let ok = !user.is_empty()
+        && user
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        && !user.starts_with('.');
+    ok.then(|| std::path::Path::new("/run/meridian/keyring-fingerprint").join(user))
+}
+
+/// Reads what PAM passes at sign-in; notes the fingerprint marker, clears
+/// the note for a typed password. Always says yes (it checks nothing).
+fn pam_keyring_note() -> ! {
+    use std::io::Read;
+    let mut given = Vec::new();
+    let _ = std::io::stdin().take(4096).read_to_end(&mut given);
+    let marker = meridian_config::fingerprint::use_reader(&given, false, false);
+    given.fill(0);
+    let user = std::env::var("PAM_USER").unwrap_or_default();
+    if let Some(note) = keyring_note(&user) {
+        if marker {
+            if let Some(dir) = note.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(&note, "");
+        } else {
+            let _ = std::fs::remove_file(&note);
+        }
+    }
+    std::process::exit(0);
 }
 
 /// Whether `user` may act as administrator: anyone the computer's own

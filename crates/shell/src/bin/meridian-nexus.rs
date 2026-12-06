@@ -232,6 +232,8 @@ enum Message {
     ShareClose,
     Recorded,
     OpenDrive(usize),
+    /// The remembered password of saved drive N (from the keyring), or none.
+    DrivePassword(usize, Option<String>),
     ConnectOpen,
     ConnectAddress(String),
     ConnectUser(String),
@@ -1281,9 +1283,23 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
             if saved_drives::is_connected(&at) {
                 return h.go(Location::Folder(at));
             }
-            // Connect with the remembered password, or ask for it.
-            let remembered =
-                saved_drives::config_dir().and_then(|dir| saved_drives::password(&dir, &d.address));
+            // Connect with the remembered password (from the keyring), or
+            // ask for it.
+            let address = d.address.clone();
+            return Task::perform(
+                async move {
+                    match saved_drives::config_dir() {
+                        Some(dir) => saved_drives::password(&dir, &address).await,
+                        None => None,
+                    }
+                },
+                move |remembered| Message::DrivePassword(i, remembered),
+            );
+        }
+        Message::DrivePassword(i, remembered) => {
+            let Some(d) = h.drives.get(i).cloned() else {
+                return Task::none();
+            };
             h.connect = Some(ConnectForm {
                 address: d.address.clone(),
                 user: d.user.clone(),
@@ -1351,9 +1367,23 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                             user: form.user.clone(),
                         };
                         let _ = saved_drives::add(&dir, saved);
-                        let keep = form.remember.then_some(form.password.as_str());
-                        let _ = saved_drives::set_password(&dir, &share.address(), keep);
-                        h.drives = saved_drives::load(&dir);
+                        let keep = form.remember.then(|| form.password.clone());
+                        let address = share.address();
+                        let remember = Task::perform(
+                            async move {
+                                if let Err(e) =
+                                    saved_drives::set_password(&dir, &address, keep.as_deref())
+                                        .await
+                                {
+                                    tracing::warn!("drive password not remembered: {e}");
+                                }
+                            },
+                            |()| Message::Recorded,
+                        );
+                        h.drives = saved_drives::config_dir()
+                            .map(|d| saved_drives::load(&d))
+                            .unwrap_or_default();
+                        return Task::batch([remember, h.go(Location::Folder(path))]);
                     }
                     return h.go(Location::Folder(path));
                 }
@@ -1387,11 +1417,19 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                 .iter()
                 .find(|d| saved_drives::mount_point(h.uid, d) == at)
                 .cloned();
+            let mut forgetting = Task::none();
             if let (Some(d), Some(dir)) = (d, saved_drives::config_dir()) {
-                let _ = saved_drives::forget(&dir, &d.address);
-                h.drives = saved_drives::load(&dir);
+                let mut list = saved_drives::load(&dir);
+                list.retain(|x| x.address != d.address);
+                h.drives = list;
+                forgetting = Task::perform(
+                    async move {
+                        let _ = saved_drives::forget(&dir, &d.address).await;
+                    },
+                    |()| Message::Recorded,
+                );
             }
-            return update(h, Message::DisconnectDrive(at));
+            return Task::batch([forgetting, update(h, Message::DisconnectDrive(at))]);
         }
         Message::Devices(list) => h.devices = list,
         Message::OpenDevice(i) => {

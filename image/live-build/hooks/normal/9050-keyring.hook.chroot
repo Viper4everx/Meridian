@@ -1,0 +1,6 @@
+#!/bin/sh
+# D72: Meridian's keyring (oo7). When a person changes their password, the
+# keyring's password changes with it (pam_oo7 in common-password). Sign-in
+# unlocking is in /etc/pam.d/greetd.
+set -e
+pam-auth-update --package --enable meridian-keyring

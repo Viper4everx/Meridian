@@ -2,9 +2,16 @@
 # Meridian's sign-in screen (Milestone 16): Debian's "login" rules, with
 # Meridian's password-or-fingerprint check (meridian-auth) in place of
 # common-auth.
+#
+# The keyring (D72): pam_oo7 (oo7, Rust) takes the typed password at sign-in
+# and unlocks the person's keyring with it once the session opens. After a
+# fingerprint sign-in there is no password: meridian-daemon notes that, and
+# the keyring step is skipped (the keyring stays locked).
 auth       optional   pam_faildelay.so  delay=3000000
 auth       requisite  pam_nologin.so
 @include meridian-auth
+auth       optional   pam_exec.so quiet expose_authtok /usr/bin/meridian-daemon pam-keyring-note
+auth       optional   pam_oo7.so
 auth       optional   pam_group.so
 @include common-account
 @include common-password
@@ -16,3 +23,5 @@ session       required   pam_env.so readenv=1 envfile=/etc/default/locale
 session [success=ok ignore=ignore module_unknown=ignore default=bad] pam_selinux.so open
 session    required   pam_limits.so
 @include common-session
+session    [success=1 default=ignore]  pam_exec.so quiet /usr/bin/meridian-daemon pam-keyring-skip
+session    optional   pam_oo7.so auto_start

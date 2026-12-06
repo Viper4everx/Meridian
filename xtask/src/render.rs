@@ -149,6 +149,14 @@ pub const PROGRAMS: &[(&str, &str)] = &[
         "meridian-mock-logserver",
         "usr/libexec/meridian-mock-logserver",
     ),
+    // The password keyring (D72): oo7, written in Rust, built from its
+    // published source (pinned in crates/keyring).
+    ("oo7-daemon", "usr/libexec/oo7-daemon"),
+    ("oo7-daemon-login", "usr/libexec/oo7-daemon-login"),
+    (
+        "libpam_oo7.so",
+        "usr/lib/x86_64-linux-gnu/security/pam_oo7.so",
+    ),
 ];
 
 /// The Cargo packages that produce [`PROGRAMS`].
@@ -161,6 +169,8 @@ pub const PACKAGES: &[&str] = &[
     "live-tools",
     "meridian-daemon",
     "meridian-portal",
+    "oo7-daemon",
+    "oo7-pam",
 ];
 
 /// Where things live inside the repository.
@@ -213,7 +223,8 @@ pub fn render(
     let it_rules = chroot.join("etc/meridian/firewall.d");
     fs::create_dir_all(&it_rules)?;
     fs::copy(
-        repo.root.join("system/firewall/example-it-rule.nft.example"),
+        repo.root
+            .join("system/firewall/example-it-rule.nft.example"),
         it_rules.join("example-it-rule.nft.example"),
     )?;
     // Automatic security updates (Milestone 16, D50); never a restart by

@@ -21,6 +21,7 @@ members = [
     "crates/icons",
     "crates/apps",
     "crates/portal",
+    "crates/keyring",
     "xtask",
 ]
 

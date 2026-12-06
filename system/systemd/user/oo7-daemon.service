@@ -1,0 +1,32 @@
+# Meridian's password keyring (D72): oo7, a Secret Service keyring written
+# in Rust (MIT licence). Started with the person's own services at sign-in,
+# so it can take the sign-in password from pam_oo7 and unlock; apps reach it
+# through D-Bus (org.freedesktop.secrets). Based on oo7's own unit.
+[Unit]
+Description=Password keyring (oo7)
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.secrets
+StandardError=journal
+ExecStart=/usr/libexec/oo7-daemon
+Restart=on-failure
+TimeoutStartSec=30s
+TimeoutStopSec=30s
+
+# The keyring needs no network, devices or extra rights.
+NoNewPrivileges=true
+SupplementaryGroups=
+PrivateUsers=yes
+ProtectSystem=full
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+ProtectClock=yes
+
+[Install]
+WantedBy=default.target

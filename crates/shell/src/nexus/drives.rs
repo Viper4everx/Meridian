@@ -1,10 +1,12 @@
 //! Nexus's network drives (Shared Drives, decision D35): the list a person
-//! saved, remembered passwords (only if "Remember" was ticked, in a file
-//! only they can read, never logged), and asking the system service to
-//! connect or disconnect one.
+//! saved, remembered passwords (only if "Remember" was ticked, never
+//! logged), and asking the system service to connect or disconnect one.
 //!
-//! `~/.config/meridian/drives.toml` holds the list; passwords are in
-//! `~/.config/meridian/drive-passwords` (mode 0600).
+//! `~/.config/meridian/drives.toml` holds the list. Passwords are in the
+//! person's **keyring** (D72), encrypted with their sign-in password.
+//! Before D72 they were in `~/.config/meridian/drive-passwords` (mode
+//! 0600); a password found there moves into the keyring the first time it
+//! is used, and leaves the file.
 
 use std::path::{Path, PathBuf};
 
@@ -67,14 +69,70 @@ pub fn add(dir: &Path, drive: Saved) -> std::io::Result<()> {
 }
 
 /// Removes a drive and its remembered password.
-pub fn forget(dir: &Path, address: &str) -> std::io::Result<()> {
+pub async fn forget(dir: &Path, address: &str) -> std::io::Result<()> {
     let mut list = load(dir);
     list.retain(|d| d.address != address);
     save(dir, &list)?;
-    set_password(dir, address, None)
+    set_password(dir, address, None).await
 }
 
-fn read_passwords(dir: &Path) -> Vec<(String, String)> {
+/// What a drive's password is filed under in the keyring.
+fn attributes(address: &str) -> [(&'static str, &str); 2] {
+    [("xdg:schema", "org.meridian.Drive"), ("address", address)]
+}
+
+/// The remembered password, from the keyring (or the old file, moving it
+/// into the keyring).
+pub async fn password(dir: &Path, address: &str) -> Option<String> {
+    if let Ok(keyring) = oo7::Keyring::new().await {
+        if let Ok(items) = keyring.search_items(&attributes(address)).await {
+            for item in items {
+                if let Ok(secret) = item.secret().await {
+                    return String::from_utf8(secret.as_bytes().to_vec()).ok();
+                }
+            }
+        }
+    }
+    let old = legacy_password(dir, address)?;
+    // Move it into the keyring; the file keeps it only if that fails.
+    if set_password(dir, address, Some(&old)).await.is_err() {
+        tracing::warn!("a remembered drive password could not move into the keyring");
+    }
+    Some(old)
+}
+
+/// Remembers (Some) or forgets (None) a drive's password, in the keyring.
+/// It is never written to a plain file: if the keyring can't take it, it
+/// is not remembered (an error).
+pub async fn set_password(
+    dir: &Path,
+    address: &str,
+    password: Option<&str>,
+) -> std::io::Result<()> {
+    let keyring = oo7::Keyring::new().await.map_err(std::io::Error::other);
+    match (password, keyring) {
+        (Some(p), Ok(keyring)) => {
+            keyring
+                .create_item(
+                    &format!("Network drive {address}"),
+                    &attributes(address),
+                    p,
+                    true,
+                )
+                .await
+                .map_err(std::io::Error::other)?;
+        }
+        (Some(_), Err(e)) => return Err(e),
+        (None, Ok(keyring)) => {
+            let _ = keyring.delete(&attributes(address)).await;
+        }
+        (None, Err(_)) => {}
+    }
+    // Either way it no longer belongs in the old file.
+    remove_legacy_password(dir, address)
+}
+
+fn read_legacy(dir: &Path) -> Vec<(String, String)> {
     std::fs::read_to_string(dir.join("drive-passwords"))
         .unwrap_or_default()
         .lines()
@@ -83,35 +141,35 @@ fn read_passwords(dir: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
-pub fn password(dir: &Path, address: &str) -> Option<String> {
-    read_passwords(dir)
+fn legacy_password(dir: &Path, address: &str) -> Option<String> {
+    read_legacy(dir)
         .into_iter()
         .find(|(a, _)| a == address)
         .map(|(_, p)| p)
 }
 
-/// Remembers (Some) or forgets (None) a drive's password.
-pub fn set_password(dir: &Path, address: &str, password: Option<&str>) -> std::io::Result<()> {
+/// Takes one drive out of the old password file (removing the file once
+/// it is empty).
+fn remove_legacy_password(dir: &Path, address: &str) -> std::io::Result<()> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
-    let mut all: Vec<(String, String)> = read_passwords(dir)
+    let file = dir.join("drive-passwords");
+    if !file.exists() {
+        return Ok(());
+    }
+    let rest: Vec<(String, String)> = read_legacy(dir)
         .into_iter()
         .filter(|(a, _)| a != address)
         .collect();
-    if let Some(p) = password {
-        if p.contains(['\n', '\t']) {
-            return Err(std::io::Error::other("unusable password"));
-        }
-        all.push((address.to_string(), p.to_string()));
+    if rest.is_empty() {
+        return std::fs::remove_file(&file);
     }
-    std::fs::create_dir_all(dir)?;
     let mut f = std::fs::OpenOptions::new()
         .write(true)
-        .create(true)
         .truncate(true)
         .mode(0o600)
-        .open(dir.join("drive-passwords"))?;
-    for (a, p) in all {
+        .open(&file)?;
+    for (a, p) in rest {
         writeln!(f, "{a}\t{p}")?;
     }
     Ok(())
@@ -190,7 +248,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn drives_and_passwords_are_kept_privately() -> Result<(), Box<dyn std::error::Error>> {
+    fn drives_are_listed_and_old_passwords_leave_the_file() -> Result<(), Box<dyn std::error::Error>>
+    {
         let dir = std::env::temp_dir().join(format!("meridian-drives-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let nas = Saved {
@@ -202,17 +261,23 @@ mod tests {
         add(&dir, nas.clone())?;
         assert_eq!(load(&dir), vec![nas.clone()]);
         assert_eq!(nas.folder(), "photos-on-nas");
-        set_password(&dir, &nas.address, Some("s3cret pass"))?;
-        assert_eq!(password(&dir, &nas.address).as_deref(), Some("s3cret pass"));
-        use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(dir.join("drive-passwords"))?
-            .permissions()
-            .mode();
-        assert_eq!(mode & 0o777, 0o600);
-        assert!(set_password(&dir, "x", Some("a\nb")).is_err());
-        forget(&dir, &nas.address)?;
-        assert!(load(&dir).is_empty());
-        assert_eq!(password(&dir, &nas.address), None);
+        // A file from before the keyring (D72).
+        std::fs::write(
+            dir.join("drive-passwords"),
+            "smb://nas/photos\ts3cret pass\nsmb://nas/music\tother\n",
+        )?;
+        assert_eq!(
+            legacy_password(&dir, &nas.address).as_deref(),
+            Some("s3cret pass")
+        );
+        remove_legacy_password(&dir, &nas.address)?;
+        assert_eq!(legacy_password(&dir, &nas.address), None);
+        assert_eq!(
+            legacy_password(&dir, "smb://nas/music").as_deref(),
+            Some("other")
+        );
+        remove_legacy_password(&dir, "smb://nas/music")?;
+        assert!(!dir.join("drive-passwords").exists());
         let _ = std::fs::remove_dir_all(&dir);
         Ok(())
     }
