@@ -24,7 +24,7 @@ every milestone.
 | ~~Apps that draw their own window buttons show two sets~~ | Done (D64): they keep their own | D64 |
 | ~~Files can't be dragged out of Files into an app~~ | Done (D64) | D64 |
 | ~~Qt apps show light~~ | Done (D64): Qt 6 apps from Flathub read the Settings portal | D64 |
-| When several apps can open a link or file, Amana picks one without asking | The blueprint has no "Open with" window | your call |
+| ~~When several apps can open a link or file, Amana picks one without asking~~ | Done: the "Open with" window (your answer, D74) | D74 |
 | Files dragged out of Nexus can't be dropped into X11 apps (xterm, older apps) | Only Wayland apps get the drag | your call |
 | Apps installed with `apt` (not Flatpak) may not follow light/dark | They don't all read the Settings portal | your call |
 
@@ -290,7 +290,7 @@ and can be rolled back.
 | On organization computers, `sudo` refused for a regular person says "PAM authentication error" | The refusal works; the wording comes from `sudo` | later |
 | No fingerprint step in a first-start setup | Amana has no first-start setup yet (the installer sets things up) | your call |
 | `sudo` in the terminal is password-only | A terminal can't show a "Use fingerprint" button | stays |
-| No screen for adding people (accounts) | Not in the blueprint; later accounts made with standard tools are regular users | your call |
+| ~~No screen for adding people (accounts)~~ | Done: Settings → Account → People on this computer (D74). Removing a person or changing their role is not built | D74 |
 | A personal computer switched to organization later: the person's account stops being an administrator, so IT must add its own account first (`meridianctl it-admin add NAME`) | There is no real IT management system yet to do this for them | later |
 | ~~Malware protection, safe browsing and phishing warnings say "Not available yet"~~ | Done (D72) | D72 |
 | The PIN is set up after the first sign-in, not in the installer | The installer (Calamares) has no page that can ask for a PIN | stays |

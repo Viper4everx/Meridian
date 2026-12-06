@@ -1302,3 +1302,22 @@ with a password. Screenshots `screenshots/hardening/04` to `06`.
 | Later change: top bar icons 18 px apart (was 24); screenshot `07` | ✅ |
 | Later change: top bar icons 12 px apart; screenshot `09` | ✅ |
 | Later change: keyring window shows "Incorrect Password, Try Again"; screenshot `08` (sign-in, lock, admin and Messages use the same words; checked by tests, not in the test computer) | ✅ |
+
+## D74: Remove asks first, terminal copy keys, Open with, CJK fonts, adding people (2026-12-06)
+
+Test computer from the new ISO (UEFI, Secure Boot on). Screenshots in
+`screenshots/d74/`.
+
+| Check | Result |
+| :-- | :-- |
+| Chinese, Japanese and Korean letters show in the Terminal (`01`) | ✅ |
+| Desktop menu → Copy in the Terminal copies the selection (Clipboard list shows it, "from foot") (`02`) | ✅ |
+| Desktop menu → Paste in the Terminal pastes it at the prompt (`03`) | ✅ |
+| Nexus: right-click a file → **Open with…** lists the apps for it, the usual one picked (`04`) | ✅ |
+| Picking Image Viewer and **Open** opens the picture in it | ✅ |
+| Found in testing: Brave was listed twice (a hidden copy of its launcher), and the menu symbol showed a folder. Fixed: hidden launchers are left out, an app is listed once, the apps symbol shows (`05`) | ✅ after fix |
+| Settings → Account → **People on this computer** lists the accounts, administrators marked; **Add a person** form, account name suggested from the name ("Dana Kim" → "dana") (`06`) | ✅ |
+| In Try Amana, adding says "Install Amana first: nothing is kept in Try Amana." (`10`) | ✅ |
+| With live mode hidden from the service (as on an installed computer): the administrator password is asked, "Adding a person needs the administrator password. This is recorded." A wrong one: "Incorrect Password, Try Again" (`07`) | ✅ |
+| Right password: Dana Kim appears as "Standard account" (`08`); the account has a private home folder and the everyday groups (audio, video, printers, Bluetooth…, not sudo); signing in as dana with the new password works (`09`) | ✅ |
+| Contacts: Remove asks "Are you sure?" | Not tried on screen: it needs a home network with a second computer and an accepted contact. Built and checked by building only |

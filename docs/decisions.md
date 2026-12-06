@@ -1401,3 +1401,41 @@ shell).
   a password now says "Incorrect Password, Try Again": sign-in screen,
   lock screen, admin-password window, keyring window, and the organization
   chat sign-in and lost-recovery-key pages in Messages.
+
+## D74. Remove asks first; terminal copy keys; "Open with"; CJK fonts; adding people
+
+- **Date:** 2026-12-06
+- **Your answers:** "1. YES 2. YES 3. YES, let them pick, 4. yes add those
+  fonts 5. do whatever is best, [6.] yes".
+- **1. Remove asks first.** In Contacts, **Remove** now asks "Remove from
+  your contacts? Are you sure?" (organization computers: "Remove from your
+  organization? Are you sure?") with **Cancel** and **Remove**.
+- **2. Copy and paste in terminals.** The Cut / Copy / Paste menu presses
+  Ctrl+Shift+C / Ctrl+Shift+V when the last window is a terminal (Foot,
+  Kitty, Alacritty, GNOME Console and others), because Ctrl+C stops a
+  program there. Terminals can't cut, so Cut copies.
+- **3. "Open with" (let them pick).** A window lists the apps that can open
+  the file; the person picks one and **Open**. "Always use this app for this
+  kind of file" makes it the usual app (saved the standard way, so every app
+  follows it).
+  - **Nexus:** right-click a file → **Open with…**. Double-click still
+    opens the usual app.
+  - **Apps in a sandbox** (Flatpak) that open a file: when more than one
+    app can open it and the person hasn't chosen one for good, the window
+    asks. Web links still open in Brave; a single app opens without asking.
+- **4. Chinese, Japanese and Korean fonts** (`fonts-noto-cjk`) are on the
+  ISO, about 90 MB more.
+- **5. Adding people (my choice, as you asked).** Settings → Account has a
+  new card, **People on this computer**: everyone's name, account name and
+  whether they are an administrator, and **Add a person** (their name, an
+  account name suggested from it, a password typed twice, and an
+  "Administrator" box, off by default). The administrator password is asked
+  every time and the addition is recorded. New people get the same everyday
+  groups as the first account (sound, printers, USB sticks, Bluetooth).
+  - Personal computers only: on organization computers the card says "Your
+    organization manages the accounts on this computer."
+  - Not in "Try Amana" (nothing would be kept).
+  - Not built (suggestion for later, if you want it): removing a person, or
+    changing someone to or from administrator.
+- **6.** The out-of-date row about Flathub app icons in `known-gaps.md` is
+  struck through (done in D60).
