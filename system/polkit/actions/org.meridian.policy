@@ -28,6 +28,18 @@
     </defaults>
   </action>
 
+  <action id="org.meridian.language.change">
+    <description>Change the language and keyboard layouts</description>
+    <message>Changing the language or keyboard layouts for this computer needs the administrator password.</message>
+    <defaults>
+      <!-- Like the system's own locale service (Debian switches that one
+           off for saving; meridian-daemon saves instead). -->
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
   <action id="org.meridian.apps.manage">
     <description>Install, remove or update apps</description>
     <message>Installing, removing or updating apps needs the administrator password. This is recorded.</message>

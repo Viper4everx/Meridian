@@ -16,7 +16,7 @@ mod disk;
 mod drivers;
 mod firewall;
 mod homenet;
-mod tor;
+mod language;
 mod malware;
 mod notifications;
 mod notify_bus;
@@ -27,6 +27,7 @@ mod restart_notice;
 mod storage_watch;
 mod system;
 mod tls;
+mod tor;
 mod user;
 mod workchat;
 
@@ -51,7 +52,17 @@ fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+                // Tor's own parts only report errors: while a computer is
+                // offline they would otherwise write dozens of warnings a
+                // minute (found in testing; Meridian's tor.rs still says
+                // when Tor connects or can't).
+                .unwrap_or_else(|_| {
+                    tracing_subscriber::EnvFilter::new(
+                        "info,arti_client=error,tor_dirmgr=error,tor_circmgr=error,\
+                         tor_chanmgr=error,tor_guardmgr=error,tor_hsservice=error,\
+                         tor_proto=error,tor_netdir=error",
+                    )
+                }),
         )
         .init();
     let args: Vec<String> = std::env::args().skip(1).collect();

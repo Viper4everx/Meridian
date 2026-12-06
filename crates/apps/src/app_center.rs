@@ -435,7 +435,9 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         }
         Message::Progress(app, percent, stage) => {
             if let Some(j) = a.job.as_mut() {
-                if j.app == app || app == "all" || j.app == "all" {
+                // Once Cancel is pressed, it keeps saying "Cancelling".
+                let still = !j.cancelling || stage == "Cancelling";
+                if still && (j.app == app || app == "all" || j.app == "all") {
                     j.percent = percent;
                     j.stage = stage;
                 }
@@ -628,21 +630,23 @@ fn job_bar(a: &App) -> Option<El<'_>> {
     } else {
         format!("{}…", j.stage)
     };
-    let mut words_row = row![text(words).size(13).color(look.text_2)]
-        .spacing(10)
-        .align_y(iced::Alignment::Center);
+    let progress = column![text(words).size(13).color(look.text_2), bar].spacing(6);
     // Installs can be cancelled (not removing or updating, which flatpak
-    // finishes quickly and would leave half done).
+    // finishes quickly and would leave half done). The button sits beside
+    // the bar, at its own size (found in testing: squeezed into the bar's
+    // width, it could only be pressed on part of it).
     if j.method == "Install" {
-        words_row = words_row
-            .push(Space::new().width(Length::Fill))
-            .push(small_button(
-                look,
-                "Cancel",
-                (!j.cancelling).then_some(Message::Cancel),
-            ));
+        return Some(
+            row![
+                progress,
+                small_button(look, "Cancel", (!j.cancelling).then_some(Message::Cancel),)
+            ]
+            .spacing(14)
+            .align_y(iced::Alignment::Center)
+            .into(),
+        );
     }
-    Some(column![words_row.width(220), bar].spacing(6).into())
+    Some(progress.into())
 }
 
 fn top_bar(a: &App) -> El<'_> {

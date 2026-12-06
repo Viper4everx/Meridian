@@ -394,10 +394,12 @@ const TIMEDATE: (&str, &str, &str) = (
     "/org/freedesktop/timedate1",
     "org.freedesktop.timedate1",
 );
-const LOCALE: (&str, &str, &str) = (
-    "org.freedesktop.locale1",
-    "/org/freedesktop/locale1",
-    "org.freedesktop.locale1",
+/// Saving the language and keyboard layouts (Meridian's system service:
+/// Debian switches off saving them through the system's locale service).
+const LANGUAGE: (&str, &str, &str) = (
+    meridian_audit::client::BUS_NAME,
+    "/org/meridian/Language",
+    "org.meridian.Language1",
 );
 
 async fn system_unit<B>(target: (&str, &str, &str), method: &str, body: B) -> Result<(), String>
@@ -882,9 +884,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             let layouts = settings_sys::toggle_layout(&a.language.layouts, &layout);
             a.layout_query.clear();
             return Task::perform(
-                async move {
-                    system_unit(LOCALE, "SetX11Keyboard", (layouts, "", "", "", true, true)).await
-                },
+                async move { system_unit(LANGUAGE, "SetKeyboardLayouts", (layouts,)).await },
                 |r| Message::Done(r, "Keyboard layouts changed."),
             );
         }
@@ -1037,7 +1037,7 @@ fn set_locale(lang: String, formats: String, good: &'static str) -> Task<Message
         }
     }
     Task::perform(
-        async move { system_unit(LOCALE, "SetLocale", (list, true)).await },
+        async move { system_unit(LANGUAGE, "SetLanguage", (list,)).await },
         move |r| Message::Done(r, good),
     )
 }

@@ -1379,6 +1379,7 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
             crate::firewall::PATH,
             crate::firewall::FirewallService::new(audit.clone()),
         )?
+        .serve_at(crate::language::PATH, crate::language::LanguageService)?
         .build()
         .await?;
     info!("audit, remote help, app and firewall services ready");
