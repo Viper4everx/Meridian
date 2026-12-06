@@ -61,7 +61,7 @@ pub fn request(args: &[String]) -> Request {
         r.continue_label = "Unlock".into();
     }
     if r.warning.as_deref() == Some("The unlock password was incorrect") {
-        r.warning = Some("That password is not right. Try again.".into());
+        r.warning = Some("Incorrect Password, Try Again".into());
     }
     r
 }
@@ -331,10 +331,7 @@ mod tests {
         ]));
         assert_eq!(r.title, "Unlock your saved passwords");
         assert!(r.description.contains("sign-in password"));
-        assert_eq!(
-            r.warning.as_deref(),
-            Some("That password is not right. Try again.")
-        );
+        assert_eq!(r.warning.as_deref(), Some("Incorrect Password, Try Again"));
         assert_eq!(r.continue_label, "Unlock");
     }
 

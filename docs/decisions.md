@@ -1380,7 +1380,7 @@ shell).
   locked (after a fingerprint sign-in), a window asks: "Unlock your saved
   passwords — An app wants to use a password saved in your keyring. Type
   your sign-in password to unlock it." Cancel or Escape says no; a wrong
-  password shows "That password is not right. Try again." (the keyring
+  password shows "Incorrect Password, Try Again" (the keyring
   allows a few tries). Built as `meridian-keyring-prompter`, which answers
   the standard "system prompter" requests every Secret Service keyring
   makes (D-Bus name `org.gnome.keyring.SystemPrompter`; no GNOME program

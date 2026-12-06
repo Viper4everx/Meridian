@@ -1296,6 +1296,6 @@ with a password. Screenshots `screenshots/hardening/04` to `06`.
 | :-- | :-- |
 | Sign-in screen: Restart and Shut down are round buttons with symbols; the name shows on hover | ✅ |
 | Keyring locked, an app asks for a saved password: "Unlock your saved passwords" window appears, the password field ready for typing | ✅ |
-| Wrong password: "That password is not right. Try again." | ✅ |
+| Wrong password: "Incorrect Password, Try Again" | ✅ |
 | Right password: the keyring unlocks and the app reads its saved password | ✅ |
 | Escape (Cancel): the app is told no; the keyring stays locked | ✅ |
