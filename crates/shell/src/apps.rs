@@ -300,6 +300,8 @@ pub struct Entry {
     pub auditors_only: bool,
     /// `Icon=`: the app's own icon (a name, or a full path).
     pub icon: String,
+    /// `MimeType=`: the kinds of files the app opens ("Open with", D74).
+    pub mime_types: Vec<String>,
 }
 
 fn list(value: &str) -> Vec<String> {
@@ -342,6 +344,7 @@ pub fn parse_entry(text: &str) -> Entry {
             "NotShowIn" => entry.not_show_in = list(value),
             "X-Meridian-Auditors-Only" => entry.auditors_only = value == "true",
             "Icon" => entry.icon = value.to_string(),
+            "MimeType" => entry.mime_types = list(value),
             _ => {}
         }
     }
@@ -459,7 +462,7 @@ pub fn entry_dirs() -> Vec<PathBuf> {
 
 /// Every `.desktop` file under `dir`, with its desktop-file id
 /// (path below `dir`, `/` replaced by `-`).
-fn entries_in(dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>) {
+pub fn entries_in(dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>) {
     let Ok(read) = std::fs::read_dir(dir) else {
         return;
     };

@@ -211,6 +211,10 @@ enum Message {
     Confirm,
     Cancel,
     Properties(PathBuf),
+    /// Right-click → Open with… (your answer, D74).
+    OpenWith(PathBuf),
+    /// The app picked in the Open with window: (path, command, app id).
+    OpenWithPicked(Result<Option<(PathBuf, Vec<String>, String)>, String>),
     Restore(PathBuf),
     EmptyTrash,
     SetView(View),
@@ -485,6 +489,54 @@ fn open_file(path: PathBuf, desktop: u8) -> Task<Message> {
         |()| Message::Recorded,
     );
     Task::batch([open, record])
+}
+
+/// Open with…: asks which app (D74); the command that opens the file in
+/// it, or `None` when cancelled.
+fn open_with(path: PathBuf) -> Result<Option<(PathBuf, Vec<String>, String)>, String> {
+    use meridian_shell::open_with as ow;
+    let mime = ow::mime_of(&path).ok_or("Amana doesn't know what kind of file this is.")?;
+    let choices = ow::apps_for(&mime);
+    if choices.is_empty() {
+        return Err("No app on this computer opens this kind of file.".into());
+    }
+    let usual = ow::saved_choice(&mime).or_else(|| {
+        std::process::Command::new("xdg-mime")
+            .args(["query", "default", &mime])
+            .output()
+            .ok()
+            .map(|o| {
+                String::from_utf8_lossy(&o.stdout)
+                    .trim()
+                    .trim_end_matches(".desktop")
+                    .to_string()
+            })
+    });
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    let Some(picked) = ow::ask(name.as_deref(), &choices, usual.as_deref()) else {
+        return Ok(None);
+    };
+    let Some(choice) = choices.iter().find(|c| c.id == picked.id) else {
+        return Ok(None);
+    };
+    if picked.always {
+        ow::save_choice(&mime, &choice.id);
+    }
+    let argv = ow::exec_with(&choice.exec, &path.to_string_lossy());
+    Ok(Some((path, argv, choice.id.clone())))
+}
+
+/// Records a file opened in a chosen app (audit log, D72).
+async fn record_opened(path: PathBuf, app: String) {
+    if let Ok(client) = meridian_audit::AuditClient::connect().await {
+        let event = Event::FileOpened {
+            path: path.to_string_lossy().into_owned(),
+            app,
+        };
+        if let Err(err) = client.record(&event).await {
+            tracing::warn!("audit: {err}");
+        }
+    }
 }
 
 /// The app that opens a file, for the audit log: Image Viewer for
@@ -896,6 +948,27 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                 m.desktops_open = !m.desktops_open;
             }
         }
+        Message::OpenWith(path) => {
+            h.menu = None;
+            return Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || open_with(path))
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()))
+                },
+                Message::OpenWithPicked,
+            );
+        }
+        Message::OpenWithPicked(picked) => match picked {
+            Ok(Some((path, argv, app))) => {
+                return Task::batch([
+                    Task::perform(launch(argv, 0), Message::Done),
+                    Task::perform(record_opened(path, app), |()| Message::Recorded),
+                ]);
+            }
+            Ok(None) => {}
+            Err(why) => h.dialog = Some(Dialog::Problem(why)),
+        },
         Message::OpenOnDesktop(path, desktop) => {
             h.menu = None;
             return open_file(path, desktop);
@@ -3044,6 +3117,14 @@ fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
                 .spacing(4),
             );
             col = col.push(divider(look));
+            if !t.is_dir() {
+                col = col.push(menu_item(
+                    h,
+                    Symbol::Apps,
+                    "Open with…",
+                    Some(Message::OpenWith(t.clone())),
+                ));
+            }
             let chevron = if h.rtl {
                 Symbol::ChevronLeft
             } else {
