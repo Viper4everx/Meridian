@@ -12,3 +12,21 @@ publish = false
 [dependencies]
 oo7-daemon = "=0.7.3"
 oo7-pam = "=0.7.3"
+
+# The keyring password window service (meridian-keyring-prompter). The
+# crypto libraries are the ones oo7 itself uses (same versions).
+anyhow.workspace = true
+base64 = "0.22"
+getrandom = "0.4"
+hkdf = "0.13"
+num-bigint-dig = { version = "0.9", features = ["zeroize"] }
+oo7 = { version = "0.7.3", default-features = false, features = ["tokio", "native_crypto", "unstable"] }
+sha2 = "0.11"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zbus.workspace = true
+zeroize = "1"
+
+[lints]
+workspace = true

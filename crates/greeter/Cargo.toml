@@ -17,6 +17,8 @@ iced = { version = "0.14", default-features = false, features = ["tiny-skia", "c
 iced_layershell = "0.19"
 iced_sessionlock = "0.19"
 meridian-config = { path = "../config" }
+# Meridian's symbols (the round Restart and Shut down buttons).
+meridian-icons = { path = "../icons" }
 pam-client = "0.5"
 image.workspace = true
 thiserror.workspace = true

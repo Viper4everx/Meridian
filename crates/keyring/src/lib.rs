@@ -10,4 +10,10 @@
 //!   the keyring, so it unlocks by itself; when the password is changed, the
 //!   keyring's password follows.
 //!
-//! This package only pins their versions; it has no code of its own.
+//! - `meridian-keyring-prompter` (this package): the password window
+//!   service, for when the keyring is locked and an app needs it (see
+//!   [`exchange`] and the program's own notes).
+//!
+//! This package also pins oo7's versions.
+
+pub mod exchange;

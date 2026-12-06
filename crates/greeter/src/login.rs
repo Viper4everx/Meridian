@@ -36,9 +36,7 @@ pub enum SignInError {
 impl std::fmt::Display for SignInError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            SignInError::WrongPassword => {
-                f.write_str("Incorrect Password")
-            }
+            SignInError::WrongPassword => f.write_str("Incorrect Password"),
             SignInError::FingerNotRecognised => {
                 f.write_str("Fingerprint not recognised. Try again, or type your password.")
             }
@@ -276,6 +274,54 @@ fn update(state: &mut Login, message: Message) -> Task<Message> {
     }
 }
 
+/// Size of the round Restart and Shut down buttons.
+const CIRCLE: f32 = 44.0;
+
+/// Restart or Shut down as a round button with its symbol.
+fn power_circle<'a>(
+    p: Palette,
+    symbol: meridian_icons::Symbol,
+    name: &'a str,
+    press: Message,
+) -> Element<'a, Message> {
+    let to_byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let rgb = (to_byte(p.text.r), to_byte(p.text.g), to_byte(p.text.b));
+    let px = 20;
+    let pixels = meridian_icons::render_rgba(symbol, px, rgb)
+        .unwrap_or_else(|| vec![0; (px * px * 4) as usize]);
+    let icon = iced::widget::image(iced::widget::image::Handle::from_rgba(px, px, pixels))
+        .width(px as f32)
+        .height(px as f32);
+    let quiet = p.quiet();
+    let circle = button(container(icon).center(Length::Fill))
+        .width(CIRCLE)
+        .height(CIRCLE)
+        .padding(0)
+        .style(move |theme, status| {
+            let mut style = quiet(theme, status);
+            style.border.radius = (CIRCLE / 2.0).into();
+            style
+        })
+        .on_press(press);
+    iced::widget::tooltip(
+        circle,
+        container(text(name).size(12).color(p.text))
+            .padding(iced::Padding::from([4, 8]))
+            .style(move |_: &Theme| container::Style {
+                background: Some(iced::Background::Color(p.surface_3)),
+                border: iced::Border {
+                    color: p.line,
+                    width: 1.0,
+                    radius: 6.0.into(),
+                },
+                ..container::Style::default()
+            }),
+        iced::widget::tooltip::Position::Top,
+    )
+    .gap(6)
+    .into()
+}
+
 fn view(state: &Login) -> Element<'_, Message> {
     let p = state.palette;
     // Your request: no box, just the account and the password, floating
@@ -357,17 +403,23 @@ fn view(state: &Login) -> Element<'_, Message> {
     .spacing(12)
     .width(WIDTH);
 
+    // Round buttons with symbols (your request); the name shows when the
+    // pointer rests on one.
     let power = row![
-        button(text("Restart").size(14))
-            .padding([8, 14])
-            .style(p.quiet())
-            .on_press(Message::Restart),
-        button(text("Shut down").size(14))
-            .padding([8, 14])
-            .style(p.quiet())
-            .on_press(Message::ShutDown),
+        power_circle(
+            p,
+            meridian_icons::Symbol::Restart,
+            "Restart",
+            Message::Restart
+        ),
+        power_circle(
+            p,
+            meridian_icons::Symbol::Power,
+            "Shut down",
+            Message::ShutDown
+        ),
     ]
-    .spacing(8);
+    .spacing(10);
 
     // The operating system's logo above the fields (your request, D44).
     let mut middle = iced::widget::Column::new()

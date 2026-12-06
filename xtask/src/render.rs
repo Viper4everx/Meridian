@@ -152,6 +152,11 @@ pub const PROGRAMS: &[(&str, &str)] = &[
     // The password keyring (D72): oo7, written in Rust, built from its
     // published source (pinned in crates/keyring).
     ("oo7-daemon", "usr/libexec/oo7-daemon"),
+    // Its password window service (Meridian's own).
+    (
+        "meridian-keyring-prompter",
+        "usr/bin/meridian-keyring-prompter",
+    ),
     ("oo7-daemon-login", "usr/libexec/oo7-daemon-login"),
     (
         "libpam_oo7.so",
@@ -171,6 +176,7 @@ pub const PACKAGES: &[&str] = &[
     "meridian-portal",
     "oo7-daemon",
     "oo7-pam",
+    "meridian-keyring",
 ];
 
 /// Where things live inside the repository.

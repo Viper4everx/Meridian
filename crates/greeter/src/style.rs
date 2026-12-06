@@ -283,7 +283,7 @@ impl Palette {
         }
     }
 
-    /// Restart and Shut down: small see-through buttons in a corner.
+    /// Restart and Shut down: small see-through round buttons in a corner.
     pub fn quiet(self) -> impl Fn(&Theme, button::Status) -> button::Style {
         move |_, status| button::Style {
             background: Some(match status {

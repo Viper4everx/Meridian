@@ -1,0 +1,13 @@
+# The keyring's password window service (meridian-keyring-prompter): asks
+# for the password when an app needs the keyring while it is locked (for
+# example after a fingerprint sign-in). Started by D-Bus when needed.
+[Unit]
+Description=Meridian keyring password window
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.gnome.keyring.SystemPrompter
+ExecStart=/usr/bin/meridian-keyring-prompter
+Slice=session.slice

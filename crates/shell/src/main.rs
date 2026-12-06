@@ -26,6 +26,7 @@ mod battery_panel;
 mod camera_ask;
 mod cards;
 mod clock_panel;
+mod keyring_ask;
 mod messages_panel;
 mod remote_dialog;
 mod remote_panel;
@@ -69,6 +70,7 @@ fn main() {
         Some("share") => share::run(&args[1..]),
         Some("ask-camera") => camera_ask::run(&args[1..]),
         Some("sharing") => sharing_label::run(&args[1..]),
+        Some("keyring-ask") => keyring_ask::run(&args[1..]),
         Some("screenshot") => {
             screenshot::run(args.get(1).map(String::as_str) == Some("--after-menu"))
         }
