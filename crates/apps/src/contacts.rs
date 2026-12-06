@@ -19,6 +19,7 @@
 //! - **Admin:** also **Make Admin** / **Make User** (only the first Admin
 //!   makes another Admin a User, D62) and **Remove** (from the whole
 //!   organization). "Make me a User" to step down.
+//! - **Remove** asks "Are you sure?" first (your answer, D74).
 
 use std::time::Duration;
 
@@ -42,6 +43,9 @@ struct Contacts {
     status: Option<WorkStatus>,
     /// Messaging is on (D67): off hides the Message buttons.
     messaging: bool,
+    /// Remove was pressed for this person; waiting for "Are you sure?"
+    /// (your answer, D74).
+    removing: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -58,6 +62,8 @@ enum Message {
     /// Work: start the chat with a colleague (if needed), then open it.
     Chat(String),
     Chatted(String, Result<(), String>),
+    /// Remove pressed (ask first), or the question cancelled (`None`).
+    AskRemove(Option<String>),
 }
 
 type Loaded = (Option<(Book, String, Backend)>, Option<WorkStatus>);
@@ -175,7 +181,9 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
             return Task::perform(load(c.organization), |l| Message::Loaded(Box::new(l)))
         }
         Message::Search(t) => c.search = t,
+        Message::AskRemove(who) => c.removing = who,
         Message::Act(op, args) => {
+            c.removing = None;
             let backend = c.backend;
             return Task::perform(
                 async move {
@@ -232,6 +240,19 @@ fn small(look: Look, label: &str, msg: Message, main: bool) -> Element<'_, Messa
         })
         .on_press(msg)
         .into()
+}
+
+/// "Are you sure?" buttons for removing someone (your answer, D74).
+fn sure(look: Look, id: &str) -> Vec<Element<'static, Message>> {
+    vec![
+        small(look, "Cancel", Message::AskRemove(None), false),
+        small(
+            look,
+            "Remove",
+            Message::Act("remove", vec![id.to_string()]),
+            true,
+        ),
+    ]
 }
 
 /// One person: their initial, their name, and the buttons.
@@ -366,9 +387,17 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                     buttons.push(small(
                         look,
                         "Remove",
-                        Message::Act("remove", vec![id.clone()]),
+                        Message::AskRemove(Some(id.clone())),
                         false,
                     ));
+                }
+                if c.removing.as_deref() == Some(id.as_str()) {
+                    return person(
+                        look,
+                        name,
+                        Some("Remove from your organization? Are you sure?"),
+                        sure(look, id),
+                    );
                 }
                 person(look, name, role_note(st, id), buttons)
             })
@@ -377,6 +406,14 @@ fn view(c: &Contacts) -> Element<'_, Message> {
         by_state(ContactState::Accepted)
             .into_iter()
             .map(|x| {
+                if c.removing.as_deref() == Some(x.id.as_str()) {
+                    return person(
+                        look,
+                        &x.name,
+                        Some("Remove from your contacts? Are you sure?"),
+                        sure(look, &x.id),
+                    );
+                }
                 person(
                     look,
                     &x.name,
@@ -401,7 +438,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                             small(
                                 look,
                                 "Remove",
-                                Message::Act("remove", vec![x.id.clone()]),
+                                Message::AskRemove(Some(x.id.clone())),
                                 false,
                             ),
                         ])
@@ -605,6 +642,7 @@ fn main() -> iced::Result {
                     problem: None,
                     status: None,
                     messaging: meridian_config::appearance::Appearance::load(true).messages,
+                    removing: None,
                 },
                 Task::perform(load(purpose.is_organization()), |l| {
                     Message::Loaded(Box::new(l))

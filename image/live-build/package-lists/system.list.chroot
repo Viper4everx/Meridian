@@ -108,6 +108,8 @@ xdg-utils
 hicolor-icon-theme
 fonts-noto-color-emoji
 fonts-liberation
+# Chinese, Japanese and Korean letters (your answer, D74; about 90 MB).
+fonts-noto-cjk
 # - Printing (your answer): printers on the network or USB appear in apps'
 #   Print windows by themselves (no drivers to install for printers made
 #   in roughly the last ten years). No printer page in Settings.

@@ -20,9 +20,44 @@ use crate::state::{Meridian, SessionMode};
 
 /// Linux key numbers (evdev) plus 8, as keyboards report them.
 const KEY_LEFTCTRL: u32 = 29 + 8;
+const KEY_LEFTSHIFT: u32 = 42 + 8;
 const KEY_X: u32 = 45 + 8;
 const KEY_C: u32 = 46 + 8;
 const KEY_V: u32 = 47 + 8;
+
+/// Terminals: Ctrl+C stops a program there, so copying and pasting use
+/// Ctrl+Shift+C / Ctrl+Shift+V (your answer, D74). Known terminal app ids.
+const TERMINALS: [&str; 12] = [
+    "foot",
+    "footclient",
+    "org.codeberg.dnkl.foot",
+    "kitty",
+    "alacritty",
+    "org.wezfurlong.wezterm",
+    "com.mitchellh.ghostty",
+    "org.gnome.console",
+    "org.gnome.terminal",
+    "org.gnome.ptyxis",
+    "org.kde.konsole",
+    "xterm",
+];
+
+pub fn is_terminal(app: &str) -> bool {
+    let app = app.to_ascii_lowercase();
+    TERMINALS.contains(&app.as_str())
+}
+
+/// The keys for Cut / Copy / Paste in an app: (key, with Shift).
+/// Terminals can't cut, so Cut copies there.
+pub fn edit_keys(action: &str, terminal: bool) -> Option<(u32, bool)> {
+    let key = match (action, terminal) {
+        ("cut", false) => KEY_X,
+        ("copy", _) | ("cut", true) => KEY_C,
+        ("paste", _) => KEY_V,
+        _ => return None,
+    };
+    Some((key, terminal))
+}
 
 /// How long to wait for a menu to close before giving the window back its
 /// keyboard, so the key press reaches the window and not the menu.
@@ -96,15 +131,13 @@ impl Meridian {
 
     /// Cut, Copy or Paste for the window used before the menu opened: once
     /// the menu has closed, that window gets the keyboard back and Ctrl+X /
-    /// Ctrl+C / Ctrl+V is pressed for it.
+    /// Ctrl+C / Ctrl+V is pressed for it (Ctrl+Shift+C / V in a terminal).
     pub fn edit_last_window(&mut self, action: &str) {
-        let key = match action {
-            "cut" => KEY_X,
-            "copy" => KEY_C,
-            "paste" => KEY_V,
-            _ => return,
-        };
         let Some(target) = self.edit_target else {
+            return;
+        };
+        let terminal = self.managed(target).is_some_and(|m| is_terminal(&m.app));
+        let Some((key, shift)) = edit_keys(action, terminal) else {
             return;
         };
         let timer = Timer::from_duration(MENU_CLOSE_WAIT);
@@ -118,12 +151,12 @@ impl Meridian {
                 let press = Timer::from_duration(FOCUS_SETTLE);
                 let _ = state.loop_handle.insert_source(press, move |_, _, state| {
                     if state.layout.focused() == Some(target) && !state.lock.is_locked() {
-                        state.ctrl_key(key, KeyState::Pressed);
+                        state.ctrl_key(key, shift, KeyState::Pressed);
                         let release = Timer::from_duration(KEY_HOLD);
                         let _ = state
                             .loop_handle
                             .insert_source(release, move |_, _, state| {
-                                state.ctrl_key(key, KeyState::Released);
+                                state.ctrl_key(key, shift, KeyState::Released);
                                 TimeoutAction::Drop
                             });
                     }
@@ -137,16 +170,20 @@ impl Meridian {
         }
     }
 
-    /// Presses (Ctrl, then `key`) or releases (`key`, then Ctrl) for the
-    /// focused window.
-    fn ctrl_key(&mut self, key: u32, state: KeyState) {
+    /// Presses (Ctrl, Shift if asked, then `key`) or releases them in the
+    /// opposite order, for the focused window.
+    fn ctrl_key(&mut self, key: u32, shift: bool, state: KeyState) {
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
-        let order = match state {
-            KeyState::Pressed => [KEY_LEFTCTRL, key],
-            KeyState::Released => [key, KEY_LEFTCTRL],
-        };
+        let mut order = vec![KEY_LEFTCTRL];
+        if shift {
+            order.push(KEY_LEFTSHIFT);
+        }
+        order.push(key);
+        if state == KeyState::Released {
+            order.reverse();
+        }
         for code in order {
             let time = self.start_time.elapsed().as_millis() as u32;
             let serial = SERIAL_COUNTER.next_serial();
@@ -331,4 +368,22 @@ pub fn window_title(window: &smithay::desktop::Window) -> String {
             })
         })
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terminals_get_ctrl_shift() {
+        assert!(is_terminal("foot"));
+        assert!(is_terminal("org.gnome.Console"));
+        assert!(!is_terminal("brave-browser"));
+        assert_eq!(edit_keys("copy", false), Some((KEY_C, false)));
+        assert_eq!(edit_keys("paste", true), Some((KEY_V, true)));
+        // Terminals can't cut: Cut copies.
+        assert_eq!(edit_keys("cut", true), Some((KEY_C, true)));
+        assert_eq!(edit_keys("cut", false), Some((KEY_X, false)));
+        assert_eq!(edit_keys("other", false), None);
+    }
 }

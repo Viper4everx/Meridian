@@ -10,7 +10,7 @@ every milestone.
 | Before someone signs in to work chat, their computer doesn't know their role, so Appearance Studio follows IT's lock alone | The role is kept on the organization's chat server | stays |
 | If IT later names a different first Admin in its policy, the old first Admin keeps the top level | Matrix never lets anyone lower the room's maker | later (IT tool) |
 | A colleague appears in the directory only after signing in to work chat once | The directory is the organization room, which a computer joins at its first sign-in | stays |
-| Remove doesn't ask "Are you sure?" | Not in your answers | your call |
+| ~~Remove doesn't ask "Are you sure?"~~ | Done: Remove asks first (your answer, D74) | D74 |
 | A removed person's chats already started stay on their computer | Matrix leaves existing chats alone; they can't start new ones | later (IT tool) |
 | One click in Appearance Studio can save the organization's look two or three times (one per setting it changes) | Each setting is saved on its own | later |
 
@@ -97,7 +97,7 @@ every milestone.
 | :-- | :-- | :-- |
 | ~~Nexus is greyed out in the desktop menu~~ | Done in Milestone 11 | 11 |
 | The desktop menu's symbols are drawn by me | The prototype has not arrived (D24) | when the prototype arrives |
-| Cut / Copy / Paste press Ctrl+X / C / V for the last window; in the Terminal those keys mean something else (Ctrl+C stops a program) | Terminals use Ctrl+Shift+C / V for copying; the menu cannot know what each app expects | to decide |
+| ~~Cut / Copy / Paste press Ctrl+X / C / V for the last window; in the Terminal those keys mean something else (Ctrl+C stops a program)~~ | Done: in a terminal the menu presses Ctrl+Shift+C / V; Cut copies there (your answer, D74) | D74 |
 | Copies are kept out of the history only when the app marks them as passwords | Many apps do not mark them (browsers and password managers do). Text copied by hand from a password field of an unmarked app could be kept | stays (apps) |
 | Copies made in X11 apps (VLC) are pasted everywhere but not added to the history | The history reads copies from Wayland apps | 9 |
 | The history is gone after signing out | Kept in memory only on purpose (D23) | stays |
@@ -267,7 +267,7 @@ and can be rolled back.
 
 | Gap | Why | Comes in |
 | :-- | :-- | :-- |
-| Flathub apps show Meridian's plain window tile in the All apps drawer, not their own icon | The drawer draws Meridian's own tiles for every app (App Center shows the real icons) | your call |
+| ~~Flathub apps show Meridian's plain window tile in the All apps drawer, not their own icon~~ | Done: a choice in Appearance Studio, Amana tiles or the apps' own icons (your answer, D60) | 19 |
 | "Also needs" on an app page shows the shared runtime even when it is already installed | Flathub's information doesn't know what is on this computer | later |
 | In live mode, installing on an organization computer doesn't ask for the password | The live system's rules allow everything for its demo user; an installed system asks (the Meridian rule now asks first) | installed system test |
 | Installing can't be cancelled once started | flatpak runs to the end; cancelling halfway would leave parts behind | later |
@@ -317,7 +317,7 @@ and can be rolled back.
 | The camera question and real cameras are untested with a camera | Test computers have no camera | real hardware test |
 | Printing is untested with a real printer | Test computers have no printer | real hardware test |
 | Screen sharing in the test computer sends about 1 picture a second | With no graphics card, the screen, Brave and the shared picture are all drawn by the processor, which is fully busy; speed with a graphics card is untested | real hardware test |
-| No Chinese, Japanese or Korean fonts (those letters show as boxes) | About 90 MB more ISO; offered, not chosen yet (D70) | your call |
+| ~~No Chinese, Japanese or Korean fonts (those letters show as boxes)~~ | Done: `fonts-noto-cjk` is on the ISO (your answer, D74) | D74 |
 | Old network drives that only speak NFS version 3 don't connect | rpcbind, which they need, is switched off for security (D71); NFS version 4 and Windows (SMB) shares work | stays |
 | No 32-bit graphics drivers (old 32-bit Windows games in Steam installed with apt) | Your choice (2026-12-05): keeps the ISO smaller; Steam from Flathub brings its own | stays |
 | The sharing label and the activity log name Brave "Chromium" / `org.chromium.Chromium` | That is the name Brave gives the system | stays |
