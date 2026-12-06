@@ -30,11 +30,11 @@ Everything below is saved on GitHub (branch `main`).
   decides at work). Tested on a test computer (`testing.md`, Drivers);
   sharing needed two fixes found in that test. Not testable here: a
   real NVIDIA card, camera and printer (`known-gaps.md`). ISO with
-  everything above in `out/zram/` (see D70 below).
+  everything above in `out/hardened/` (see D70 below).
 - Sharing label and activity log (D69, your answers): a pill under the
   top bar while an app sees the screen, with Stop; start and stop in the
   activity log on organization computers. Tested on a test computer
-  (`testing.md`). In the ISO in `out/zram/` (the older ISOs were
+  (`testing.md`). In the ISO in `out/hardened/` (the older ISOs were
   deleted).
 - Fewer app crashes (D70, your answer "do 1 and 3"): compressed memory
   (zram) and AppImage support. Tested (`testing.md`). ISO with D68 to
