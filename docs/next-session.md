@@ -2,6 +2,11 @@
 
 Everything below is saved on GitHub (branch `main`).
 
+**Newest ISO (the only one kept):** `out/d75d/amana-20261206-milestone-19-amd64.iso`,
+SHA-256 `ff6c7cacee989b5e30fb2dd88608abd304929a3bbd49a229b6231e0f6968dee6`.
+It has everything below. All older ISO folders were deleted at your request,
+so the ISO folders named further down no longer exist.
+
 ## Last finished
 - **Milestone 19 (roles: Admin and User) is finished.** Write-up:
   `milestones/milestone-19.md`; ISO in `out/milestone-19-final/`.
@@ -51,8 +56,21 @@ Everything below is saved on GitHub (branch `main`).
   (`testing.md`).
 - Keyring password window and round Restart / Shut down buttons on the
   sign-in screen (D73, your request). Tested (`testing.md`). ISO with
-  everything: `out/keyring-window/`. Open: top bar icon spacing (wider
-  than other desktops; your call).
+  everything: `out/keyring-window/` (deleted since). Top bar icon spacing:
+  done, about 12 pixels like GNOME and Windows (your decision, D73).
+- D74 (your answers): Remove asks "Are you sure?" first; Cut / Copy /
+  Paste use the terminal's own keys in a terminal; the "Open with" window
+  when several apps can open something; Chinese, Japanese and Korean
+  fonts; Settings → Account → People on this computer. Tested
+  (`testing.md`).
+- D75 (your answers): chatting with people anywhere, peer to peer over
+  Tor (built in, no server). Each person has a friend code in Contacts;
+  adding by code is only in Contacts; rooms are invite-only. The expanded
+  Messages window has a menu under its title bar (New room, New category);
+  categories can hold a person in several, and be renamed or deleted. A
+  wrong code says "Incorrect friend code, try again". Tested on two test
+  computers (`testing.md`). Not tried yet: the real Tor network (needs two
+  computers on the internet; my build machine can't reach Tor).
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real
@@ -143,9 +161,16 @@ done in Milestone 19.)
   Expand always shows in the panel. Same-name accounts: not needed (you).
 
 ## Next in the plan
-- Testing third-party apps (Flathub and Debian; GTK, Qt, X11, Electron).
-- Open: the "Please check" lists in the Milestone 18 and 19 write-ups,
-  and the "your call" rows in `known-gaps.md`.
+- Every milestone in the plan is built (1–19 and the visual pass), and
+  the work after it (D63–D75).
+- Tests on your own hardware: Tor chat between two computers on the
+  internet (most important), fingerprint reader, touchpad, NVIDIA card,
+  camera, printer, speed with a graphics card.
+- Open for you: the "Please check" lists in the Milestone 18 and 19
+  write-ups, the "your call" rows in `known-gaps.md`, E1 (one hint-text
+  colour pair at 4.42:1) and E2 (hardware makers' firmware) in
+  `open-questions.md`.
+- Suggestion waiting for your answer: a QR code for friend codes.
 
 ## Notes for testing in a virtual machine
 - Start test machines with `CPU=Nehalem VGA=virtio`; other settings make
