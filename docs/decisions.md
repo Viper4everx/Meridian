@@ -1298,3 +1298,28 @@ shell).
   Chinese, Japanese and Korean fonts (only if you want them); 32-bit
   graphics drivers (your choice: left out).
 - **Not in the blueprint** (your answer).
+
+## D71. Security holes plugged
+
+- **Date:** 2026-12-06
+- **Your question:** "are there any security holes we need to plug? i
+  don't want to create an exposed system". A check of the running system
+  found five; your answer: "fix all".
+- **rpcbind switched off** (port 111). Only old network drives (NFS
+  version 3) need it; NFS version 4 works without it. Now nothing listens
+  for the network except home-network chat (and only while the firewall
+  opens it for the local network).
+- **Apps can't read each other's memory** (`kernel.yama.ptrace_scope =
+  1`): only a program can look inside one it started itself.
+- **The kernel's memory addresses are hidden** (`kernel.kptr_restrict =
+  2`).
+- **The network can't redirect traffic:** "go this way instead" messages
+  are ignored and never sent; packets with a made-up sender are dropped
+  (loose check, so VPNs keep working).
+- **The stand-in log server runs on organization computers only.**
+  meridian-daemon starts it when a computer becomes one; on a computer
+  that becomes personal it stops at the next start-up.
+- Settings: `/etc/sysctl.d/40-meridian-hardening.conf`; hook
+  `9040-hardening.hook.chroot`.
+- **Not changed:** live mode's demo user can still use `sudo` without a
+  password (D12); the printing settings page (this computer only) stays.

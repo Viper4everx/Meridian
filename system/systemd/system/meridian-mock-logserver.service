@@ -6,6 +6,10 @@
 Description=Meridian stand-in central log server
 
 [Service]
+# Organization computers only (D71): personal computers keep no log, so
+# nothing to receive. When a computer becomes an organization computer,
+# meridian-daemon starts it.
+ExecCondition=/usr/bin/grep -qs '^purpose *= *"organization"' /etc/meridian/purpose.toml
 ExecStart=/usr/libexec/meridian-mock-logserver 127.0.0.1:5140 /var/lib/meridian-mock-logserver
 Restart=on-failure
 DynamicUser=yes

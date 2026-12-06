@@ -38,7 +38,11 @@ Everything below is saved on GitHub (branch `main`).
   deleted).
 - Fewer app crashes (D70, your answer "do 1 and 3"): compressed memory
   (zram) and AppImage support. Tested (`testing.md`). ISO with D68 to
-  D70: `out/zram/`.
+  D70: `out/hardened/` (has D71 too).
+- Security holes plugged (D71, your answer "fix all"): rpcbind off,
+  apps can't read each other's memory, kernel addresses hidden, network
+  redirects ignored, the stand-in log server only on organization
+  computers. Tested (`testing.md`). ISO: `out/hardened/`.
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real

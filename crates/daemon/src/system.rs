@@ -1413,6 +1413,9 @@ impl Audit {
             self.add(&sender, event.clone()).await?;
         }
         write_purpose(&self.paths.purpose_file, to).map_err(failed)?;
+        if to.is_organization() {
+            start_log_server();
+        }
         {
             let mut state = self.state.lock().await;
             state.purpose = to;
@@ -1430,6 +1433,17 @@ impl Audit {
         self.purpose_changed(emitter).await?;
         Ok(())
     }
+}
+
+/// The stand-in central log server runs on organization computers only
+/// (D71); it is started here when a computer becomes one. On a computer
+/// that becomes personal it stops at the next start-up.
+fn start_log_server() {
+    std::thread::spawn(|| {
+        let _ = std::process::Command::new("systemctl")
+            .args(["--no-block", "start", "meridian-mock-logserver.service"])
+            .status();
+    });
 }
 
 #[cfg(test)]

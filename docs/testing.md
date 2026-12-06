@@ -1251,3 +1251,17 @@ Test computer from the new ISO (UEFI, Secure Boot on, 4 GB memory).
 | Compressed memory is on: `/dev/zram0`, about half the memory (1.9 GB), zstd, used before anything else | ✅ |
 | Memory settings for zram: swappiness 180, page-cluster 0 | ✅ |
 | An AppImage from 2019 that needs `libfuse.so.2` starts and answers | ✅ |
+
+## Security holes plugged (D71, 2026-12-06)
+
+Test computer from the new ISO (UEFI, Secure Boot on).
+
+| Check | Result |
+| :-- | :-- |
+| Listening for the network: only home-network chat (port 47200, closed by the firewall unless in a home network) and printer finding; rpcbind (port 111) gone | ✅ |
+| rpcbind switched off (masked) | ✅ |
+| Apps can't read each other's memory (`ptrace_scope` 1); kernel addresses hidden (`kptr_restrict` 2) | ✅ |
+| Network redirects ignored and never sent; made-up senders dropped on every connection (`rp_filter` 2) | ✅ |
+| Personal computer: the stand-in log server doesn't run | ✅ |
+| `meridianctl purpose organization`: it starts at once and receives the records (nothing waiting) | ✅ |
+| Brave still runs; compressed memory still on | ✅ |

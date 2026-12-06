@@ -304,5 +304,6 @@ and can be rolled back.
 | Printing is untested with a real printer | Test computers have no printer | real hardware test |
 | Screen sharing in the test computer sends about 1 picture a second | With no graphics card, the screen, Brave and the shared picture are all drawn by the processor, which is fully busy; speed with a graphics card is untested | real hardware test |
 | No Chinese, Japanese or Korean fonts (those letters show as boxes) | About 90 MB more ISO; offered, not chosen yet (D70) | your call |
+| Old network drives that only speak NFS version 3 don't connect | rpcbind, which they need, is switched off for security (D71); NFS version 4 and Windows (SMB) shares work | stays |
 | No 32-bit graphics drivers (old 32-bit Windows games in Steam installed with apt) | Your choice (2026-12-05): keeps the ISO smaller; Steam from Flathub brings its own | stays |
 | The sharing label and the activity log name Brave "Chromium" / `org.chromium.Chromium` | That is the name Brave gives the system | stays |

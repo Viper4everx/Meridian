@@ -1,0 +1,6 @@
+#!/bin/sh
+# D71: switch off rpcbind (port 111). Only old network drives (NFS version
+# 3) need it; NFS version 4 works without it. Nothing else listens for the
+# network.
+set -e
+systemctl mask rpcbind.service rpcbind.socket
