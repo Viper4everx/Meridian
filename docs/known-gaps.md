@@ -264,7 +264,7 @@ and can be rolled back.
 | ~~The firewall switch is saved but no firewall rules exist yet~~ | Done in Milestone 16 | 16 |
 | ~~Malware protection, Safe browsing and Phishing warnings show "Comes with Hardening" (personal) or "Managed" (organization)~~ | Done (D72): ClamAV checks downloads and USB sticks; Brave gives safe browsing and phishing warnings | D72 |
 | ~~Fingerprint sign-in shows "Comes with Hardening"~~ | Done in Milestone 16 | 16 |
-| ~~Language, formats and keyboard layouts change at the next sign-in, not at once~~ | Done (your request): keyboard layouts switch at once; apps opened afterwards, the top bar and the window switcher use the new language; apps already open switch when opened again | 2026-12-06 |
+| ~~Language, formats and keyboard layouts change at the next sign-in, not at once~~ | Done (your request): keyboard layouts switch at once; apps opened afterwards, the top bar and the window switcher use the new language; apps already open switch when opened again. Found while testing: Debian blocks saving these through the system locale service, so Settings could never save them; Meridian's daemon now saves them | 2026-12-06 |
 | Settings → Language lists only the languages installed on the computer (the live system has English) | Installing more languages is the installer's job | later |
 | The VPN list (organization computers) shows VPNs already set up on the computer; IT can't send one yet | There is no management system yet | later |
 | "Report to IT" and "Connect" use a made-up organization: the report is kept in the audit log, nobody is told | There is no management system yet | later |
