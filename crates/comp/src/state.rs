@@ -667,6 +667,13 @@ impl Meridian {
             .layout
             .add_window(Size::new(mw, mh), Size::new(fw, fh), area);
         info!(%title, ?id, "window opened");
+        // It fades in (your request), on the desktop only.
+        if self.mode == SessionMode::Desktop {
+            if let Some(surface) = window.wl_surface() {
+                self.motion
+                    .window_opened(smithay::reexports::wayland_server::Resource::id(&*surface));
+            }
+        }
         self.windows.push(Managed {
             id,
             window,
@@ -747,6 +754,10 @@ impl Meridian {
             self.audit.send(Event::AppClosed { app: m.app.clone() });
         }
         self.layout.remove_window(id);
+        if let Some(surface) = self.managed(id).and_then(|m| m.window.wl_surface()) {
+            let surface = smithay::reexports::wayland_server::Resource::id(&*surface);
+            self.motion.closed(&surface);
+        }
         self.windows.retain(|m| m.id != id);
         if self.hover.is_some_and(|(h, _)| h == id) {
             self.hover = None;

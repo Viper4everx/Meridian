@@ -20,12 +20,14 @@ use smithay::backend::renderer::element::surface::{
 use smithay::backend::renderer::element::{AsRenderElements, Kind};
 use smithay::backend::renderer::gles::element::PixelShaderElement;
 use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::backend::renderer::Renderer as _;
 use smithay::desktop::{layer_map_for_output, Space, Window};
 use smithay::input::pointer::{CursorImageAttributes, CursorImageStatus};
 use smithay::output::Output;
 use smithay::reexports::wayland_server::Resource;
 use smithay::utils::{IsAlive, Logical, Physical, Point as SPoint, Rectangle, Scale, Transform};
 use smithay::wayland::compositor::with_states;
+use smithay::wayland::seat::WaylandFocus as _;
 use smithay::wayland::shell::wlr_layer::Layer;
 use tracing::warn;
 
@@ -44,6 +46,7 @@ smithay::backend::renderer::element::render_elements! {
     Shader=PixelShaderElement,
     Memory=MemoryRenderBufferRenderElement<GlesRenderer>,
     Solid=smithay::backend::renderer::element::solid::SolidColorRenderElement,
+    Texture=smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::GlesTexture>,
 }
 
 /// The parts of the state needed to draw, borrowed separately from the
@@ -411,6 +414,17 @@ pub fn output_elements(
             minimize_only: crate::deco::is_messages(&m.app),
         };
         let client = style.client_rect(record.frame);
+        // Opening: faded in over 0.15 s (your request).
+        let fade = m
+            .window
+            .wl_surface()
+            .map(|surface| {
+                scene
+                    .motion
+                    .state(&surface.id(), std::time::Instant::now())
+                    .0
+            })
+            .unwrap_or(1.0);
         let geo_loc = m.window.geometry().loc;
         let render_loc = SPoint::<i32, Logical>::from((
             client.x - origin.x - geo_loc.x,
@@ -419,7 +433,7 @@ pub fn output_elements(
         // The app's own picture, with its menus.
         let surface_elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = m
             .window
-            .render_elements(renderer, to_physical(render_loc, scale), scale, 1.0);
+            .render_elements(renderer, to_physical(render_loc, scale), scale, fade);
         elements.extend(surface_elements.into_iter().map(MeridianElement::from));
 
         let is_focused = Some(record.id) == focused;
@@ -437,6 +451,7 @@ pub fn output_elements(
                 origin,
                 scale,
                 int_scale,
+                fade,
             ) {
                 elements.push(MeridianElement::Memory(title));
             }
@@ -450,6 +465,7 @@ pub fn output_elements(
                 style,
                 is_focused,
                 origin,
+                fade,
             ) {
                 elements.push(MeridianElement::Shader(frame));
             }
@@ -551,7 +567,44 @@ fn layer_elements(
     let (boxes, cache, shaders, tokens) = shadows;
     let map = layer_map_for_output(output);
     let now = std::time::Instant::now();
+    let screen = output.name();
     for kind in kinds {
+        // Closed panels fading out, above the open ones (your request).
+        for ghost in motion
+            .ghosts
+            .iter()
+            .filter(|g| g.snapshot.layer == *kind && g.snapshot.output == screen)
+        {
+            let (alpha, dy) = crate::motion::disappear(now.saturating_duration_since(ghost.start));
+            let s = &ghost.snapshot;
+            let at = s.at + s.view.offset;
+            let mut location = at.to_f64().to_physical(scale);
+            location.y += dy * scale.y;
+            elements.push(MeridianElement::Texture(
+                smithay::backend::renderer::element::texture::TextureRenderElement::from_static_texture(
+                    ghost.id.clone(),
+                    renderer.context_id(),
+                    location,
+                    s.texture.clone(),
+                    s.scale,
+                    s.transform,
+                    Some(alpha),
+                    Some(s.view.src),
+                    Some(s.view.dst),
+                    None,
+                    Kind::Unspecified,
+                ),
+            ));
+            if let (Some(b), Some(shaders)) = (s.shadow, shaders.as_ref()) {
+                let panel = Rectangle::<i32, Logical>::new(
+                    (s.at.x + b.0, s.at.y + b.1 + dy.round() as i32).into(),
+                    (b.2, b.3).into(),
+                );
+                elements.push(MeridianElement::Shader(
+                    cache.element(shaders, tokens, &ghost.key, panel, alpha),
+                ));
+            }
+        }
         for layer in map.layers_on(*kind).rev() {
             let Some(geo) = map.layer_geometry(layer) else {
                 continue;
@@ -563,6 +616,38 @@ fn layer_elements(
             let items: Vec<WaylandSurfaceRenderElement<GlesRenderer>> =
                 layer.render_elements(renderer, at, scale, alpha);
             elements.extend(items.into_iter().map(MeridianElement::from));
+            // Keep its picture, to fade it out when it closes.
+            if crate::motion::animates(layer.namespace()) {
+                let context = renderer.context_id();
+                let picture = smithay::backend::renderer::utils::with_renderer_surface_state(
+                    layer.wl_surface(),
+                    |st| {
+                        Some((
+                            st.texture::<smithay::backend::renderer::gles::GlesTexture>(context)?
+                                .clone(),
+                            st.view()?,
+                            st.buffer_scale(),
+                            st.buffer_transform(),
+                        ))
+                    },
+                )
+                .flatten();
+                if let Some((texture, view, buffer_scale, transform)) = picture {
+                    motion.remember(
+                        layer.wl_surface().id(),
+                        crate::motion::Snapshot {
+                            texture,
+                            view,
+                            scale: buffer_scale,
+                            transform,
+                            at: geo.loc,
+                            output: screen.clone(),
+                            layer: *kind,
+                            shadow: boxes.get(&layer.wl_surface().id()).copied(),
+                        },
+                    );
+                }
+            }
             // Its shadow, just below it (the visual pass, D29).
             let id = layer.wl_surface().id();
             if let (Some(b), Some(shaders)) = (boxes.get(&id), shaders.as_ref()) {
@@ -603,6 +688,7 @@ fn title_element(
     origin: SPoint<i32, Logical>,
     scale: Scale<f64>,
     int_scale: i32,
+    fade: f32,
 ) -> Option<MemoryRenderBufferRenderElement<GlesRenderer>> {
     let title = crate::desktop::window_title(&m.window);
     let key = TitleKey {
@@ -639,7 +725,7 @@ fn title_element(
         renderer,
         loc.to_f64().to_physical(scale),
         buffer,
-        None,
+        (fade < 1.0).then_some(fade),
         None,
         None,
         Kind::Unspecified,
@@ -652,6 +738,7 @@ fn title_element(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn frame_element(
     shaders: &Shaders,
     tokens: &Tokens,
@@ -660,10 +747,11 @@ fn frame_element(
     style: FrameStyle,
     focused: bool,
     origin: SPoint<i32, Logical>,
+    fade: f32,
 ) -> Option<PixelShaderElement> {
     let palette = &tokens.dark;
     let transparent = [0.0; 4];
-    let look = FrameLook {
+    let mut look = FrameLook {
         rect: [SHADOW as f32, SHADOW as f32, frame.w as f32, frame.h as f32],
         radius: if style.maximized {
             0.0
@@ -701,6 +789,16 @@ fn frame_element(
             0.2
         },
     };
+    // A window opening fades in with its frame and shadow (the colours
+    // are premultiplied, so each part is simply scaled).
+    if fade < 1.0 {
+        for colour in [&mut look.fill, &mut look.border, &mut look.ring] {
+            for part in colour.iter_mut() {
+                *part *= fade;
+            }
+        }
+        look.shadow *= fade;
+    }
     let area = Rectangle::<i32, Logical>::new(
         (frame.x - origin.x - SHADOW, frame.y - origin.y - SHADOW).into(),
         (frame.w + 2 * SHADOW, frame.h + 2 * SHADOW).into(),
@@ -875,6 +973,9 @@ pub fn after_frame(state: &mut Meridian, output: &Output) {
     // Keep drawing while menus and panels are opening.
     if state.motion.tidy(std::time::Instant::now()) {
         state.queue_redraw();
+    }
+    for id in std::mem::take(&mut state.motion.ended) {
+        state.panel_shadows.forget(&id);
     }
     crate::wallpaper::load_wanted(state);
     let time = state.start_time.elapsed();

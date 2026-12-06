@@ -264,13 +264,13 @@ and can be rolled back.
 | ~~The firewall switch is saved but no firewall rules exist yet~~ | Done in Milestone 16 | 16 |
 | ~~Malware protection, Safe browsing and Phishing warnings show "Comes with Hardening" (personal) or "Managed" (organization)~~ | Done (D72): ClamAV checks downloads and USB sticks; Brave gives safe browsing and phishing warnings | D72 |
 | ~~Fingerprint sign-in shows "Comes with Hardening"~~ | Done in Milestone 16 | 16 |
-| Language, formats and keyboard layouts change at the next sign-in, not at once | The desktop reads them when it starts | later |
+| ~~Language, formats and keyboard layouts change at the next sign-in, not at once~~ | Done (your request): keyboard layouts switch at once; apps opened afterwards, the top bar and the window switcher use the new language; apps already open switch when opened again | 2026-12-06 |
 | Settings → Language lists only the languages installed on the computer (the live system has English) | Installing more languages is the installer's job | later |
 | The VPN list (organization computers) shows VPNs already set up on the computer; IT can't send one yet | There is no management system yet | later |
 | "Report to IT" and "Connect" use a made-up organization: the report is kept in the audit log, nobody is told | There is no management system yet | later |
 | Lost device: Settings shows the details that identify the computer; there is no "find my computer" | Needs the management system | later |
 | Auto (Light/Dark) switches at 7:00 and 19:00, not at sunrise and sunset | Sunrise needs the computer's location (my choice; tell me if you prefer otherwise) | — |
-| After changing the scaling, windows already open keep their size and can hang over the screen's edge (the top bar and panels adjust) | Moving and resizing open windows to fit belongs with the visual pass | after 14 |
+| ~~After changing the scaling, windows already open keep their size and can hang over the screen's edge~~ | Done in the visual pass: open windows shrink and move to fit (`testing.md`, Visual pass) | visual pass |
 | Custom shortcuts still can't open a Folder or a Conversation, and the File choice is still a list | Not part of the Milestone 14 plan; listed for 14 by mistake earlier | your call |
 | Three-finger swipes and the Mouse & touchpad settings haven't been tried on a real touchpad | The test VM has no touchpad; they are on your ThinkPad checklist (testing.md) | your hardware test |
 
@@ -281,15 +281,15 @@ and can be rolled back.
 | ~~Flathub apps show Meridian's plain window tile in the All apps drawer, not their own icon~~ | Done: a choice in Appearance Studio, Amana tiles or the apps' own icons (your answer, D60) | 19 |
 | "Also needs" on an app page shows the shared runtime even when it is already installed | Flathub's information doesn't know what is on this computer | later |
 | In live mode, installing on an organization computer doesn't ask for the password | The live system's rules allow everything for its demo user; an installed system asks (the Meridian rule now asks first) | installed system test |
-| Installing can't be cancelled once started | flatpak runs to the end; cancelling halfway would leave parts behind | later |
+| ~~Installing can't be cancelled once started~~ | Done (your request): Cancel next to the progress bar; shared parts already brought are removed again. Removing and updating can't be cancelled (they'd be left half done) | 2026-12-06 |
 | Apps are listed in English | Flathub's own descriptions; translations come with the visual pass's language work | later |
 
 ## Visual pass
 
 | Gap | Why | Comes in |
 | :-- | :-- | :-- |
-| Menus and panels fade in but don't fade out when closing | Their program's picture is gone the moment they close; keeping a copy to fade out needs more work in the compositor | later |
-| Windows don't fade in when they open | A window's frame and shadow are drawn separately from its content | later |
+| ~~Menus and panels fade in but don't fade out when closing~~ | Done (your request): the compositor keeps each panel's last picture and fades it out, sliding up | 2026-12-06 |
+| ~~Windows don't fade in when they open~~ | Done (your request): the window, its title bar, frame and shadow fade in together | 2026-12-06 |
 | In the test VM the 0.15 s motion looks like a single step | The VM's software drawing manages about four frames a second; checked with a slowed-down test build | real hardware test |
 
 
