@@ -43,10 +43,18 @@ enum Tab {
 /// A running job: the app (or "all"), percent (-1 unknown) and stage.
 #[derive(Debug, Clone)]
 struct Job {
+    /// "Install", "Remove" or "Update".
+    method: &'static str,
     app: String,
     percent: i32,
     stage: String,
+    /// Cancel was pressed (installs only).
+    cancelling: bool,
 }
+
+/// What the install service answers when an install was cancelled (the
+/// same words as in the service).
+const CANCELLED: &str = "Installing was cancelled. Nothing was installed.";
 
 struct App {
     look: Look,
@@ -92,6 +100,8 @@ enum Message {
     Launch(String),
     Finished(&'static str, String, Result<(), String>),
     Progress(String, i32, String),
+    Cancel,
+    CancelAnswered(Result<(), String>),
     Resized(f32),
     Retry,
     Tick,
@@ -197,27 +207,33 @@ async fn job(method: &'static str, app: String) -> Result<(), String> {
     let conn = zbus::Connection::system()
         .await
         .map_err(|e| e.to_string())?;
-    conn.call_method(Some(DAEMON), APPS_PATH, Some(APPS_IFACE), method, &(app,))
-        .await
-        .map(|_| ())
-        .map_err(|e| match e {
-            zbus::Error::MethodError(name, Some(detail), _) => {
-                if name.as_str().contains("NotAuthorized")
-                    || name.as_str().contains("AccessDenied")
-                    || detail.contains("Not authorized")
-                    || detail.contains("administrator password")
-                {
-                    "Nothing was changed: the administrator password was not given.".into()
-                } else {
-                    detail
-                }
+    let answer = if method == "Cancel" {
+        conn.call_method(Some(DAEMON), APPS_PATH, Some(APPS_IFACE), method, &())
+            .await
+    } else {
+        conn.call_method(Some(DAEMON), APPS_PATH, Some(APPS_IFACE), method, &(app,))
+            .await
+    };
+    answer.map(|_| ()).map_err(|e| match e {
+        zbus::Error::MethodError(name, Some(detail), _) => {
+            if name.as_str().contains("NotAuthorized")
+                || name.as_str().contains("AccessDenied")
+                || detail.contains("Not authorized")
+                || detail.contains("administrator password")
+            {
+                "Nothing was changed: the administrator password was not given.".into()
+            } else {
+                detail
             }
-            other => other.to_string(),
-        })
+        }
+        other => other.to_string(),
+    })
 }
 
 fn start_job(a: &mut App, method: &'static str, app: String, stage: &str) -> Task<Message> {
     a.job = Some(Job {
+        method,
+        cancelling: false,
         app: if app.is_empty() {
             "all".into()
         } else {
@@ -407,6 +423,8 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                     },
                     true,
                 ),
+                // Cancelled on purpose: not shown as a problem.
+                Err(e) if e == CANCELLED => (e, true),
                 Err(e) => (e, false),
             });
             if method == "Update" {
@@ -421,6 +439,24 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                     j.percent = percent;
                     j.stage = stage;
                 }
+            }
+        }
+        Message::Cancel => {
+            if let Some(j) = a.job.as_mut() {
+                if j.method == "Install" && !j.cancelling {
+                    j.cancelling = true;
+                    j.percent = -2;
+                    j.stage = "Cancelling".into();
+                    return Task::perform(job("Cancel", String::new()), Message::CancelAnswered);
+                }
+            }
+        }
+        Message::CancelAnswered(result) => {
+            if let Err(e) = result {
+                if let Some(j) = a.job.as_mut() {
+                    j.cancelling = false;
+                }
+                a.note = Some((format!("It couldn't be cancelled: {e}"), false));
             }
         }
         Message::Resized(w) => a.width = w,
@@ -592,11 +628,21 @@ fn job_bar(a: &App) -> Option<El<'_>> {
     } else {
         format!("{}…", j.stage)
     };
-    Some(
-        column![text(words).size(13).color(look.text_2), bar]
-            .spacing(6)
-            .into(),
-    )
+    let mut words_row = row![text(words).size(13).color(look.text_2)]
+        .spacing(10)
+        .align_y(iced::Alignment::Center);
+    // Installs can be cancelled (not removing or updating, which flatpak
+    // finishes quickly and would leave half done).
+    if j.method == "Install" {
+        words_row = words_row
+            .push(Space::new().width(Length::Fill))
+            .push(small_button(
+                look,
+                "Cancel",
+                (!j.cancelling).then_some(Message::Cancel),
+            ));
+    }
+    Some(column![words_row.width(220), bar].spacing(6).into())
 }
 
 fn top_bar(a: &App) -> El<'_> {

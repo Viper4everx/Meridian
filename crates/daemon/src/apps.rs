@@ -8,7 +8,10 @@
 //!   `org.meridian.apps.manage`), and every change is an audit record.
 //! - Only Flathub app IDs are accepted, and only from the `flathub` remote.
 //! - One job at a time; progress is announced with the `Progress` signal.
+//! - An install can be cancelled (`Cancel`): flatpak is stopped, and the
+//!   shared parts it already brought (that no app uses) are removed again.
 
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
 use meridian_appcenter::flatpak::is_app_id;
@@ -25,6 +28,12 @@ use crate::system::{daemon_sender, Audit};
 pub const PATH: &str = "/org/meridian/Apps";
 const ACTION_APPS: &str = "org.meridian.apps.manage";
 const FLATHUB_FILE: &str = "/usr/share/meridian/flathub.flatpakrepo";
+/// The name flatpak runs under while it works, so Cancel can stop it.
+const JOB_UNIT: &str = "meridian-app-job";
+/// What a cancelled install answers (App Center shows it as it is).
+pub const CANCELLED: &str = "Installing was cancelled. Nothing was installed.";
+/// Nobody is installing (`installer` holds a person's user number).
+const NOBODY: u32 = u32::MAX;
 
 /// What the rule says for a caller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +90,10 @@ pub fn stage_in(line: &str) -> Option<String> {
 pub struct AppsService {
     audit: Audit,
     busy: Arc<Mutex<()>>,
+    /// Who started the install running now (NOBODY: none).
+    installer: Arc<AtomicU32>,
+    /// Cancel was asked for the install running now.
+    cancelled: Arc<AtomicBool>,
 }
 
 fn failed(e: impl std::fmt::Display) -> zbus::fdo::Error {
@@ -92,6 +105,8 @@ impl AppsService {
         Self {
             audit,
             busy: Arc::new(Mutex::new(())),
+            installer: Arc::new(AtomicU32::new(NOBODY)),
+            cancelled: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -133,6 +148,7 @@ impl AppsService {
                 "--quiet",
                 "--collect",
                 "--pipe",
+                &format!("--unit={JOB_UNIT}"),
                 "--",
                 "stdbuf",
                 "-oL",
@@ -198,6 +214,42 @@ impl AppsService {
         }
     }
 
+    /// Install's work: Flathub, then the app.
+    async fn install_steps(&self, app: &str, emitter: &SignalEmitter<'_>) -> zbus::fdo::Result<()> {
+        // Flathub is added at first start; add it here too if that failed.
+        let _ = self
+            .run_flatpak(
+                app,
+                "Preparing",
+                &[
+                    "remote-add",
+                    "--system",
+                    "--if-not-exists",
+                    "flathub",
+                    FLATHUB_FILE,
+                ],
+                emitter,
+            )
+            .await;
+        if self.cancelled.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        self.run_flatpak(
+            app,
+            "Installing",
+            &[
+                "install",
+                "--system",
+                "--noninteractive",
+                "-y",
+                meridian_appcenter::REMOTE,
+                app,
+            ],
+            emitter,
+        )
+        .await
+    }
+
     async fn record(&self, caller: &Caller, event: Event) {
         if let Err(e) = self
             .audit
@@ -230,37 +282,57 @@ impl AppsService {
                 "App Center is busy with another app; try again in a moment",
             ));
         };
-        // Flathub is added at first start; add it here too if that failed.
-        let _ = self
-            .run_flatpak(
-                &app,
-                "Preparing",
-                &[
-                    "remote-add",
-                    "--system",
-                    "--if-not-exists",
-                    "flathub",
-                    FLATHUB_FILE,
-                ],
-                &emitter,
-            )
-            .await;
-        self.run_flatpak(
-            &app,
-            "Installing",
-            &[
-                "install",
-                "--system",
-                "--noninteractive",
-                "-y",
-                meridian_appcenter::REMOTE,
-                &app,
-            ],
-            &emitter,
-        )
-        .await?;
+        self.cancelled.store(false, Ordering::SeqCst);
+        self.installer.store(caller.uid, Ordering::SeqCst);
+        let result = self.install_steps(&app, &emitter).await;
+        self.installer.store(NOBODY, Ordering::SeqCst);
+        if self.cancelled.swap(false, Ordering::SeqCst) {
+            // Stopped halfway: take away what came already and nothing
+            // uses (the shared parts); the app itself was not installed.
+            let _ = self
+                .run_flatpak(
+                    &app,
+                    "Cancelling",
+                    &[
+                        "uninstall",
+                        "--system",
+                        "--noninteractive",
+                        "-y",
+                        "--unused",
+                    ],
+                    &emitter,
+                )
+                .await;
+            let _ = Self::progress(&emitter, &app, -1, "Cancelled").await;
+            info!(%app, by = %caller.user, "install cancelled");
+            return Err(failed(CANCELLED));
+        }
+        result?;
         info!(%app, by = %caller.user, "app installed");
         self.record(&caller, Event::AppInstalled { app }).await;
+        Ok(())
+    }
+
+    /// Stops the install that is running, if the same person started it
+    /// (anyone else needs the same permission as for installing).
+    async fn cancel(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+    ) -> zbus::fdo::Result<()> {
+        let running = self.installer.load(Ordering::SeqCst);
+        if running == NOBODY {
+            return Err(failed("Nothing is being installed."));
+        }
+        let caller = identify(conn, &header).await?;
+        if caller.uid != running {
+            self.check(conn, &header).await?;
+        }
+        self.cancelled.store(true, Ordering::SeqCst);
+        let _ = tokio::process::Command::new("systemctl")
+            .args(["stop", &format!("{JOB_UNIT}.service")])
+            .status()
+            .await;
         Ok(())
     }
 
