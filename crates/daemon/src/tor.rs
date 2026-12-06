@@ -69,6 +69,10 @@ fn bare(address: &str) -> &str {
 /// Starts Tor and keeps it working: runs until the service stops.
 pub async fn run(shared: Arc<Shared>, dir: std::path::PathBuf) {
     shared.set_tor(State::Starting);
+    // Tor's connections use rustls; say which encryption library it uses
+    // (the same one as the log forwarding, D72). Found in testing: without
+    // this, Tor stopped right away.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let config = match TorClientConfigBuilder::from_directories(
         dir.join("state"),
         dir.join("cache"),
