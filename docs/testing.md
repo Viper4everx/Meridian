@@ -1300,4 +1300,5 @@ with a password. Screenshots `screenshots/hardening/04` to `06`.
 | Right password: the keyring unlocks and the app reads its saved password | ✅ |
 | Escape (Cancel): the app is told no; the keyring stays locked | ✅ |
 | Later change: top bar icons 18 px apart (was 24); screenshot `07` | ✅ |
+| Later change: top bar icons 12 px apart; screenshot `09` | ✅ |
 | Later change: keyring window shows "Incorrect Password, Try Again"; screenshot `08` (sign-in, lock, admin and Messages use the same words; checked by tests, not in the test computer) | ✅ |
