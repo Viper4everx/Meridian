@@ -465,6 +465,8 @@ impl Chat {
             }
             Msg::CategoryOpen(which) => {
                 self.problem = None;
+                // One form at a time: the new-room form closes.
+                self.new_room = None;
                 self.category_form = Some(match which.and_then(|id| self.categories.get(&id)) {
                     Some(c) => CategoryForm {
                         editing: Some(c.id.clone()),
@@ -514,7 +516,11 @@ impl Chat {
                 self.category_form = None;
                 self.problem = None;
             }
-            Msg::NewRoomOpen => self.new_room = Some((String::new(), Vec::new())),
+            Msg::NewRoomOpen => {
+                // One form at a time: the category form closes.
+                self.category_form = None;
+                self.new_room = Some((String::new(), Vec::new()));
+            }
             Msg::NewRoomCancel => self.new_room = None,
             Msg::NewRoomName(n) => {
                 if let Some((name, _)) = self.new_room.as_mut() {

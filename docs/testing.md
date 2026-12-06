@@ -1342,12 +1342,14 @@ carried them instead. Screenshots in `screenshots/d75/`.
 | :-- | :-- |
 | Found in testing: Tor stopped right after starting (two encryption libraries in Amana, and Tor's couldn't tell which to use). Fixed: the service picks one | ✅ after fix |
 | Contacts → **Your friend code** shows a real code (136 letters and digits in groups of four) with **Copy**, even before Tor connects (`01`) | ✅ |
-| A wrong code: "That friend code isn't right. Check it and try again." (`02`) | ✅ |
+| A wrong code: "Incorrect friend code, try again" (your wording; `02`) | ✅ |
 | Ada types Ben's code (letter by letter): "Someone, Waiting for their answer" (`03`) | ✅ |
 | Once both computers are in one home network, Ada's request (made with the code) reaches Ben: "Ada wants to add you as a contact" (`04`) | ✅ |
 | Ben adds her; Ada appears under "Contacts" | ✅ |
-| Expanded Messages: **+ New category** next to **+ New room**; "Family" and "Friends" both with Ada: she shows in both (`05`) | ✅ |
+| Expanded Messages: "Family" and "Friends" both with Ada: she shows in both (`05`) | ✅ |
 | **Edit** renames "Friends" to "Old pals" (`06`); **Delete** removes "Family" (`07`); deleting the last one puts Ada back under "Contacts" (`08`) | ✅ |
 | A message with emojis from Ada arrives and shows them (`09`); 👍 draws faint | ✅ |
 | Two computers chatting over the real Tor network | Not tried: needs two computers on the internet |
-| Final ISO `out/d75b/` | see below |
+| Your change: a menu under the expanded window's title bar with **New room** and **New category** (`10`); the drop-down panel has no menu | ✅ |
+| Each opens its form at the top of the list (`11`, `12`); opening one closes the other | ✅ |
+| Final ISO `out/d75d/amana-20261206-milestone-19-amd64.iso`, SHA-256 `ff6c7cacee989b5e30fb2dd88608abd304929a3bbd49a229b6231e0f6968dee6`: boots with Secure Boot, menu and forms checked on it | ✅ |
