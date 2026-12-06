@@ -11,6 +11,8 @@
 //!   only while the computer is in a home network (or joining one).
 //! - Home computers only: on organization computers it does nothing (work
 //!   chat goes through the organization's server, D58).
+//! - People anywhere (D75): the same books also travel over Tor, with
+//!   friend codes (see `tor.rs`).
 
 use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
@@ -121,8 +123,8 @@ fn open(opening: Opening) {
 }
 
 /// What the service keeps besides the node.
-struct Shared {
-    node: Mutex<Node>,
+pub(crate) struct Shared {
+    pub(crate) node: Mutex<Node>,
     mdns: Option<mdns_sd::ServiceDaemon>,
     announced: Mutex<Option<String>>,
     /// The code shown now, and until when.
@@ -131,6 +133,10 @@ struct Shared {
     changed: tokio::sync::mpsc::UnboundedSender<()>,
     /// Wakes the delivery loop.
     wake: std::sync::mpsc::Sender<()>,
+    /// Wakes the Tor delivery loop (D75).
+    pub(crate) tor_wake: tokio::sync::Notify,
+    /// Where Tor stands.
+    tor: Mutex<crate::tor::State>,
 }
 
 impl Shared {
@@ -159,9 +165,21 @@ impl Shared {
         open(Opening::Chat);
     }
 
-    fn notify(&self) {
+    pub(crate) fn notify(&self) {
         let _ = self.changed.send(());
         let _ = self.wake.send(());
+        self.tor_wake.notify_one();
+    }
+
+    pub(crate) fn set_tor(&self, state: crate::tor::State) {
+        if let Ok(mut s) = self.tor.lock() {
+            *s = state;
+        }
+        let _ = self.changed.send(());
+    }
+
+    fn tor_state(&self) -> crate::tor::State {
+        self.tor.lock().map_or(crate::tor::State::Off, |s| *s)
     }
 }
 
@@ -190,7 +208,11 @@ pub fn start(audit: Audit) -> (HomeNetService, tokio::sync::mpsc::UnboundedRecei
         code: Mutex::new(None),
         changed,
         wake,
+        tor_wake: tokio::sync::Notify::new(),
+        tor: Mutex::new(crate::tor::State::Off),
     });
+    // Tor runs on the service's async side (D75).
+    let handle = tokio::runtime::Handle::try_current().ok();
     let service = HomeNetService {
         shared: shared.clone(),
         audit: audit.clone(),
@@ -207,6 +229,14 @@ pub fn start(audit: Audit) -> (HomeNetService, tokio::sync::mpsc::UnboundedRecei
             if organization {
                 open(Opening::Closed);
                 return;
+            }
+            if let Some(h) = &handle {
+                let dir = PathBuf::from(DIR).join("tor");
+                if private_dir(&dir).is_ok() {
+                    h.spawn(crate::tor::run(shared.clone(), dir));
+                } else {
+                    warn!("Tor: can't make its folder");
+                }
             }
             if shared.in_network() {
                 shared.announce();
@@ -225,6 +255,13 @@ pub fn start(audit: Audit) -> (HomeNetService, tokio::sync::mpsc::UnboundedRecei
         }
     });
     (service, changed_rx)
+}
+
+/// A folder only this service can open (Tor checks this).
+fn private_dir(dir: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::create_dir_all(dir)?;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
 }
 
 /// Accepts other computers' connections.
@@ -360,6 +397,7 @@ impl HomeNetService {
             "computer": n.computer_name,
             "computers": n.peers.len(),
             "code": code,
+            "tor": self.shared.tor_state().word(),
         })
         .to_string())
     }
@@ -374,6 +412,26 @@ impl HomeNetService {
         let mut n = self.shared.node.lock().map_err(failed)?;
         let book = n.person(uid, &real_name(uid)).map_err(failed)?;
         serde_json::to_string(book).map_err(failed)
+    }
+
+    /// The caller's friend code (D75), in groups of four; empty until Tor
+    /// has made their address.
+    async fn friend_code(
+        &self,
+        #[zbus(connection)] conn: &zbus::Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> zbus::fdo::Result<String> {
+        let uid = self.caller(conn, &header).await?;
+        let code = {
+            let mut n = self.shared.node.lock().map_err(failed)?;
+            let book = n.person(uid, &real_name(uid)).map_err(failed)?;
+            book.my_code()
+        };
+        // A new person: Tor makes their address now.
+        self.shared.tor_wake.notify_one();
+        Ok(code
+            .map(|c| meridian_homenet::friend::pretty(&c))
+            .unwrap_or_default())
     }
 
     /// Creates a home network with a name, on this computer.
@@ -546,7 +604,7 @@ impl HomeNetService {
 
     /// Changes the caller's contacts, rooms and messages. `op` and its
     /// `args`:
-    /// - `request` id name, `answer` id add|reject|block, `block` id name,
+    /// - `request` id name, `add-friend` code, `answer` id add|reject|block, `block` id name,
     ///   `unblock` id, `remove` id
     /// - `create-room` name id..., `invite` room id, `accept` room,
     ///   `decline` room, `leave` room
@@ -563,6 +621,8 @@ impl HomeNetService {
         let bad = || zbus::fdo::Error::InvalidArgs(format!("unknown action {op}"));
         match op.as_str() {
             "request" => self.with_book(uid, |b| b.request_contact(&arg(0), &arg(1))),
+            // Contacts → Add with a friend code (D75).
+            "add-friend" => self.with_book(uid, |b| b.add_friend(&arg(0)).map(|_| ())),
             "answer" => {
                 let answer = match arg(1).as_str() {
                     "add" => Answer::Add,
