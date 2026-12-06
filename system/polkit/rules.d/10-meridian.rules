@@ -36,11 +36,13 @@ polkit.addRule(function(action, subject) {
     return polkit.Result.NOT_HANDLED;
 });
 
-// Turning the firewall off (Milestone 16, D50): always the administrator
+// Turning the firewall off (Milestone 16, D50), the disk, and adding a
+// person (D74): always the administrator
 // password, every time, even where a broader rule would allow it.
 polkit.addRule(function(action, subject) {
     if (action.id == "org.meridian.firewall.manage" ||
-        action.id == "org.meridian.disk.manage") {
+        action.id == "org.meridian.disk.manage" ||
+        action.id == "org.meridian.accounts.manage") {
         return polkit.Result.AUTH_ADMIN;
     }
     return polkit.Result.NOT_HANDLED;

@@ -40,6 +40,18 @@
     </defaults>
   </action>
 
+  <action id="org.meridian.accounts.manage">
+    <description>Add a person to this computer</description>
+    <message>Adding a person needs the administrator password. This is recorded.</message>
+    <defaults>
+      <!-- Settings → Account → People on this computer (D74); personal
+           computers only (meridian-daemon decides). -->
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+
   <action id="org.meridian.drivers.manage">
     <description>Install NVIDIA's graphics driver</description>
     <message>Installing NVIDIA's graphics driver needs the administrator password. This is recorded.</message>

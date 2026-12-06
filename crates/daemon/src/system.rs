@@ -404,6 +404,8 @@ async fn outside_sandbox(command: &[&str]) -> std::io::Result<bool> {
 const ACTION_CONNECT_DRIVE: &str = "org.meridian.drives.connect";
 /// Settings → Account: your own name and password (your own password).
 const ACTION_ACCOUNT_CHANGE: &str = "org.meridian.account.change";
+/// Settings → Account → People on this computer: adding a person (D74).
+const ACTION_ACCOUNTS: &str = "org.meridian.accounts.manage";
 
 /// The folder a person's drive is connected at, made if needed: the
 /// person's own folder is theirs alone (0700).
@@ -706,6 +708,75 @@ impl Audit {
                 key: "name".into(),
                 from: String::new(),
                 to: name,
+            },
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// Settings → Account → People on this computer (D74): everyone's
+    /// account name, name, and whether they are an administrator.
+    async fn people(&self) -> Vec<(String, String, bool)> {
+        let read = |p| std::fs::read_to_string(p).unwrap_or_default();
+        crate::people::people_in(&read("/etc/passwd"), &read("/etc/group"))
+    }
+
+    /// Adds a person (D74): personal computers only, with the
+    /// administrator password; recorded. The password is never logged.
+    async fn add_person(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        name: String,
+        user: String,
+        password: String,
+        admin: bool,
+    ) -> zbus::fdo::Result<()> {
+        let caller = identify(conn, &header).await?;
+        if self.is_organization().await {
+            return Err(zbus::fdo::Error::AccessDenied(
+                "Your organization manages the accounts on this computer.".into(),
+            ));
+        }
+        if std::fs::read_to_string("/proc/cmdline")
+            .is_ok_and(|c| c.split_whitespace().any(|w| w == "boot=live"))
+        {
+            return Err(zbus::fdo::Error::AccessDenied(
+                "Install Amana first: nothing is kept in Try Amana.".into(),
+            ));
+        }
+        let name = check_real_name(&name).map_err(zbus::fdo::Error::InvalidArgs)?;
+        check_password(&password).map_err(zbus::fdo::Error::InvalidArgs)?;
+        let read = |p| std::fs::read_to_string(p).unwrap_or_default();
+        let (passwd, group) = (read("/etc/passwd"), read("/etc/group"));
+        crate::people::check_account_name(&user, &passwd, &group)
+            .map_err(zbus::fdo::Error::InvalidArgs)?;
+        authorize(conn, &caller, ACTION_ACCOUNTS).await?;
+        let groups = crate::people::groups_for(admin, &group).join(",");
+        let mut add = vec!["useradd", "-m", "-U", "-s", "/bin/bash", "-c", &name];
+        if !groups.is_empty() {
+            add.extend(["-G", &groups]);
+        }
+        add.push(&user);
+        if !outside_sandbox(&add).await.map_err(failed)? {
+            return Err(failed("the account could not be made"));
+        }
+        if !change_password(&user, &password).await.map_err(failed)? {
+            let _ = outside_sandbox(&["userdel", "-r", &user]).await;
+            return Err(failed("the password could not be set"));
+        }
+        info!(by = %caller.user, %user, admin, "person added");
+        self.add(
+            &daemon_sender(&caller.user, caller.uid),
+            Event::SettingChanged {
+                section: "accounts".into(),
+                key: "added".into(),
+                from: String::new(),
+                to: if admin {
+                    format!("{user} (administrator)")
+                } else {
+                    user.clone()
+                },
             },
         )
         .await?;

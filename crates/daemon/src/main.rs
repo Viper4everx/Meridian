@@ -19,6 +19,7 @@ mod homenet;
 mod malware;
 mod notifications;
 mod notify_bus;
+mod people;
 mod pin_notice;
 mod remote;
 mod restart_notice;

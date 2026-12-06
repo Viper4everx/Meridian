@@ -132,6 +132,45 @@ struct Account {
     auditors: Vec<String>,
     /// Fingers added (Milestone 16); None when there is no reader.
     fingerprints: Option<usize>,
+    /// People on this computer (D74): account name, name, administrator.
+    people: Vec<(String, String, bool)>,
+}
+
+#[cfg(test)]
+mod people_tests {
+    use super::suggest_account;
+
+    #[test]
+    fn account_names_are_suggested_from_names() {
+        assert_eq!(suggest_account("Dana Kim"), "dana");
+        assert_eq!(suggest_account("  Ériç 2"), "ri");
+        assert_eq!(suggest_account("42bob"), "bob");
+        assert_eq!(suggest_account(""), "");
+    }
+}
+
+/// Settings → Account → Add a person (D74): the form while it is open.
+#[derive(Debug, Clone, Default)]
+struct NewPerson {
+    name: String,
+    user: String,
+    /// The account name was typed (not suggested from the name).
+    user_typed: bool,
+    password: String,
+    again: String,
+    admin: bool,
+}
+
+/// An account name suggested from a name: "Dana Kim" → "dana".
+fn suggest_account(name: &str) -> String {
+    let first = name.split_whitespace().next().unwrap_or_default();
+    first
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .skip_while(|c| !c.is_ascii_lowercase())
+        .take(32)
+        .collect()
 }
 
 #[derive(Debug, Clone, Default)]
@@ -176,6 +215,8 @@ struct App {
     /// Installing NVIDIA's driver (D68).
     nvidia_job: NvidiaJob,
     account: Account,
+    /// Add a person form (D74), while open.
+    person: Option<NewPerson>,
     name_edit: String,
     password: String,
     password_again: String,
@@ -238,6 +279,15 @@ enum Message {
     Resized(f32),
     NameEdit(String),
     SaveName,
+    /// Add a person (D74): open (true) or close the form; its fields; add.
+    PersonForm(bool),
+    PersonName(String),
+    PersonUser(String),
+    PersonPassword(String),
+    PersonAgain(String),
+    PersonAdmin(bool),
+    PersonAdd,
+    PersonAdded(Result<(), String>),
     Password(String),
     PasswordAgain(String),
     SavePassword,
@@ -397,7 +447,12 @@ async fn load(page: Page) -> Option<Loaded> {
                 Ok(r) => r.body().deserialize().unwrap_or_default(),
                 Err(_) => Vec::new(),
             };
+            let people = match call(true, AUDIT, "People", ()).await {
+                Ok(r) => r.body().deserialize().unwrap_or_default(),
+                Err(_) => Vec::new(),
+            };
             Loaded::Account(Account {
+                people,
                 fingerprints: fprint::enrolled(&user).await,
                 name: settings_sys::real_name(&user),
                 user,
@@ -631,6 +686,76 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             return Task::perform(
                 async move { system_unit(AUDIT, "SetRealName", (name,)).await },
                 |r| Message::Done(r, "Your name was changed."),
+            );
+        }
+        Message::PersonForm(open) => {
+            a.person = open.then(NewPerson::default);
+        }
+        Message::PersonName(n) => {
+            if let Some(p) = a.person.as_mut() {
+                if !p.user_typed {
+                    p.user = suggest_account(&n);
+                }
+                p.name = n;
+            }
+        }
+        Message::PersonUser(u) => {
+            if let Some(p) = a.person.as_mut() {
+                p.user_typed = !u.is_empty();
+                p.user = u;
+            }
+        }
+        Message::PersonPassword(pw) => {
+            if let Some(p) = a.person.as_mut() {
+                p.password = pw;
+            }
+        }
+        Message::PersonAgain(pw) => {
+            if let Some(p) = a.person.as_mut() {
+                p.again = pw;
+            }
+        }
+        Message::PersonAdmin(on) => {
+            if let Some(p) = a.person.as_mut() {
+                p.admin = on;
+            }
+        }
+        Message::PersonAdd => {
+            let Some(p) = a.person.as_mut() else {
+                return Task::none();
+            };
+            if p.name.trim().is_empty() || p.user.is_empty() {
+                a.note = Some(("Type the person's name and account name.".into(), false));
+                return Task::none();
+            }
+            if p.password != p.again {
+                a.note = Some(("The two passwords are not the same.".into(), false));
+                return Task::none();
+            }
+            if p.password.chars().count() < 8 {
+                a.note = Some(("Use at least 8 characters.".into(), false));
+                return Task::none();
+            }
+            let body = (
+                p.name.trim().to_string(),
+                p.user.clone(),
+                std::mem::take(&mut p.password),
+                p.admin,
+            );
+            p.again.clear();
+            a.busy = true;
+            return Task::perform(
+                async move { system_unit(AUDIT, "AddPerson", body).await },
+                Message::PersonAdded,
+            );
+        }
+        Message::PersonAdded(result) => {
+            if result.is_ok() {
+                a.person = None;
+            }
+            return update(
+                a,
+                Message::Done(result, "The person was added. They can sign in now."),
             );
         }
         Message::Password(p) => a.password = p,
@@ -1167,6 +1292,96 @@ fn fingerprint_line(a: &App) -> El<'_> {
     }
 }
 
+/// Settings → Account → People on this computer (D74).
+fn people_section(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let ready = !a.busy;
+    let mut rows: Vec<El<'_>> = Vec::new();
+    if a.organization() {
+        rows.push(note_text(
+            look,
+            "Your organization manages the accounts on this computer.",
+        ));
+        return vec![heading(look, "People on this computer"), card(look, rows)];
+    }
+    for (user, name, admin) in &a.account.people {
+        let me = *user == a.account.user;
+        let mut about = if *admin {
+            "Administrator".to_string()
+        } else {
+            "Standard account".to_string()
+        };
+        if me {
+            about.push_str(" · You");
+        }
+        rows.push(line(
+            a,
+            name,
+            Some(about),
+            text(user.clone()).size(13).color(look.text_2).into(),
+        ));
+    }
+    match &a.person {
+        None => rows.push(line(
+            a,
+            "Add a person",
+            Some("They get their own account, files and settings.".into()),
+            small_button(
+                look,
+                "Add a person",
+                ready.then_some(Message::PersonForm(true)),
+            ),
+        )),
+        Some(p) => {
+            let ok =
+                ready && !p.name.trim().is_empty() && !p.user.is_empty() && !p.password.is_empty();
+            rows.push(
+                column![
+                    text("Add a person").size(14).color(look.text),
+                    input(look, "Their name", &p.name, Message::PersonName),
+                    input(
+                        look,
+                        "Account name (to sign in)",
+                        &p.user,
+                        Message::PersonUser
+                    ),
+                    note_text(
+                        look,
+                        "Small letters and numbers. It can't be changed later."
+                    ),
+                    input(
+                        look,
+                        "Password (at least 8 characters)",
+                        &p.password,
+                        Message::PersonPassword
+                    )
+                    .secure(true),
+                    input(look, "Password again", &p.again, Message::PersonAgain)
+                        .secure(true)
+                        .on_submit(Message::PersonAdd),
+                    iced::widget::checkbox(p.admin)
+                        .label("Administrator: can install apps and change settings for everyone")
+                        .size(16)
+                        .text_size(13)
+                        .on_toggle(Message::PersonAdmin),
+                    note_text(
+                        look,
+                        "The administrator password is needed to add a person."
+                    ),
+                    row![
+                        small_button(look, "Cancel", ready.then_some(Message::PersonForm(false))),
+                        primary_button(look, "Add person", ok.then_some(Message::PersonAdd)),
+                    ]
+                    .spacing(8),
+                ]
+                .spacing(6)
+                .into(),
+            );
+        }
+    }
+    vec![heading(look, "People on this computer"), card(look, rows)]
+}
+
 fn account_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let acc = &a.account;
@@ -1224,8 +1439,9 @@ fn account_page(a: &App) -> Vec<El<'_>> {
                 fingerprint_line(a),
             ],
         ),
-        heading(look, "Work or school"),
     ];
+    out.extend(people_section(a));
+    out.push(heading(look, "Work or school"));
     if a.organization() {
         let mut rows = vec![line(
             a,
@@ -2760,6 +2976,7 @@ fn main() -> iced::Result {
                 note: None,
                 busy: false,
                 account: Account::default(),
+                person: None,
                 name_edit: String::new(),
                 password: String::new(),
                 password_again: String::new(),
