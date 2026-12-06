@@ -23,7 +23,7 @@ pub fn check_password(login: &str, password: &str) -> Result<(), String> {
         Context::new(PAM_SERVICE, Some(login), conversation).map_err(|e| e.to_string())?;
     context
         .authenticate(Flag::NONE)
-        .map_err(|_| "Incorrect Password".to_owned())?;
+        .map_err(|_| "Incorrect Password, Try Again".to_owned())?;
     context.acct_mgmt(Flag::NONE).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -191,9 +191,9 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
         } else {
             "Unlock"
         })
-            .size(16)
-            .width(Length::Fill)
-            .align_x(Alignment::Center),
+        .size(16)
+        .width(Length::Fill)
+        .align_x(Alignment::Center),
     )
     .padding(12)
     .width(Length::Fill)

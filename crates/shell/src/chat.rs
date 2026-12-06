@@ -542,9 +542,8 @@ impl Chat {
                 return (
                     Task::perform(
                         async {
-                            let _ =
-                                tokio::task::spawn_blocking(crate::home_source::work_key_saved)
-                                    .await;
+                            let _ = tokio::task::spawn_blocking(crate::home_source::work_key_saved)
+                                .await;
                         },
                         |()| Msg::Done,
                     ),
@@ -609,7 +608,7 @@ impl Chat {
                         password.clear();
                     }
                     self.problem = Some(if e.contains("password") {
-                        "That password is not right.".to_string()
+                        "Incorrect Password, Try Again".to_string()
                     } else if e.contains("Ask IT") {
                         "Your organization's chat server signs in another way. Ask IT.".to_string()
                     } else {
@@ -1007,7 +1006,11 @@ impl Chat {
                         home_button(look, "Back", Msg::KeyOpen, false),
                         home_button(
                             look,
-                            if *busy { "Making a new key…" } else { "Make a new key" },
+                            if *busy {
+                                "Making a new key…"
+                            } else {
+                                "Make a new key"
+                            },
                             Msg::KeyMakeNew,
                             true
                         ),
@@ -1414,7 +1417,10 @@ impl Chat {
             }
             // Expand is here too, so the larger window (with "+ New room")
             // can be opened before there are any conversations.
-            let mut top = vec![Space::new().width(Length::Fill).into(), self.expand_button()];
+            let mut top = vec![
+                Space::new().width(Length::Fill).into(),
+                self.expand_button(),
+            ];
             if self.rtl {
                 top.reverse();
             }
@@ -1698,7 +1704,7 @@ fn home_button<'a>(look: Look, label: &'a str, msg: Msg, main: bool) -> Element<
 fn work_problem(e: &str) -> String {
     let lower = e.to_lowercase();
     if lower.contains("forbidden") || lower.contains("invalid") || lower.contains("password") {
-        "Incorrect Password".to_string()
+        "Incorrect Password, Try Again".to_string()
     } else if lower.contains("connect") || lower.contains("dns") || lower.contains("timed out") {
         "Can't reach your organization's chat server. Check the network and try again.".to_string()
     } else {

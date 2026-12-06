@@ -16,7 +16,7 @@ shown its recovery key straight from this ISO.
   `[messages] chat_server = "https://chat.example.org"`. Messages then says
   **Sign in to work chat** (work account and password) once; the computer
   stays signed in, also after a restart. A wrong password says
-  "Incorrect Password".
+  "Incorrect Password, Try Again".
 - **Contacts (work):** search finds people in the organization's directory
   ("In your organization"); **Add** sends a request; the other person
   answers in Messages with **Add, Reject or Block**. Contacts have

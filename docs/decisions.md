@@ -1392,5 +1392,10 @@ shell).
 - **Sign-in screen:** Restart and Shut down are round buttons with their
   symbols (as in the battery menu, D66); the name shows when the pointer
   rests on one.
-- **Top bar spacing (your question):** not changed; see the answer given
-  in the conversation (the gap is wider than other desktops; your call).
+- **Top bar spacing (your decision):** the visible gap between the icons
+  on the right went from about 24 pixels to about 18 (`group(..., 8)` in
+  `crates/shell/src/bar.rs`; was 14). Nothing else on the bar changed.
+- **One wrong-password message (your decision):** every place that checks
+  a password now says "Incorrect Password, Try Again": sign-in screen,
+  lock screen, admin-password window, keyring window, and the organization
+  chat sign-in and lost-recovery-key pages in Messages.

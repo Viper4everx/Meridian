@@ -416,8 +416,8 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         // upright (parallelograms only; your picture).
         let (rtl, ltr) = (bar.rtl, !bar.rtl);
         let mut right = vec![
-            (group(tools, 14).into(), 1),
-            (group(status, 14).into(), 2),
+            (group(tools, 8).into(), 1),
+            (group(status, 8).into(), 2),
             (group(vec![clock], 0).into(), 3),
         ];
         if bar.rtl {
@@ -441,7 +441,7 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         right.push(divider);
         right.extend(status);
         right.push(clock);
-        let (left, right) = (group(pills, 4), group(right, 14));
+        let (left, right) = (group(pills, 4), group(right, 8));
         let content = if bar.rtl {
             row![right, filler, left]
         } else {

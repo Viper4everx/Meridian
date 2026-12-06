@@ -166,9 +166,9 @@ pub fn dialog(args: &[String]) -> anyhow::Result<()> {
                     crate::style::focus_password(),
                     Task::perform(
                         async {
-                            let (purpose, _) = meridian_config::read_purpose(
-                                std::path::Path::new(meridian_config::PURPOSE_FILE),
-                            );
+                            let (purpose, _) = meridian_config::read_purpose(std::path::Path::new(
+                                meridian_config::PURPOSE_FILE,
+                            ));
                             !purpose.is_organization() && crate::reader::present().await
                         },
                         Message::ReaderFound,
@@ -279,7 +279,7 @@ fn update(
             state.error = Some(if std::mem::take(&mut state.by_finger) {
                 "Fingerprint not recognised. Try again, or type the password.".into()
             } else {
-                "Incorrect Password".into()
+                "Incorrect Password, Try Again".into()
             });
             crate::style::focus_password()
         }
@@ -326,9 +326,9 @@ fn view(state: &Dialog) -> Element<'_, Message> {
             } else {
                 "Allow"
             })
-                .size(15)
-                .width(Length::Fill)
-                .align_x(Alignment::Center)
+            .size(15)
+            .width(Length::Fill)
+            .align_x(Alignment::Center)
         )
         .padding(11)
         .width(Length::Fill)
