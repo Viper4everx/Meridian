@@ -1321,3 +1321,4 @@ Test computer from the new ISO (UEFI, Secure Boot on). Screenshots in
 | With live mode hidden from the service (as on an installed computer): the administrator password is asked, "Adding a person needs the administrator password. This is recorded." A wrong one: "Incorrect Password, Try Again" (`07`) | ✅ |
 | Right password: Dana Kim appears as "Standard account" (`08`); the account has a private home folder and the everyday groups (audio, video, printers, Bluetooth…, not sudo); signing in as dana with the new password works (`09`) | ✅ |
 | Contacts: Remove asks "Are you sure?" | Not tried on screen: it needs a home network with a second computer and an accepted contact. Built and checked by building only |
+| Final ISO `amana-20261206-milestone-19-amd64.iso` (SHA-256 `bed0b614f05ddad9b84f89f09400d8bf137783f8f540f912d8e222c176d62fdd`) boots with Secure Boot on; the fixed Open with (`05`) | ✅ |
