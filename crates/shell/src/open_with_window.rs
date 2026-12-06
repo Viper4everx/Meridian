@@ -40,7 +40,10 @@ pub fn request(args: &[String]) -> Request {
             }
             "--app" => {
                 if let (Some(id), Some(name)) = (args.get(i + 1), args.get(i + 2)) {
-                    r.apps.push((id.clone(), name.clone()));
+                    // The same app twice (two launchers): listed once.
+                    if !r.apps.iter().any(|(_, n)| n == name) {
+                        r.apps.push((id.clone(), name.clone()));
+                    }
                 }
                 i += 3;
             }
@@ -301,7 +304,17 @@ mod tests {
         assert_eq!(r.apps.len(), 2);
         assert_eq!(r.selected.as_deref(), Some("okular"));
         // An unknown usual app: the first is picked.
-        let r = request(&args(&["--selected", "gone", "--app", "brave", "Brave"]));
+        let r = request(&args(&[
+            "--selected",
+            "gone",
+            "--app",
+            "brave",
+            "Brave",
+            "--app",
+            "com.brave",
+            "Brave",
+        ]));
+        assert_eq!(r.apps.len(), 1);
         assert_eq!(r.selected.as_deref(), Some("brave"));
     }
 

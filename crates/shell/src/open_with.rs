@@ -47,8 +47,10 @@ pub fn choices_from(files: impl IntoIterator<Item = (String, String)>, mime: &st
             continue;
         }
         let e = parse_entry(&text);
+        // Hidden launchers (`NoDisplay`) are copies or helpers: not listed.
         if !e.is_application
             || e.hidden
+            || e.no_display
             || e.name.is_empty()
             || e.exec.is_empty()
             || !e.mime_types.iter().any(|m| m == mime)
@@ -214,6 +216,10 @@ mod tests {
             (
                 "vlc.desktop".to_string(),
                 entry("VLC", "vlc %U", "video/mp4"),
+            ),
+            (
+                "com.brave.Browser.desktop".to_string(),
+                entry("Brave", "brave %U", "application/pdf") + "NoDisplay=true\n",
             ),
             // The system's copy of the same id is skipped.
             (

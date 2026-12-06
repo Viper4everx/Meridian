@@ -1895,8 +1895,9 @@ impl Nexus {
 }
 
 /// Every symbol Nexus uses, so pictures can be remembered by number.
-const SYMBOLS: [Symbol; 27] = [
+const SYMBOLS: [Symbol; 28] = [
     Symbol::Folder,
+    Symbol::Apps,
     Symbol::Document,
     Symbol::Picture,
     Symbol::Music,
