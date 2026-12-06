@@ -866,12 +866,16 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             return set_locale(
                 locale,
                 formats,
-                "The language changes at your next sign-in.",
+                "Language changed. Apps already open switch when you open them again.",
             );
         }
         Message::FormatsPick(formats) => {
             let lang = a.language.language.clone();
-            return set_locale(lang, formats, "Formats change at your next sign-in.");
+            return set_locale(
+                lang,
+                formats,
+                "Formats changed. Apps already open switch when you open them again.",
+            );
         }
         Message::LayoutQuery(q) => a.layout_query = q,
         Message::Layout(layout) => {
@@ -881,7 +885,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 async move {
                     system_unit(LOCALE, "SetX11Keyboard", (layouts, "", "", "", true, true)).await
                 },
-                |r| Message::Done(r, "Keyboard layouts change at your next sign-in."),
+                |r| Message::Done(r, "Keyboard layouts changed."),
             );
         }
         Message::DndFrom(t) => a.dnd_from = t,
@@ -2123,7 +2127,7 @@ fn language_page(a: &App) -> Vec<El<'_>> {
             vec![
                 column![
                     text("Language").size(14).color(look.text),
-                    note_text(look, "Right-to-left languages turn the desktop around. Changes apply at your next sign-in."),
+                    note_text(look, "Right-to-left languages turn the desktop around. Changes apply right away; apps already open switch when you open them again."),
                     locale_choices(a, &lang.language, Message::LanguagePick),
                 ]
                 .spacing(6)
@@ -2162,7 +2166,7 @@ fn layouts_block(a: &App) -> El<'_> {
         .collect();
     column![
         text("In use").size(14).color(look.text),
-        note_text(look, "Changes apply at your next sign-in."),
+        note_text(look, "Changes apply right away."),
         if in_use.is_empty() {
             note_text(look, "us")
         } else {

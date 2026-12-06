@@ -148,6 +148,8 @@ pub enum Request {
     ScreenshotTaken(String, String),
     /// Settings changed something the compositor follows (Milestone 14).
     ReloadSettings,
+    /// The system's language or keyboard layouts changed.
+    Language(crate::language::Language),
     /// Remote help's phase changed (the frame around the screen).
     RemotePhase(Option<meridian_remote::Phase>),
     /// Nexus drags files out (paths, the document portal's key).
@@ -451,6 +453,7 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 }
                 Request::ScreenshotTaken(path, area) => state.screenshot_taken(&path, &area),
                 Request::ReloadSettings => state.reload_settings(),
+                Request::Language(language) => state.apply_language(language),
                 Request::DragFiles(paths, key) => state.start_file_drag(paths, key),
                 Request::StartCast(target, pointer, reply) => {
                     if let Some(reply) = reply.lock().ok().and_then(|mut r| r.take()) {
@@ -499,6 +502,8 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 let requests_for_settings = requests.clone();
                 // Remote help (system bus): the frame around the screen.
                 tokio::spawn(watch_remote_help(requests.clone()));
+                // Language and keyboard changes (system bus).
+                tokio::spawn(crate::language::watch(requests.clone()));
                 let object = Desktops {
                     shared: Arc::clone(&shared),
                     requests,

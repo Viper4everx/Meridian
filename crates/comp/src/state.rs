@@ -193,6 +193,11 @@ pub struct Meridian {
     // Looks.
     pub tokens: Tokens,
     pub rtl: bool,
+    /// The keyboard layouts in use.
+    pub keyboard_layout: crate::keyboard::Layout,
+    /// The language settings, once changed during this session (apps
+    /// opened from then on get these; None: the session's own).
+    pub language_now: Option<Vec<(String, String)>>,
     pub cursor_status: CursorImageStatus,
     /// A pointer chosen by Meridian (over frame edges, while dragging).
     pub cursor_override: Option<Shape>,
@@ -408,6 +413,8 @@ impl Meridian {
             last_title_click: None,
             tokens,
             rtl,
+            keyboard_layout: kb,
+            language_now: None,
             cursor_status: CursorImageStatus::default_named(),
             cursor_override: None,
             cursors: Cursors::new(),
@@ -789,6 +796,45 @@ impl Meridian {
     }
 
     /// Appearance Studio changed the look: redraw every frame in it.
+    /// The language or keyboard layouts changed in Settings: they take
+    /// effect now (see `language.rs`).
+    pub fn apply_language(&mut self, language: crate::language::Language) {
+        let kb = language.keyboard;
+        if kb != self.keyboard_layout && !kb.layout.is_empty() {
+            if let Some(keyboard) = self.seat.get_keyboard() {
+                let config = smithay::input::keyboard::XkbConfig {
+                    model: &kb.model,
+                    layout: &kb.layout,
+                    variant: &kb.variant,
+                    options: (!kb.options.is_empty()).then(|| kb.options.clone()),
+                    ..Default::default()
+                };
+                match keyboard.set_xkb_config(self, config) {
+                    Ok(()) => tracing::info!(layout = %kb.layout, "keyboard layouts changed"),
+                    Err(err) => {
+                        tracing::warn!(?err, layout = %kb.layout, "keyboard layout did not load")
+                    }
+                }
+            }
+            self.keyboard_layout = kb;
+        }
+        let now = self
+            .language_now
+            .clone()
+            .unwrap_or_else(crate::language::from_environment);
+        if !language.locale.is_empty() && language.locale != now {
+            tracing::info!(language = ?language.locale, "language changed");
+            let rtl =
+                crate::language::is_rtl_code(&crate::language::messages_language(&language.locale));
+            self.language_now = Some(language.locale.clone());
+            crate::language::pass_on(language.locale);
+            if rtl != self.rtl {
+                self.rtl = rtl;
+                self.restyle();
+            }
+        }
+    }
+
     pub fn restyle(&mut self) {
         self.tokens = themed_tokens(true);
         self.wallpaper
@@ -1207,15 +1253,8 @@ pub fn wants_server_side(window: &Window) -> bool {
 
 /// Right-to-left system languages (Arabic, Hebrew, Persian, Urdu, ...).
 pub fn is_rtl_language() -> bool {
-    let lang = std::env::var("LC_ALL")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .or_else(|| std::env::var("LC_MESSAGES").ok().filter(|v| !v.is_empty()))
-        .or_else(|| std::env::var("LANG").ok())
-        .unwrap_or_default();
-    ["ar", "he", "fa", "ur", "yi", "ps", "dv", "ckb"]
-        .iter()
-        .any(|code| lang == *code || lang.starts_with(&format!("{code}_")))
+    let lang = crate::language::messages_language(&crate::language::from_environment());
+    crate::language::is_rtl_code(&lang)
 }
 
 /// The design tokens with the window colours from Appearance Studio

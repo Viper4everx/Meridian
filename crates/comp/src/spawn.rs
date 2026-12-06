@@ -42,6 +42,13 @@ pub fn spawn(state: &Meridian, program: &str, args: &[&str]) -> Option<Running> 
         .envs(state.x_display.map(|n| ("DISPLAY", format!(":{n}"))))
         .stdin(Stdio::null())
         .process_group(0);
+    // The language chosen in Settings during this session (language.rs).
+    if let Some(language) = &state.language_now {
+        for name in crate::language::NAMES {
+            command.env_remove(name);
+        }
+        command.envs(language.iter().map(|(n, v)| (n, v)));
+    }
     match command.spawn() {
         Ok(mut child) => {
             info!(program, "started");

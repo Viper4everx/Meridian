@@ -23,6 +23,7 @@ mod grabs;
 mod handlers;
 mod input;
 mod keyboard;
+mod language;
 mod live_settings;
 mod lock;
 mod motion;
