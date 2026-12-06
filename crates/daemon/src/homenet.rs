@@ -178,7 +178,7 @@ impl Shared {
         let _ = self.changed.send(());
     }
 
-    fn tor_state(&self) -> crate::tor::State {
+    pub(crate) fn tor_state(&self) -> crate::tor::State {
         self.tor.lock().map_or(crate::tor::State::Off, |s| *s)
     }
 }

@@ -82,18 +82,37 @@ pub async fn run(shared: Arc<Shared>, dir: std::path::PathBuf) {
             return;
         }
     };
-    let client = loop {
-        match TorClient::create_bootstrapped(config.clone()).await {
-            Ok(c) => break c,
-            Err(e) => {
-                info!(%e, "Tor: can't connect yet; trying again in a minute");
-                shared.set_tor(State::Offline);
-                tokio::time::sleep(Duration::from_secs(60)).await;
-            }
+    // The client is made without waiting for the internet: each person's
+    // address (and so their friend code) is made on this computer, and
+    // shows even before Tor is connected.
+    let client = match TorClient::builder().config(config).create_unbootstrapped() {
+        Ok(c) => c,
+        Err(e) => {
+            warn!(%e, "Tor: starting");
+            shared.set_tor(State::Offline);
+            return;
         }
     };
-    shared.set_tor(State::Ready);
-    info!("Tor: connected");
+    tokio::spawn({
+        let (shared, client) = (shared.clone(), client.clone());
+        async move {
+            loop {
+                match client.bootstrap().await {
+                    Ok(()) => {
+                        shared.set_tor(State::Ready);
+                        shared.tor_wake.notify_one();
+                        info!("Tor: connected");
+                        return;
+                    }
+                    Err(e) => {
+                        info!(%e, "Tor: can't connect yet; trying again in a minute");
+                        shared.set_tor(State::Offline);
+                        tokio::time::sleep(Duration::from_secs(60)).await;
+                    }
+                }
+            }
+        }
+    });
     let services: Mutex<BTreeMap<u32, Arc<RunningOnionService>>> = Mutex::new(BTreeMap::new());
     let calling: Arc<Mutex<BTreeSet<(u32, String)>>> = Arc::new(Mutex::new(BTreeSet::new()));
     loop {
@@ -113,12 +132,17 @@ pub async fn run(shared: Arc<Shared>, dir: std::path::PathBuf) {
                 }
             }
         }
-        // Calls for what waits (one at a time per person and friend).
-        let calls = shared
-            .node
-            .lock()
-            .map(|n| n.friends_to_call())
-            .unwrap_or_default();
+        // Calls for what waits (one at a time per person and friend),
+        // once Tor is connected.
+        let calls = if shared.tor_state() != State::Ready {
+            Vec::new()
+        } else {
+            shared
+                .node
+                .lock()
+                .map(|n| n.friends_to_call())
+                .unwrap_or_default()
+        };
         for (uid, code) in calls {
             let key = (uid, code.id.clone());
             let fresh = calling.lock().is_ok_and(|mut c| c.insert(key.clone()));
