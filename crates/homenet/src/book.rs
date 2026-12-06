@@ -153,7 +153,7 @@ pub enum Problem {
     Empty,
     #[error("The Everyone room can't be left.")]
     EveryoneRoom,
-    #[error("That friend code isn't right. Check it and try again.")]
+    #[error("Incorrect friend code, try again")]
     BadCode,
     #[error("That code doesn't match the person you already know by it.")]
     CodeChanged,

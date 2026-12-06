@@ -1322,3 +1322,32 @@ Test computer from the new ISO (UEFI, Secure Boot on). Screenshots in
 | Right password: Dana Kim appears as "Standard account" (`08`); the account has a private home folder and the everyday groups (audio, video, printers, Bluetooth…, not sudo); signing in as dana with the new password works (`09`) | ✅ |
 | Contacts: Remove asks "Are you sure?" | Not tried on screen: it needs a home network with a second computer and an accepted contact. Built and checked by building only |
 | Final ISO `amana-20261206-milestone-19-amd64.iso` (SHA-256 `bed0b614f05ddad9b84f89f09400d8bf137783f8f540f912d8e222c176d62fdd`) boots with Secure Boot on; the fixed Open with (`05`) | ✅ |
+
+## D75: friends anywhere over Tor; categories in Messages (2026-12-06)
+
+Automatic tests (`cargo test`): friend codes survive spaces, capitals and
+grouping and catch typos; only the right key gets through the encrypted
+connection; **three people on three "computers"** (over local pipes standing
+in for Tor) add each other by code, chat, and share a room where Cat only
+knew Ada (the invitation told her how to reach Ben); **someone pretending to
+be Ben** with another key is refused, both when typing a code and when
+calling. Categories: make, rename, delete, a person in several.
+
+Two VMs (UEFI, Secure Boot on) on their own private network, "kitchen" with
+Ada and "laptop" with Ben. Their internet can't reach Tor (the build
+machine's is filtered), so messages that need Tor wait; the home network
+carried them instead. Screenshots in `screenshots/d75/`.
+
+| Check | Result |
+| :-- | :-- |
+| Found in testing: Tor stopped right after starting (two encryption libraries in Amana, and Tor's couldn't tell which to use). Fixed: the service picks one | ✅ after fix |
+| Contacts → **Your friend code** shows a real code (136 letters and digits in groups of four) with **Copy**, even before Tor connects (`01`) | ✅ |
+| A wrong code: "That friend code isn't right. Check it and try again." (`02`) | ✅ |
+| Ada types Ben's code (letter by letter): "Someone, Waiting for their answer" (`03`) | ✅ |
+| Once both computers are in one home network, Ada's request (made with the code) reaches Ben: "Ada wants to add you as a contact" (`04`) | ✅ |
+| Ben adds her; Ada appears under "Contacts" | ✅ |
+| Expanded Messages: **+ New category** next to **+ New room**; "Family" and "Friends" both with Ada: she shows in both (`05`) | ✅ |
+| **Edit** renames "Friends" to "Old pals" (`06`); **Delete** removes "Family" (`07`); deleting the last one puts Ada back under "Contacts" (`08`) | ✅ |
+| A message with emojis from Ada arrives and shows them (`09`); 👍 draws faint | ✅ |
+| Two computers chatting over the real Tor network | Not tried: needs two computers on the internet |
+| Final ISO `out/d75b/` | see below |

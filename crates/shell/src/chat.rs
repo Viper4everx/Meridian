@@ -811,28 +811,12 @@ impl Chat {
         .into()
     }
 
-    /// "+ New category", or the form to make or change one (D75).
+    /// The form to make or change a category (D75); opened from the menu
+    /// ("New category") or a category's "Edit".
     fn category_form<'a>(&'a self, h: &'a crate::home_source::HomeSource) -> Element<'a, Msg> {
         let look = self.look;
         let Some(f) = &self.category_form else {
-            return button(text("+ New category").size(13).color(look.text_2))
-                .padding([5, 10])
-                .style(move |_, status| button::Style {
-                    background: (status == button::Status::Hovered).then_some(Background::Color(
-                        Color {
-                            a: 0.08,
-                            ..look.ink
-                        },
-                    )),
-                    text_color: look.text,
-                    border: Border {
-                        radius: 6.0.into(),
-                        ..Border::default()
-                    },
-                    ..button::Style::default()
-                })
-                .on_press(Msg::CategoryOpen(None))
-                .into();
+            return Column::new().into();
         };
         let mut form = Column::new().spacing(6).push(
             text_input("Category name, like Family", &f.name)
@@ -944,28 +928,12 @@ impl Chat {
         col
     }
 
-    /// Home chat: the "new room" button, or its form.
+    /// Home chat: the form for a new room, opened from the menu ("New
+    /// room").
     fn home_new_room<'a>(&'a self, h: &'a crate::home_source::HomeSource) -> Element<'a, Msg> {
         let look = self.look;
         let Some((name, picked)) = &self.new_room else {
-            return button(text("+ New room").size(13).color(look.text_2))
-                .padding([5, 10])
-                .style(move |_, status| button::Style {
-                    background: (status == button::Status::Hovered).then_some(Background::Color(
-                        Color {
-                            a: 0.08,
-                            ..look.ink
-                        },
-                    )),
-                    text_color: look.text,
-                    border: Border {
-                        radius: 6.0.into(),
-                        ..Border::default()
-                    },
-                    ..button::Style::default()
-                })
-                .on_press(Msg::NewRoomOpen)
-                .into();
+            return Column::new().into();
         };
         let mut form = Column::new().spacing(6).push(
             text_input("Room name", name)
@@ -1265,7 +1233,66 @@ impl Chat {
         if self.rtl {
             parts.reverse();
         }
-        Row::with_children(parts).height(Length::Fill).into()
+        let window = Row::with_children(parts).height(Length::Fill);
+        match self.menu() {
+            Some(menu) => column![menu, window].into(),
+            None => window.into(),
+        }
+    }
+
+    /// The menu under the title bar of the expanded window (your request):
+    /// "New room" and "New category", once there's someone to chat with.
+    fn menu(&self) -> Option<Element<'_, Msg>> {
+        let look = self.look;
+        if self.mode != Mode::Expanded || !self.home().is_some_and(|h| h.others()) {
+            return None;
+        }
+        let item = |label: &'static str, msg: Msg| {
+            button(text(label).size(13).color(look.text))
+                .padding([4, 10])
+                .style(move |_, status| button::Style {
+                    background: (status == button::Status::Hovered).then_some(Background::Color(
+                        Color {
+                            a: 0.08,
+                            ..look.ink
+                        },
+                    )),
+                    text_color: look.text,
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Border::default()
+                    },
+                    ..button::Style::default()
+                })
+                .on_press(msg)
+        };
+        let mut items = vec![
+            item("New room", Msg::NewRoomOpen).into(),
+            item("New category", Msg::CategoryOpen(None)).into(),
+        ];
+        if self.rtl {
+            items.reverse();
+        }
+        let bar = container(Row::with_children(items).spacing(2))
+            .width(Length::Fill)
+            .align_x(if self.rtl {
+                iced::alignment::Horizontal::Right
+            } else {
+                iced::alignment::Horizontal::Left
+            })
+            .padding([3, 6])
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(look.surface_2)),
+                ..container::Style::default()
+            });
+        let line = container(Space::new())
+            .width(Length::Fill)
+            .height(1)
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(look.line)),
+                ..container::Style::default()
+            });
+        Some(column![bar, line].into())
     }
 
     fn sidebar<'a>(&'a self, s: &'a dyn MessageSource, full: bool) -> Element<'a, Msg> {
@@ -1274,6 +1301,20 @@ impl Chat {
         let home = self.home();
         if let Some(h) = home {
             col = col.push(self.home_top(h));
+            // The forms the menu opens ("New room", "New category"), at
+            // the top of the list (your request).
+            if self.mode == Mode::Expanded && h.others() {
+                if self.new_room.is_some() {
+                    col = col.push(self.home_new_room(h));
+                }
+                if self
+                    .category_form
+                    .as_ref()
+                    .is_some_and(|f| f.editing.is_none())
+                {
+                    col = col.push(self.category_form(h));
+                }
+            }
         }
         let headings = if home.is_some() {
             ["Announcements", "Rooms", "Contacts"]
@@ -1288,10 +1329,7 @@ impl Chat {
                 .filter(|c| section(c.kind) == i && listed(self.mode, c.kind))
                 .filter(|c| wanted.is_empty() || c.name.to_lowercase().contains(&wanted))
                 .collect();
-            // "+ New room" only in the expanded window (your request); the
-            // drop-down from the top bar keeps to the conversations.
             let expanded = self.mode == Mode::Expanded;
-            let home_rooms = expanded && home.is_some_and(|h| h.others()) && i == 1;
             // Categories (D75): the expanded window sorts contacts into
             // them; anyone in none stays under "Contacts".
             let grouped = expanded && home.is_some() && i == 2;
@@ -1321,7 +1359,7 @@ impl Chat {
             } else {
                 items
             };
-            if items.is_empty() && !home_rooms {
+            if items.is_empty() {
                 continue;
             }
             col = col.push(
@@ -1334,19 +1372,6 @@ impl Chat {
             );
             for c in items {
                 col = col.push(self.sidebar_row(s, c));
-            }
-            if let (Some(h), 1) = (home, i) {
-                if expanded && h.others() {
-                    col = col.push(self.home_new_room(h));
-                    // "+ New category", next to "+ New room" (D75).
-                    let editing = self
-                        .category_form
-                        .as_ref()
-                        .is_some_and(|f| f.editing.is_some());
-                    if !editing {
-                        col = col.push(self.category_form(h));
-                    }
-                }
             }
         }
         if home.is_some_and(|h| !h.others()) {
@@ -1654,7 +1679,8 @@ impl Chat {
             if self.mode != Mode::Compact {
                 return empty.into();
             }
-            // Expand is here too, so the larger window (with "+ New room")
+            // Expand is here too, so the larger window (with its menu: "New
+            // room", "New category")
             // can be opened before there are any conversations.
             let mut top = vec![
                 Space::new().width(Length::Fill).into(),

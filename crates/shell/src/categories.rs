@@ -1,8 +1,8 @@
 //! Categories in the expanded Messages window (D75, your answers): people
 //! sort their contacts any way they like ("Family", "Friends", anything).
 //!
-//! - Made, renamed and deleted only in the expanded window ("+ New
-//!   category"); the drop-down panel from the top bar stays as it is.
+//! - Made, renamed and deleted only in the expanded window (its menu:
+//!   "New category"); the drop-down panel from the top bar stays as it is.
 //! - A person can be in several categories. Contacts in none stay under
 //!   "Contacts".
 //! - Deleting a category only deletes the category: its people go back

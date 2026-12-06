@@ -1476,8 +1476,8 @@ shell).
   so a room can hold people from anywhere.
 - **Text and emojis only** (your answer).
 - **Categories (your answers):** in the **expanded Messages window only**
-  ("+ New category", next to "+ New room"); the drop-down panel stays as it
-  is. People sort their contacts any way they like (Family, Friends,
+  (a menu under its title bar: **New room**, **New category**, your
+  request); the drop-down panel stays as it is. People sort their contacts any way they like (Family, Friends,
   anything); a person can be in **several**; **Edit** renames a category,
   changes who is in it, or **deletes** it (its people go back under
   "Contacts", the heading for contacts in no category). Kept on the
