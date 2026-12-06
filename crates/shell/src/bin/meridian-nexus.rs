@@ -460,6 +460,64 @@ fn opener(path: &Path) -> Vec<String> {
     ]
 }
 
+/// Opens a path on a desktop; files opened are recorded in the audit log
+/// with the app that opens them (D72; folders are not).
+fn open_file(path: PathBuf, desktop: u8) -> Task<Message> {
+    let open = Task::perform(launch(opener(&path), desktop), Message::Done);
+    if path.is_dir() {
+        return open;
+    }
+    let record = Task::perform(
+        async move {
+            let app = usual_app(&path).await;
+            if let Ok(client) = meridian_audit::AuditClient::connect().await {
+                let event = Event::FileOpened {
+                    path: path.to_string_lossy().into_owned(),
+                    app,
+                };
+                if let Err(err) = client.record(&event).await {
+                    tracing::warn!("audit: {err}");
+                }
+            }
+        },
+        |()| Message::Recorded,
+    );
+    Task::batch([open, record])
+}
+
+/// The app that opens a file, for the audit log: Image Viewer for
+/// pictures, else the usual app for its type ("org.kde.okular").
+async fn usual_app(path: &Path) -> String {
+    let program = files::opener_program(path, false);
+    if program != "xdg-open" {
+        return program.into();
+    }
+    let ask = |args: Vec<String>| async move {
+        tokio::process::Command::new("xdg-mime")
+            .args(args)
+            .output()
+            .await
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .filter(|s| !s.is_empty())
+    };
+    let kind = ask(vec![
+        "query".into(),
+        "filetype".into(),
+        path.to_string_lossy().into_owned(),
+    ])
+    .await;
+    let app = match kind {
+        Some(kind) => ask(vec!["query".into(), "default".into(), kind]).await,
+        None => None,
+    };
+    app.map_or_else(
+        || "its usual app".into(),
+        |a| a.trim_end_matches(".desktop").to_string(),
+    )
+}
+
 /// Records events in the audit log (organization computers keep them;
 /// personal computers drop them). Never blocks the window.
 fn record(events: Vec<Event>) -> Task<Message> {
@@ -765,7 +823,7 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                 }
                 _ => {}
             }
-            return Task::perform(launch(opener(&path), 0), Message::Done);
+            return open_file(path, 0);
         }
         Message::BackgroundClick => {
             h.menu = None;
@@ -838,7 +896,7 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::OpenOnDesktop(path, desktop) => {
             h.menu = None;
-            return Task::perform(launch(opener(&path), desktop), Message::Done);
+            return open_file(path, desktop);
         }
         Message::Cut => {
             h.menu = None;

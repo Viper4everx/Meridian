@@ -11,6 +11,7 @@
 mod app_updates;
 mod apps;
 mod caller;
+mod devices;
 mod disk;
 mod drivers;
 mod firewall;
@@ -38,7 +39,7 @@ pub async fn wait_for_stop() -> anyhow::Result<()> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: meridian-daemon system | user | set-purpose --install personal|organization | pam-fingerprint [--admin] | pam-admin-allowed | purpose");
+    eprintln!("usage: meridian-daemon system | user | device-rules | set-purpose --install personal|organization | pam-fingerprint [--admin] | pam-admin-allowed | purpose");
     std::process::exit(2);
 }
 
@@ -53,6 +54,8 @@ fn main() {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args.as_slice() {
         ["system"] => runtime().and_then(|rt| rt.block_on(system::run(system::Paths::installed()))),
+        // D72: IT's USB storage rule, at start-up (meridian-device-rules.service).
+        ["device-rules"] => runtime().map(|rt| rt.block_on(devices::apply_usb_rule())),
         ["user"] => runtime().and_then(|rt| rt.block_on(user::run())),
         // The installer runs this inside the new system, before it first
         // starts, so there is no service to talk to yet.

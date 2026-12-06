@@ -1271,6 +1271,7 @@ impl Audit {
 /// Runs the system service until stopped.
 pub async fn run(paths: Paths) -> anyhow::Result<()> {
     let paths_for_remote = paths.state_dir.clone();
+    let state_dir = paths.state_dir.clone();
     let audit = Audit::start(paths);
     // Home-network chat (Milestone 17): its background work starts now.
     let (homenet, homenet_changes) = crate::homenet::start(audit.clone());
@@ -1307,6 +1308,12 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
         audit.clone(),
     ));
     tokio::spawn(crate::remote::tick_forever(connection.clone()));
+    // IT's Bluetooth limit for the whole computer (D72; the USB rule is
+    // applied by meridian-device-rules.service).
+    tokio::spawn(crate::devices::keep_bluetooth_limited(
+        connection.clone(),
+        state_dir,
+    ));
     tokio::spawn(audit.clone().forget_closed_viewers(connection.clone()));
     tokio::spawn(audit.clone().watch_protection());
     tokio::spawn(audit.clone().forward_forever());
@@ -1414,7 +1421,7 @@ impl Audit {
         }
         write_purpose(&self.paths.purpose_file, to).map_err(failed)?;
         if to.is_organization() {
-            start_log_server();
+            start_organization_services();
         }
         {
             let mut state = self.state.lock().await;
@@ -1435,13 +1442,17 @@ impl Audit {
     }
 }
 
-/// The stand-in central log server runs on organization computers only
-/// (D71); it is started here when a computer becomes one. On a computer
-/// that becomes personal it stops at the next start-up.
-fn start_log_server() {
+/// When a computer becomes an organization computer: the stand-in central
+/// log server (organization computers only, D71) starts, and IT's USB rule
+/// is applied (D72). On a computer that becomes personal both go at the
+/// next start-up.
+fn start_organization_services() {
     std::thread::spawn(|| {
         let _ = std::process::Command::new("systemctl")
             .args(["--no-block", "start", "meridian-mock-logserver.service"])
+            .status();
+        let _ = std::process::Command::new("systemctl")
+            .args(["--no-block", "restart", "meridian-device-rules.service"])
             .status();
     });
 }

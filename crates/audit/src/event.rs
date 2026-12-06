@@ -95,6 +95,11 @@ pub enum Event {
     FileTrashed {
         path: String,
     },
+    /// A file opened from Nexus (D72), with the app that opens it.
+    FileOpened {
+        path: String,
+        app: String,
+    },
     FileDeleted {
         path: String,
     },
@@ -273,6 +278,7 @@ impl Event {
             FileCreated { .. }
             | FileRenamed { .. }
             | FileTrashed { .. }
+            | FileOpened { .. }
             | FileDeleted { .. }
             | StorageConnected { .. }
             | StorageRemoved { .. } => Category::Files,
@@ -329,6 +335,7 @@ impl Event {
                 vec![("path", path)]
             }
             FileRenamed { from, to } => vec![("from", from), ("to", to)],
+            FileOpened { path, app } => vec![("path", path), ("app", app)],
             FileShared {
                 path,
                 recipient,
@@ -431,6 +438,7 @@ impl Event {
             FileCreated { path } => format!("Created {path}"),
             FileRenamed { from, to } => format!("Renamed {from} to {to}"),
             FileTrashed { path } => format!("Moved {path} to the Trash"),
+            FileOpened { path, app } => format!("Opened {path} with {app}"),
             FileDeleted { path } => format!("Deleted {path} permanently"),
             StorageConnected { device } => format!("Plugged in {device}"),
             StorageRemoved { device } => format!("Removed {device}"),
@@ -539,6 +547,7 @@ impl Event {
             FileCreated { path } => (a("Created a file"), path.clone()),
             FileRenamed { from, to } => (a("Renamed a file"), format!("{from} \u{2192} {to}")),
             FileTrashed { path } => (a("Moved a file to the Trash"), path.clone()),
+            FileOpened { path, app } => (a("Opened a file"), format!("{path} ({app})")),
             FileDeleted { path } => (a("Deleted a file permanently"), path.clone()),
             StorageConnected { device } => (a("Plugged in a storage device"), device.clone()),
             StorageRemoved { device } => (a("Removed a storage device"), device.clone()),

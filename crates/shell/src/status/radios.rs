@@ -167,12 +167,6 @@ pub fn parse_bt_icon(text: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Blueprint 4.10: when IT limits Bluetooth, only audio (headphones, speakers,
-/// hearing aids), mice and keyboards.
-pub fn allowed_when_limited(icon: &str) -> bool {
-    icon.starts_with("audio-") || icon == "input-mouse" || icon == "input-keyboard"
-}
-
 // --------------------------------------------------------- Airplane mode
 
 /// What was on before Airplane mode, to put back exactly that afterwards.
@@ -362,11 +356,6 @@ mod tests {
             parse_bt_icon("\tName: X\n\tIcon: audio-headset\n"),
             "audio-headset"
         );
-        assert!(allowed_when_limited("audio-headphones"));
-        assert!(allowed_when_limited("input-mouse"));
-        assert!(allowed_when_limited("input-keyboard"));
-        assert!(!allowed_when_limited("phone"));
-        assert!(!allowed_when_limited(""));
     }
 
     #[test]

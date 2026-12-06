@@ -15,6 +15,7 @@ pub mod fingerprint;
 pub mod appearance;
 mod branding;
 mod color;
+pub mod device_rules;
 pub mod drives;
 mod error;
 pub mod login_wallpaper;

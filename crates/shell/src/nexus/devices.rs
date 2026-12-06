@@ -40,42 +40,9 @@ impl Device {
     }
 }
 
-/// IT's rule for USB storage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Rule {
-    Allow,
-    ReadOnly,
-    Block,
-}
-
-impl Rule {
-    /// From the setting's text ("allow", "read-only", "block"); anything
-    /// unknown is read-only, the careful choice.
-    pub fn parse(value: Option<&str>) -> Self {
-        match value {
-            None | Some("allow") => Rule::Allow,
-            Some("block") => Rule::Block,
-            _ => Rule::ReadOnly,
-        }
-    }
-
-    /// IT's rule on this computer (personal computers always allow).
-    pub fn current() -> Self {
-        let (purpose, _) =
-            meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
-        if !purpose.is_organization() {
-            return Rule::Allow;
-        }
-        let layers = meridian_config::settings::Layers::load(
-            &meridian_config::settings::SettingsDirs::installed(true),
-            purpose,
-        );
-        let value = layers
-            .get("security", "usb_storage")
-            .and_then(|e| e.value.as_str().map(str::to_string));
-        Rule::parse(value.as_deref())
-    }
-}
+/// IT's rule for USB storage (shared with meridian-daemon, which enforces
+/// it for the whole computer).
+pub use meridian_config::device_rules::UsbRule as Rule;
 
 /// What udisks says about one file system, reduced to what matters here.
 #[derive(Debug, Clone, Default, PartialEq)]

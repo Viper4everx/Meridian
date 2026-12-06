@@ -1,0 +1,18 @@
+# IT's USB storage rule for the whole computer (D72): writes the kernel's
+# device rule and applies it to devices already plugged in. Does nothing on
+# personal computers or when IT allows USB storage.
+[Unit]
+Description=Meridian USB storage rule
+After=systemd-udevd.service
+Wants=systemd-udevd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/meridian-daemon device-rules
+RemainAfterExit=yes
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

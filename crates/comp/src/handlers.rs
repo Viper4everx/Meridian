@@ -103,7 +103,14 @@ impl CompositorHandler for Meridian {
                         toplevel.send_configure();
                     } else if has_buffer(&root) {
                         self.unmapped.remove(index);
+                        let full = self.wants_full_screen.iter().any(|w| w == &window);
+                        self.wants_full_screen.retain(|w| w != &window);
                         self.map_new_window(window);
+                        if full {
+                            if let Some(id) = self.id_for_surface(&root) {
+                                self.set_full_screen(id, true);
+                            }
+                        }
                     }
                 }
             } else if let Some(id) = self.id_for_surface(&root) {
@@ -226,6 +233,8 @@ impl XdgShellHandler for Meridian {
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
+        self.wants_full_screen
+            .retain(|w| w.toplevel().is_none_or(|t| t != &surface));
         self.window_closed(surface.wl_surface());
     }
 
@@ -325,14 +334,27 @@ impl XdgShellHandler for Meridian {
     ) {
         match self.id_for_surface(surface.wl_surface()) {
             Some(id) => self.set_full_screen(id, true),
-            // Not mapped yet: answer anyway, as the protocol asks.
+            // Not shown yet: remembered, so it opens full screen; answer
+            // anyway, as the protocol asks.
             None => {
+                if let Some(w) = self
+                    .unmapped
+                    .iter()
+                    .find(|w| w.toplevel().is_some_and(|t| t == &surface))
+                    .cloned()
+                {
+                    if !self.wants_full_screen.contains(&w) {
+                        self.wants_full_screen.push(w);
+                    }
+                }
                 surface.send_configure();
             }
         }
     }
 
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
+        self.wants_full_screen
+            .retain(|w| w.toplevel().is_none_or(|t| t != &surface));
         if let Some(id) = self.id_for_surface(surface.wl_surface()) {
             self.set_full_screen(id, false);
         }

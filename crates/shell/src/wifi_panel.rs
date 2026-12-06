@@ -35,8 +35,8 @@ struct WifiPanel {
     screen_w: f32,
     s: Snapshot,
     airplane: Airplane,
-    /// IT limits Bluetooth to audio, mice and keyboards.
-    bt_limit: bool,
+    /// IT's Bluetooth limit: the kinds that may connect (`None`: no limit).
+    bt_limit: Option<Vec<meridian_config::device_rules::BluetoothKind>>,
     /// Asking for a password: (network, typed so far).
     asking: Option<(String, String)>,
     /// Connecting or pairing now: what to show as busy.
@@ -231,14 +231,9 @@ async fn connect_with_password(
     Ok(())
 }
 
-fn bt_limit() -> bool {
-    use meridian_config::settings::{Layers, SettingsDirs};
-    let (purpose, _) =
-        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
-    Layers::load(&SettingsDirs::installed(true), purpose)
-        .get("bluetooth", "limit_kinds")
-        .and_then(|e| e.value.as_bool())
-        .unwrap_or(false)
+/// IT's Bluetooth limit (the same rule meridian-daemon enforces).
+fn bt_limit() -> Option<Vec<meridian_config::device_rules::BluetoothKind>> {
+    meridian_config::device_rules::current_bluetooth_limit()
 }
 
 fn done(r: Result<(), String>) -> Message {
@@ -667,7 +662,11 @@ fn view(p: &WifiPanel) -> Element<'_, Message> {
         let shown: Vec<&BtDevice> = s
             .devices
             .iter()
-            .filter(|d| !p.bt_limit || radios::allowed_when_limited(&d.icon))
+            .filter(|d| {
+                p.bt_limit.as_deref().is_none_or(|kinds| {
+                    meridian_config::device_rules::bluetooth_allowed(&d.icon, kinds)
+                })
+            })
             .collect();
         if shown.is_empty() {
             list = list.push(text("No devices yet").size(13).color(look.text_2));

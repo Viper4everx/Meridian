@@ -160,6 +160,9 @@ pub struct Meridian {
     pub windows: Vec<Managed>,
     /// Windows that exist but have not shown anything yet.
     pub unmapped: Vec<Window>,
+    /// Windows not shown yet that already asked for the whole screen:
+    /// they open full screen.
+    pub wants_full_screen: Vec<Window>,
 
     // Input.
     pub superkey: SuperKey,
@@ -384,6 +387,7 @@ impl Meridian {
             layout: Layout::new(desktop_count_setting())?,
             windows: Vec::new(),
             unmapped: Vec::new(),
+            wants_full_screen: Vec::new(),
             superkey: SuperKey::new(),
             swipe: SwipeTracker::new(),
             shortcuts: if mode == SessionMode::Desktop {
