@@ -1323,3 +1323,50 @@ shell).
   `9040-hardening.hook.chroot`.
 - **Not changed:** live mode's demo user can still use `sudo` without a
   password (D12); the printing settings page (this computer only) stays.
+
+## D72. The last hardening gaps closed
+
+- **Date:** 2026-12-06
+- **Your question:** "what's left in known gaps for hardening?", then "fix
+  all", with three answers: Syslog over TLS; Meridian's own keyring, in
+  Rust; ClamAV scans downloads.
+- **Central log server: Syslog over TLS.** Each audit record is sent as a
+  standard syslog message (RFC 5424: facility "log audit", app
+  `meridian`, the record's JSON line with its hash chain as the text) over
+  an encrypted connection (RFC 5425, TLS 1.2/1.3 with rustls, written in
+  Rust). The server's certificate is checked against IT's authority file
+  (`[audit] ca_file`) or the computer's trusted authorities. Any
+  organization's log system (rsyslog, syslog-ng, Graylog, Splunk...) can
+  receive it. The stand-in server speaks the same.
+- **USB rule for the whole computer.** `[security] usb_storage` is now a
+  kernel device rule (udev), written by `meridian-device-rules.service`
+  at start-up: "block" switches off the storage part of USB devices (a
+  keyboard in the same device works); "read-only" makes USB disks and
+  memory cards refuse writing for every program.
+- **Bluetooth limit enforced.** On organization computers with the limit
+  on, meridian-daemon blocks devices of other kinds in the Bluetooth
+  service itself, which then refuses them. Lifting the limit unblocks
+  only what Meridian blocked.
+- **Terminal recording can't be switched off.** It is set up before the
+  person's own settings, the recording step is read-only, and nothing is
+  left out of the history (not even lines starting with a space).
+- **Opened files are recorded with their name** when opened from Nexus
+  ("Opened report.pdf with Document Viewer").
+- **Meridian's keyring: oo7**, a Secret Service keyring written in Rust
+  (MIT licence; no GNOME parts). It starts with each person's session;
+  the typed sign-in password unlocks it (pam_oo7), and changing the
+  password changes the keyring's. After a fingerprint sign-in the
+  stand-in "marker" is never given to the keyring (it stays locked).
+  Brave and other apps keep their passwords there; Nexus keeps network
+  drive passwords there and moves old saved ones in.
+- **Malware protection: ClamAV.** New files in Downloads (once finished)
+  and everything on a plugged-in USB stick or memory card are checked at
+  low priority. A harmful file is moved to a locked folder
+  (`~/.local/share/meridian/quarantine`) and the person is told; freshclam
+  updates the threat list. Settings → Security shows Malware protection
+  on, and that safe browsing and phishing warnings come from Brave.
+- **Small fixes:** the Debian welcome text on text consoles is gone (empty
+  `/etc/motd`); an app that asks for full screen before its window first
+  appears now opens full screen.
+- **Not done (suggestion, your call):** a "keyring password" window, so
+  the keyring can be unlocked after a fingerprint sign-in.

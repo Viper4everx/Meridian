@@ -60,16 +60,20 @@ A complete example for a government deployment is in
 | Firewall | `[security] firewall` | `true` / `false` |
 | NVIDIA's graphics driver may be installed (D68) | `[drivers] nvidia_driver` | `true` / `false` (default `false`: not offered) |
 | Lock screen time limit | `[security] lock_screen_timeout_minutes` | minutes; people may choose shorter, never longer |
-| USB storage | `[security] usb_storage` | `"allow"`, `"read-only"`, `"block"` |
-| Bluetooth device kinds | `[security] bluetooth_device_classes` | list of `"audio"`, `"mouse"`, `"keyboard"`, `"hearing-aid"` |
+| USB storage, for every program (D72) | `[security] usb_storage` | `"allow"`, `"read-only"`, `"block"` |
+| Bluetooth device kinds: others are blocked in the Bluetooth service (D72). Setting the list in a policy file turns the limit on | `[security] bluetooth_device_classes` | list of `"audio"`, `"mouse"`, `"keyboard"`, `"hearing-aid"` |
 | Password for Terminal | `[security.protected_apps] terminal` | `true` / `false` |
 | Password for Appearance Studio (it can't be hidden, D43) | `[security.protected_apps] appearance_studio` | `true` / `false` |
-| Central log server | `[audit] server` | `"host:port"`; default: the stand-in server on the computer, `127.0.0.1:5140` |
+| Central log server: Syslog over TLS, RFC 5424 messages framed as in RFC 5425 (D72); usual port 6514 | `[audit] server` | `"host:port"`; default: the stand-in server on the computer, `127.0.0.1:5140` |
+| The certificate authority that signed the log server's certificate | `[audit] ca_file` | path to a PEM file; `""` = the computer's trusted authorities |
 | How long the computer keeps audit records | `[audit] retention_days` | days; default 1825 (5 years) |
 
 The `[audit]` settings belong to the system: people cannot change them, only
 a policy file can. The audit service reads them when it starts, so restart
-it after changing them: `systemctl restart meridian-daemon`.
+it after changing them: `systemctl restart meridian-daemon`. The USB and
+Bluetooth rules are also applied when the computer starts (or right away,
+when it becomes an organization's); after changing them, restart the
+computer or run `systemctl restart meridian-device-rules meridian-daemon`.
 
 ## Checking what applies
 
