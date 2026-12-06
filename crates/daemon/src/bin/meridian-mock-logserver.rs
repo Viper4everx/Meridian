@@ -2,13 +2,14 @@
 //! server.
 //!
 //! The blueprint asks for every audit record to be sent at once to a central
-//! server, so administrators of one computer cannot erase history. No real
-//! server exists yet, so this one stands in: it listens for records (one
-//! JSON line each), checks each follows the one before, keeps its own copy,
-//! and answers `ok <number>`.
+//! server, so administrators of one computer cannot erase history. Each
+//! organization runs its own (D17); this one stands in for it on the same
+//! computer. It speaks the same standard a real one does (D72): syslog
+//! messages over an encrypted connection (Syslog over TLS, RFC 5425). It
+//! checks each record follows the one before and keeps its own copy.
 //!
-//! It is a stand-in only: no encryption, and it runs on the same computer.
-//! See docs/known-gaps.md.
+//! Its certificate (`cert.pem`, `key.pem` in its folder) is made by its
+//! service the first time it starts.
 //!
 //! ```text
 //! meridian-mock-logserver [ADDRESS] [FOLDER]
@@ -18,8 +19,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use meridian_audit::syslog::{self, Deframer};
 use meridian_audit::{check_next, ChainHead, Record};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::AsyncReadExt;
 use tokio::sync::Mutex;
 
 /// The copy kept by the server, and where its chain stands.
@@ -82,35 +84,65 @@ impl Copy {
     }
 }
 
-async fn serve(stream: tokio::net::TcpStream, copy: Arc<Mutex<Copy>>) -> anyhow::Result<()> {
-    let (read_half, mut write_half) = stream.into_split();
-    let mut lines = BufReader::new(read_half).lines();
-    while let Some(line) = lines.next_line().await? {
-        let Ok(record) = Record::from_line(&line) else {
-            write_half.write_all(b"error not a record\n").await?;
-            continue;
-        };
-        copy.lock().await.receive(&record, &line)?;
-        // Only confirmed once it is on disk here.
-        write_half
-            .write_all(format!("ok {}\n", record.seq).as_bytes())
-            .await?;
+async fn serve<S>(mut stream: S, copy: Arc<Mutex<Copy>>) -> anyhow::Result<()>
+where
+    S: tokio::io::AsyncRead + Unpin,
+{
+    let mut frames = Deframer::default();
+    let mut buffer = vec![0_u8; 16 * 1024];
+    loop {
+        let n = stream.read(&mut buffer).await?;
+        if n == 0 {
+            return Ok(());
+        }
+        let messages = frames
+            .push(&buffer[..n])
+            .map_err(|_| anyhow::anyhow!("not syslog over TLS framing"))?;
+        for message in messages {
+            let Some(line) = syslog::record_line(&message) else {
+                eprintln!("a message without a Meridian record: {message:.80}");
+                continue;
+            };
+            match Record::from_line(line) {
+                Ok(record) => copy.lock().await.receive(&record, line)?,
+                Err(err) => eprintln!("not a record ({err}): {line:.80}"),
+            }
+        }
     }
-    Ok(())
+}
+
+fn tls_acceptor(dir: &Path) -> anyhow::Result<tokio_rustls::TlsAcceptor> {
+    use rustls::pki_types::pem::PemObject;
+    use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+    let certs =
+        CertificateDer::pem_file_iter(dir.join("cert.pem"))?.collect::<Result<Vec<_>, _>>()?;
+    let key = PrivateKeyDer::from_pem_file(dir.join("key.pem"))?;
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()?
+        .with_no_client_auth()
+        .with_single_cert(certs, key)?;
+    Ok(tokio_rustls::TlsAcceptor::from(Arc::new(config)))
 }
 
 async fn run(address: &str, dir: &Path) -> anyhow::Result<()> {
     let copy = Arc::new(Mutex::new(Copy::open(dir)?));
+    let acceptor = tls_acceptor(dir)?;
     let listener = tokio::net::TcpListener::bind(address).await?;
     eprintln!(
-        "stand-in central log server listening on {address}, keeping records in {}",
+        "stand-in central log server (syslog over TLS) listening on {address}, keeping records in {}",
         dir.display()
     );
     loop {
-        let (stream, peer) = listener.accept().await?;
+        let (tcp, peer) = listener.accept().await?;
         let copy = Arc::clone(&copy);
+        let acceptor = acceptor.clone();
         tokio::spawn(async move {
-            if let Err(err) = serve(stream, copy).await {
+            let result = match acceptor.accept(tcp).await {
+                Ok(stream) => serve(stream, copy).await,
+                Err(err) => Err(err.into()),
+            };
+            if let Err(err) = result {
                 eprintln!("connection from {peer}: {err}");
             }
         });

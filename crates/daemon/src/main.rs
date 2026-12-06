@@ -23,6 +23,7 @@ mod remote;
 mod restart_notice;
 mod storage_watch;
 mod system;
+mod tls;
 mod user;
 mod workchat;
 

@@ -15,6 +15,7 @@ pub mod client;
 mod event;
 mod record;
 pub mod store;
+pub mod syslog;
 pub mod table;
 pub mod time;
 pub mod verify;

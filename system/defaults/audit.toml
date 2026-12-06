@@ -7,5 +7,12 @@
 # stand-in server on this computer (see docs/architecture/milestone-3.md).
 server = "127.0.0.1:5140"
 
+# Records are sent as standard syslog messages over an encrypted connection
+# (Syslog over TLS, RFC 5425; D72). The server's certificate is checked
+# against this certificate authority file (PEM). Empty: the computer's
+# trusted authorities (/etc/ssl/certs). The default trusts the stand-in
+# server's own certificate.
+ca_file = "/var/lib/meridian-mock-logserver/cert.pem"
+
 # How long records are kept on this computer, in days (1825 = 5 years).
 retention_days = 1825

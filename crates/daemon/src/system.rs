@@ -12,7 +12,7 @@ use std::time::Duration;
 use meridian_audit::{Event, Integrity, Record, Sender, Store};
 use meridian_config::settings::{Layers, SettingsDirs};
 use meridian_config::{read_purpose, write_purpose, Purpose, PurposeNote};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::AsyncWriteExt;
 use tokio::sync::{Mutex, Notify};
 use tracing::{info, warn};
 use zbus::message::Header;
@@ -73,6 +73,9 @@ impl Paths {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AuditSettings {
     pub server: String,
+    /// The authority that signed the server's certificate (PEM file);
+    /// empty: the computer's trusted authorities.
+    pub ca_file: String,
     pub retention_days: u32,
 }
 
@@ -91,8 +94,13 @@ impl AuditSettings {
             .and_then(|e| e.value.as_integer())
             .and_then(|d| u32::try_from(d).ok())
             .unwrap_or(1825);
+        let ca_file = layers
+            .get("audit", "ca_file")
+            .and_then(|e| e.value.as_str().map(String::from))
+            .unwrap_or_default();
         Self {
             server,
+            ca_file,
             retention_days,
         }
     }
@@ -240,9 +248,13 @@ impl Audit {
     /// Sends records to the central server, forever. Started once.
     pub async fn forward_forever(self) {
         loop {
-            let (server, unsent) = {
+            let (server, ca_file, unsent) = {
                 let state = self.state.lock().await;
-                (state.settings.server.clone(), state.has_unsent())
+                (
+                    state.settings.server.clone(),
+                    state.settings.ca_file.clone(),
+                    state.has_unsent(),
+                )
             };
             // Keep sending while there are records the server has not
             // confirmed, also after the computer became personal (the
@@ -252,7 +264,7 @@ impl Audit {
                 self.added.notified().await;
                 continue;
             }
-            match self.forward_once(&server).await {
+            match self.forward_once(&server, &ca_file).await {
                 Ok(()) => {}
                 Err(err) => {
                     warn!(%server, "central log server: {err}; retrying in {}s", RETRY.as_secs());
@@ -262,14 +274,18 @@ impl Audit {
         }
     }
 
-    /// One connection: sends everything the server has not confirmed, then
-    /// each new record as it comes. Returns on any error.
-    async fn forward_once(&self, server: &str) -> anyhow::Result<()> {
-        let stream =
+    /// One encrypted connection (Syslog over TLS, D72): sends everything
+    /// not sent yet, then each new record as it comes. A record counts as
+    /// sent once the encrypted connection took it (the standard has no
+    /// receipts). Returns on any error.
+    async fn forward_once(&self, server: &str, ca_file: &str) -> anyhow::Result<()> {
+        let tcp =
             tokio::time::timeout(ANSWER_WAIT, tokio::net::TcpStream::connect(server)).await??;
-        let (read_half, mut write_half) = stream.into_split();
-        let mut answers = BufReader::new(read_half).lines();
-        info!(%server, "connected to the central log server");
+        let connector = crate::tls::connector(ca_file)?;
+        let name = crate::tls::server_name(server)?;
+        let mut stream = tokio::time::timeout(ANSWER_WAIT, connector.connect(name, tcp)).await??;
+        let hostname = crate::tls::hostname();
+        info!(%server, "connected to the central log server (encrypted)");
         loop {
             let pending = {
                 let state = self.state.lock().await;
@@ -279,29 +295,25 @@ impl Audit {
                 store.records_after(store.forwarded()?)?
             };
             for record in pending {
-                let mut line = record.to_line();
-                line.push('\n');
-                write_half.write_all(line.as_bytes()).await?;
-                let answer = tokio::time::timeout(ANSWER_WAIT, answers.next_line())
-                    .await??
-                    .ok_or_else(|| anyhow::anyhow!("the server closed the connection"))?;
-                let confirmed: u64 = answer
-                    .strip_prefix("ok ")
-                    .and_then(|n| n.trim().parse().ok())
-                    .ok_or_else(|| anyhow::anyhow!("unexpected answer: {answer}"))?;
-                if confirmed != record.seq {
-                    anyhow::bail!("server confirmed {confirmed}, expected {}", record.seq);
-                }
+                let message = meridian_audit::syslog::message(&record, &hostname);
+                let framed = meridian_audit::syslog::frame(&message);
+                tokio::time::timeout(ANSWER_WAIT, async {
+                    stream.write_all(framed.as_bytes()).await?;
+                    stream.flush().await
+                })
+                .await??;
                 let state = self.state.lock().await;
                 if let Some(store) = state.store.as_ref() {
-                    store.set_forwarded(confirmed)?;
+                    store.set_forwarded(record.seq)?;
                 }
             }
             // Wait for the next record (or check again now and then, so a
-            // dropped connection is noticed).
+            // dropped connection is noticed: an empty write fails then).
             let _ = tokio::time::timeout(RETRY, self.added.notified()).await;
+            stream.flush().await?;
             let state = self.state.lock().await;
             if !state.purpose.is_organization() && !state.has_unsent() {
+                let _ = stream.shutdown().await;
                 return Ok(());
             }
         }
@@ -1505,9 +1517,13 @@ mod tests {
     fn paths(dir: &std::path::Path, purpose: Purpose, server: &str) -> Paths {
         let defaults = dir.join("defaults");
         let _ = std::fs::create_dir_all(&defaults);
+        let ca = dir.join("cert.pem");
         let _ = std::fs::write(
             defaults.join("audit.toml"),
-            format!("server = \"{server}\"\nretention_days = 1825\n"),
+            format!(
+                "server = \"{server}\"\nca_file = \"{}\"\nretention_days = 1825\n",
+                ca.display()
+            ),
         );
         let purpose_file = dir.join("purpose.toml");
         let _ = write_purpose(&purpose_file, purpose);
@@ -1558,8 +1574,31 @@ mod tests {
                 Ok(Some(_))
             ));
         }
-        // Down: one attempt fails, nothing is confirmed.
-        assert!(audit.forward_once(&address).await.is_err());
+        // A certificate for 127.0.0.1, as the stand-in server makes one.
+        let made = std::process::Command::new("openssl")
+            .args([
+                "req",
+                "-x509",
+                "-newkey",
+                "ec",
+                "-pkeyopt",
+                "ec_paramgen_curve:P-256",
+            ])
+            .args(["-nodes", "-days", "1", "-subj", "/CN=127.0.0.1"])
+            .args(["-addext", "subjectAltName=IP:127.0.0.1"])
+            .args(["-addext", "basicConstraints=critical,CA:FALSE"])
+            .args(["-addext", "extendedKeyUsage=serverAuth"])
+            .arg("-keyout")
+            .arg(dir.join("key.pem"))
+            .arg("-out")
+            .arg(dir.join("cert.pem"))
+            .output()
+            .is_ok_and(|o| o.status.success());
+        assert!(made, "openssl is needed for this test");
+        let ca = dir.join("cert.pem").to_string_lossy().into_owned();
+
+        // Down: one attempt fails, nothing is sent.
+        assert!(audit.forward_once(&address, &ca).await.is_err());
         let confirmed = |a: &Audit| {
             let a = a.clone();
             async move {
@@ -1573,7 +1612,29 @@ mod tests {
         };
         assert_eq!(confirmed(&audit).await, 0);
 
-        // The server comes up and answers "ok N" for each record.
+        // The server comes up: Syslog over TLS with that certificate.
+        let acceptor = {
+            use rustls::pki_types::pem::PemObject;
+            use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+            let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(&ca)
+                .map(|i| i.filter_map(Result::ok).collect())
+                .unwrap_or_default();
+            let key = PrivateKeyDer::from_pem_file(dir.join("key.pem"));
+            let config = key.ok().and_then(|key| {
+                rustls::ServerConfig::builder_with_provider(Arc::new(
+                    rustls::crypto::ring::default_provider(),
+                ))
+                .with_safe_default_protocol_versions()
+                .ok()?
+                .with_no_client_auth()
+                .with_single_cert(certs, key)
+                .ok()
+            });
+            match config {
+                Some(c) => tokio_rustls::TlsAcceptor::from(Arc::new(c)),
+                None => panic!("test server certificate"),
+            }
+        };
         let listener = match tokio::net::TcpListener::bind(&address).await {
             Ok(l) => l,
             Err(err) => panic!("{err}"),
@@ -1581,13 +1642,23 @@ mod tests {
         let received = Arc::new(Mutex::new(Vec::<u64>::new()));
         let seen = Arc::clone(&received);
         tokio::spawn(async move {
-            if let Ok((stream, _)) = listener.accept().await {
-                let (r, mut w) = stream.into_split();
-                let mut lines = BufReader::new(r).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    if let Ok(record) = Record::from_line(&line) {
+            use tokio::io::AsyncReadExt;
+            let Ok((tcp, _)) = listener.accept().await else {
+                return;
+            };
+            let Ok(mut stream) = acceptor.accept(tcp).await else {
+                return;
+            };
+            let mut frames = meridian_audit::syslog::Deframer::default();
+            let mut buf = vec![0_u8; 4096];
+            while let Ok(n) = stream.read(&mut buf).await {
+                if n == 0 {
+                    break;
+                }
+                for message in frames.push(&buf[..n]).unwrap_or_default() {
+                    let line = meridian_audit::syslog::record_line(&message).unwrap_or("");
+                    if let Ok(record) = Record::from_line(line) {
                         seen.lock().await.push(record.seq);
-                        let _ = w.write_all(format!("ok {}\n", record.seq).as_bytes()).await;
                     }
                 }
             }

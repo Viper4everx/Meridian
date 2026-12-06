@@ -89,7 +89,7 @@ async fn status() -> anyhow::Result<i32> {
             "Central log server: {}",
             s["server"].as_str().unwrap_or("?")
         );
-        println!("Not yet confirmed:  {}", s["waiting_for_server"]);
+        println!("Not yet sent:       {}", s["waiting_for_server"]);
         println!("Kept for:           {} days", s["retention_days"]);
     } else {
         println!("Nothing is recorded on a personal computer.");

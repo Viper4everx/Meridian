@@ -1,7 +1,7 @@
 # STAND-IN for the organization's central log server (see
 # docs/architecture/milestone-3.md). Listens on this computer only and keeps
-# its copy in /var/lib/meridian-mock-logserver. Replaced by a real server
-# before release.
+# its copy in /var/lib/meridian-mock-logserver. Speaks Syslog over TLS like
+# a real one (D72); its certificate is made the first time it starts.
 [Unit]
 Description=Meridian stand-in central log server
 
@@ -10,6 +10,9 @@ Description=Meridian stand-in central log server
 # nothing to receive. When a computer becomes an organization computer,
 # meridian-daemon starts it.
 ExecCondition=/usr/bin/grep -qs '^purpose *= *"organization"' /etc/meridian/purpose.toml
+# Its own certificate for 127.0.0.1 (ten years), made once. meridian-daemon
+# trusts exactly this certificate ([audit] ca_file).
+ExecStartPre=/bin/sh -c 'cd "$STATE_DIRECTORY" && [ -s cert.pem ] || openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 -addext basicConstraints=critical,CA:FALSE -addext extendedKeyUsage=serverAuth -keyout key.pem -out cert.pem'
 ExecStart=/usr/libexec/meridian-mock-logserver 127.0.0.1:5140 /var/lib/meridian-mock-logserver
 Restart=on-failure
 DynamicUser=yes
