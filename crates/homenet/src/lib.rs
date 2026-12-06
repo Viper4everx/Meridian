@@ -21,6 +21,7 @@
 
 pub mod book;
 pub mod discovery;
+pub mod friend;
 pub mod network;
 pub mod node;
 pub mod wire;

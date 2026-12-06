@@ -119,7 +119,10 @@ pub fn clean_code(code: &str) -> String {
 fn agree(stream: &mut TcpStream, code: &str, member: bool) -> Result<[u8; 32], NetError> {
     use std::io::{Read, Write};
     let password = Password::new(clean_code(code).as_bytes());
-    let (a, b) = (Identity::new(b"amana-joiner"), Identity::new(b"amana-member"));
+    let (a, b) = (
+        Identity::new(b"amana-joiner"),
+        Identity::new(b"amana-member"),
+    );
     let (state, outbound) = if member {
         Spake2::<Ed25519Group>::start_b(&password, &a, &b)
     } else {

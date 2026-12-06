@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::friend::{FriendCode, Keys};
+
 /// The id of the room everybody on the home network is in.
 pub const EVERYONE: &str = "everyone";
 
@@ -72,14 +74,37 @@ pub struct Message {
 /// What travels between people's books.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Event {
-    ContactRequest { name: String },
-    ContactAccepted { name: String },
-    RoomInvite { room: String, name: String, members: Vec<String> },
-    RoomJoined { room: String },
-    RoomDeclined { room: String },
-    RoomLeft { room: String },
+    ContactRequest {
+        name: String,
+    },
+    ContactAccepted {
+        name: String,
+    },
+    RoomInvite {
+        room: String,
+        name: String,
+        members: Vec<String>,
+        /// The friend codes of the members the inviter knows (D75), so
+        /// someone joining from anywhere can reach them all.
+        #[serde(default)]
+        codes: Vec<String>,
+    },
+    RoomJoined {
+        room: String,
+    },
+    RoomDeclined {
+        room: String,
+    },
+    RoomLeft {
+        room: String,
+    },
     /// `room` is None for a direct message.
-    Text { id: String, room: Option<String>, sent: u64, text: String },
+    Text {
+        id: String,
+        room: Option<String>,
+        sent: u64,
+        text: String,
+    },
 }
 
 /// Something waiting to be delivered to one person.
@@ -128,6 +153,22 @@ pub enum Problem {
     Empty,
     #[error("The Everyone room can't be left.")]
     EveryoneRoom,
+    #[error("That friend code isn't right. Check it and try again.")]
+    BadCode,
+    #[error("That code doesn't match the person you already know by it.")]
+    CodeChanged,
+}
+
+/// Someone reachable over Tor (D75): from their friend code.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Link {
+    pub id: String,
+    pub onion: String,
+    /// Their public key, as hex.
+    pub key: String,
+    /// The name they gave when they last called (may be empty).
+    #[serde(default)]
+    pub name: String,
 }
 
 /// One person's book.
@@ -143,6 +184,19 @@ pub struct Book {
     /// Everybody on the home network: (id, name). Kept up to date by the
     /// network part; the Everyone room and "add a contact" use it.
     pub network: Vec<(String, String)>,
+    /// Friend codes of the people on the home network: (id, code). Kept up
+    /// to date by the network part; rooms pass them on (D75).
+    #[serde(default)]
+    pub network_codes: Vec<(String, String)>,
+    /// My key pair (D75); made by the service.
+    #[serde(default)]
+    pub keys: Option<Keys>,
+    /// My Tor address, once Tor has made it (without ".onion").
+    #[serde(default)]
+    pub onion: Option<String>,
+    /// People I can reach over Tor.
+    #[serde(default)]
+    pub links: Vec<Link>,
     next_seq: u64,
 }
 
@@ -204,6 +258,11 @@ impl Book {
             .find(|(i, _)| i == id)
             .map(|(_, n)| n.clone())
             .or_else(|| self.contact(id).map(|c| c.name.clone()))
+            .or_else(|| {
+                self.link(id)
+                    .map(|l| l.name.clone())
+                    .filter(|n| !n.is_empty())
+            })
             .unwrap_or_else(|| "Someone".into())
     }
 
@@ -214,6 +273,99 @@ impl Book {
             .map(|(id, _)| id.clone())
             .filter(|id| *id != self.me)
             .collect()
+    }
+
+    // ------------------------------------------------------------ friend codes
+
+    /// My friend code, once Tor has given me an address.
+    pub fn my_code(&self) -> Option<String> {
+        FriendCode {
+            onion: self.onion.clone()?,
+            key: self.keys.as_ref()?.public.clone(),
+            id: self.me.clone(),
+        }
+        .encode()
+    }
+
+    pub fn link(&self, id: &str) -> Option<&Link> {
+        self.links.iter().find(|l| l.id == id)
+    }
+
+    /// Someone's friend code, if I know it.
+    pub fn code_of(&self, id: &str) -> Option<String> {
+        if id == self.me {
+            return self.my_code();
+        }
+        if let Some(l) = self.link(id) {
+            return FriendCode {
+                onion: l.onion.clone(),
+                key: l.key.clone(),
+                id: l.id.clone(),
+            }
+            .encode();
+        }
+        self.network_codes
+            .iter()
+            .find(|(i, _)| i == id)
+            .map(|(_, c)| c.clone())
+    }
+
+    /// Where to reach someone over Tor, if I know.
+    pub fn reach(&self, id: &str) -> Option<FriendCode> {
+        if id == self.me {
+            return None;
+        }
+        FriendCode::parse(&self.code_of(id)?)
+    }
+
+    /// Remembers how to reach someone. The first key known for a person
+    /// wins: a different one is refused.
+    pub fn learn(&mut self, code: &FriendCode, name: &str) -> Result<(), Problem> {
+        if code.id == self.me {
+            return Err(Problem::Yourself);
+        }
+        let known = self
+            .reach(&code.id)
+            .map(|c| c.key)
+            .or_else(|| self.link(&code.id).map(|l| l.key.clone()));
+        if known.is_some_and(|k| k != code.key) {
+            return Err(Problem::CodeChanged);
+        }
+        let name = name.trim();
+        match self.links.iter_mut().find(|l| l.id == code.id) {
+            Some(l) => {
+                l.onion = code.onion.clone();
+                if !name.is_empty() {
+                    l.name = name.to_string();
+                }
+            }
+            None => self.links.push(Link {
+                id: code.id.clone(),
+                onion: code.onion.clone(),
+                key: code.key.clone(),
+                name: name.to_string(),
+            }),
+        }
+        // Their name, until they say otherwise (D75: a person added by
+        // code shows as "Someone" until their computer answers).
+        if !name.is_empty() {
+            if let Some(c) = self.contact_mut(&code.id) {
+                if c.state != ContactState::Blocked {
+                    c.name = name.to_string();
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Adds someone by their friend code (Contacts, D75): a contact
+    /// request, as for anyone. Returns their id.
+    pub fn add_friend(&mut self, code: &str) -> Result<String, Problem> {
+        let code = FriendCode::parse(code).ok_or(Problem::BadCode)?;
+        self.learn(&code, "")?;
+        let name = self.name_of(&code.id);
+        self.request_contact(&code.id, &name)?;
+        Ok(code.id)
     }
 
     // ------------------------------------------------------------ contacts
@@ -274,7 +426,8 @@ impl Book {
         match self.contact_mut(id) {
             Some(c) if c.state == ContactState::Blocked => {}
             Some(c) => {
-                c.before_block = (c.state == ContactState::Accepted).then_some(ContactState::Accepted);
+                c.before_block =
+                    (c.state == ContactState::Accepted).then_some(ContactState::Accepted);
                 c.state = ContactState::Blocked;
             }
             None => self.contacts.push(Contact {
@@ -320,7 +473,12 @@ impl Book {
     // ------------------------------------------------------------ rooms
 
     /// Creates a room and invites contacts to it.
-    pub fn create_room(&mut self, room: &str, name: &str, invite: &[String]) -> Result<(), Problem> {
+    pub fn create_room(
+        &mut self,
+        room: &str,
+        name: &str,
+        invite: &[String],
+    ) -> Result<(), Problem> {
         let name = name.trim();
         if name.is_empty() {
             return Err(Problem::NoName);
@@ -357,10 +515,13 @@ impl Book {
             return Err(Problem::AlreadyInRoom);
         }
         r.invited.push(id.to_string());
+        let (room_id, room_name, members) = (r.id.clone(), r.name.clone(), r.members.clone());
+        let codes = members.iter().filter_map(|m| self.code_of(m)).collect();
         let event = Event::RoomInvite {
-            room: r.id.clone(),
-            name: r.name.clone(),
-            members: r.members.clone(),
+            room: room_id,
+            name: room_name,
+            members,
+            codes,
         };
         self.post(id, event);
         Ok(())
@@ -386,7 +547,12 @@ impl Book {
         });
         let me = self.me.clone();
         for m in members.iter().filter(|m| **m != me) {
-            self.post(m, Event::RoomJoined { room: inv.room.clone() });
+            self.post(
+                m,
+                Event::RoomJoined {
+                    room: inv.room.clone(),
+                },
+            );
         }
         Ok(())
     }
@@ -412,7 +578,12 @@ impl Book {
         self.rooms.retain(|x| x.id != room);
         let me = self.me.clone();
         for m in r.members.iter().filter(|m| **m != me) {
-            self.post(m, Event::RoomLeft { room: room.to_string() });
+            self.post(
+                m,
+                Event::RoomLeft {
+                    room: room.to_string(),
+                },
+            );
         }
         Ok(())
     }
@@ -435,7 +606,13 @@ impl Book {
     }
 
     /// Sends text; it waits in the outbox for each recipient.
-    pub fn send(&mut self, to: &Conversation, id: &str, sent: u64, text: &str) -> Result<Message, Problem> {
+    pub fn send(
+        &mut self,
+        to: &Conversation,
+        id: &str,
+        sent: u64,
+        text: &str,
+    ) -> Result<Message, Problem> {
         let text = text.trim();
         if text.is_empty() {
             return Err(Problem::Empty);
@@ -445,10 +622,7 @@ impl Book {
             Conversation::Direct(p) => (None, vec![p.clone()]),
             Conversation::Room(r) if r == EVERYONE => (Some(r.clone()), self.everyone_else()),
             Conversation::Room(r) => {
-                let members = self
-                    .room(r)
-                    .map(|x| x.members.clone())
-                    .unwrap_or_default();
+                let members = self.room(r).map(|x| x.members.clone()).unwrap_or_default();
                 (
                     Some(r.clone()),
                     members.into_iter().filter(|m| *m != self.me).collect(),
@@ -489,7 +663,11 @@ impl Book {
 
     /// A conversation's messages, oldest first.
     pub fn conversation(&self, c: &Conversation) -> Vec<&Message> {
-        let mut out: Vec<&Message> = self.messages.iter().filter(|m| m.conversation == *c).collect();
+        let mut out: Vec<&Message> = self
+            .messages
+            .iter()
+            .filter(|m| m.conversation == *c)
+            .collect();
         out.sort_by_key(|m| m.sent);
         out
     }
@@ -543,13 +721,24 @@ impl Book {
                     false
                 }
             }
-            Event::RoomInvite { room, name, members } => {
+            Event::RoomInvite {
+                room,
+                name,
+                members,
+                codes,
+            } => {
                 // Only from contacts, and not for a room I'm already in.
                 if !self.is_contact(from)
                     || self.room(&room).is_some()
                     || self.invitations.iter().any(|i| i.room == room)
                 {
                     return false;
+                }
+                // How to reach the other members (first key wins).
+                for code in codes.iter().filter_map(|c| FriendCode::parse(c)) {
+                    if members.contains(&code.id) {
+                        let _ = self.learn(&code, "");
+                    }
                 }
                 self.invitations.push(Invitation {
                     room,
@@ -586,13 +775,21 @@ impl Book {
                 }
                 None => false,
             },
-            Event::Text { id, room, sent, text } => {
+            Event::Text {
+                id,
+                room,
+                sent,
+                text,
+            } => {
                 let conversation = match room {
                     None if self.is_contact(from) => Conversation::Direct(from.to_string()),
                     None => return false,
                     Some(r) if r == EVERYONE => Conversation::Room(r),
                     Some(r) => match self.room(&r) {
-                        Some(x) if x.members.contains(&self.me) && x.members.iter().any(|m| m == from) => {
+                        Some(x)
+                            if x.members.contains(&self.me)
+                                && x.members.iter().any(|m| m == from) =>
+                        {
                             Conversation::Room(r)
                         }
                         _ => return false,
@@ -621,7 +818,12 @@ mod tests {
 
     /// Delivers everything waiting in `from`'s outbox to `to`.
     fn deliver(from: &mut Book, to: &mut Book) {
-        let waiting: Vec<Outgoing> = from.outbox.iter().filter(|o| o.to == to.me).cloned().collect();
+        let waiting: Vec<Outgoing> = from
+            .outbox
+            .iter()
+            .filter(|o| o.to == to.me)
+            .cloned()
+            .collect();
         for o in waiting {
             to.receive(&from.me, o.event);
             from.delivered(o.seq);
@@ -631,7 +833,10 @@ mod tests {
     fn pair() -> (Book, Book) {
         let mut a = Book::new("ada", "Ada");
         let mut b = Book::new("ben", "Ben");
-        let net = vec![("ada".to_string(), "Ada".to_string()), ("ben".to_string(), "Ben".to_string())];
+        let net = vec![
+            ("ada".to_string(), "Ada".to_string()),
+            ("ben".to_string(), "Ben".to_string()),
+        ];
         a.network = net.clone();
         b.network = net;
         (a, b)
@@ -654,7 +859,10 @@ mod tests {
         deliver(&mut a, &mut b);
         assert_eq!(b.state("ada"), Some(ContactState::Incoming));
         // Not contacts yet: no direct messages either way.
-        assert_eq!(a.can_send(&Conversation::Direct("ben".into())), Err(Problem::NotAContact));
+        assert_eq!(
+            a.can_send(&Conversation::Direct("ben".into())),
+            Err(Problem::NotAContact)
+        );
         assert_eq!(b.answer("ada", Answer::Add), Ok(()));
         deliver(&mut b, &mut a);
         assert_eq!(a.state("ben"), Some(ContactState::Accepted));
@@ -682,7 +890,12 @@ mod tests {
         assert!(!b.receive("ada", Event::ContactRequest { name: "Ada".into() }));
         assert!(!b.receive(
             "ada",
-            Event::Text { id: "1".into(), room: Some(EVERYONE.into()), sent: 1, text: "hi".into() }
+            Event::Text {
+                id: "1".into(),
+                room: Some(EVERYONE.into()),
+                sent: 1,
+                text: "hi".into()
+            }
         ));
         assert!(b.messages.is_empty());
     }
@@ -712,10 +925,26 @@ mod tests {
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].text, "Hello Ben");
         // Delivered twice: kept once.
-        b.receive("ada", Event::Text { id: "m1".into(), room: None, sent: 10, text: "Hello Ben".into() });
+        b.receive(
+            "ada",
+            Event::Text {
+                id: "m1".into(),
+                room: None,
+                sent: 10,
+                text: "Hello Ben".into(),
+            },
+        );
         assert_eq!(b.messages.len(), 1);
         // Someone who isn't a contact can't message Ben directly.
-        assert!(!b.receive("cat", Event::Text { id: "x".into(), room: None, sent: 1, text: "hi".into() }));
+        assert!(!b.receive(
+            "cat",
+            Event::Text {
+                id: "x".into(),
+                room: None,
+                sent: 1,
+                text: "hi".into()
+            }
+        ));
         assert_eq!(a.send(&to_ben, "m2", 11, "   "), Err(Problem::Empty));
     }
 
@@ -723,10 +952,14 @@ mod tests {
     fn blocking_a_contact_and_unblocking() {
         let (mut a, mut b) = contacts();
         b.block("ada", "Ada").ok();
-        a.send(&Conversation::Direct("ben".into()), "m1", 1, "Hi").ok();
+        a.send(&Conversation::Direct("ben".into()), "m1", 1, "Hi")
+            .ok();
         deliver(&mut a, &mut b);
         assert!(b.messages.is_empty());
-        assert_eq!(b.can_send(&Conversation::Direct("ada".into())), Err(Problem::Blocked));
+        assert_eq!(
+            b.can_send(&Conversation::Direct("ada".into())),
+            Err(Problem::Blocked)
+        );
         assert_eq!(b.remove_contact("ada"), Err(Problem::Blocked));
         // Unblocking a former contact makes them a contact again.
         b.unblock("ada").ok();
@@ -740,21 +973,29 @@ mod tests {
     #[test]
     fn rooms_need_an_accepted_invitation() {
         let (mut a, mut b) = contacts();
-        assert_eq!(a.create_room("r1", "Holiday", &["cat".into()]), Err(Problem::NotAContact));
+        assert_eq!(
+            a.create_room("r1", "Holiday", &["cat".into()]),
+            Err(Problem::NotAContact)
+        );
         assert_eq!(a.create_room("r1", "  ", &[]), Err(Problem::NoName));
         assert_eq!(a.create_room("r1", "Holiday", &["ben".into()]), Ok(()));
-        assert_eq!(a.room("r1").map(|r| r.invited.clone()), Some(vec!["ben".to_string()]));
+        assert_eq!(
+            a.room("r1").map(|r| r.invited.clone()),
+            Some(vec!["ben".to_string()])
+        );
         deliver(&mut a, &mut b);
         // Ben is invited, not a member.
         assert!(b.room("r1").is_none());
         assert_eq!(b.invitations.len(), 1);
         // Messages to the room don't reach Ben before he accepts.
-        a.send(&Conversation::Room("r1".into()), "m1", 1, "Plans?").ok();
+        a.send(&Conversation::Room("r1".into()), "m1", 1, "Plans?")
+            .ok();
         assert!(a.waiting_for("ben").is_empty());
         assert_eq!(b.accept_invitation("r1"), Ok(()));
         deliver(&mut b, &mut a);
         assert_eq!(a.room("r1").map(|r| r.members.len()), Some(2));
-        a.send(&Conversation::Room("r1".into()), "m2", 2, "Welcome").ok();
+        a.send(&Conversation::Room("r1".into()), "m2", 2, "Welcome")
+            .ok();
         deliver(&mut a, &mut b);
         assert_eq!(b.conversation(&Conversation::Room("r1".into())).len(), 1);
         // Leaving tells the others.
@@ -775,7 +1016,12 @@ mod tests {
         // Invitations only come from contacts.
         assert!(!b.receive(
             "cat",
-            Event::RoomInvite { room: "r9".into(), name: "x".into(), members: vec!["cat".into()] }
+            Event::RoomInvite {
+                room: "r9".into(),
+                name: "x".into(),
+                members: vec!["cat".into()],
+                codes: vec![]
+            }
         ));
     }
 

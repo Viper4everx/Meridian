@@ -20,6 +20,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use crate::book::Book;
+use crate::friend::{FriendCode, Keys};
 use crate::network::{random_id, NetError, NetworkInfo, CHAT_PORT};
 use crate::wire::{Frame, Session};
 
@@ -31,6 +32,9 @@ pub struct Peer {
     pub people: Vec<(String, String)>,
     #[serde(default)]
     pub addr: Option<SocketAddr>,
+    /// Its people's friend codes: (id, code) (D75).
+    #[serde(default)]
+    pub codes: Vec<(String, String)>,
 }
 
 #[derive(Debug, Default)]
@@ -80,7 +84,10 @@ impl Node {
         if let Ok(entries) = std::fs::read_dir(dir.join("people")) {
             for e in entries.flatten() {
                 let name = e.file_name().to_string_lossy().into_owned();
-                if let Some(uid) = name.strip_suffix(".json").and_then(|u| u.parse::<u32>().ok()) {
+                if let Some(uid) = name
+                    .strip_suffix(".json")
+                    .and_then(|u| u.parse::<u32>().ok())
+                {
                     if let Some(book) = read_json(&e.path()) {
                         node.books.insert(uid, book);
                     }
@@ -93,12 +100,18 @@ impl Node {
 
     pub fn save(&self) -> std::io::Result<()> {
         match &self.network {
-            Some(n) => write_private(&self.dir.join("network.json"), &serde_json::to_string_pretty(n)?)?,
+            Some(n) => write_private(
+                &self.dir.join("network.json"),
+                &serde_json::to_string_pretty(n)?,
+            )?,
             None => {
                 let _ = std::fs::remove_file(self.dir.join("network.json"));
             }
         }
-        write_private(&self.dir.join("peers.json"), &serde_json::to_string_pretty(&self.peers)?)?;
+        write_private(
+            &self.dir.join("peers.json"),
+            &serde_json::to_string_pretty(&self.peers)?,
+        )?;
         for (uid, book) in &self.books {
             write_private(
                 &self.dir.join("people").join(format!("{uid}.json")),
@@ -118,6 +131,10 @@ impl Node {
         // Their name may have changed in Settings.
         if book.my_name != name && !name.is_empty() {
             book.my_name = name.to_string();
+        }
+        // Their key pair for chatting over Tor (D75).
+        if book.keys.is_none() {
+            book.keys = Some(Keys::generate()?);
         }
         Ok(book)
     }
@@ -143,11 +160,34 @@ impl Node {
         all
     }
 
+    /// Friend codes of everybody on the network: (id, code).
+    pub fn all_codes(&self) -> Vec<(String, String)> {
+        let mut all: Vec<(String, String)> = self
+            .books
+            .values()
+            .filter_map(|b| Some((b.me.clone(), b.my_code()?)))
+            .collect();
+        for p in self.peers.values() {
+            for c in &p.codes {
+                if !all.iter().any(|(id, _)| *id == c.0) {
+                    all.push(c.clone());
+                }
+            }
+        }
+        all
+    }
+
     /// Gives every book the current list of people on the network.
     pub fn refresh_lists(&mut self) {
         let all = self.all_people();
+        let codes = if self.network.is_some() {
+            self.all_codes()
+        } else {
+            Vec::new()
+        };
         for b in self.books.values_mut() {
             b.network = all.clone();
+            b.network_codes = codes.clone();
         }
     }
 
@@ -157,12 +197,23 @@ impl Node {
             computer: net.computer.clone(),
             name: self.computer_name.clone(),
             people: self.local_people(),
+            codes: self
+                .books
+                .values()
+                .filter_map(|b| Some((b.me.clone(), b.my_code()?)))
+                .collect(),
         })
     }
 
     /// Learns about another computer from its hello.
     fn met(&mut self, frame: &Frame, addr: Option<SocketAddr>) {
-        if let Frame::Hello { computer, name, people } = frame {
+        if let Frame::Hello {
+            computer,
+            name,
+            people,
+            codes,
+        } = frame
+        {
             let mine = self.network.as_ref().map(|n| n.computer.clone());
             if mine.as_deref() == Some(computer.as_str()) {
                 return;
@@ -172,9 +223,11 @@ impl Node {
                 name: name.clone(),
                 people: Vec::new(),
                 addr: None,
+                codes: Vec::new(),
             });
             entry.name = name.clone();
             entry.people = people.clone();
+            entry.codes = codes.clone();
             if let Some(a) = addr {
                 entry.addr = Some(SocketAddr::new(a.ip(), CHAT_PORT));
             }
@@ -194,6 +247,7 @@ impl Node {
                     name: String::new(),
                     people: Vec::new(),
                     addr: Some(addr),
+                    codes: Vec::new(),
                 },
             );
         }
@@ -223,7 +277,12 @@ impl Node {
     /// Takes in one frame from another computer; returns the reply, if any.
     fn take(&mut self, frame: Frame) -> Option<Frame> {
         match frame {
-            Frame::Deliver { from, to, seq, event } => {
+            Frame::Deliver {
+                from,
+                to,
+                seq,
+                event,
+            } => {
                 let book = self.books.values_mut().find(|b| b.me == to)?;
                 book.receive(&from, event);
                 // Confirmed even if the rules refused it (blocked, not a
@@ -238,6 +297,124 @@ impl Node {
             }
             _ => None,
         }
+    }
+
+    // ------------------------------------------------------------ over Tor (D75)
+
+    /// Person `uid`'s Tor address (once Tor has made it).
+    pub fn set_onion(&mut self, uid: u32, onion: &str) {
+        let changed = self
+            .books
+            .get_mut(&uid)
+            .is_some_and(|b| b.onion.as_deref() != Some(onion));
+        if changed {
+            if let Some(b) = self.books.get_mut(&uid) {
+                b.onion = Some(onion.to_string());
+            }
+            self.refresh_lists();
+            let _ = self.save();
+        }
+    }
+
+    /// What person `uid` says first on a call: their keys and hello.
+    pub fn friend_hello(&self, uid: u32) -> Option<(Keys, Frame)> {
+        let b = self.books.get(&uid)?;
+        Some((
+            b.keys.clone()?,
+            Frame::Friend {
+                id: b.me.clone(),
+                name: b.my_name.clone(),
+                code: b.my_code()?,
+            },
+        ))
+    }
+
+    /// The other person's hello, checked against the key their connection
+    /// really used. Returns their id.
+    pub fn friend_met(
+        &mut self,
+        uid: u32,
+        frame: &Frame,
+        key: &[u8; 32],
+    ) -> Result<String, NetError> {
+        let Frame::Friend { id, name, code } = frame else {
+            return Err(NetError::Damaged);
+        };
+        let code = FriendCode::parse(code).ok_or(NetError::Damaged)?;
+        if code.id != *id || code.key != crate::network::to_hex(key) {
+            return Err(NetError::Damaged);
+        }
+        let book = self.books.get_mut(&uid).ok_or(NetError::Damaged)?;
+        book.learn(&code, name).map_err(|_| NetError::Damaged)?;
+        Ok(code.id)
+    }
+
+    /// Everything person `uid` has waiting for `to`.
+    pub fn friend_waiting(&self, uid: u32, to: &str) -> Vec<Frame> {
+        let Some(b) = self.books.get(&uid) else {
+            return Vec::new();
+        };
+        b.waiting_for(to)
+            .into_iter()
+            .map(|o| Frame::Deliver {
+                from: b.me.clone(),
+                to: o.to.clone(),
+                seq: o.seq,
+                event: o.event.clone(),
+            })
+            .collect()
+    }
+
+    /// Takes in one frame from `from` (whose key was checked) for person
+    /// `uid`; returns the reply, if any. Nobody can speak for someone else.
+    pub fn friend_take(&mut self, uid: u32, from: &str, frame: Frame) -> Option<Frame> {
+        let book = self.books.get_mut(&uid)?;
+        match frame {
+            Frame::Deliver {
+                from: f,
+                to,
+                seq,
+                event,
+            } if f == from && to == book.me => {
+                book.receive(from, event);
+                Some(Frame::Ack { from: f, seq })
+            }
+            Frame::Ack { from: f, seq } if f == book.me => {
+                // Only confirms what was waiting for that person.
+                if book.outbox.iter().any(|o| o.seq == seq && o.to == from) {
+                    book.delivered(seq);
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// Who to call over Tor: (person here, the other person's code), for
+    /// everything waiting that the home network can't carry right now.
+    pub fn friends_to_call(&self) -> Vec<(u32, FriendCode)> {
+        let at_home = |id: &str| {
+            self.peers
+                .values()
+                .any(|p| p.addr.is_some() && p.people.iter().any(|(i, _)| i == id))
+        };
+        let mut out: Vec<(u32, FriendCode)> = Vec::new();
+        for (uid, b) in &self.books {
+            if b.onion.is_none() {
+                continue;
+            }
+            for o in &b.outbox {
+                if (self.network.is_some() && at_home(&o.to))
+                    || out.iter().any(|(u, c)| u == uid && c.id == o.to)
+                {
+                    continue;
+                }
+                if let Some(code) = b.reach(&o.to) {
+                    out.push((*uid, code));
+                }
+            }
+        }
+        out
     }
 
     /// Whether anything waits for people we don't have an address for.
@@ -355,7 +532,10 @@ mod tests {
         a.network = Some(net.clone());
         let ada = a.person(1000, "Ada")?.me.clone();
         let mut b = Node::load(&temp("b"), "Laptop");
-        b.network = Some(NetworkInfo { computer: random_id()?, ..net });
+        b.network = Some(NetworkInfo {
+            computer: random_id()?,
+            ..net
+        });
         let ben = b.person(1000, "Ben")?.me.clone();
         Ok((Mutex::new(a), Mutex::new(b), ada, ben))
     }
@@ -381,19 +561,41 @@ mod tests {
         // They meet: each learns the other's people.
         call(a, b)?;
         call(b, a)?;
-        assert!(a.lock().map_err(|_| NetError::Damaged)?.all_people().iter().any(|(id, _)| *id == ben));
+        assert!(a
+            .lock()
+            .map_err(|_| NetError::Damaged)?
+            .all_people()
+            .iter()
+            .any(|(id, _)| *id == ben));
         // Ada adds Ben; Ben adds her back.
-        a.lock().map_err(|_| NetError::Damaged)?.person(1000, "Ada")?.request_contact(&ben, "Ben").ok();
+        a.lock()
+            .map_err(|_| NetError::Damaged)?
+            .person(1000, "Ada")?
+            .request_contact(&ben, "Ben")
+            .ok();
         call(a, b)?;
-        b.lock().map_err(|_| NetError::Damaged)?.person(1000, "Ben")?.answer(&ada, Answer::Add).ok();
+        b.lock()
+            .map_err(|_| NetError::Damaged)?
+            .person(1000, "Ben")?
+            .answer(&ada, Answer::Add)
+            .ok();
         call(b, a)?;
-        let state = a.lock().map_err(|_| NetError::Damaged)?.person(1000, "Ada")?.state(&ben);
+        let state = a
+            .lock()
+            .map_err(|_| NetError::Damaged)?
+            .person(1000, "Ada")?
+            .state(&ben);
         assert_eq!(state, Some(ContactState::Accepted));
         // A message, delivered and confirmed.
         a.lock()
             .map_err(|_| NetError::Damaged)?
             .person(1000, "Ada")?
-            .send(&Conversation::Direct(ben.clone()), "m1", 5, "Dinner's ready")
+            .send(
+                &Conversation::Direct(ben.clone()),
+                "m1",
+                5,
+                "Dinner's ready",
+            )
             .ok();
         call(a, b)?;
         let got = b
@@ -403,7 +605,12 @@ mod tests {
             .conversation(&Conversation::Direct(ada.clone()))
             .len();
         assert_eq!(got, 1);
-        assert!(a.lock().map_err(|_| NetError::Damaged)?.person(1000, "Ada")?.outbox.is_empty());
+        assert!(a
+            .lock()
+            .map_err(|_| NetError::Damaged)?
+            .person(1000, "Ada")?
+            .outbox
+            .is_empty());
         // Saved and read back.
         let back = Node::load(&dir("b"), "Laptop");
         assert_eq!(back.books.len(), 1);

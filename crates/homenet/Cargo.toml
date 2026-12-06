@@ -20,6 +20,12 @@ snow = "0.9"
 # - random keys and codes; the network's short id
 getrandom = "0.3"
 sha2.workspace = true
+# Chatting with people anywhere over Tor (D75): connections that wait
+# without blocking, with time limits.
+tokio = { version = "1", features = ["io-util", "time"] }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "time", "rt", "macros"] }

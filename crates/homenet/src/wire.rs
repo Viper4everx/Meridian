@@ -27,13 +27,38 @@ pub const TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Frame {
     /// Who I am and who uses Messages on me: (person id, name).
-    Hello { computer: String, name: String, people: Vec<(String, String)> },
+    Hello {
+        computer: String,
+        name: String,
+        people: Vec<(String, String)>,
+        /// Its people's friend codes (D75).
+        #[serde(default)]
+        codes: Vec<(String, String)>,
+    },
     /// Something from one person to another.
-    Deliver { from: String, to: String, seq: u64, event: Event },
+    Deliver {
+        from: String,
+        to: String,
+        seq: u64,
+        event: Event,
+    },
     /// "Got it": `seq` from `from` can leave their outbox.
-    Ack { from: String, seq: u64 },
+    Ack {
+        from: String,
+        seq: u64,
+    },
+    /// Over Tor (D75): who I am, and my friend code (checked against the
+    /// key the connection really used).
+    Friend {
+        id: String,
+        name: String,
+        code: String,
+    },
     /// While joining: the network's name and key.
-    Network { name: String, key: String },
+    Network {
+        name: String,
+        key: String,
+    },
     Bye,
 }
 
@@ -146,13 +171,27 @@ mod tests {
             let (stream, _) = listener.accept()?;
             let mut s = Session::accept(stream, &key)?;
             let got = s.recv()?;
-            s.send(&Frame::Ack { from: "ada".into(), seq: 1 })?;
+            s.send(&Frame::Ack {
+                from: "ada".into(),
+                seq: 1,
+            })?;
             Ok(got)
         });
         let mut c = Session::connect(TcpStream::connect(addr)?, &key)?;
-        let hello = Frame::Hello { computer: "pc1".into(), name: "Kitchen".into(), people: vec![] };
+        let hello = Frame::Hello {
+            computer: "pc1".into(),
+            name: "Kitchen".into(),
+            people: vec![],
+            codes: vec![],
+        };
         c.send(&hello)?;
-        assert_eq!(c.recv()?, Frame::Ack { from: "ada".into(), seq: 1 });
+        assert_eq!(
+            c.recv()?,
+            Frame::Ack {
+                from: "ada".into(),
+                seq: 1
+            }
+        );
         assert_eq!(server.join().map_err(|_| WireError::TooLong)??, hello);
 
         // A computer with another key can't even connect.

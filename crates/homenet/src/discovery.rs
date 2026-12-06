@@ -39,7 +39,11 @@ pub fn announce(
     };
     let port = if pairing { PAIRING_PORT } else { CHAT_PORT };
     let pairing_flag = if pairing { "1" } else { "0" };
-    let props = [("net", net), ("computer", computer), ("pairing", pairing_flag)];
+    let props = [
+        ("net", net),
+        ("computer", computer),
+        ("pairing", pairing_flag),
+    ];
     let info = ServiceInfo::new(
         SERVICE,
         &instance,
