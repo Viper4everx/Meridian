@@ -63,6 +63,15 @@ pub enum Msg {
     NewRoomPick(String),
     NewRoomCreate,
     NewRoomCancel,
+    /// Categories (D75), expanded window only: open the form for a new one
+    /// (`None`) or to change one, its name, picking people, Save, Delete,
+    /// Cancel.
+    CategoryOpen(Option<String>),
+    CategoryName(String),
+    CategoryPick(String),
+    CategorySave,
+    CategoryDelete,
+    CategoryCancel,
     Search(String),
     /// Work chat (Milestone 18): the sign-in form and its answer.
     WorkAccount(String),
@@ -101,6 +110,8 @@ pub enum Outcome {
 /// Where the conversations come from: the made-up source (organization
 /// computers whose IT hasn't set a chat server), or home or work chat
 /// (Milestones 17 and 18; `Home` holds either, see its `backend`).
+// Only one source exists at a time: its size doesn't matter.
+#[allow(clippy::large_enum_variant)]
 pub enum Source {
     Mock(MockSource),
     Home(crate::home_source::HomeSource),
@@ -151,6 +162,19 @@ pub struct Chat {
     key: Option<KeyPage>,
     /// A new computer whose earlier messages are still locked.
     needs_key: bool,
+    /// The person's categories (D75).
+    categories: crate::categories::Categories,
+    /// The category form, when open.
+    category_form: Option<CategoryForm>,
+}
+
+/// Making or changing a category.
+#[derive(Debug, Clone, Default)]
+struct CategoryForm {
+    /// None: a new one.
+    editing: Option<String>,
+    name: String,
+    picked: Vec<String>,
 }
 
 /// The key backup pages (Milestone 18).
@@ -283,7 +307,10 @@ impl Chat {
             work,
             key,
             needs_key,
+            categories: crate::categories::Categories::default(),
+            category_form: None,
         };
+        chat.categories = crate::categories::Categories::load(chat.is_work());
         let last = current_file()
             .and_then(|f| std::fs::read_to_string(f).ok())
             .map(|t| t.trim().to_string());
@@ -435,6 +462,57 @@ impl Chat {
                 if yes && self.problem.is_none() {
                     return self.update(Msg::Select(format!("room:{room}")));
                 }
+            }
+            Msg::CategoryOpen(which) => {
+                self.problem = None;
+                self.category_form = Some(match which.and_then(|id| self.categories.get(&id)) {
+                    Some(c) => CategoryForm {
+                        editing: Some(c.id.clone()),
+                        name: c.name.clone(),
+                        picked: c.people.clone(),
+                    },
+                    None => CategoryForm::default(),
+                });
+            }
+            Msg::CategoryName(n) => {
+                if let Some(f) = self.category_form.as_mut() {
+                    f.name = n;
+                }
+            }
+            Msg::CategoryPick(id) => {
+                if let Some(f) = self.category_form.as_mut() {
+                    if let Some(i) = f.picked.iter().position(|p| *p == id) {
+                        f.picked.remove(i);
+                    } else {
+                        f.picked.push(id);
+                    }
+                }
+            }
+            Msg::CategorySave => {
+                if let Some(f) = self.category_form.clone() {
+                    let r = match &f.editing {
+                        Some(id) => self.categories.change(id, &f.name, &f.picked),
+                        None => self.categories.add(&f.name, &f.picked).map(|_| ()),
+                    };
+                    match r {
+                        Ok(()) => {
+                            self.save_categories();
+                            self.category_form = None;
+                        }
+                        Err(e) => self.problem = Some(e.to_string()),
+                    }
+                }
+            }
+            Msg::CategoryDelete => {
+                if let Some(id) = self.category_form.as_ref().and_then(|f| f.editing.clone()) {
+                    self.categories.delete(&id);
+                    self.save_categories();
+                }
+                self.category_form = None;
+            }
+            Msg::CategoryCancel => {
+                self.category_form = None;
+                self.problem = None;
             }
             Msg::NewRoomOpen => self.new_room = Some((String::new(), Vec::new())),
             Msg::NewRoomCancel => self.new_room = None,
@@ -680,6 +758,130 @@ impl Chat {
             }
             Err(e) => self.problem = Some(e),
         }
+    }
+
+    /// Work chat (categories are kept apart from home chat's).
+    fn is_work(&self) -> bool {
+        self.home()
+            .is_some_and(|h| h.backend == crate::home_source::Backend::Work)
+    }
+
+    fn save_categories(&mut self) {
+        if let Err(e) = self.categories.save(self.is_work()) {
+            self.problem = Some(format!("Couldn't save the categories: {e}"));
+        }
+    }
+
+    /// A category's heading, with Edit (D75).
+    fn category_heading<'a>(&'a self, c: &'a crate::categories::Category) -> Element<'a, Msg> {
+        let look = self.look;
+        let edit = button(text("Edit").size(12).color(look.text_2))
+            .padding([2, 8])
+            .style(move |_, status| button::Style {
+                background: (status == button::Status::Hovered).then_some(Background::Color(
+                    Color {
+                        a: 0.08,
+                        ..look.ink
+                    },
+                )),
+                text_color: look.text_2,
+                border: Border {
+                    radius: 6.0.into(),
+                    ..Border::default()
+                },
+                ..button::Style::default()
+            })
+            .on_press(Msg::CategoryOpen(Some(c.id.clone())));
+        container(
+            row![
+                text(c.name.clone())
+                    .size(12)
+                    .color(look.text_2)
+                    .width(Length::Fill),
+                edit
+            ]
+            .align_y(Alignment::Center),
+        )
+        .padding(iced::Padding {
+            top: 8.0,
+            bottom: 2.0,
+            left: 10.0,
+            right: 4.0,
+        })
+        .into()
+    }
+
+    /// "+ New category", or the form to make or change one (D75).
+    fn category_form<'a>(&'a self, h: &'a crate::home_source::HomeSource) -> Element<'a, Msg> {
+        let look = self.look;
+        let Some(f) = &self.category_form else {
+            return button(text("+ New category").size(13).color(look.text_2))
+                .padding([5, 10])
+                .style(move |_, status| button::Style {
+                    background: (status == button::Status::Hovered).then_some(Background::Color(
+                        Color {
+                            a: 0.08,
+                            ..look.ink
+                        },
+                    )),
+                    text_color: look.text,
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Border::default()
+                    },
+                    ..button::Style::default()
+                })
+                .on_press(Msg::CategoryOpen(None))
+                .into();
+        };
+        let mut form = Column::new().spacing(6).push(
+            text_input("Category name, like Family", &f.name)
+                .on_input(Msg::CategoryName)
+                .on_submit(Msg::CategorySave)
+                .padding([6, 10])
+                .size(13),
+        );
+        let contacts = h.contacts();
+        if contacts.is_empty() {
+            form = form.push(
+                text("Add contacts first to put them in it.")
+                    .size(12)
+                    .color(look.text_2),
+            );
+        } else {
+            form = form.push(text("People in it:").size(12).color(look.text_2));
+            for (id, who) in contacts {
+                let on = f.picked.contains(&id);
+                form = form.push(
+                    iced::widget::checkbox(on)
+                        .label(who)
+                        .size(14)
+                        .text_size(13)
+                        .on_toggle(move |_| Msg::CategoryPick(id.clone())),
+                );
+            }
+        }
+        let mut buttons = Vec::new();
+        if f.editing.is_some() {
+            buttons.push(home_button(look, "Delete", Msg::CategoryDelete, false));
+        }
+        buttons.push(home_button(look, "Cancel", Msg::CategoryCancel, false));
+        buttons.push(home_button(look, "Save", Msg::CategorySave, true));
+        form = form.push(Row::with_children(buttons).spacing(6));
+        container(form)
+            .padding(8)
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(Color {
+                    a: 0.06,
+                    ..look.ink
+                })),
+                border: Border {
+                    radius: 8.0.into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            })
+            .into()
     }
 
     fn home(&self) -> Option<&crate::home_source::HomeSource> {
@@ -1090,6 +1292,35 @@ impl Chat {
             // drop-down from the top bar keeps to the conversations.
             let expanded = self.mode == Mode::Expanded;
             let home_rooms = expanded && home.is_some_and(|h| h.others()) && i == 1;
+            // Categories (D75): the expanded window sorts contacts into
+            // them; anyone in none stays under "Contacts".
+            let grouped = expanded && home.is_some() && i == 2;
+            let person_of =
+                |c: &Conversation| c.id.strip_prefix("dm:").unwrap_or_default().to_string();
+            let items: Vec<&Conversation> = if grouped {
+                for cat in self.categories.sorted() {
+                    let editing = self
+                        .category_form
+                        .as_ref()
+                        .is_some_and(|f| f.editing.as_deref() == Some(cat.id.as_str()));
+                    if editing {
+                        if let Some(h) = home {
+                            col = col.push(self.category_form(h));
+                        }
+                        continue;
+                    }
+                    col = col.push(self.category_heading(cat));
+                    for c in items.iter().filter(|c| cat.people.contains(&person_of(c))) {
+                        col = col.push(self.sidebar_row(s, c));
+                    }
+                }
+                items
+                    .into_iter()
+                    .filter(|c| !self.categories.sorted_somewhere(&person_of(c)))
+                    .collect()
+            } else {
+                items
+            };
             if items.is_empty() && !home_rooms {
                 continue;
             }
@@ -1107,13 +1338,21 @@ impl Chat {
             if let (Some(h), 1) = (home, i) {
                 if expanded && h.others() {
                     col = col.push(self.home_new_room(h));
+                    // "+ New category", next to "+ New room" (D75).
+                    let editing = self
+                        .category_form
+                        .as_ref()
+                        .is_some_and(|f| f.editing.is_some());
+                    if !editing {
+                        col = col.push(self.category_form(h));
+                    }
                 }
             }
         }
         if home.is_some_and(|h| !h.others()) {
             col = col.push(
                 container(
-                    text("Nobody else is on your home network yet. When another computer joins, rooms and people show up here.")
+                    text("Nobody to chat with yet. Add people in Contacts: at home, or anywhere with their friend code.")
                         .size(12)
                         .color(look.text_2),
                 )

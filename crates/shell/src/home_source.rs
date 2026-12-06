@@ -93,7 +93,7 @@ pub fn call_on(
                     .await
                     .map_err(|e| e.to_string())?;
                 match method {
-                    "Status" | "Book" | "Leave" | "ShowCode" => {
+                    "Status" | "Book" | "Leave" | "ShowCode" | "FriendCode" => {
                         conn.call_method(Some(NAME), PATH, Some(IFACE), method, &())
                             .await
                     }
@@ -125,6 +125,15 @@ pub struct Status {
     pub computer: String,
     pub computers: usize,
     pub code: Option<String>,
+    /// Tor (D75): "starting", "ready", "offline" or "off".
+    #[serde(default)]
+    pub tor: String,
+}
+
+/// My friend code (D75), in groups of four; empty until Tor has made my
+/// address.
+pub fn friend_code() -> String {
+    call("FriendCode", (String::new(), Vec::new())).unwrap_or_default()
 }
 
 pub fn status() -> Option<Status> {
@@ -199,7 +208,12 @@ impl WorkStatus {
 /// An Admin makes `who` an Admin or a User (Milestone 19).
 pub fn work_set_role(who: &str, admin: bool) -> Result<(), String> {
     let role = if admin { "admin" } else { "user" };
-    call_on(Backend::Work, "SetRole", (who.to_string(), vec![role.to_string()])).map(|_| ())
+    call_on(
+        Backend::Work,
+        "SetRole",
+        (who.to_string(), vec![role.to_string()]),
+    )
+    .map(|_| ())
 }
 
 pub fn work_status() -> Option<WorkStatus> {
@@ -330,12 +344,22 @@ pub fn from_id(id: &str) -> Option<HConv> {
     }
 }
 
+/// Anybody to chat with (see [`HomeSource::others`]).
+fn has_others(book: &Book) -> bool {
+    book.network.iter().any(|(id, _)| *id != book.me)
+        || book
+            .contacts
+            .iter()
+            .any(|c| c.state == ContactState::Accepted)
+        || !book.rooms.is_empty()
+}
+
 impl HomeSource {
-    /// Opens home chat; None when this computer is not in a home network
-    /// (or the service can't be reached).
+    /// Opens home chat; None when the service can't be reached. Works
+    /// without a home network too: friends anywhere (D75).
     pub fn open() -> Option<Self> {
         let status = status()?;
-        Self::start(Backend::Home, status.network?)
+        Self::start(Backend::Home, status.network.unwrap_or_default())
     }
 
     /// Opens work chat; None when not signed in (or the service can't be
@@ -400,13 +424,20 @@ impl HomeSource {
                 self.people.push(person(&c.id, &c.name));
             }
         }
+        // People met in rooms, from anywhere (D75).
+        for l in &book.links {
+            if !self.people.iter().any(|p| p.id == l.id) {
+                self.people.push(person(&l.id, &book.name_of(&l.id)));
+            }
+        }
         // Everyone, then rooms, then my contacts. Nobody else on the
         // home network: no rooms at all (your request). Work chat has no
         // Everyone room; its rooms live on the organization's server.
         let home = self.backend == Backend::Home;
-        let alone = home && !book.network.iter().any(|(id, _)| *id != book.me);
+        let alone = home && !has_others(&book);
+        let on_network = book.network.iter().any(|(id, _)| *id != book.me);
         let mut list = Vec::new();
-        if home && !alone {
+        if home && on_network {
             list.push(Conversation {
                 id: EVERYONE.into(),
                 name: "Everyone".into(),
@@ -455,10 +486,11 @@ impl HomeSource {
         }
     }
 
-    /// Whether anybody else is on the home network (always, for work chat:
-    /// the organization is there).
+    /// Whether there is anybody to chat with: someone on the home network,
+    /// a contact from anywhere, or a room (always, for work chat: the
+    /// organization is there).
     pub fn others(&self) -> bool {
-        self.backend == Backend::Work || self.book.network.iter().any(|(id, _)| *id != self.book.me)
+        self.backend == Backend::Work || has_others(&self.book)
     }
 
     /// Contact requests waiting for my answer: (id, name).

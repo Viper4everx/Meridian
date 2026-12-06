@@ -20,6 +20,11 @@
 //!   makes another Admin a User, D62) and **Remove** (from the whole
 //!   organization). "Make me a User" to step down.
 //! - **Remove** asks "Are you sure?" first (your answer, D74).
+//!
+//! People anywhere (D75, your answers): on home computers, **Your friend
+//! code** (with Copy) to give to people any way you like, and **Add with a
+//! friend code** to add someone by theirs. It's the only place codes are
+//! typed. They're contacts like anyone else, in the same list.
 
 use std::time::Duration;
 
@@ -46,6 +51,14 @@ struct Contacts {
     /// Remove was pressed for this person; waiting for "Are you sure?"
     /// (your answer, D74).
     removing: Option<String>,
+    /// My friend code (D75), in groups of four; empty until Tor is ready.
+    code: String,
+    /// Tor: "starting", "ready", "offline" or "off".
+    tor: String,
+    /// A friend code being typed.
+    adding: String,
+    /// "Copied" shows after Copy.
+    copied: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -64,9 +77,19 @@ enum Message {
     Chatted(String, Result<(), String>),
     /// Remove pressed (ask first), or the question cancelled (`None`).
     AskRemove(Option<String>),
+    /// D75: typing a friend code, Add, and Copy my code.
+    Typed(String),
+    AddFriend,
+    Added(Result<(), String>),
+    CopyCode,
 }
 
-type Loaded = (Option<(Book, String, Backend)>, Option<WorkStatus>);
+/// My book; work status; my friend code and Tor's state (home only).
+type Loaded = (
+    Option<(Book, String, Backend)>,
+    Option<WorkStatus>,
+    (String, String),
+);
 
 async fn load(organization: bool) -> Loaded {
     tokio::task::spawn_blocking(move || {
@@ -84,10 +107,18 @@ async fn load(organization: bool) -> Loaded {
             let network = meridian_messages::MessageSource::network_name(&source).to_string();
             (source.book, network, source.backend)
         });
-        (book, status)
+        let friend = if organization || book.is_none() {
+            (String::new(), String::new())
+        } else {
+            (
+                home_source::friend_code(),
+                home_source::status().map(|s| s.tor).unwrap_or_default(),
+            )
+        };
+        (book, status, friend)
     })
     .await
-    .unwrap_or((None, None))
+    .unwrap_or((None, None, (String::new(), String::new())))
 }
 
 /// A colleague's role, shown under their name (organization computers,
@@ -135,8 +166,10 @@ fn can_remove(st: Option<&WorkStatus>, id: &str) -> bool {
 fn update(c: &mut Contacts, message: Message) -> Task<Message> {
     match message {
         Message::Loaded(loaded) => {
-            let (found, status) = *loaded;
+            let (found, status, (code, tor)) = *loaded;
             c.status = status;
+            c.code = code;
+            c.tor = tor;
             match found {
                 Some((book, network, backend)) => {
                     c.book = Some(book);
@@ -182,6 +215,31 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
         }
         Message::Search(t) => c.search = t,
         Message::AskRemove(who) => c.removing = who,
+        Message::Typed(t) => c.adding = t,
+        Message::AddFriend => {
+            let code = c.adding.trim().to_string();
+            if code.is_empty() {
+                return Task::none();
+            }
+            return Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || home_source::act("add-friend", &[&code]))
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()))
+                },
+                Message::Added,
+            );
+        }
+        Message::Added(r) => {
+            if r.is_ok() {
+                c.adding.clear();
+            }
+            return update(c, Message::Done(r));
+        }
+        Message::CopyCode => {
+            c.copied = true;
+            return iced::clipboard::write(c.code.clone());
+        }
         Message::Act(op, args) => {
             c.removing = None;
             let backend = c.backend;
@@ -321,6 +379,72 @@ fn section<'a>(
                 }),
         );
     Some(col.spacing(4).into())
+}
+
+/// "Your friend code" and "Add with a friend code" (D75).
+fn friend_cards(c: &Contacts) -> Element<'_, Message> {
+    let look = c.look;
+    let card = |inner: Element<'static, Message>| {
+        container(inner)
+            .padding([12, 14])
+            .width(Length::Fill)
+            .style(move |_: &Theme| container::Style {
+                background: Some(look.depth()),
+                border: Border {
+                    radius: look.radius.into(),
+                    color: look.line,
+                    width: 1.0,
+                },
+                ..container::Style::default()
+            })
+    };
+    let heading =
+        |t: &str| container(text(t.to_string()).size(13).color(look.text_2)).padding([4, 12]);
+    let mine: Element<'static, Message> = if c.code.is_empty() {
+        text(match c.tor.as_str() {
+            "offline" => "Amana can't reach Tor right now (is the internet on?). It keeps trying; your code appears once it's connected.",
+            _ => "Connecting to Tor… your code appears in a moment.",
+        })
+        .size(13)
+        .color(look.text_2)
+        .into()
+    } else {
+        column![
+            row![
+                text(c.code.clone()).size(14).color(look.text).width(Length::Fill),
+                small(
+                    look,
+                    if c.copied { "Copied" } else { "Copy" },
+                    Message::CopyCode,
+                    true
+                ),
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center),
+            text("Give it to people you want to chat with, any way you like. Only someone with your code can ask to add you.")
+                .size(12)
+                .color(look.text_2),
+        ]
+        .spacing(8)
+        .into()
+    };
+    let add = row![
+        text_input("Paste or type their friend code", &c.adding)
+            .on_input(Message::Typed)
+            .on_submit(Message::AddFriend)
+            .padding([6, 10])
+            .size(14)
+            .width(Length::Fill),
+        small(look, "Add", Message::AddFriend, true),
+    ]
+    .spacing(10)
+    .align_y(Alignment::Center);
+    column![
+        column![heading("Your friend code"), card(mine)].spacing(4),
+        column![heading("Add with a friend code"), card(add.into())].spacing(4),
+    ]
+    .spacing(16)
+    .into()
 }
 
 fn view(c: &Contacts) -> Element<'_, Message> {
@@ -545,6 +669,10 @@ fn view(c: &Contacts) -> Element<'_, Message> {
     if let Some(p) = &c.problem {
         page = page.push(text(p.clone()).size(13).color(look.red));
     }
+    // People anywhere (D75): my code, and adding someone by theirs.
+    if !work {
+        page = page.push(friend_cards(c));
+    }
     // Roles (Milestone 19): who you are.
     if let Some(st) = st {
         if st.is_first_admin() {
@@ -601,7 +729,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             text(if wanted.is_empty() && work {
                 "Nobody else is in your organization's directory yet."
             } else if wanted.is_empty() {
-                "Nobody else is on the home network yet. When other computers join, the people on them show up here."
+                "Nobody here yet. Add someone with their friend code above, or the people at home once this computer is in a home network (Settings → Network & Bluetooth → Home network)."
             } else {
                 "Nobody found."
             })
@@ -643,6 +771,10 @@ fn main() -> iced::Result {
                     status: None,
                     messaging: meridian_config::appearance::Appearance::load(true).messages,
                     removing: None,
+                    code: String::new(),
+                    tor: String::new(),
+                    adding: String::new(),
+                    copied: false,
                 },
                 Task::perform(load(purpose.is_organization()), |l| {
                     Message::Loaded(Box::new(l))
