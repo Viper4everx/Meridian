@@ -1265,3 +1265,24 @@ Test computer from the new ISO (UEFI, Secure Boot on).
 | Personal computer: the stand-in log server doesn't run | ✅ |
 | `meridianctl purpose organization`: it starts at once and receives the records (nothing waiting) | ✅ |
 | Brave still runs; compressed memory still on | ✅ |
+
+## Last hardening gaps (D72, 2026-12-06)
+
+Test computer from the new ISO (UEFI, Secure Boot on). Screenshots in
+`screenshots/hardening/`.
+
+| Check | Result |
+| :-- | :-- |
+| Text consoles: no Debian welcome text (`/etc/motd` empty) | ✅ |
+| Malware protection: a test file (the harmless EICAR test virus, with a local threat list) that is still downloading (`.crdownload`) is left alone; once finished it is moved to the locked folder within 6 s and a "Harmful file found" card appears; a normal file stays | ✅ (wording of the card improved after the test) |
+| A USB stick with the test file: checked when plugged in; the file is moved away within 2 s, the other file stays | ✅ |
+| Settings → Security: Malware protection, Safe browsing, Phishing warnings say "On" with what does it | ✅ |
+| Organization computer, `usb_storage = "block"`: a plugged-in stick gets no disk (its storage part is switched off); the mouse keeps working | ✅ |
+| `usb_storage = "read-only"`: the stick appears read-only; writing to it directly fails | ✅ |
+| Bluetooth limit: switched on for "audio" (the test computer has no Bluetooth, so no device to block; the blocking is checked by tests) | ✅ (partly) |
+| Audit records reach the stand-in log server over TLS (Syslog); nothing waiting | ✅ |
+| Terminal recording: `trap - DEBUG`, `set +o history`, a leading space, `PROMPT_COMMAND=`, `HISTSIZE=0`: each attempt and every command after it is recorded | ✅ (first try found two holes; fixed and retested) |
+| Opening `report-2026.txt` from Nexus records "file_opened" with the path and the app | ✅ |
+| An app asking for full screen at start (`foot --fullscreen`) opens full screen | ✅ |
+| Keyring: signing in with a password unlocks the "Login" keyring; a secret is stored, read back, and saved encrypted (`~/.local/share/keyrings/v1/login.keyring`); after signing out and in again it opens with the password | ✅ |
+| Not testable here: a fingerprint sign-in (the keyring then stays locked), real Bluetooth devices | — |

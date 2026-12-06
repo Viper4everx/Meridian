@@ -307,6 +307,7 @@ and can be rolled back.
 | Checking uses about 1 GB of memory for a few seconds each time | That is the size of ClamAV's threat list | stays |
 | The Bluetooth limit and USB rule are read when the services start; a new IT policy takes effect at the next start-up (or when the computer becomes an organization's) | Same as the other system settings | stays |
 | Log server: messages are sent once the TLS connection takes them; standard Syslog over TLS has no receipts | That is the standard (RFC 5425) | stays |
+| Commands typed inside another program started from the Terminal (another shell, Python) are not recorded; starting that program is | The recording is part of the Terminal's own shell | stays |
 
 ## Drivers and app compatibility (D68)
 

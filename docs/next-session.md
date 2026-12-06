@@ -1,4 +1,4 @@
-# Where we left off (2026-12-05)
+# Where we left off (2026-12-06)
 
 Everything below is saved on GitHub (branch `main`).
 
@@ -43,6 +43,13 @@ Everything below is saved on GitHub (branch `main`).
   apps can't read each other's memory, kernel addresses hidden, network
   redirects ignored, the stand-in log server only on organization
   computers. Tested (`testing.md`). ISO: `out/hardened/`.
+- Last hardening gaps (D72, your answer "fix all"): Syslog over TLS to
+  the log server; USB rule and Bluetooth limit for the whole computer;
+  terminal recording can't be switched off; opened files recorded with
+  their name; Meridian's keyring (oo7, Rust); ClamAV checks downloads and
+  USB sticks; no Debian welcome text; full screen at start. Tested
+  (`testing.md`). ISO: `out/hardening3/`. Your call: a "keyring
+  password" window for after fingerprint sign-in (`known-gaps.md`).
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real
