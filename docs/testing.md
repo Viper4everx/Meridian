@@ -1286,3 +1286,16 @@ Test computer from the new ISO (UEFI, Secure Boot on). Screenshots in
 | An app asking for full screen at start (`foot --fullscreen`) opens full screen | ✅ |
 | Keyring: signing in with a password unlocks the "Login" keyring; a secret is stored, read back, and saved encrypted (`~/.local/share/keyrings/v1/login.keyring`); after signing out and in again it opens with the password | ✅ |
 | Not testable here: a fingerprint sign-in (the keyring then stays locked), real Bluetooth devices | — |
+
+## Keyring password window and round sign-in buttons (D73, 2026-12-06)
+
+Test computer from the new ISO (UEFI, Secure Boot on); a test account
+with a password. Screenshots `screenshots/hardening/04` to `06`.
+
+| Check | Result |
+| :-- | :-- |
+| Sign-in screen: Restart and Shut down are round buttons with symbols; the name shows on hover | ✅ |
+| Keyring locked, an app asks for a saved password: "Unlock your saved passwords" window appears, the password field ready for typing | ✅ |
+| Wrong password: "That password is not right. Try again." | ✅ |
+| Right password: the keyring unlocks and the app reads its saved password | ✅ |
+| Escape (Cancel): the app is told no; the keyring stays locked | ✅ |

@@ -48,8 +48,11 @@ Everything below is saved on GitHub (branch `main`).
   terminal recording can't be switched off; opened files recorded with
   their name; Meridian's keyring (oo7, Rust); ClamAV checks downloads and
   USB sticks; no Debian welcome text; full screen at start. Tested
-  (`testing.md`). ISO: `out/hardening3/`. Your call: a "keyring
-  password" window for after fingerprint sign-in (`known-gaps.md`).
+  (`testing.md`).
+- Keyring password window and round Restart / Shut down buttons on the
+  sign-in screen (D73, your request). Tested (`testing.md`). ISO with
+  everything: `out/keyring-window/`. Open: top bar icon spacing (wider
+  than other desktops; your call).
 
 ## Earlier
 - Top bar network icon: Wi-Fi icon on Wi-Fi, cable icon only on a real

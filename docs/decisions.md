@@ -1369,4 +1369,28 @@ shell).
   `/etc/motd`); an app that asks for full screen before its window first
   appears now opens full screen.
 - **Not done (suggestion, your call):** a "keyring password" window, so
-  the keyring can be unlocked after a fingerprint sign-in.
+  the keyring can be unlocked after a fingerprint sign-in (done in D73).
+
+## D73. Keyring password window; round power buttons on the sign-in screen
+
+- **Date:** 2026-12-06
+- **Your request:** "yes build the keyring password window", and "change
+  the shut down and restart buttons to circles on the log in screen".
+- **Keyring password window.** When an app needs the keyring while it is
+  locked (after a fingerprint sign-in), a window asks: "Unlock your saved
+  passwords — An app wants to use a password saved in your keyring. Type
+  your sign-in password to unlock it." Cancel or Escape says no; a wrong
+  password shows "That password is not right. Try again." (the keyring
+  allows a few tries). Built as `meridian-keyring-prompter`, which answers
+  the standard "system prompter" requests every Secret Service keyring
+  makes (D-Bus name `org.gnome.keyring.SystemPrompter`; no GNOME program
+  is used), and the window `meridian-shell keyring-ask`. The password goes
+  back encrypted with the standard "secret exchange" (key agreement with
+  the RFC 3526 group, HKDF-SHA256, AES-128), checked against oo7's own
+  published test values, so other programs on the session can't read it.
+  The same window also handles a new keyring password (asked twice).
+- **Sign-in screen:** Restart and Shut down are round buttons with their
+  symbols (as in the battery menu, D66); the name shows when the pointer
+  rests on one.
+- **Top bar spacing (your question):** not changed; see the answer given
+  in the conversation (the gap is wider than other desktops; your call).

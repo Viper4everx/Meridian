@@ -299,7 +299,7 @@ and can be rolled back.
 
 | Gap | Why | Comes in |
 | :-- | :-- | :-- |
-| After a fingerprint sign-in the keyring stays locked, and apps that need it (Brave's saved passwords, Nexus's drive passwords) can't unlock it until the next password sign-in | Unlocking needs the password; asking for it later needs a "keyring password" window, which Meridian doesn't have yet | your call |
+| ~~After a fingerprint sign-in the keyring stays locked, and apps can't unlock it~~ | Done (D73): a window asks for the password when an app needs the keyring | D73 |
 | If an administrator resets someone's password (instead of the person changing it), their keyring keeps the old password | Only the person's own password change carries over to the keyring; that is how keyrings work | stays |
 | Files opened from inside an app (File → Open) or from the Terminal are not recorded with their name; files opened from Nexus are | Only Nexus knows a file is being opened; apps read files directly | stays |
 | ClamAV needs internet once after installing to fetch its list of threats (about 200 MB); until then nothing is checked | The list changes daily, so it isn't put on the ISO | stays |
