@@ -3,6 +3,17 @@
 Everything that differs from the blueprint or prototype, and why. Updated at
 every milestone.
 
+## D75 (friends anywhere over Tor; categories)
+
+| Gap | Why | Comes in |
+| :-- | :-- | :-- |
+| Not yet tried on the real Tor network: my build machine can't reach it (its internet is filtered). The exchange itself is tested (three people, rooms, someone pretending to be someone else), over local connections | Needs two computers on the internet | first test on two real computers |
+| A message only arrives while both computers are on | Peer to peer, no server to hold it (your answer) | stays |
+| Friend codes are long (136 letters and digits), meant to be copied and pasted | They hold the Tor address and the key; shorter would need a server | stays (a QR code could come later, if you want it) |
+| Someone added by code shows as "Someone" until their computer answers once | The code holds no name | stays |
+| Categories are kept on the computer they were made on | Nothing is stored anywhere else (your answer) | stays |
+| Tor uses a little data in the background while the computer is on | So messages can arrive (your answer) | stays |
+
 ## Milestone 19 (roles: Admin and User)
 
 | Gap | Why | Comes in |

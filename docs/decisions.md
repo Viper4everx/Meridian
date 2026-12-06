@@ -1439,3 +1439,48 @@ shell).
     changing someone to or from administrator.
 - **6.** The out-of-date row about Flathub app icons in `known-gaps.md` is
   struck through (done in D60).
+
+## D75. Chatting with people anywhere, peer to peer over Tor; categories in Messages
+
+- **Date:** 2026-12-06
+- **Why:** home chat (D57/D58) only reaches computers on the same home
+  network, but the idea was a place for friends to talk wherever they are.
+- **Your answers:** privacy is "a very very big concern": peer to peer, no
+  servers (you don't host any, and nobody else's are used), no accounts.
+  "Go", and "yes to renaming as well".
+- **How it works:**
+  - **Tor is built in** (Arti, the Tor Project's Tor written in Rust):
+    nothing to install or set up. Each person who uses Messages gets their
+    own Tor address, made on their computer. Tor hides where both
+    computers are, even from each other.
+  - **Messages go straight from computer to computer**, locked end to end
+    (Noise, pattern XK: each side knows for sure who is on the other end).
+    Nothing is stored anywhere else. A message waits on the sender's
+    computer until the other computer is on and confirms it (as home chat
+    already does).
+  - **The first key known for a person wins:** a code or a caller with a
+    different key for the same person is refused, so nobody can pretend to
+    be someone else.
+  - Runs while the computer is on, so messages can arrive (your answer).
+  - **Off on organization computers** (your answer): they use the
+    organization's chat (Milestone 18).
+- **Friend codes (your answer):** each person has one (136 letters and
+  digits, shown in groups of four, with **Copy**), given to people any way
+  they like. It's typed **only in Contacts** (**Add with a friend code**),
+  which sends a request: **Add**, **Reject** or **Block** as always. Until
+  their computer answers, the person shows as "Someone".
+- **One list of people (your answer):** people from anywhere and from the
+  home network are the same; nothing marks where someone connects from.
+- **Rooms (your answer):** invite-only, made in Messages, only contacts can
+  be invited. An invitation carries how to reach the room's other members,
+  so a room can hold people from anywhere.
+- **Text and emojis only** (your answer).
+- **Categories (your answers):** in the **expanded Messages window only**
+  ("+ New category", next to "+ New room"); the drop-down panel stays as it
+  is. People sort their contacts any way they like (Family, Friends,
+  anything); a person can be in **several**; **Edit** renames a category,
+  changes who is in it, or **deletes** it (its people go back under
+  "Contacts", the heading for contacts in no category). Kept on the
+  person's own computer.
+- **Without a home network**, Messages and Contacts now work too (friends
+  only); the Everyone room still needs a home network.
