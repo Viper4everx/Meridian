@@ -1353,3 +1353,16 @@ carried them instead. Screenshots in `screenshots/d75/`.
 | Your change: a menu under the expanded window's title bar with **New room** and **New category** (`10`); the drop-down panel has no menu | ✅ |
 | Each opens its form at the top of the list (`11`, `12`); opening one closes the other | ✅ |
 | Final ISO `out/d75d/amana-20261206-milestone-19-amd64.iso`, SHA-256 `ff6c7cacee989b5e30fb2dd88608abd304929a3bbd49a229b6231e0f6968dee6`: boots with Secure Boot, menu and forms checked on it | ✅ |
+
+## Cancel, language at once, fades (2026-12-06)
+
+Screenshots in `docs/screenshots/d75/` (13–15). ISO `out/build5/amana-20261206-milestone-19-amd64.iso`, SHA-256 `c061c0cf98737ec10aabf050d7ea520e0d800c39c0d3faae5309cd298b46772b`, Secure Boot on.
+
+| Check | Result |
+|---|---|
+| App Center: **Cancel** beside the progress bar while installing GIMP (`13`); shows "Cancelling…", then "Installing was cancelled. Nothing was installed." (`14`) | ✅ (first try the button was squeezed too small to click: fixed) |
+| Found while testing: Settings could never save language or keyboard layouts (Debian refuses every write through the system locale service). Meridian's daemon now saves them | ✅ |
+| Keyboard layouts set to French: the next keys typed come out French at once (q w q w → "azaz", `15`); back to US the same way | ✅ |
+| Language set to `C.UTF-8`: saved in /etc/default/locale, the session gets the new LANG, and the top bar and window switcher start again on their own | ✅ |
+| Menus and panels close with their fade, windows open with theirs; the compositor keeps running, no errors in its log | ✅ (the test machine is too slow to catch a frame halfway through a fade) |
+| Changing the scale fits open windows | ✅ (done in the visual pass, see above) |
