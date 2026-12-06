@@ -194,3 +194,8 @@ unattended-upgrades
 # PAM step (switched on only where Meridian's "Use fingerprint" button is).
 fprintd
 libpam-fprintd
+
+# Malware protection (D72): ClamAV checks new downloads and USB sticks
+# (meridian-daemon); freshclam keeps its list of threats up to date.
+clamav
+clamav-freshclam

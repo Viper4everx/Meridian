@@ -2200,7 +2200,7 @@ fn disk_section(a: &App) -> Vec<El<'_>> {
 fn security_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let org = a.organization();
-    let later = || note_text(look, "Not available yet");
+    let on = || note_text(look, "On");
     let firewall_control: El<'_> = match a.security.firewall {
         None => text("Unknown").size(12).color(look.text_2).into(),
         // Organization computers: always on (D50).
@@ -2236,23 +2236,30 @@ fn security_page(a: &App) -> Vec<El<'_>> {
             look,
             vec![
                 line(a, "Firewall", Some(firewall_note.into()), firewall_control),
+                // D72: ClamAV checks new downloads and USB sticks; Brave,
+                // the web browser, warns about dangerous and fake sites.
                 line(
                     a,
                     "Malware protection",
-                    None,
-                    if org { managed_badge(look) } else { later() },
+                    Some(
+                        "Checks new downloads and USB sticks, and moves harmful files away.".into(),
+                    ),
+                    if org { managed_badge(look) } else { on() },
                 ),
                 line(
                     a,
                     "Safe browsing",
-                    None,
-                    if org { managed_badge(look) } else { later() },
+                    Some(
+                        "Brave, the web browser, warns before dangerous sites and downloads."
+                            .into(),
+                    ),
+                    if org { managed_badge(look) } else { on() },
                 ),
                 line(
                     a,
                     "Phishing warnings",
-                    None,
-                    if org { managed_badge(look) } else { later() },
+                    Some("Brave warns about fake sites that try to steal passwords.".into()),
+                    if org { managed_badge(look) } else { on() },
                 ),
             ],
         ),

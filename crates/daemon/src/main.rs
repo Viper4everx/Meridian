@@ -16,6 +16,7 @@ mod disk;
 mod drivers;
 mod firewall;
 mod homenet;
+mod malware;
 mod notifications;
 mod notify_bus;
 mod pin_notice;
