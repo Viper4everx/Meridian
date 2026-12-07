@@ -1366,3 +1366,22 @@ Screenshots in `docs/screenshots/d75/` (13–15). ISO `out/build5/amana-20261206
 | Language set to `C.UTF-8`: saved in /etc/default/locale, the session gets the new LANG, and the top bar and window switcher start again on their own | ✅ |
 | Menus and panels close with their fade, windows open with theirs; the compositor keeps running, no errors in its log | ✅ (the test machine is too slow to catch a frame halfway through a fade) |
 | Changing the scale fits open windows | ✅ (done in the visual pass, see above) |
+
+## D76–D77: Nexus without online services; Do not disturb in Messages (2026-12-07)
+
+Two test computers (Ada and Ben) on one home network, from
+`out/build6/amana-20261207-milestone-19-amd64.iso`, SHA-256
+`65ac29fab10c8db9841ce8abe3a9465b3b052da8074aa703e9d54dc3ac67f1a9`,
+Secure Boot on. Screenshots in `docs/screenshots/d77/`.
+
+| Check | Result |
+|---|---|
+| Ada messages Ben while Ben's Messages is closed: the chime plays on Ben's computer | ✅ |
+| Ada sets Do not disturb: Ben sees a red dot and "Do not disturb" next to Ada (`01`) | ✅ |
+| Ben's status button goes Active → Away → Do not disturb (`02`) | ✅ |
+| Ben on Do not disturb: Ada's next message arrives (badge, `03`) but no sound | ✅ |
+| Ben mutes with the speaker button (crossed out, `04`): no sound; unmuted: the sound is back | ✅ |
+| Clock panel has no Do not disturb pill (`05`); Settings has no Notifications page (`06`) | ✅ |
+| Nexus: Shared Drives lists no Google Drive, Box or Dropbox, only "Connect a drive…" (`07`) | ✅ |
+| Work chat (organization computers): status through the chat server's presence | Not tried in a test computer: needs the three-computer chat server setup; built and checked by the compiler only |
+| Channel sound only while the expanded window is open | Unchanged from D40; not re-tested |
