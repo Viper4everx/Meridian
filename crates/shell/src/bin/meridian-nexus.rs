@@ -2033,14 +2033,9 @@ fn sidebar(h: &Nexus) -> Element<'_, Message> {
         ));
     }
     col = col.push(heading("Shared Drives"));
-    for (id, name) in places::CLOUD_SERVICES {
-        col = col.push(entry(
-            Symbol::Cloud,
-            name.to_string(),
-            Some(Location::Cloud(id)),
-            h.location == Location::Cloud(id),
-        ));
-    }
+    // Online services (Google Drive, Box, Dropbox) are left out until the
+    // person connects them (your request); signing in to them comes in a
+    // later update, so none show yet.
     let here = match &h.location {
         Location::Folder(p) => Some(p.clone()),
         _ => None,

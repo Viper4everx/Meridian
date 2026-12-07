@@ -12,8 +12,8 @@ pub const HOME_FOLDERS: [(&str, &str, &str); 4] = [
     ("Downloads", "XDG_DOWNLOAD_DIR", "Downloads"),
 ];
 
-/// Online services listed under Shared Drives; they connect once accounts
-/// arrive with Settings (Milestone 14).
+/// Online services Nexus knows. They are listed under Shared Drives only
+/// once connected (your request), which comes with signing in later.
 pub const CLOUD_SERVICES: [(&str, &str); 3] = [
     ("google-drive", "Google Drive"),
     ("box", "Box"),

@@ -1484,3 +1484,13 @@ shell).
   person's own computer.
 - **Without a home network**, Messages and Contacts now work too (friends
   only); the Everyone room still needs a home network.
+
+## D76. Nexus lists online services only once connected (2026-12-07)
+
+- **Your request, after trying the test ISO:** Nexus's sidebar no longer
+  lists Google Drive, Box and Dropbox under **Shared Drives** while they
+  are not connected; it stays empty there until a person connects one.
+  Their own network drives and **Connect a drive…** stay as before.
+- **Changes D35:** its sidebar listed the three services from the start.
+  Settings → Online accounts still lists them (where they will be
+  connected).
