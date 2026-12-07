@@ -194,7 +194,30 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
 }
 
 /// A status icon that opens its panel; a soft highlight on hover.
+/// A bigger, invisible place to click around a top bar button (found
+/// while testing: the icons had to be hit exactly). It reaches the bar's
+/// full height; nothing it draws changes. A click on the button itself
+/// stays the button's, so nothing opens twice.
+fn reach<'a>(content: Element<'a, Message>, press: Message) -> Element<'a, Message> {
+    iced::widget::mouse_area(
+        container(content)
+            .height(Length::Fill)
+            .align_y(Alignment::Center),
+    )
+    .on_press(press)
+    .interaction(iced::mouse::Interaction::Pointer)
+    .into()
+}
+
 fn bar_button<'a>(
+    look: Look,
+    content: Element<'a, Message>,
+    press: Message,
+) -> Element<'a, Message> {
+    reach(bar_button_only(look, content, press.clone()), press)
+}
+
+fn bar_button_only<'a>(
     look: Look,
     content: Element<'a, Message>,
     press: Message,
@@ -249,7 +272,7 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         .in_order(bar.rtl)
         .into_iter()
         .map(|(desktop, current)| {
-            button(
+            let pill: Element<'_, Message> = button(
                 text(desktop.to_string())
                     .size(12)
                     .font(bold)
@@ -261,7 +284,8 @@ fn view(bar: &Bar) -> Element<'_, Message> {
             .padding(iced::Padding::from([2, 0]))
             .style(look.pill(current, bar.pills.glow(desktop, now)))
             .on_press(Message::SwitchTo(desktop))
-            .into()
+            .into();
+            reach(pill, Message::SwitchTo(desktop))
         })
         .collect();
 
@@ -277,8 +301,8 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     // others show them in one row.
     // Messages, with a red badge counting unread direct messages (D40).
     let messages: Element<'_, Message> = {
-        let icon = bar_button(look, bar.icon(Symbol::Messages), Message::Panel("messages"));
-        if bar.unread == 0 {
+        let icon = bar_button_only(look, bar.icon(Symbol::Messages), Message::Panel("messages"));
+        let shown = if bar.unread == 0 {
             icon
         } else {
             stack![
@@ -288,7 +312,8 @@ fn view(bar: &Bar) -> Element<'_, Message> {
                     .align_x(iced::alignment::Horizontal::Right)
             ]
             .into()
-        }
+        };
+        reach(shown, Message::Panel("messages"))
     };
     let mut tools: Vec<Element<'_, Message>> = Vec::new();
     // Remote help: an orange, red or grey pill (Milestone 13).
@@ -332,6 +357,9 @@ fn view(bar: &Bar) -> Element<'_, Message> {
             .on_press(Message::Panel("remote"))
             .into(),
         );
+        if let Some(pill) = tools.pop() {
+            tools.push(reach(pill, Message::Panel("remote")));
+        }
     }
     // People who don't use messaging can turn it off in Appearance
     // Studio (D67): then there is no icon and no badge.
@@ -396,6 +424,9 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         .on_press(Message::Panel("battery"))
         .into(),
     );
+    if let Some(battery) = status.pop() {
+        status.push(reach(battery, Message::Panel("battery")));
+    }
     // The clock opens the Clock panel (notifications and calendar).
     let clock: Element<'_, Message> = button(label(bar.clock.clone(), look))
         .padding(iced::Padding::from([3, 6]))
@@ -415,6 +446,7 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         })
         .on_press(Message::Panel("clock"))
         .into();
+    let clock = reach(clock, Message::Panel("clock"));
 
     use meridian_config::appearance::{IslandShape, TopBarStyle};
     let filler = Space::new().width(Length::Fill);
