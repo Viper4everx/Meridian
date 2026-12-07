@@ -47,6 +47,8 @@ pub enum Msg {
     Draft(String),
     Send,
     Presence(Presence),
+    /// The small speaker button: mute or unmute every Messages sound (D77).
+    Mute,
     /// Look for new messages (every second).
     Tick,
     OpenFile(PathBuf),
@@ -103,7 +105,7 @@ pub enum Outcome {
     /// Open the expanded window (the panel's Expand button).
     Expand,
     /// A channel member posted something new (the expanded window plays a
-    /// sound for it, D40).
+    /// sound for it, D40, unless muted or Do not disturb, D77).
     ChannelMessage,
 }
 
@@ -166,6 +168,8 @@ pub struct Chat {
     categories: crate::categories::Categories,
     /// The category form, when open.
     category_form: Option<CategoryForm>,
+    /// The speaker button muted Messages (D77).
+    pub muted: bool,
 }
 
 /// Making or changing a category.
@@ -309,6 +313,7 @@ impl Chat {
             needs_key,
             categories: crate::categories::Categories::default(),
             category_form: None,
+            muted: crate::message_sounds::muted(),
         };
         chat.categories = crate::categories::Categories::load(chat.is_work());
         let last = current_file()
@@ -422,6 +427,10 @@ impl Chat {
                 if let Some(s) = self.source.as_mut().map(Source::get_mut) {
                     s.set_presence(p);
                 }
+            }
+            Msg::Mute => {
+                self.muted = !self.muted;
+                crate::message_sounds::set_muted(self.muted);
             }
             Msg::Tick => {
                 let Some(s) = self.source.as_mut().map(Source::get_mut) else {
@@ -1489,20 +1498,22 @@ impl Chat {
         .into()
     }
 
-    /// Active or Away, at the bottom of the sidebar (blueprint).
+    /// Your own status (Active when there is no chat).
+    pub fn my_presence(&self) -> Presence {
+        self.source
+            .as_ref()
+            .map(Source::get)
+            .map_or(Presence::Active, |s| s.presence(&s.me().id))
+    }
+
+    /// Your status (Active, Away or Do not disturb) and the speaker button,
+    /// at the bottom of the sidebar (blueprint; D77).
     fn status_choice<'a>(&'a self, s: &'a dyn MessageSource) -> Element<'a, Msg> {
         let look = self.look;
-        // Home and work chat: nothing here (no Active / Away between
-        // computers yet; your name in the corner is gone, your request).
-        if self.home().is_some() {
-            return Space::new().height(12).into();
-        }
         let mine = s.presence(&s.me().id);
-        // One button that switches between Active and Away (your request).
-        let (label, other) = match mine {
-            Presence::Active => ("Active", Presence::Away),
-            Presence::Away => ("Away", Presence::Active),
-        };
+        // One button that goes Active → Away → Do not disturb (your
+        // requests).
+        let (label, other) = (mine.label(), mine.next());
         let mut inside = vec![
             presence_dot(look, mine),
             text(label).size(13).color(look.text).into(),
@@ -1535,23 +1546,58 @@ impl Chat {
         })
         .on_press(Msg::Presence(other))
         .into();
-        container(
+        // The small speaker button (D77): mutes every Messages sound.
+        let speaker = if self.muted {
+            Symbol::SpeakerMuted
+        } else {
+            Symbol::Speaker(2)
+        };
+        let mute: Element<'a, Msg> = button(self.picture(speaker, 16, look.text_2))
+            .padding(6)
+            .style(move |_, status| button::Style {
+                background: (status == button::Status::Hovered).then_some(Background::Color(
+                    Color {
+                        a: 0.12,
+                        ..look.ink
+                    },
+                )),
+                border: Border {
+                    radius: 14.0.into(),
+                    ..Border::default()
+                },
+                ..button::Style::default()
+            })
+            .on_press(Msg::Mute)
+            .into();
+        let mut controls = vec![toggle, mute];
+        if self.rtl {
+            controls.reverse();
+        }
+        let controls = Row::with_children(controls)
+            .spacing(6)
+            .align_y(Alignment::Center);
+        // Home and work chat: no name above (your earlier request).
+        let body: Element<'a, Msg> = if self.home().is_some() {
+            controls.into()
+        } else {
             column![
                 text(s.me().name.clone()).size(12).color(look.text_2),
-                toggle
+                controls
             ]
-            .spacing(6),
-        )
-        // Room at the bottom for the panel's resize corner (bottom left),
-        // so nothing ever covers it.
-        .padding(iced::Padding {
-            top: 10.0,
-            bottom: 22.0,
-            left: 12.0,
-            right: 12.0,
-        })
-        .width(Length::Fill)
-        .into()
+            .spacing(6)
+            .into()
+        };
+        container(body)
+            // Room at the bottom for the panel's resize corner (bottom left),
+            // so nothing ever covers it.
+            .padding(iced::Padding {
+                top: 10.0,
+                bottom: 22.0,
+                left: 12.0,
+                right: 12.0,
+            })
+            .width(Length::Fill)
+            .into()
     }
 
     fn header<'a>(
@@ -1599,12 +1645,7 @@ impl Chat {
                 let presence = s.presence(&p.id);
                 row![
                     presence_dot(look, presence),
-                    text(match presence {
-                        Presence::Active => "Active",
-                        Presence::Away => "Away",
-                    })
-                    .size(12)
-                    .color(look.text_2)
+                    text(presence.label()).size(12).color(look.text_2)
                 ]
                 .spacing(5)
                 .align_y(Alignment::Center)
@@ -1935,6 +1976,8 @@ fn symbols_index(s: Symbol) -> u8 {
         Symbol::Screen => 3,
         Symbol::Chevron => 4,
         Symbol::ChevronLeft => 5,
+        Symbol::Speaker(_) => 6,
+        Symbol::SpeakerMuted => 7,
         _ => 0,
     }
 }
@@ -2027,11 +2070,12 @@ fn plain<'a>(look: Look, content: Element<'a, Msg>) -> button::Button<'a, Msg> {
     })
 }
 
-/// Green for Active, amber for Away.
+/// Green for Active, amber for Away, red for Do not disturb.
 pub fn presence_dot<'a, M: 'a>(look: Look, p: Presence) -> Element<'a, M> {
     let colour = match p {
         Presence::Active => look.green,
         Presence::Away => look.amber,
+        Presence::DoNotDisturb => look.red,
     };
     container(Space::new().width(8).height(8))
         .style(move |_: &Theme| container::Style {

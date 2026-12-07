@@ -442,17 +442,6 @@ pub fn toggle_layout(list: &str, layout: &str) -> String {
 
 // ------------------------------------------------------------ forms
 
-/// "HH:MM", 00:00 to 23:59.
-pub fn check_hhmm(text: &str) -> bool {
-    let Some((h, m)) = text.trim().split_once(':') else {
-        return false;
-    };
-    h.len() == 2
-        && m.len() == 2
-        && h.parse::<u8>().is_ok_and(|h| h < 24)
-        && m.parse::<u8>().is_ok_and(|m| m < 60)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -517,14 +506,5 @@ mod tests {
         assert_eq!(toggle_layout("us", "fr"), "us,fr");
         assert_eq!(toggle_layout("us,fr", "us"), "fr");
         assert_eq!(toggle_layout("fr", "fr"), "fr");
-    }
-
-    #[test]
-    fn schedule_times() {
-        assert!(check_hhmm("22:00"));
-        assert!(check_hhmm("07:30"));
-        assert!(!check_hhmm("24:00"));
-        assert!(!check_hhmm("7:30"));
-        assert!(!check_hhmm("noon"));
     }
 }

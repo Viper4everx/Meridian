@@ -61,7 +61,12 @@ const FOOT_MARK: &str = "# Written by Appearance Studio (Meridian).";
 /// `c` blended toward `other` by `t`, as foot writes colours (no `#`).
 fn blend(c: meridian_config::Color, other: meridian_config::Color, t: f64) -> String {
     let [r, g, b] = c.mix(other, t);
-    format!("{:02x}{:02x}{:02x}", r.round() as u8, g.round() as u8, b.round() as u8)
+    format!(
+        "{:02x}{:02x}{:02x}",
+        r.round() as u8,
+        g.round() as u8,
+        b.round() as u8
+    )
 }
 
 /// The terminal's (foot) settings for a look: the whole-system themes

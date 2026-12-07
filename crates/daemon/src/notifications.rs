@@ -135,7 +135,6 @@ pub struct Incoming {
 pub struct Store {
     notes: VecDeque<Note>,
     next_id: u32,
-    pub do_not_disturb: bool,
 }
 
 impl Store {
@@ -143,9 +142,6 @@ impl Store {
     /// `time` (wall clock, seconds). Returns its id.
     pub fn add(&mut self, n: Incoming, now_ms: u64, time: u64) -> u32 {
         let kind = classify(&n.app, n.category.as_deref());
-        // Do not disturb: no card, except critical ones (a battery about to
-        // run out).
-        let card = !self.do_not_disturb || n.urgency == Urgency::Critical;
         let id = if n.replaces != 0 && self.notes.iter().any(|x| x.id == n.replaces) {
             n.replaces
         } else {
@@ -162,13 +158,13 @@ impl Store {
             time,
             kind,
             urgency: n.urgency,
-            card_until: card.then(|| {
-                if n.buttons.is_empty() {
-                    now_ms + card_time_ms(n.expire_timeout, n.urgency)
-                } else {
-                    // Waits for an answer (a day at most).
-                    now_ms + 24 * 3600 * 1000
-                }
+            // Every notification shows a card (D77: no Do not disturb for
+            // notifications any more).
+            card_until: Some(if n.buttons.is_empty() {
+                now_ms + card_time_ms(n.expire_timeout, n.urgency)
+            } else {
+                // Waits for an answer (a day at most).
+                now_ms + 24 * 3600 * 1000
             }),
             has_default_action: n.has_default_action,
             buttons: n.buttons.into_iter().take(2).collect(),
@@ -309,25 +305,6 @@ mod tests {
         assert!(s.cards(60_000).is_empty());
         assert_eq!(s.panel().len(), 2);
         assert!(s.get(app).is_none() && s.get(msg).is_none());
-    }
-
-    #[test]
-    fn do_not_disturb_hides_cards_but_keeps_notifications() {
-        let mut s = Store {
-            do_not_disturb: true,
-            ..Store::default()
-        };
-        let quiet = s.add(incoming("Meridian", None), 0, 1);
-        assert!(s.cards(0).is_empty());
-        assert_eq!(s.panel().first().map(|n| n.id), Some(quiet));
-        // Critical ones still show (a battery about to run out).
-        let mut urgent = incoming("Meridian", None);
-        urgent.urgency = Urgency::Critical;
-        let id = s.add(urgent, 0, 2);
-        assert_eq!(s.cards(0).first().map(|n| n.id), Some(id));
-        // An app's notification under Do not disturb is simply dropped.
-        let app = s.add(incoming("Brave", None), 0, 3);
-        assert!(s.get(app).is_none());
     }
 
     #[test]

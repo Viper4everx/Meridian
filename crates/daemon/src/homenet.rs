@@ -609,6 +609,7 @@ impl HomeNetService {
     /// - `create-room` name id..., `invite` room id, `accept` room,
     ///   `decline` room, `leave` room
     /// - `send` direct|room target text
+    /// - `status` active|away|dnd (D77)
     async fn act(
         &self,
         op: String,
@@ -644,6 +645,8 @@ impl HomeNetService {
             "accept" => self.with_book(uid, |b| b.accept_invitation(&arg(0))),
             "decline" => self.with_book(uid, |b| b.decline_invitation(&arg(0))),
             "leave" => self.with_book(uid, |b| b.leave_room(&arg(0))),
+            // My status (D77): active, away or dnd.
+            "status" => self.with_book(uid, |b| b.set_status(&arg(0))),
             "send" => {
                 let to = match arg(0).as_str() {
                     "direct" => Conversation::Direct(arg(1)),

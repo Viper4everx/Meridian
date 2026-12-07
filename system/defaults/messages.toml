@@ -1,5 +1,6 @@
-# Settings → Sound (Milestone 14): the sound the expanded Messages window
-# plays for new channel messages (D40): chime, bell, pop, rising or off.
+# Settings → Sound (Milestone 14): the Messages sound (D40, D77): chime,
+# bell, pop, rising or off. It plays for every new direct message, and for
+# channel messages while the expanded Messages window is open.
 sound = "chime"
 
 # Work chat (Milestone 18, D58): the organization's Matrix chat server, like
@@ -12,3 +13,7 @@ chat_server = ""
 # when it first signs in; after that, Admins are given in Contacts. Empty
 # here: IT sets it in its policy.
 first_admin = ""
+
+# The small speaker button in Messages (D77): true mutes every Messages
+# sound (direct messages and channels).
+muted = false

@@ -43,11 +43,52 @@ pub struct Message {
     pub body: Body,
 }
 
-/// Active or Away (chosen at the bottom of the sidebar).
+/// Active, Away or Do not disturb (chosen at the bottom of the sidebar).
+/// Do not disturb (your request, D77): others see it, and no Messages
+/// sound plays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Presence {
     Active,
     Away,
+    DoNotDisturb,
+}
+
+impl Presence {
+    /// The words shown next to the dot.
+    pub fn label(self) -> &'static str {
+        match self {
+            Presence::Active => "Active",
+            Presence::Away => "Away",
+            Presence::DoNotDisturb => "Do not disturb",
+        }
+    }
+
+    /// The next one when the status button is clicked: Active, Away, Do
+    /// not disturb, then Active again.
+    pub fn next(self) -> Presence {
+        match self {
+            Presence::Active => Presence::Away,
+            Presence::Away => Presence::DoNotDisturb,
+            Presence::DoNotDisturb => Presence::Active,
+        }
+    }
+
+    /// How it is kept and sent between computers.
+    pub fn code(self) -> &'static str {
+        match self {
+            Presence::Active => "active",
+            Presence::Away => "away",
+            Presence::DoNotDisturb => "dnd",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Presence {
+        match code {
+            "away" => Presence::Away,
+            "dnd" => Presence::DoNotDisturb,
+            _ => Presence::Active,
+        }
+    }
 }
 
 /// Why something can't be sent.

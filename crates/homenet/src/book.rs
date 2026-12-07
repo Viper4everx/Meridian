@@ -8,6 +8,9 @@ use crate::friend::{FriendCode, Keys};
 /// The id of the room everybody on the home network is in.
 pub const EVERYONE: &str = "everyone";
 
+/// The statuses a person can have (D77): Active, Away, Do not disturb.
+pub const STATUSES: [&str; 3] = ["active", "away", "dnd"];
+
 /// Where a contact stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ContactState {
@@ -98,6 +101,11 @@ pub enum Event {
     RoomLeft {
         room: String,
     },
+    /// My status changed (D77): "active", "away" or "dnd" (Do not
+    /// disturb). Sent to my contacts only.
+    Status {
+        status: String,
+    },
     /// `room` is None for a direct message.
     Text {
         id: String,
@@ -157,6 +165,8 @@ pub enum Problem {
     BadCode,
     #[error("That code doesn't match the person you already know by it.")]
     CodeChanged,
+    #[error("There is no such status.")]
+    NoSuchStatus,
 }
 
 /// Someone reachable over Tor (D75): from their friend code.
@@ -197,6 +207,12 @@ pub struct Book {
     /// People I can reach over Tor.
     #[serde(default)]
     pub links: Vec<Link>,
+    /// My status (D77): "active", "away" or "dnd". Empty means active.
+    #[serde(default)]
+    pub my_status: String,
+    /// My contacts' statuses, as they last told: (id, status).
+    #[serde(default)]
+    pub statuses: Vec<(String, String)>,
     next_seq: u64,
 }
 
@@ -368,6 +384,58 @@ impl Book {
         Ok(code.id)
     }
 
+    // ------------------------------------------------------------ status
+
+    /// Someone's status (D77): "active", "away" or "dnd". Unknown people,
+    /// and people who never said, are "active".
+    pub fn status_of(&self, id: &str) -> &str {
+        if id == self.me {
+            return if self.my_status.is_empty() {
+                "active"
+            } else {
+                &self.my_status
+            };
+        }
+        self.statuses
+            .iter()
+            .find(|(i, _)| i == id)
+            .map_or("active", |(_, s)| s.as_str())
+    }
+
+    /// Changes my status and tells my contacts. Only the newest change
+    /// waits for each of them.
+    pub fn set_status(&mut self, status: &str) -> Result<(), Problem> {
+        if !STATUSES.contains(&status) {
+            return Err(Problem::NoSuchStatus);
+        }
+        self.my_status = status.to_string();
+        let contacts: Vec<String> = self
+            .contacts
+            .iter()
+            .filter(|c| c.state == ContactState::Accepted)
+            .map(|c| c.id.clone())
+            .collect();
+        for id in contacts {
+            self.share_status(&id);
+        }
+        Ok(())
+    }
+
+    /// A new contact: tells them my status, unless it is the usual Active.
+    fn new_contact_status(&mut self, id: &str) {
+        if self.status_of(&self.me.clone()) != "active" {
+            self.share_status(id);
+        }
+    }
+
+    /// Tells one contact my status (replacing an older one still waiting).
+    fn share_status(&mut self, id: &str) {
+        self.outbox
+            .retain(|o| !(o.to == id && matches!(o.event, Event::Status { .. })));
+        let status = self.status_of(&self.me.clone()).to_string();
+        self.post(id, Event::Status { status });
+    }
+
     // ------------------------------------------------------------ contacts
 
     /// Adds someone: sends them a request (or, if they already asked me,
@@ -406,6 +474,7 @@ impl Book {
                 }
                 let me = self.my_name.clone();
                 self.post(id, Event::ContactAccepted { name: me });
+                self.new_contact_status(id);
             }
             Answer::Reject => self.contacts.retain(|c| c.id != id),
             Answer::Block => {
@@ -690,6 +759,7 @@ impl Book {
                     }
                     let me = self.my_name.clone();
                     self.post(from, Event::ContactAccepted { name: me });
+                    self.new_contact_status(from);
                     true
                 }
                 // Asked again (they lost it): say yes again.
@@ -716,6 +786,7 @@ impl Book {
                         c.state = ContactState::Accepted;
                         c.name = name;
                     }
+                    self.new_contact_status(from);
                     true
                 } else {
                     false
@@ -775,6 +846,14 @@ impl Book {
                 }
                 None => false,
             },
+            Event::Status { status } => {
+                if !self.is_contact(from) || !STATUSES.contains(&status.as_str()) {
+                    return false;
+                }
+                self.statuses.retain(|(i, _)| i != from);
+                self.statuses.push((from.to_string(), status));
+                true
+            }
             Event::Text {
                 id,
                 room,
@@ -946,6 +1025,39 @@ mod tests {
             }
         ));
         assert_eq!(a.send(&to_ben, "m2", 11, "   "), Err(Problem::Empty));
+    }
+
+    #[test]
+    fn status_reaches_contacts_only() {
+        let (mut ada, mut ben) = contacts();
+        assert_eq!(ben.status_of(&ada.me), "active");
+        assert_eq!(ada.set_status("nonsense"), Err(Problem::NoSuchStatus));
+        assert!(ada.set_status("away").is_ok());
+        assert!(ada.set_status("dnd").is_ok());
+        // Only the newest change waits.
+        assert_eq!(ada.waiting_for(&ben.me).len(), 1);
+        deliver(&mut ada, &mut ben);
+        assert_eq!(ben.status_of(&ada.me), "dnd");
+        assert_eq!(ada.status_of(&ada.me.clone()), "dnd");
+        // Someone who is not a contact is not believed.
+        let mut stranger = Book::new("cleo", "Cleo");
+        stranger.post(
+            &ben.me.clone(),
+            Event::Status {
+                status: "away".into(),
+            },
+        );
+        deliver(&mut stranger, &mut ben);
+        assert_eq!(ben.status_of("cleo"), "active");
+        // A new contact hears it when they become contacts.
+        let (mut ada2, mut ben2) = pair();
+        assert!(ada2.set_status("dnd").is_ok());
+        assert!(ada2.request_contact(&ben2.me.clone(), "Ben").is_ok());
+        deliver(&mut ada2, &mut ben2);
+        assert!(ben2.answer(&ada2.me.clone(), Answer::Add).is_ok());
+        deliver(&mut ben2, &mut ada2);
+        deliver(&mut ada2, &mut ben2);
+        assert_eq!(ben2.status_of(&ada2.me), "dnd");
     }
 
     #[test]

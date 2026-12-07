@@ -246,7 +246,7 @@ and can be rolled back.
 | Pretend replies (a made-up person answers a few seconds after you send) happen on the live system only | Test data, so the badge and the sound can be seen and heard (D40) | removed with real chat |
 | ~~One chime for channel messages; it can't be changed yet~~ | Done in Milestone 14: Chime, Bell, Pop, Rising or Off in Settings → Sound | 14 |
 | No calls, no message editing or deleting, no reactions, no attachments other than Nexus's file cards | Calling is out of scope (blueprint); the rest is not in the blueprint | not planned |
-| Presence of other people is fixed in the mock (some Active, some Away) | The mock has no live presence | with real chat |
+| Presence of other people is fixed in the mock (some Active, some Away) | The mock has no live presence; home and work chat now share Active / Away / Do not disturb (D77) | with real chat |
 
 ## Milestone 13: Remote help
 

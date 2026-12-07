@@ -6,12 +6,14 @@ use std::path::{Path, PathBuf};
 use matrix_sdk::authentication::matrix::MatrixSession;
 use matrix_sdk::config::SyncSettings;
 use matrix_sdk::room::MessagesOptions;
+use matrix_sdk::ruma::api::client::presence::set_presence;
 use matrix_sdk::ruma::api::client::room::create_room;
 use matrix_sdk::ruma::events::room::encryption::RoomEncryptionEventContent;
 use matrix_sdk::ruma::events::room::message::{MessageType, RoomMessageEventContent};
 use matrix_sdk::ruma::events::{
     AnySyncMessageLikeEvent, AnySyncTimelineEvent, InitialStateEvent, SyncMessageLikeEvent,
 };
+use matrix_sdk::ruma::presence::PresenceState;
 use matrix_sdk::ruma::{OwnedUserId, RoomId, UserId};
 use matrix_sdk::{Client, Room, RoomMemberships, RoomState};
 use meridian_homenet::book::{
@@ -163,7 +165,49 @@ fn was_blocked(times: &BlockTimes, who: &str, sent: u64) -> bool {
     })
 }
 
+/// What Matrix's presence means here (D77): online is Active; unavailable
+/// with the note "dnd" is Do not disturb; anything else is Away.
+fn status_from(presence: &PresenceState, note: Option<&str>) -> &'static str {
+    match presence {
+        PresenceState::Online => "active",
+        PresenceState::Unavailable if note == Some("dnd") => "dnd",
+        _ => "away",
+    }
+}
+
 impl WorkChat {
+    /// Everyone's status as the server last told, and mine (D77).
+    fn status_file(&self) -> PathBuf {
+        self.dir.join("statuses.json")
+    }
+
+    fn statuses(&self) -> BTreeMap<String, String> {
+        std::fs::read_to_string(self.status_file())
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    fn note_statuses(&self, news: &[(String, String)]) {
+        if news.is_empty() {
+            return;
+        }
+        let mut all = self.statuses();
+        for (who, status) in news {
+            all.insert(who.clone(), status.clone());
+        }
+        if let Ok(text) = serde_json::to_string(&all) {
+            let _ = write_private(&self.status_file(), &text);
+        }
+    }
+
+    /// My status, as I last chose it.
+    fn my_status(&self) -> String {
+        self.statuses()
+            .remove(&self.me())
+            .unwrap_or_else(|| "active".into())
+    }
+
     fn block_file(&self) -> PathBuf {
         self.dir.join("blocks.json")
     }
@@ -360,9 +404,35 @@ impl WorkChat {
     /// account's lists), or encryption keys (which can unlock a message
     /// that arrived before its key).
     pub async fn sync(&self, wait_ms: u64) -> Result<bool, WorkError> {
-        let settings = SyncSettings::default().timeout(std::time::Duration::from_millis(wait_ms));
+        // Syncing also says whether I'm here (D77): Away and Do not
+        // disturb stay "unavailable".
+        let presence = if self.my_status() == "active" {
+            PresenceState::Online
+        } else {
+            PresenceState::Unavailable
+        };
+        let settings = SyncSettings::default()
+            .timeout(std::time::Duration::from_millis(wait_ms))
+            .set_presence(presence);
         let news = self.client.sync_once(settings).await?;
-        Ok(!news.rooms.is_empty() || !news.account_data.is_empty() || !news.to_device.is_empty())
+        let me = self.me();
+        let statuses: Vec<(String, String)> = news
+            .presence
+            .iter()
+            .filter_map(|raw| raw.deserialize().ok())
+            .filter(|ev| ev.sender.as_str() != me)
+            .map(|ev| {
+                (
+                    ev.sender.to_string(),
+                    status_from(&ev.content.presence, ev.content.status_msg.as_deref()).to_string(),
+                )
+            })
+            .collect();
+        self.note_statuses(&statuses);
+        Ok(!news.rooms.is_empty()
+            || !news.account_data.is_empty()
+            || !news.to_device.is_empty()
+            || !statuses.is_empty())
     }
 
     fn user(id: &str) -> Result<OwnedUserId, WorkError> {
@@ -553,7 +623,8 @@ impl WorkChat {
                     pair_other.is_some() && invited.iter().any(|m| m.user_id().as_str() == other);
                 let state = if blocked.contains(&other) {
                     ContactState::Blocked
-                } else if colleague_invited || joined.iter().any(|m| m.user_id().as_str() == other) {
+                } else if colleague_invited || joined.iter().any(|m| m.user_id().as_str() == other)
+                {
                     ContactState::Accepted
                 } else {
                     ContactState::Requested
@@ -627,6 +698,10 @@ impl WorkChat {
         } else {
             directory
         };
+        // Statuses (D77): mine as chosen, others' as the server told.
+        let mut statuses = self.statuses();
+        book.my_status = statuses.remove(&me).unwrap_or_default();
+        book.statuses = statuses.into_iter().collect();
         Ok(book)
     }
 
@@ -654,7 +729,9 @@ impl WorkChat {
             // (Milestone 19): a chat starts with the first message.
             "request" | "start-chat" => {
                 if self.org_room().await?.is_none() {
-                    return Err(WorkError::Rule("Your organization has no Admin yet. Ask IT."));
+                    return Err(WorkError::Rule(
+                        "Your organization has no Admin yet. Ask IT.",
+                    ));
                 }
                 self.start_chat(&arg(0)).await?;
             }
@@ -739,6 +816,21 @@ impl WorkChat {
                 };
                 room.send(RoomMessageEventContent::text_plain(text.trim()))
                     .await?;
+            }
+            // My status (D77): active, away or dnd.
+            "status" => {
+                let status = arg(0);
+                let (presence, note) = match status.as_str() {
+                    "active" => (PresenceState::Online, None),
+                    "away" => (PresenceState::Unavailable, None),
+                    "dnd" => (PresenceState::Unavailable, Some("dnd".to_string())),
+                    _ => return Err(WorkError::Rule("There is no such status.")),
+                };
+                let me = Self::user(&self.me())?;
+                let mut request = set_presence::v3::Request::new(me, presence);
+                request.status_msg = note;
+                self.client.send(request).await?;
+                self.note_statuses(&[(self.me(), status)]);
             }
             _ => return Err(WorkError::Rule("Unknown action.")),
         }

@@ -13,7 +13,7 @@ const fn page(id: &'static str, title: &'static str, words: &'static str) -> Set
 }
 
 /// In the sidebar's order.
-pub const PAGES: [SettingsPage; 14] = [
+pub const PAGES: [SettingsPage; 13] = [
     page(
         "account",
         "Account",
@@ -38,11 +38,6 @@ pub const PAGES: [SettingsPage; 14] = [
         "power",
         "Power",
         "battery mode saver balanced performance sleep lock suspend",
-    ),
-    page(
-        "notifications",
-        "Notifications",
-        "do not disturb dnd schedule quiet",
     ),
     page(
         "datetime",

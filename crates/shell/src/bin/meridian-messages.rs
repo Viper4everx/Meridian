@@ -13,7 +13,8 @@
 //! minimizing it closes it and opens the top-bar drop-down instead (the
 //! compositor does that for the app id `meridian-messages`). Its sidebar has
 //! Announcements, Channels and Direct messages; while it is open a soft
-//! chime plays when a channel member posts.
+//! chime plays when a channel member posts (not while muted or Do not
+//! disturb, D77).
 
 use std::path::PathBuf;
 
@@ -36,8 +37,12 @@ fn update(w: &mut Window, message: Message) -> Task<Message> {
     match message {
         Message::Chat(m) => {
             let (task, outcome) = w.chat.update(m);
-            if outcome == Some(Outcome::ChannelMessage) {
-                meridian_shell::sounds::play(&chosen_sound());
+            // Channel sounds only while this window is open; direct
+            // messages are the top bar's (D77).
+            if outcome == Some(Outcome::ChannelMessage)
+                && meridian_shell::message_sounds::may_play(w.chat.muted, w.chat.my_presence())
+            {
+                meridian_shell::sounds::play(&meridian_shell::message_sounds::sound());
             }
             task.map(Message::Chat)
         }
@@ -46,18 +51,6 @@ fn update(w: &mut Window, message: Message) -> Task<Message> {
             Task::none()
         }
     }
-}
-
-/// `messages.sound`: Settings → Sound (Milestone 14): chime, bell, pop,
-/// rising or off.
-fn chosen_sound() -> String {
-    use meridian_config::settings::{Layers, SettingsDirs};
-    let (purpose, _) =
-        meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
-    Layers::load(&SettingsDirs::installed(true), purpose)
-        .get("messages", "sound")
-        .and_then(|e| e.value.as_str().map(str::to_string))
-        .unwrap_or_else(|| "chime".into())
 }
 
 fn view(w: &Window) -> Element<'_, Message> {

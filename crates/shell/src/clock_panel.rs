@@ -1,6 +1,7 @@
 //! The Clock panel (blueprint 4.10, Milestone 9 part 1): notifications on
-//! the left (calendar and system only), a mini calendar on the right, a
-//! small Do not disturb pill at the top left. With no notifications it
+//! the left (calendar and system only), a mini calendar on the right. (Its
+//! Do not disturb pill is gone: Do not disturb is now a Messages status,
+//! your request, D77.) With no notifications it
 //! shrinks to the calendar alone. The expand button (top right) opens the
 //! full Calendar app; the mini calendar marks days with events and lists the
 //! picked day's (Milestone 14, shared with Calendar).
@@ -21,8 +22,6 @@ const CELL: f32 = 32.0;
 const NAME: &str = "org.meridian.Settings";
 const NOTES_PATH: &str = "/org/meridian/Notifications";
 const NOTES_IFACE: &str = "org.meridian.Notifications1";
-const SETTINGS_PATH: &str = "/org/meridian/Settings";
-const SETTINGS_IFACE: &str = "org.meridian.Settings1";
 
 /// (id, app, summary, body, time, kind, has default action)
 type NoteRow = (u32, String, String, String, u64, String, bool);
@@ -33,7 +32,6 @@ struct Clock {
     click_x: f32,
     screen_w: f32,
     notes: Vec<NoteRow>,
-    dnd: bool,
     today: Day,
     /// The day picked on the mini calendar (its events are listed).
     selected: Day,
@@ -47,11 +45,10 @@ struct Clock {
 #[to_layer_message]
 #[derive(Debug, Clone)]
 enum Message {
-    Loaded(Vec<NoteRow>, bool),
+    Loaded(Vec<NoteRow>),
     Changed,
     Resized(iced::Size),
     Month(i32),
-    Dnd,
     Activate(u32),
     Dismiss(u32),
     ClearAll,
@@ -79,8 +76,8 @@ where
     }
 }
 
-/// The kept notifications and whether Do not disturb is on.
-async fn load() -> (Vec<NoteRow>, bool) {
+/// The kept notifications.
+async fn load() -> Vec<NoteRow> {
     let result = async {
         let conn = zbus::Connection::session().await?;
         let notes: Vec<NoteRow> = conn
@@ -88,27 +85,16 @@ async fn load() -> (Vec<NoteRow>, bool) {
             .await?
             .body()
             .deserialize()?;
-        let (value, _, _, _): (String, String, bool, i64) = conn
-            .call_method(
-                Some(NAME),
-                SETTINGS_PATH,
-                Some(SETTINGS_IFACE),
-                "Get",
-                &("notifications", "do_not_disturb"),
-            )
-            .await?
-            .body()
-            .deserialize()?;
-        zbus::Result::Ok((notes, value.trim() == "true"))
+        zbus::Result::Ok(notes)
     }
     .await;
     result.unwrap_or_else(|err| {
         tracing::warn!("notifications: {err}");
-        (Vec::new(), false)
+        Vec::new()
     })
 }
 
-/// A Changed signal from the notifications or settings service.
+/// A Changed signal from the notifications service.
 fn changes() -> impl futures_util::Stream<Item = Message> {
     iced::stream::channel(8, async |mut out| {
         let Ok(conn) = zbus::Connection::session().await else {
@@ -131,7 +117,7 @@ fn changes() -> impl futures_util::Stream<Item = Message> {
                 .interface()
                 .map(|i| i.as_str().to_string())
                 .unwrap_or_default();
-            if iface == NOTES_IFACE || iface == SETTINGS_IFACE {
+            if iface == NOTES_IFACE {
                 let _ = out.try_send(Message::Changed);
             }
         }
@@ -140,30 +126,16 @@ fn changes() -> impl futures_util::Stream<Item = Message> {
 
 fn update(c: &mut Clock, message: Message) -> Task<Message> {
     match message {
-        Message::Loaded(notes, dnd) => {
+        Message::Loaded(notes) => {
             c.notes = notes;
-            c.dnd = dnd;
             c.now = dates::now_secs();
         }
         Message::Changed => {
-            return Task::perform(load(), |(n, d)| Message::Loaded(n, d));
+            return Task::perform(load(), Message::Loaded);
         }
         // A layer surface can report 0 × 0 before its real size.
         Message::Resized(size) if size.width > 100.0 => c.screen_w = size.width,
         Message::Month(step) => c.shown = dates::add_months(c.shown.0, c.shown.1, step),
-        Message::Dnd => {
-            let value = if c.dnd { "false" } else { "true" };
-            c.dnd = !c.dnd;
-            return Task::perform(
-                call(
-                    SETTINGS_PATH,
-                    SETTINGS_IFACE,
-                    "Set",
-                    ("notifications", "do_not_disturb", value),
-                ),
-                |()| Message::Nothing,
-            );
-        }
         Message::Activate(id) => {
             return Task::batch([
                 Task::perform(call(NOTES_PATH, NOTES_IFACE, "Activate", (id,)), |()| {
@@ -219,34 +191,6 @@ fn small_button<'a>(
             ..button::Style::default()
         })
         .on_press(press)
-        .into()
-}
-
-fn dnd_pill(c: &Clock) -> Element<'_, Message> {
-    let look = c.look;
-    let on = c.dnd;
-    button(text("Do not disturb").size(12))
-        .padding(iced::Padding::from([4, 10]))
-        .style(move |_, status| button::Style {
-            background: Some(Background::Color(if on {
-                Color {
-                    a: 0.28,
-                    ..look.accent
-                }
-            } else if status == button::Status::Hovered {
-                look.surface_3
-            } else {
-                look.surface_2
-            })),
-            text_color: look.text,
-            border: Border {
-                color: if on { look.accent } else { look.line },
-                width: 1.0,
-                radius: 12.0.into(),
-            },
-            ..button::Style::default()
-        })
-        .on_press(Message::Dnd)
         .into()
 }
 
@@ -482,8 +426,8 @@ fn width(c: &Clock) -> f32 {
 
 fn view(c: &Clock) -> Element<'_, Message> {
     let look = c.look;
-    // Do not disturb at the top left, the expand button (the full Calendar
-    // app) at the top right (blueprint 4.10).
+    // The expand button (the full Calendar app) at the top right
+    // (blueprint 4.10).
     let expand = small_button(
         look,
         row![
@@ -502,7 +446,7 @@ fn view(c: &Clock) -> Element<'_, Message> {
         Message::OpenCalendar,
     );
     let mut top_parts: Vec<Element<'_, Message>> =
-        vec![dnd_pill(c), Space::new().width(Length::Fill).into(), expand];
+        vec![Space::new().width(Length::Fill).into(), expand];
     if c.rtl {
         top_parts.reverse();
     }
@@ -557,7 +501,6 @@ pub fn run(click_x: f32) -> anyhow::Result<()> {
                     click_x,
                     screen_w: 1280.0,
                     notes: Vec::new(),
-                    dnd: false,
                     today,
                     selected: today,
                     events: meridian_shell::calendar_store::location()
@@ -567,7 +510,7 @@ pub fn run(click_x: f32) -> anyhow::Result<()> {
                     offset,
                     now,
                 },
-                Task::perform(load(), |(n, d)| Message::Loaded(n, d)),
+                Task::perform(load(), Message::Loaded),
             )
         },
         || "meridian-clock-panel".to_owned(),

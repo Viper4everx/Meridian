@@ -622,13 +622,18 @@ impl MessageSource for HomeSource {
             .count()
     }
 
-    /// Home and work chat have no Active / Away yet: everyone shows as
-    /// Active.
-    fn presence(&self, _person: &str) -> Presence {
-        Presence::Active
+    /// Active, Away or Do not disturb, as each person last said (D77).
+    fn presence(&self, person: &str) -> Presence {
+        Presence::from_code(self.book.status_of(person))
     }
 
-    fn set_presence(&mut self, _presence: Presence) {}
+    /// Tells my contacts (through the chat service).
+    fn set_presence(&mut self, presence: Presence) {
+        match act_on(self.backend, "status", &[presence.code()]) {
+            Ok(()) => self.changed(),
+            Err(e) => tracing::warn!("status: {e}"),
+        }
+    }
 
     /// Uses the copy fetched in the background: never waits.
     fn refresh(&mut self) -> bool {

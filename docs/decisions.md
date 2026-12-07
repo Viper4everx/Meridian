@@ -1494,3 +1494,28 @@ shell).
 - **Changes D35:** its sidebar listed the three services from the start.
   Settings → Online accounts still lists them (where they will be
   connected).
+
+## D77. Do not disturb belongs to Messages; Messages sounds (2026-12-07)
+
+- **Your request, after trying the test ISO:** Do not disturb for
+  notifications made no sense; it belongs to Messages.
+- **Removed:** Settings → Notifications (Do not disturb and its nightly
+  schedule), the Do not disturb pill in the clock panel, and the setting
+  behind them. App notifications always pop up now. (Changes the
+  Milestone 9 and Milestone 14 choices.)
+- **Do not disturb is a status** next to Active and Away, at the bottom of
+  the Messages list: one button goes Active → Away → Do not disturb (a red
+  dot). Your contacts see it next to your name, so they know not to bother
+  you; their messages still arrive, quietly. It travels between computers:
+  on the home network and over Tor as a small "status" message to your
+  contacts (only the newest waits), and on organization computers as the
+  chat server's own presence ("unavailable" with the note "dnd").
+- **Sounds (your answers):** every new **direct message** plays the
+  Messages sound, even while Messages is closed (the top bar plays it);
+  **channels** only while the expanded Messages window is open (as
+  before, D40). The sound is still chosen in Settings → Sound.
+- **A small speaker button** next to your status mutes every Messages
+  sound (`messages.muted`). Do not disturb mutes them too.
+- **My choices (please check):** the speaker button sits at the bottom of
+  the Messages list next to your status, not at the top; and Do not
+  disturb also mutes channel sounds.

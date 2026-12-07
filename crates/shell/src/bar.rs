@@ -34,6 +34,8 @@ struct Bar {
     pointer_x: f32,
     /// Unread direct messages: the red badge on Messages (D40).
     unread: usize,
+    /// The first count has come (so the sound plays only for new ones).
+    unread_known: bool,
     /// Remote help, as the service last told (Milestone 13).
     remote: Option<meridian_remote::Status>,
     /// The remote help question or summary, while it is showing.
@@ -68,8 +70,8 @@ enum Message {
     Restyle,
     /// The camera: the screenshot tool.
     Screenshot,
-    /// Unread direct messages (Milestone 12).
-    Unread(usize),
+    /// Unread direct messages (Milestone 12), and my status.
+    Unread(usize, meridian_messages::Presence),
     /// Remote help changed (Milestone 13).
     Remote(meridian_remote::Status),
 }
@@ -124,7 +126,15 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
         Message::Sound(state) => bar.sound = state,
         Message::Battery(state) => bar.battery = state,
         Message::Clock(now) => bar.clock = now,
-        Message::Unread(n) => bar.unread = n,
+        Message::Unread(n, mine) => {
+            // A new direct message: the Messages sound, even while Messages
+            // is closed (D77), unless muted or Do not disturb.
+            if bar.unread_known && n > bar.unread {
+                meridian_shell::message_sounds::play(mine);
+            }
+            bar.unread = n;
+            bar.unread_known = true;
+        }
         Message::Remote(status) => {
             // A question from IT, or a session that just finished: make
             // sure the dialog in the middle of the screen is showing.
@@ -749,31 +759,36 @@ fn badge<'a>(n: usize) -> Element<'a, Message> {
 /// the home network service, Milestone 17; organization computers work
 /// chat, Milestone 18, or the made-up conversations when IT set no chat
 /// server).
-fn unread_feed() -> impl futures_util::Stream<Item = usize> {
+fn unread_feed() -> impl futures_util::Stream<Item = (usize, meridian_messages::Presence)> {
+    use meridian_messages::Presence;
     iced::stream::channel(4, async |mut out| loop {
         let n = tokio::task::spawn_blocking(|| {
             let (purpose, _) =
                 meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+            // The count, and my status (for the sound, D77).
+            fn count(s: &dyn meridian_messages::MessageSource) -> (usize, Presence) {
+                (meridian_messages::badge(s), s.presence(&s.me().id))
+            }
+            let none = (0, Presence::Active);
             if !purpose.is_organization() {
                 // Home computers: unread direct messages from contacts on
                 // the home network (Milestone 17).
-                return meridian_shell::home_source::HomeSource::open()
-                    .map_or(0, |s| meridian_messages::badge(&s));
+                return meridian_shell::home_source::HomeSource::open().map_or(none, |s| count(&s));
             }
             // Organization computers whose IT set a chat server: work
             // chat (Milestone 18); otherwise the made-up conversations.
             if let Some(w) = meridian_shell::home_source::work_status() {
                 if w.server.is_some() {
                     return meridian_shell::home_source::HomeSource::open_work()
-                        .map_or(0, |s| meridian_messages::badge(&s));
+                        .map_or(none, |s| count(&s));
                 }
             }
             meridian_messages::mock::store_dir()
                 .and_then(|d| meridian_messages::mock::MockSource::open(&d).ok())
-                .map_or(0, |s| meridian_messages::badge(&s))
+                .map_or(none, |s| count(&s))
         })
         .await
-        .unwrap_or(0);
+        .unwrap_or((0, Presence::Active));
         let _ = out.try_send(n);
         tokio::time::sleep(Duration::from_secs(2)).await;
     })
@@ -792,7 +807,7 @@ fn subscription(bar: &Bar) -> Subscription<Message> {
     ];
     // Unread messages are only checked while messaging is on (D67).
     if bar.look.messages {
-        subs.push(Subscription::run(unread_feed).map(Message::Unread));
+        subs.push(Subscription::run(unread_feed).map(|(n, mine)| Message::Unread(n, mine)));
     }
     // Redraw smoothly only while a pill pulses.
     if bar.pills.clone().animating(Instant::now()) {
@@ -815,6 +830,7 @@ pub fn run() -> anyhow::Result<()> {
             menu: None,
             pointer_x: 0.0,
             unread: 0,
+            unread_known: false,
             remote: None,
             remote_dialog: None,
             icons: RefCell::new(HashMap::new()),

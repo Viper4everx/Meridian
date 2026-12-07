@@ -49,7 +49,6 @@ enum Page {
     Sound,
     Display,
     Power,
-    Notifications,
     DateTime,
     Language,
     Keyboard,
@@ -61,13 +60,12 @@ enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 14] = [
+    const ALL: [Page; 13] = [
         Page::Account,
         Page::Network,
         Page::Sound,
         Page::Display,
         Page::Power,
-        Page::Notifications,
         Page::DateTime,
         Page::Language,
         Page::Keyboard,
@@ -98,7 +96,6 @@ impl Page {
             Page::Sound => Symbol::Speaker(2),
             Page::Display | Page::Desktops => Symbol::Screen,
             Page::Power => Symbol::Plug,
-            Page::Notifications => Symbol::Messages,
             Page::DateTime => Symbol::History,
             Page::Language => Symbol::Search,
             Page::Keyboard => Symbol::Apps,
@@ -242,8 +239,6 @@ struct App {
     disk_pin: String,
     disk_pin2: String,
     about: About,
-    dnd_from: String,
-    dnd_to: String,
     /// Pointer speed, -100 to 100, while the slider moves.
     speed: f32,
 }
@@ -308,9 +303,6 @@ enum Message {
     FormatsPick(String),
     LayoutQuery(String),
     Layout(String),
-    DndFrom(String),
-    DndTo(String),
-    SaveSchedule,
     Report(i64),
     /// Turn the firewall on (true) or off (false).
     Firewall(bool),
@@ -502,11 +494,7 @@ async fn load(page: Page) -> Option<Loaded> {
             })
         }
         Page::About => Loaded::About(settings_sys::about().await),
-        Page::Display
-        | Page::Notifications
-        | Page::Touchpad
-        | Page::Desktops
-        | Page::OnlineAccounts => return None,
+        Page::Display | Page::Touchpad | Page::Desktops | Page::OnlineAccounts => return None,
     })
 }
 
@@ -525,8 +513,6 @@ impl App {
             meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
         self.purpose = purpose;
         self.layers = Layers::load(&SettingsDirs::installed(true), purpose);
-        self.dnd_from = self.text("notifications", "dnd_from");
-        self.dnd_to = self.text("notifications", "dnd_to");
         self.speed = self.number("touchpad", "pointer_speed") as f32;
     }
 
@@ -887,18 +873,6 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 async move { system_unit(LANGUAGE, "SetKeyboardLayouts", (layouts,)).await },
                 |r| Message::Done(r, "Keyboard layouts changed."),
             );
-        }
-        Message::DndFrom(t) => a.dnd_from = t,
-        Message::DndTo(t) => a.dnd_to = t,
-        Message::SaveSchedule => {
-            if !settings_sys::check_hhmm(&a.dnd_from) || !settings_sys::check_hhmm(&a.dnd_to) {
-                a.note = Some(("Write the times like 22:00 and 07:00.".into(), false));
-                return Task::none();
-            }
-            return Task::batch([
-                save("notifications", "dnd_from", quoted(a.dnd_from.trim())),
-                save("notifications", "dnd_to", quoted(a.dnd_to.trim())),
-            ]);
         }
         Message::Report(when) => {
             a.reported.insert(when);
@@ -1940,55 +1914,6 @@ fn power_page(a: &App) -> Vec<El<'_>> {
     ]
 }
 
-fn notifications_page(a: &App) -> Vec<El<'_>> {
-    let look = a.look;
-    let scheduled = a.flag("notifications", "dnd_schedule");
-    let mut rows = vec![
-        setting_line(
-            a,
-            "notifications",
-            "do_not_disturb",
-            "Do not disturb",
-            Some("Notifications wait quietly in the list.".into()),
-            switch(
-                look,
-                a.flag("notifications", "do_not_disturb"),
-                "notifications",
-                "do_not_disturb",
-            ),
-        ),
-        setting_line(
-            a,
-            "notifications",
-            "dnd_schedule",
-            "Turn on every day",
-            Some(format!(
-                "From {} to {}.",
-                a.text("notifications", "dnd_from"),
-                a.text("notifications", "dnd_to")
-            )),
-            switch(look, scheduled, "notifications", "dnd_schedule"),
-        ),
-    ];
-    if scheduled && !a.managed("notifications", "dnd_from") {
-        rows.push(
-            row![
-                text("From").size(13).color(look.text_2),
-                input(look, "22:00", &a.dnd_from, Message::DndFrom).width(90),
-                text("to").size(13).color(look.text_2),
-                input(look, "07:00", &a.dnd_to, Message::DndTo)
-                    .width(90)
-                    .on_submit(Message::SaveSchedule),
-                small_button(look, "Save", Some(Message::SaveSchedule)),
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center)
-            .into(),
-        );
-    }
-    vec![heading(look, "Do not disturb"), card(look, rows)]
-}
-
 /// A searchable list: the first matches as buttons.
 fn picker<'a>(
     look: Look,
@@ -2859,7 +2784,6 @@ fn page_view(a: &App, narrow: bool) -> El<'_> {
         Page::Sound => sound_page(a),
         Page::Display => display_page(a),
         Page::Power => power_page(a),
-        Page::Notifications => notifications_page(a),
         Page::DateTime => datetime_page(a),
         Page::Language => language_page(a),
         Page::Keyboard => keyboard_page(a),
@@ -3003,8 +2927,6 @@ fn main() -> iced::Result {
                 disk_pin2: String::new(),
                 about: About::default(),
                 nvidia_job: NvidiaJob::Idle,
-                dnd_from: String::new(),
-                dnd_to: String::new(),
                 speed: 0.0,
             };
             app.reload_layers();

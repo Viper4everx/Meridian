@@ -11,6 +11,7 @@ pub mod dates;
 pub mod folders;
 pub mod home_source;
 pub mod icon_packs;
+pub mod message_sounds;
 pub mod nexus;
 pub mod open_with;
 pub mod remote_help;
