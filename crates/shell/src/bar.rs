@@ -30,6 +30,8 @@ struct Bar {
     clock: String,
     /// The open panel or the battery indicator's menu.
     menu: Option<std::process::Child>,
+    /// True while `menu` is the search box (a second click closes it).
+    menu_is_search: bool,
     /// The pointer's place on the bar (panels open under it).
     pointer_x: f32,
     /// Unread direct messages: the red badge on Messages (D40).
@@ -78,7 +80,17 @@ enum Message {
 
 impl Bar {
     /// Closes the panel this bar opened, if it is still open.
+    /// True if the search box this bar opened is still open.
+    fn search_open(&mut self) -> bool {
+        self.menu_is_search
+            && self
+                .menu
+                .as_mut()
+                .is_some_and(|child| matches!(child.try_wait(), Ok(None)))
+    }
+
     fn close_menu(&mut self) {
+        self.menu_is_search = false;
         if let Some(mut child) = self.menu.take() {
             if matches!(child.try_wait(), Ok(None)) {
                 let _ = child.kill();
@@ -179,12 +191,20 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
             }
         }
         Message::Search => {
+            // A second click on the magnifier closes the search box.
+            let was_open = bar.search_open();
             bar.close_menu();
+            if was_open {
+                return Task::none();
+            }
             match std::process::Command::new("/proc/self/exe")
                 .arg("search")
                 .spawn()
             {
-                Ok(child) => bar.menu = Some(child),
+                Ok(child) => {
+                    bar.menu = Some(child);
+                    bar.menu_is_search = true;
+                }
                 Err(err) => tracing::warn!("search: {err}"),
             }
         }
@@ -860,6 +880,7 @@ pub fn run() -> anyhow::Result<()> {
             battery: None,
             clock: String::new(),
             menu: None,
+            menu_is_search: false,
             pointer_x: 0.0,
             unread: 0,
             unread_known: false,

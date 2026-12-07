@@ -1556,7 +1556,7 @@ fn bar_section(a: &App) -> Element<'_, Message> {
                 .color(look.text_2),
                 small_button(
                     look,
-                    "Use the standard",
+                    "Standard",
                     (can_see && !auto).then_some(Message::Reset("top_bar_transparency"))
                 ),
             ]
@@ -1703,7 +1703,7 @@ fn packs_section(a: &App) -> Element<'_, Message> {
         .spacing(2)
         .width(Length::Fill),
     );
-    for (key, name) in [("amana", "Amana icons"), ("own", "Their own icons")] {
+    for (key, name) in [("amana", "Amana icons"), ("own", "Default Icons")] {
         row_own = row_own.push(choice(
             look,
             text(name).size(13).color(look.text).into(),
