@@ -1,0 +1,26 @@
+# Glues the test ISO pieces back together and puts the one file on the
+# Releases page, so it can be downloaded with a click. Lives only on the
+# iso-test branch.
+name: Test ISO download page
+on:
+  push:
+    branches: [iso-test]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Glue the pieces and check the fingerprint
+        run: |
+          cat parts/iso.part* > amana-20261206-milestone-19-amd64.iso
+          echo "c061c0cf98737ec10aabf050d7ea520e0d800c39c0d3faae5309cd298b46772b  amana-20261206-milestone-19-amd64.iso" | sha256sum -c -
+      - name: Make the download page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create test-20261206-build5 amana-20261206-milestone-19-amd64.iso \
+            --repo "$GITHUB_REPOSITORY" --target iso-test --prerelease \
+            --title "Test ISO 2026-12-06" \
+            --notes "Amana test version. SHA-256 c061c0cf98737ec10aabf050d7ea520e0d800c39c0d3faae5309cd298b46772b. Steps for the USB stick: docs/usb.md on main."
