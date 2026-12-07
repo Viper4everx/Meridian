@@ -23,11 +23,11 @@ use crate::search;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
 
-const WIDTH: f32 = 600.0;
-const HEIGHT: f32 = 580.0;
-const ROW_H: f32 = 60.0;
-const SEARCH_H: f32 = 72.0;
-const TILE_PX: u32 = 32;
+const WIDTH: f32 = 580.0;
+const HEIGHT: f32 = 380.0;
+const ROW_H: f32 = 40.0;
+const SEARCH_H: f32 = 64.0;
+const TILE_PX: u32 = 24;
 /// Space around the rows inside the list.
 const LIST_PAD: f32 = 12.0;
 const LIST_ID: &str = "apps";
@@ -262,7 +262,7 @@ fn view(d: &Drawer) -> Element<'_, Message> {
         } else {
             Alignment::Start
         };
-        let name = text(app.name.clone()).size(16).color(look.text);
+        let name = text(app.name.clone()).size(14).color(look.text);
         let mut parts: Vec<Element<'_, Message>> = vec![tile, name.into()];
         if d.rtl {
             parts.reverse();

@@ -30,7 +30,7 @@ past its minimum stopped at 240 × 140 with the title and both buttons intact.
 
 | Surface | Size | Notes |
 | :-- | :-- | :-- |
-| All apps drawer | fixed 440 × 540 | Never resizes; the list scrolls inside. Fits a 1366 × 768 screen at 100 % with the top bar. |
+| All apps drawer | fixed 580 × 380 (rows 40 tall, icons 24) | Never resizes; the list scrolls inside. Fits a 1366 × 768 screen at 100 % with the top bar. |
 | Battery indicator menu | 180 wide, height by content | Four rows at most. |
 
 ## Milestone 11
