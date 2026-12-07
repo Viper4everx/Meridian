@@ -91,8 +91,6 @@ struct Nexus {
     /// What the toolbar's Search box holds (decision D36): only items
     /// whose names contain it are shown.
     query: String,
-    /// The View button's menu (Icons or List) is open.
-    view_menu: bool,
     /// The column items are sorted by, and whether A to Z (decision D39).
     sort: (SortBy, bool),
     /// The items shown: `listed`, narrowed by `query`.
@@ -182,7 +180,6 @@ enum Message {
     Forward,
     Up,
     Search(String),
-    ViewMenu,
     Sort(SortBy),
     Refresh,
     Listed(Location, Result<(Vec<Entry>, Vec<Trashed>), String>),
@@ -303,7 +300,6 @@ fn boot() -> (Nexus, Task<Message>) {
         forward: Vec::new(),
         listed: Vec::new(),
         query: String::new(),
-        view_menu: false,
         sort: (SortBy::Name, true),
         entries: Vec::new(),
         trashed: HashMap::new(),
@@ -656,7 +652,6 @@ impl Nexus {
         self.selected.clear();
         self.anchor = None;
         self.menu = None;
-        self.view_menu = false;
         self.renaming = None;
         self.listed.clear();
         self.entries.clear();
@@ -675,7 +670,6 @@ impl Nexus {
         self.menu = None;
         self.renaming = None;
         self.sidebar_open = false;
-        self.view_menu = false;
         self.listed.clear();
         self.entries.clear();
         load(to)
@@ -782,10 +776,6 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                 (by, true)
             };
             h.narrow();
-        }
-        Message::ViewMenu => {
-            h.menu = None;
-            h.view_menu = !h.view_menu;
         }
         Message::Up => {
             if let Some(parent) = h.current_dir().and_then(Path::parent) {
@@ -941,7 +931,6 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::CloseMenu => {
             h.menu = None;
-            h.view_menu = false;
         }
         Message::ToggleDesktops => {
             if let Some(m) = &mut h.menu {
@@ -1218,7 +1207,6 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::SetView(v) => {
             h.view = v;
-            h.view_menu = false;
         }
         Message::ToggleSidebar => h.sidebar_open = !h.sidebar_open,
         Message::Share(path) => {
@@ -1688,9 +1676,8 @@ fn keys(h: &mut Nexus, key: Key, mods: Modifiers) -> Task<Message> {
             _ => Task::none(),
         };
     }
-    if (h.menu.is_some() || h.view_menu) && key == Key::Named(Named::Escape) {
+    if h.menu.is_some() && key == Key::Named(Named::Escape) {
         h.menu = None;
-        h.view_menu = false;
         return Task::none();
     }
     if !h.query.is_empty() && key == Key::Named(Named::Escape) {
@@ -2351,8 +2338,13 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
             Symbol::Grid
         },
         "View",
-        Some(Message::ViewMenu),
-        h.view_menu,
+        // One press switches between icons and list (your request).
+        Some(Message::SetView(if h.view == View::Icons {
+            View::List
+        } else {
+            View::Icons
+        })),
+        false,
     ));
     if h.rtl {
         right.reverse();
@@ -2418,53 +2410,6 @@ fn separator<'a>(look: Look) -> Element<'a, Message> {
 /// shows on every theme.
 fn toolbar_line(look: Look) -> Color {
     meridian_shell::style::strong_line(look)
-}
-
-/// The View button's menu: Icons or List.
-fn view_menu(h: &Nexus) -> Element<'_, Message> {
-    let look = h.look;
-    let pick = |s: Symbol, label: &'static str, v: View| -> Element<'_, Message> {
-        let on = h.view == v;
-        plain_button(
-            look,
-            row![
-                h.symbol(s, 16, look.text),
-                text(label).size(14).color(look.text)
-            ]
-            .spacing(10)
-            .align_y(Alignment::Center)
-            .into(),
-            on,
-        )
-        .padding([6, 10])
-        .width(Length::Fill)
-        .on_press(Message::SetView(v))
-        .into()
-    };
-    container(
-        column![
-            pick(Symbol::Grid, "Icons", View::Icons),
-            pick(Symbol::List, "List", View::List)
-        ]
-        .spacing(2),
-    )
-    .padding(6)
-    .width(160)
-    .style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(look.surface)),
-        border: Border {
-            radius: look.radius.into(),
-            color: look.line,
-            width: 1.0,
-        },
-        shadow: iced::Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, 0.35),
-            offset: iced::Vector::new(0.0, 4.0),
-            blur_radius: 14.0,
-        },
-        ..container::Style::default()
-    })
-    .into()
 }
 
 /// One item in the icon view.
@@ -4092,20 +4037,6 @@ fn view(h: &Nexus) -> Element<'_, Message> {
                     .on_right_press(Message::CloseMenu),
             )
             .push(pin(context_menu(h, m)).position(Point::new(x, y)));
-    }
-    if h.view_menu {
-        let x = if h.rtl {
-            8.0
-        } else {
-            (h.size.width - 168.0).max(8.0)
-        };
-        layers = layers
-            .push(
-                mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
-                    .on_press(Message::CloseMenu)
-                    .on_right_press(Message::CloseMenu),
-            )
-            .push(pin(view_menu(h)).position(Point::new(x, TOOLBAR_H - 4.0)));
     }
     if let Some(sh) = &h.share {
         layers = layers.push(share_view(h, sh));
