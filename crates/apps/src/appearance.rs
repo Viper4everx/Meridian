@@ -257,6 +257,9 @@ impl Editor {
 struct App {
     look: Look,
     rtl: bool,
+    /// Whether this window is in front (the dividing line follows the
+    /// window outline's colour).
+    focused: bool,
     access: Access,
     /// The page shown (D83).
     page: Page,
@@ -301,6 +304,8 @@ enum Message {
     Reset(&'static str),
     Saved(Result<(), String>),
     Changed,
+    /// The window came to the front (true) or went behind (false).
+    Focus(bool),
     Edit(&'static str),
     WheelAt(Point),
     WheelDown,
@@ -577,6 +582,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             }
         }
         Message::Changed => a.reload(),
+        Message::Focus(f) => a.focused = f,
         Message::Edit(key) => {
             let (button, border) = a.switcher_colors();
             let current = match key {
@@ -1926,6 +1932,20 @@ fn locked_view(a: &App) -> Element<'_, Message> {
     container(col).center(Length::Fill).into()
 }
 
+/// The line between the side list and the page, in the window outline's
+/// colour (your request, as in Nexus).
+fn divider<'a>(a: &App) -> Element<'a, Message> {
+    let colour = meridian_shell::style::outline(a.look, a.focused);
+    container(Space::new())
+        .width(2)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(colour)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
 fn view(a: &App) -> Element<'_, Message> {
     let look = a.look;
     let body: Element<'_, Message> = match a.access {
@@ -1968,7 +1988,7 @@ fn view(a: &App) -> Element<'_, Message> {
             )
             .height(Length::Fill)
             .into();
-            let mut parts = vec![side_list(a), content];
+            let mut parts = vec![side_list(a), divider(a), content];
             if a.rtl {
                 parts.reverse();
             }
@@ -1988,7 +2008,15 @@ fn view(a: &App) -> Element<'_, Message> {
 }
 
 fn subscription(_: &App) -> Subscription<Message> {
-    Subscription::run(meridian_shell::style::appearance_changes).map(|()| Message::Changed)
+    let focus = iced::event::listen_with(|event, _, _| match event {
+        iced::Event::Window(iced::window::Event::Focused) => Some(Message::Focus(true)),
+        iced::Event::Window(iced::window::Event::Unfocused) => Some(Message::Focus(false)),
+        _ => None,
+    });
+    Subscription::batch([
+        Subscription::run(meridian_shell::style::appearance_changes).map(|()| Message::Changed),
+        focus,
+    ])
 }
 
 fn main() -> iced::Result {
@@ -2008,6 +2036,7 @@ fn main() -> iced::Result {
             let mut app = App {
                 look,
                 rtl: meridian_shell::style::is_rtl(),
+                focused: true,
                 access: Access::Checking,
                 organization: purpose.is_organization(),
                 appearance: Appearance::load(true),

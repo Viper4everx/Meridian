@@ -199,6 +199,9 @@ enum Loaded {
 struct App {
     look: Look,
     rtl: bool,
+    /// Whether this window is in front (the dividing line follows the
+    /// window outline's colour).
+    focused: bool,
     width: f32,
     page: Page,
     /// Narrow windows: the page list is showing instead of a page.
@@ -272,6 +275,8 @@ enum Message {
     Done(Result<(), String>, &'static str),
     SettingsChanged,
     Resized(f32),
+    /// The window came to the front (true) or went behind (false).
+    Focus(bool),
     NameEdit(String),
     SaveName,
     /// Add a person (D74): open (true) or close the form; its fields; add.
@@ -667,6 +672,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         }
         Message::SettingsChanged => a.reload_layers(),
         Message::Resized(w) => a.width = w,
+        Message::Focus(f) => a.focused = f,
         Message::NameEdit(n) => a.name_edit = n,
         Message::SaveName => {
             let name = a.name_edit.clone();
@@ -2841,6 +2847,20 @@ fn page_view(a: &App, narrow: bool) -> El<'_> {
     .into()
 }
 
+/// The line between the side list and the page, in the window outline's
+/// colour (your request, as in Nexus).
+fn divider<'a>(a: &App) -> El<'a> {
+    let colour = meridian_shell::style::outline(a.look, a.focused);
+    container(Space::new())
+        .width(2)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(colour)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
 fn view(a: &App) -> El<'_> {
     let look = a.look;
     let narrow = a.width < NARROW;
@@ -2851,15 +2871,7 @@ fn view(a: &App) -> El<'_> {
             page_view(a, true)
         }
     } else {
-        let divider =
-            container(Space::new())
-                .width(1)
-                .height(Length::Fill)
-                .style(move |_: &Theme| container::Style {
-                    background: Some(Background::Color(meridian_shell::style::strong_line(look))),
-                    ..container::Style::default()
-                });
-        let mut items: Vec<El<'_>> = vec![sidebar(a, false), divider.into(), page_view(a, false)];
+        let mut items: Vec<El<'_>> = vec![sidebar(a, false), divider(a), page_view(a, false)];
         if a.rtl {
             items.reverse();
         }
@@ -2904,6 +2916,8 @@ fn subscription(_: &App) -> Subscription<Message> {
         iced::Event::Window(
             iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
         ) => Some(Message::Resized(size.width)),
+        iced::Event::Window(iced::window::Event::Focused) => Some(Message::Focus(true)),
+        iced::Event::Window(iced::window::Event::Unfocused) => Some(Message::Focus(false)),
         _ => None,
     });
     Subscription::batch([resize, Subscription::run(setting_changes)])
@@ -2930,6 +2944,7 @@ fn main() -> iced::Result {
             let mut app = App {
                 look,
                 rtl: meridian_shell::style::is_rtl(),
+                focused: true,
                 width: 900.0,
                 page: first,
                 list_open: false,
