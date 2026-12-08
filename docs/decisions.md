@@ -1611,7 +1611,8 @@ shell).
   - **A side list of pages,** like Settings, instead of one long page:
     Theme, Wallpaper, Colors, Top bar, Font & transparency, Icons. Only
     the chosen page shows, so there is little scrolling (all 16 themes fit
-    on one screen).
+    on one screen). Each page has a small icon, like Settings (your
+    request).
   - **Wallpaper comes right after Theme.**
   - **Colors are together:** the window colors and the window switcher's
     two colors are on one page.

@@ -23,6 +23,7 @@ use meridian_config::settings::{Layers, SettingsDirs};
 use meridian_shell::apps::App as CatalogueApp;
 use meridian_shell::icon_packs::{self, Report};
 use meridian_shell::style::Look;
+use meridian_shell::symbols::{self, Symbol};
 
 const SETTINGS_NAME: &str = "org.meridian.Settings";
 const SETTINGS_PATH: &str = "/org/meridian/Settings";
@@ -59,6 +60,18 @@ impl Page {
             Page::TopBar => "Top bar",
             Page::FontAndTransparency => "Font & transparency",
             Page::Icons => "Icons",
+        }
+    }
+
+    /// The small picture next to the name, like Settings' (your request).
+    fn symbol(self) -> Symbol {
+        match self {
+            Page::Theme => Symbol::Layers,
+            Page::Wallpaper => Symbol::Picture,
+            Page::Colors => Symbol::Pencil,
+            Page::TopBar => Symbol::Screen,
+            Page::FontAndTransparency => Symbol::Document,
+            Page::Icons => Symbol::Apps,
         }
     }
 }
@@ -1554,10 +1567,28 @@ fn side_list(a: &App) -> Element<'_, Message> {
     let mut col = Column::new().spacing(2);
     for page in Page::ALL {
         let chosen = page == a.page;
+        let mut items: Vec<Element<'_, Message>> = vec![
+            image(symbols::handle(
+                page.symbol(),
+                16,
+                meridian_shell::style::rgb(if chosen { look.on_accent } else { look.text_2 }),
+            ))
+            .width(16)
+            .height(16)
+            .into(),
+            text(page.title()).size(14).into(),
+        ];
+        if a.rtl {
+            items.reverse();
+        }
         col = col.push(
-            button(text(page.title()).size(14))
+            button(
+                Row::with_children(items)
+                    .spacing(10)
+                    .align_y(Alignment::Center),
+            )
                 .width(Length::Fill)
-                .padding([8, 12])
+                .padding([7, 10])
                 .style(move |_, status| {
                     let hover =
                         matches!(status, button::Status::Hovered | button::Status::Pressed);
