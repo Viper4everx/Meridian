@@ -28,6 +28,9 @@ pub struct Look {
     pub text: Color,
     pub text_2: Color,
     pub accent: Color,
+    /// The window outline's colour while the window is in front (the
+    /// Window highlight color, the accent unless chosen).
+    pub highlight: Color,
     /// Text on the accent colour (a selected button or chip).
     pub on_accent: Color,
     pub green: Color,
@@ -82,6 +85,7 @@ impl Look {
             text: color(c.text),
             text_2: color(c.text_2),
             accent: color(c.accent),
+            highlight: color(c.highlight),
             on_accent: color(c.on_accent),
             green: color(c.green),
             red: color(c.red),
@@ -344,6 +348,17 @@ pub fn appearance_changes() -> impl futures_util::Stream<Item = ()> {
 /// A clearly visible line: the theme's line colour moved a third of the
 /// way toward the text colour, so it shows on every theme (Nexus's
 /// toolbar line, the Messages drop-down's border).
+/// The window outline's colour (your request): the highlight while the
+/// window is in front, the theme's line colour when it is not, the same
+/// as the compositor draws.
+pub fn outline(look: Look, focused: bool) -> Color {
+    if focused {
+        look.highlight
+    } else {
+        look.line
+    }
+}
+
 pub fn strong_line(look: Look) -> Color {
     let mix = |a: f32, b: f32| a + (b - a) * 0.35;
     Color {

@@ -116,6 +116,9 @@ struct Nexus {
     /// Windows on each desktop (for Open on desktop).
     window_counts: Vec<u8>,
     sidebar_open: bool,
+    /// Whether the window is in front (its dividing lines follow the
+    /// window outline's colour, your request).
+    focused: bool,
     pictures: RefCell<HashMap<PictureKey, image::Handle>>,
     /// The organization's directory (mock data; organization computers).
     directory: Option<Directory>,
@@ -218,6 +221,8 @@ enum Message {
     ToggleSidebar,
     Key(Key, Modifiers),
     Resized(iced::Size),
+    /// The window came to the front or went behind another.
+    Focus(bool),
     LookChanged,
     Done(Result<(), String>),
     /// Deleting finished: items that could not go to the Trash, and what
@@ -317,6 +322,7 @@ fn boot() -> (Nexus, Task<Message>) {
         dialog: None,
         window_counts: Vec::new(),
         sidebar_open: false,
+        focused: true,
         pictures: RefCell::new(HashMap::new()),
         directory: purpose.is_organization().then(Directory::load),
         share: None,
@@ -1574,6 +1580,7 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::Key(key, mods) => return keys(h, key, mods),
         Message::Resized(s) => h.size = s,
+        Message::Focus(f) => h.focused = f,
         Message::LookChanged => {
             h.look = Look::load();
             h.pictures.borrow_mut().clear();
@@ -2394,7 +2401,21 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
     column![bar, separator(look)].into()
 }
 
-/// The clear line under the toolbar and above the bottom bar.
+/// A dividing line in the window outline's colour (your request): above
+/// the bottom bar and between the sidebar and the files.
+fn outline_line<'a>(h: &Nexus, width: Length, height: Length) -> Element<'a, Message> {
+    let colour = meridian_shell::style::outline(h.look, h.focused);
+    container(Space::new())
+        .width(width)
+        .height(height)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(colour)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// The clear line under the toolbar.
 fn separator<'a>(look: Look) -> Element<'a, Message> {
     container(Space::new())
         .height(2)
@@ -2927,7 +2948,7 @@ fn footer(h: &Nexus) -> Element<'_, Message> {
         ..container::Style::default()
     });
     // A clear line between the files and the folder path (your request).
-    column![separator(look), bar].into()
+    column![outline_line(h, Length::Fill, Length::Fixed(2.0)), bar].into()
 }
 
 /// Text and symbols for things that can't be used now, blended into the
@@ -3986,6 +4007,7 @@ fn view(h: &Nexus) -> Element<'_, Message> {
     let mut parts: Vec<Element<'_, Message>> = Vec::new();
     if !narrow {
         parts.push(sidebar(h));
+        parts.push(outline_line(h, Length::Fixed(2.0), Length::Fill));
     }
     parts.push(main.into());
     if h.rtl {
@@ -4059,6 +4081,8 @@ fn subscription(_: &Nexus) -> Subscription<Message> {
             Some(Message::Key(key, modifiers))
         }
         iced::Event::Window(iced::window::Event::Resized(size)) => Some(Message::Resized(size)),
+        iced::Event::Window(iced::window::Event::Focused) => Some(Message::Focus(true)),
+        iced::Event::Window(iced::window::Event::Unfocused) => Some(Message::Focus(false)),
         iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => {
             Some(Message::Released)
         }
