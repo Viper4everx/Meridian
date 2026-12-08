@@ -1,5 +1,7 @@
-//! The Wi-Fi panel (blueprint 4.10, Milestone 9 part 3): three tiles (Wi-Fi,
-//! Bluetooth, Airplane mode), the networks, and Bluetooth devices. Through
+//! The network part of the status panel (blueprint 4.10, Milestone 9 part
+//! 3; one panel since D84): the Wi-Fi, Bluetooth and Airplane mode states
+//! (the tiles are drawn by status_panel.rs), the networks, and Bluetooth
+//! devices. Through
 //! `nmcli` (NetworkManager) and `bluetoothctl` (BlueZ). The rules live in
 //! status/radios.rs.
 
@@ -9,18 +11,15 @@ use iced::widget::{
     button, column, container, image, row, scrollable, text, text_input, Column, Space,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
-use iced_layershell::to_layer_message;
 
-use crate::panel;
 use crate::status::radios::{self, Airplane, BtDevice, Network, Radios};
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
 
-const W: f32 = 340.0;
 const PASSWORD_ID: &str = "wifi-password";
 
 #[derive(Debug, Clone, Default)]
-struct Snapshot {
+pub(crate) struct Snapshot {
     wifi_present: bool,
     wifi_on: bool,
     networks: Vec<Network>,
@@ -29,10 +28,8 @@ struct Snapshot {
     devices: Vec<BtDevice>,
 }
 
-struct WifiPanel {
+pub(crate) struct WifiPanel {
     look: Look,
-    click_x: f32,
-    screen_w: f32,
     s: Snapshot,
     airplane: Airplane,
     /// IT's Bluetooth limit: the kinds that may connect (`None`: no limit).
@@ -45,12 +42,10 @@ struct WifiPanel {
     scanning: bool,
 }
 
-#[to_layer_message]
 #[derive(Debug, Clone)]
-enum Message {
+pub(crate) enum Message {
     Loaded(Snapshot),
     Refresh,
-    Resized(iced::Size),
     WifiTile,
     BtTile,
     AirplaneTile,
@@ -61,8 +56,79 @@ enum Message {
     Device(String),
     Scan,
     Done(Result<(), String>),
-    Close,
-    Nothing,
+}
+
+/// The network part, and the task that reads the networks and devices.
+pub(crate) fn new(look: Look) -> (WifiPanel, Task<Message>) {
+    (
+        WifiPanel {
+            look,
+            s: Snapshot::default(),
+            airplane: radios::load_airplane(),
+            bt_limit: bt_limit(),
+            asking: None,
+            busy: None,
+            problem: None,
+            scanning: false,
+        },
+        Task::perform(load(), Message::Loaded),
+    )
+}
+
+/// What a tile shows: on, available, and the line under its name.
+pub(crate) struct TileState {
+    pub on: bool,
+    pub present: bool,
+    pub state: String,
+}
+
+impl WifiPanel {
+    pub(crate) fn wifi(&self) -> TileState {
+        let s = &self.s;
+        let state = if !s.wifi_present {
+            "Not available".to_string()
+        } else if !s.wifi_on {
+            "Off".into()
+        } else {
+            s.networks
+                .iter()
+                .find(|n| n.connected)
+                .map_or_else(|| "On".into(), |n| n.ssid.clone())
+        };
+        TileState {
+            on: s.wifi_on && s.wifi_present,
+            present: s.wifi_present,
+            state,
+        }
+    }
+
+    pub(crate) fn bluetooth(&self) -> TileState {
+        let s = &self.s;
+        let state = if !s.bt_present {
+            "Not available".to_string()
+        } else if s.bt_on {
+            s.devices
+                .iter()
+                .find(|d| d.connected)
+                .map_or_else(|| "On".into(), |d| d.name.clone())
+        } else {
+            "Off".into()
+        };
+        TileState {
+            on: s.bt_on,
+            present: s.bt_present,
+            state,
+        }
+    }
+
+    pub(crate) fn airplane(&self) -> TileState {
+        let on = self.airplane.on();
+        TileState {
+            on,
+            present: true,
+            state: if on { "On".into() } else { "Off".into() },
+        }
+    }
 }
 
 async fn run(program: &str, args: &[&str]) -> Result<String, String> {
@@ -240,14 +306,13 @@ fn done(r: Result<(), String>) -> Message {
     Message::Done(r)
 }
 
-fn update(p: &mut WifiPanel, message: Message) -> Task<Message> {
+pub(crate) fn update(p: &mut WifiPanel, message: Message) -> Task<Message> {
     match message {
         Message::Loaded(s) => {
             p.s = s;
             p.scanning = false;
         }
         Message::Refresh => return Task::perform(load(), Message::Loaded),
-        Message::Resized(size) if size.width > 100.0 => p.screen_w = size.width,
         Message::WifiTile => {
             let on = !p.s.wifi_on;
             if on {
@@ -401,55 +466,8 @@ fn update(p: &mut WifiPanel, message: Message) -> Task<Message> {
             }
             return Task::perform(load(), Message::Loaded);
         }
-        Message::Close => return iced::exit(),
-        _ => {}
     }
     Task::none()
-}
-
-fn tile<'a>(
-    look: Look,
-    symbol: Symbol,
-    label: &'a str,
-    state: String,
-    on: bool,
-    press: Option<Message>,
-) -> Element<'a, Message> {
-    let enabled = press.is_some();
-    let content = column![
-        image(symbols::handle(symbol, 20, crate::style::rgb(look.text)))
-            .width(20)
-            .height(20),
-        text(label).size(13),
-        text(crate::desktop_menu::one_line(&state, 14))
-            .size(11)
-            .color(if on { look.text } else { look.text_2 }),
-    ]
-    .spacing(4);
-    button(content)
-        .width(Length::Fill)
-        .padding(10)
-        .style(move |_, status| button::Style {
-            background: Some(Background::Color(if on {
-                Color {
-                    a: 0.30,
-                    ..look.accent
-                }
-            } else if enabled && status == button::Status::Hovered {
-                look.surface_3
-            } else {
-                look.surface_2
-            })),
-            text_color: if enabled { look.text } else { look.text_2 },
-            border: Border {
-                color: if on { look.accent } else { look.line },
-                width: 1.0,
-                radius: 8.0.into(),
-            },
-            ..button::Style::default()
-        })
-        .on_press_maybe(press)
-        .into()
 }
 
 fn list_row<'a>(
@@ -507,263 +525,169 @@ fn small(look: Look, label: &str, press: Message) -> Element<'_, Message> {
         .into()
 }
 
-fn view(p: &WifiPanel) -> Element<'_, Message> {
+/// A problem to show ("Could not connect…"), in red.
+pub(crate) fn problem(p: &WifiPanel) -> Option<Element<'_, Message>> {
+    p.problem.as_ref().map(|problem| {
+        text(problem.clone())
+            .size(12)
+            .color(Color::from_rgb8(0xF0, 0x70, 0x67))
+            .into()
+    })
+}
+
+/// "Search again" (or "Searching…"): looks for networks and devices.
+pub(crate) fn scan_button(p: &WifiPanel) -> Element<'_, Message> {
+    small(
+        p.look,
+        if p.scanning {
+            "Searching…"
+        } else {
+            "Search again"
+        },
+        Message::Scan,
+    )
+}
+
+/// The Wi-Fi page's list: the networks, with the password box under the
+/// one being joined.
+pub(crate) fn networks(p: &WifiPanel) -> Element<'_, Message> {
     let look = p.look;
     let s = &p.s;
-    let connected = s
-        .networks
-        .iter()
-        .find(|n| n.connected)
-        .map(|n| n.ssid.clone());
-    let wifi_state = if !s.wifi_present {
-        "Not available".to_string()
-    } else if !s.wifi_on {
-        "Off".into()
-    } else {
-        connected.clone().unwrap_or_else(|| "On".into())
-    };
-    let bt_state = if !s.bt_present {
-        "Not available".to_string()
-    } else if s.bt_on {
-        s.devices
-            .iter()
-            .find(|d| d.connected)
-            .map_or_else(|| "On".into(), |d| d.name.clone())
-    } else {
-        "Off".into()
-    };
-    let tiles = row![
-        tile(
-            look,
-            Symbol::Wifi(3),
-            "Wi-Fi",
-            wifi_state,
-            s.wifi_on && s.wifi_present,
-            s.wifi_present.then_some(Message::WifiTile)
-        ),
-        tile(
-            look,
-            Symbol::Bluetooth,
-            "Bluetooth",
-            bt_state,
-            s.bt_on,
-            s.bt_present.then_some(Message::BtTile)
-        ),
-        tile(
-            look,
-            Symbol::Airplane,
-            "Airplane",
-            if p.airplane.on() {
-                "On".into()
-            } else {
-                "Off".into()
-            },
-            p.airplane.on(),
-            Some(Message::AirplaneTile)
-        ),
-    ]
-    .spacing(8);
-    let mut col = Column::new().spacing(10).push(tiles);
-    if let Some(problem) = &p.problem {
-        col = col.push(
-            text(problem.clone())
-                .size(12)
-                .color(Color::from_rgb8(0xF0, 0x70, 0x67)),
-        );
+    if !s.wifi_present {
+        return text("No Wi-Fi on this computer").size(13).color(look.text_2).into();
     }
-    if s.wifi_present && s.wifi_on {
-        col = col.push(
-            row![
-                panel::heading(look, "Wi-Fi"),
-                Space::new().width(Length::Fill),
-                small(
-                    look,
-                    if p.scanning {
-                        "Searching…"
-                    } else {
-                        "Search again"
-                    },
-                    Message::Scan
-                )
-            ]
-            .align_y(Alignment::Center),
-        );
-        let mut list = Column::new().spacing(2);
-        if s.networks.is_empty() {
-            list = list.push(text("No networks found").size(13).color(look.text_2));
+    if !s.wifi_on {
+        return text("Wi-Fi is off").size(13).color(look.text_2).into();
+    }
+    let mut list = Column::new().spacing(2);
+    if s.networks.is_empty() {
+        list = list.push(text("No networks found").size(13).color(look.text_2));
+    }
+    for n in &s.networks {
+        let mut parts = row![
+            image(symbols::handle(
+                Symbol::Wifi(n.bars()),
+                16,
+                crate::style::rgb(look.text)
+            ))
+            .width(16)
+            .height(16),
+            text(n.ssid.clone()).size(13),
+            Space::new().width(Length::Fill),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center);
+        if p.busy.as_deref() == Some(n.ssid.as_str()) {
+            parts = parts.push(text("Connecting…").size(11).color(look.text_2));
+        } else if n.connected {
+            parts = parts.push(text("Connected").size(11).color(look.accent));
         }
-        for n in &s.networks {
-            let mut parts = row![
+        if n.secured {
+            parts = parts.push(
                 image(symbols::handle(
-                    Symbol::Wifi(n.bars()),
-                    16,
-                    crate::style::rgb(look.text)
+                    Symbol::Padlock,
+                    14,
+                    crate::style::rgb(look.text_2),
                 ))
-                .width(16)
-                .height(16),
-                text(n.ssid.clone()).size(13),
-                Space::new().width(Length::Fill),
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center);
-            if p.busy.as_deref() == Some(n.ssid.as_str()) {
-                parts = parts.push(text("Connecting…").size(11).color(look.text_2));
-            } else if n.connected {
-                parts = parts.push(text("Connected").size(11).color(look.accent));
-            }
-            if n.secured {
-                parts = parts.push(
-                    image(symbols::handle(
-                        Symbol::Padlock,
-                        14,
-                        crate::style::rgb(look.text_2),
-                    ))
-                    .width(14)
-                    .height(14),
-                );
-            }
-            list = list.push(list_row(
-                look,
-                n.connected,
-                parts.into(),
-                Message::Network(n.ssid.clone()),
-            ));
-            if let Some((ssid, pw)) = &p.asking {
-                if *ssid == n.ssid {
-                    list = list.push(
-                        container(
-                            column![
-                                text_input("Password", pw)
-                                    .id(PASSWORD_ID)
-                                    .secure(true)
-                                    .on_input(Message::Password)
-                                    .on_submit(Message::Connect)
-                                    .size(13)
-                                    .padding(8),
-                                row![
-                                    Space::new().width(Length::Fill),
-                                    small(look, "Cancel", Message::CancelPassword),
-                                    small(look, "Connect", Message::Connect)
-                                ]
-                                .spacing(6),
+                .width(14)
+                .height(14),
+            );
+        }
+        list = list.push(list_row(
+            look,
+            n.connected,
+            parts.into(),
+            Message::Network(n.ssid.clone()),
+        ));
+        if let Some((ssid, pw)) = &p.asking {
+            if *ssid == n.ssid {
+                list = list.push(
+                    container(
+                        column![
+                            text_input("Password", pw)
+                                .id(PASSWORD_ID)
+                                .secure(true)
+                                .on_input(Message::Password)
+                                .on_submit(Message::Connect)
+                                .size(13)
+                                .padding(8),
+                            row![
+                                Space::new().width(Length::Fill),
+                                small(look, "Cancel", Message::CancelPassword),
+                                small(look, "Connect", Message::Connect)
                             ]
                             .spacing(6),
-                        )
-                        .padding(iced::Padding::from([4, 8])),
-                    );
-                }
+                        ]
+                        .spacing(6),
+                    )
+                    .padding(iced::Padding::from([4, 8])),
+                );
             }
         }
-        col = col.push(container(scrollable(list)).max_height(220.0));
     }
-    if s.bt_present && s.bt_on {
-        col = col.push(panel::heading(look, "Bluetooth"));
-        let mut list = Column::new().spacing(2);
-        let shown: Vec<&BtDevice> = s
-            .devices
-            .iter()
-            .filter(|d| {
-                p.bt_limit.as_deref().is_none_or(|kinds| {
-                    meridian_config::device_rules::bluetooth_allowed(&d.icon, kinds)
-                })
+    container(scrollable(list)).max_height(360.0).into()
+}
+
+/// The Bluetooth page's list: connected, paired and nearby devices (only
+/// the kinds IT allows).
+pub(crate) fn devices(p: &WifiPanel) -> Element<'_, Message> {
+    let look = p.look;
+    let s = &p.s;
+    if !s.bt_present {
+        return text("No Bluetooth on this computer").size(13).color(look.text_2).into();
+    }
+    if !s.bt_on {
+        return text("Bluetooth is off").size(13).color(look.text_2).into();
+    }
+    let mut list = Column::new().spacing(2);
+    let shown: Vec<&BtDevice> = s
+        .devices
+        .iter()
+        .filter(|d| {
+            p.bt_limit.as_deref().is_none_or(|kinds| {
+                meridian_config::device_rules::bluetooth_allowed(&d.icon, kinds)
             })
-            .collect();
-        if shown.is_empty() {
-            list = list.push(text("No devices yet").size(13).color(look.text_2));
-        }
-        for d in shown {
-            let state = if p.busy.as_deref() == Some(d.address.as_str()) {
-                "Connecting…"
-            } else if d.connected {
-                "Connected"
-            } else if d.paired {
-                ""
+        })
+        .collect();
+    if shown.is_empty() {
+        list = list.push(text("No devices yet").size(13).color(look.text_2));
+    }
+    for d in shown {
+        let state = if p.busy.as_deref() == Some(d.address.as_str()) {
+            "Connecting…"
+        } else if d.connected {
+            "Connected"
+        } else if d.paired {
+            ""
+        } else {
+            "Nearby"
+        };
+        let parts = row![
+            text(d.name.clone()).size(13),
+            Space::new().width(Length::Fill),
+            text(state).size(11).color(if d.connected {
+                look.accent
             } else {
-                "Nearby"
-            };
-            let parts = row![
-                text(d.name.clone()).size(13),
-                Space::new().width(Length::Fill),
-                text(state).size(11).color(if d.connected {
-                    look.accent
-                } else {
-                    look.text_2
-                }),
-            ]
-            .align_y(Alignment::Center);
-            list = list.push(list_row(
-                look,
-                d.connected,
-                parts.into(),
-                Message::Device(d.address.clone()),
-            ));
-        }
-        col = col.push(container(scrollable(list)).max_height(160.0));
+                look.text_2
+            }),
+        ]
+        .align_y(Alignment::Center);
+        list = list.push(list_row(
+            look,
+            d.connected,
+            parts.into(),
+            Message::Device(d.address.clone()),
+        ));
     }
-    let x = panel::left(p.click_x, W, p.screen_w);
-    panel::layer(
-        look,
-        panel::frame(look, col.into(), W),
-        x,
-        Message::Close,
-        Message::Nothing,
-    )
+    container(scrollable(list)).max_height(360.0).into()
 }
 
-fn subscription(p: &WifiPanel) -> Subscription<Message> {
-    let keys = iced::event::listen_with(|event, _, _| match event {
-        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
-            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
-            ..
-        }) => Some(Message::Close),
-        iced::Event::Window(
-            iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
-        ) => Some(Message::Resized(size)),
-        _ => None,
-    });
-    // Look again every few seconds (networks appear and go), but not while
-    // a password is being typed.
+/// Looks again every few seconds (networks appear and go), but not while
+/// a password is being typed.
+pub(crate) fn subscription(p: &WifiPanel) -> Subscription<Message> {
     if p.asking.is_some() {
-        keys
+        Subscription::none()
     } else {
-        Subscription::batch([
-            keys,
-            iced::time::every(Duration::from_secs(4)).map(|_| Message::Refresh),
-        ])
+        iced::time::every(Duration::from_secs(4)).map(|_| Message::Refresh)
     }
-}
-
-pub fn run_panel(click_x: f32) -> anyhow::Result<()> {
-    let look = Look::load();
-    iced_layershell::application(
-        move || {
-            (
-                WifiPanel {
-                    look,
-                    click_x,
-                    screen_w: 1280.0,
-                    s: Snapshot::default(),
-                    airplane: radios::load_airplane(),
-                    bt_limit: bt_limit(),
-                    asking: None,
-                    busy: None,
-                    problem: None,
-                    scanning: false,
-                },
-                Task::perform(load(), Message::Loaded),
-            )
-        },
-        || "meridian-wifi-panel".to_owned(),
-        update,
-        view,
-    )
-    .style(|_: &WifiPanel, _: &Theme| iced::theme::Style {
-        background_color: Color::TRANSPARENT,
-        text_color: Color::WHITE,
-    })
-    .theme(|_: &WifiPanel| Theme::Dark)
-    .subscription(subscription)
-    .settings(panel::settings())
-    .run()
-    .map_err(|e| anyhow::anyhow!("wifi panel: {e}"))
 }

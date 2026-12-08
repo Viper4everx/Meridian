@@ -1623,3 +1623,28 @@ shell).
   - **The Messages On/Off switch moved to Settings → Sound,** next to the
     Messages sound (it turns a feature on or off; it isn't about looks).
     It works the same way (D67), and IT can still lock it.
+
+## D84. Network, sound and battery in one panel (2026-12-08)
+
+- **Your request:** group the network, sound and battery icons and make
+  them one pop-out panel, so there are fewer icons to press, organized
+  efficiently.
+- **Your answers:**
+  - **The three icons stay on the bar** (you still see Wi-Fi, volume and
+    battery at a glance), but they are **one button** with one hover
+    highlight; clicking anywhere on it opens the one panel. The bar looks
+    the same otherwise.
+  - **Lists open on demand.** The main page is short: the charge and the
+    power buttons at the top, then the volume (and microphone), the
+    Wi-Fi, Bluetooth and Airplane tiles, and the power mode. A small
+    arrow opens a page inside the panel: on the Wi-Fi tile (networks), the
+    Bluetooth tile (devices), by the volume (outputs, microphone level and
+    inputs) and by the charge (battery details and the busiest apps). A
+    back arrow, or Escape, returns to the main page; Escape there closes
+    the panel.
+- **Kept:** everything the three panels did, unchanged. Pressing a tile
+  still turns it on or off. Without a battery, the busiest apps show on
+  the main page, as before. The microphone is listened to (for the level
+  meter) only while the Sound page is open.
+- Built as `meridian-shell panel status` (status_panel.rs), using the
+  parts in wifi_panel.rs, sound_panel.rs and battery_panel.rs.

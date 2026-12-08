@@ -1,4 +1,5 @@
-//! The Battery panel (blueprint 4.10, Milestone 9 part 4): percentage, a
+//! The battery part of the status panel (blueprint 4.10, Milestone 9 part
+//! 4; one panel since D84): percentage, a
 //! bar, time left; power mode tiles (Saver, Balanced, Performance, your
 //! answer D30); the apps using the most power; and Lock, Sign out, Restart,
 //! Shut down (decision D21, before in the battery indicator's menu). On a
@@ -13,7 +14,6 @@ use std::time::Duration;
 
 use iced::widget::{button, column, container, image, row, text, tooltip, Column, Row, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
-use iced_layershell::to_layer_message;
 
 use crate::apps::{self, App};
 use crate::panel;
@@ -22,7 +22,6 @@ use crate::status::busy;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
 
-const W: f32 = 360.0;
 /// The corners of every tile in the panel.
 const TILE_RADIUS: f32 = 8.0;
 /// Below this share of one processor core over the minute, an app is not
@@ -30,7 +29,7 @@ const TILE_RADIUS: f32 = 8.0;
 const MIN_TICKS: u64 = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Power {
+pub(crate) enum Power {
     Lock,
     SignOut,
     Restart,
@@ -48,10 +47,8 @@ impl Power {
     }
 }
 
-struct BatteryPanel {
+pub(crate) struct BatteryPanel {
     look: Look,
-    click_x: f32,
-    screen_w: f32,
     details: Option<Details>,
     stats: Option<Stats>,
     modes: Modes,
@@ -60,16 +57,36 @@ struct BatteryPanel {
     live: bool,
 }
 
-#[to_layer_message]
 #[derive(Debug, Clone)]
-enum Message {
+pub(crate) enum Message {
     Loaded(Option<Details>, Option<Stats>, Modes),
     Refresh,
-    Resized(iced::Size),
     Mode(String),
     Power(Power),
-    Close,
-    Nothing,
+}
+
+/// The battery part, and the task that reads the battery.
+pub(crate) fn new(look: Look) -> (BatteryPanel, Task<Message>) {
+    let live = std::fs::read_to_string("/proc/cmdline")
+        .is_ok_and(|c| c.split_whitespace().any(|w| w == "boot=live"));
+    (
+        BatteryPanel {
+            look,
+            details: None,
+            stats: None,
+            modes: Modes::default(),
+            busy: busiest_apps(&apps::load()),
+            live,
+        },
+        Task::perform(load(), |(d, s, m)| Message::Loaded(d, s, m)),
+    )
+}
+
+impl BatteryPanel {
+    /// The computer has a battery.
+    pub(crate) fn has_battery(&self) -> bool {
+        self.details.is_some()
+    }
 }
 
 async fn load() -> (Option<Details>, Option<Stats>, Modes) {
@@ -132,7 +149,7 @@ fn busiest_apps(catalogue: &[App]) -> Vec<(App, image::Handle)> {
     out
 }
 
-fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
+pub(crate) fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
     match message {
         Message::Loaded(details, stats, modes) => {
             p.details = details;
@@ -140,7 +157,6 @@ fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
             p.modes = modes;
         }
         Message::Refresh => return Task::perform(load(), |(d, s, m)| Message::Loaded(d, s, m)),
-        Message::Resized(size) if size.width > 100.0 => p.screen_w = size.width,
         Message::Mode(mode) => {
             p.modes.active.clone_from(&mode);
             return Task::perform(set_mode(mode), |()| Message::Refresh);
@@ -154,7 +170,7 @@ fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
             match choice {
                 Power::Lock => {
                     return Task::batch([
-                        Task::perform(crate::desktops::lock(), |()| Message::Nothing),
+                        Task::perform(crate::desktops::lock(), |()| Message::Refresh),
                         iced::exit(),
                     ]);
                 }
@@ -164,8 +180,6 @@ fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
             }
             return iced::exit();
         }
-        Message::Close => return iced::exit(),
-        _ => {}
     }
     Task::none()
 }
@@ -332,23 +346,30 @@ fn power_button<'a>(look: Look, choice: Power) -> Element<'a, Message> {
     .into()
 }
 
-fn view(p: &BatteryPanel) -> Element<'_, Message> {
-    let look = p.look;
-    let bold = iced::Font {
-        weight: iced::font::Weight::Bold,
-        ..iced::Font::DEFAULT
-    };
-    let mut col = Column::new().spacing(12);
-    // The top line: the charge on the left (with a battery), the actions
-    // as circles in the top right corner (your answer, D66).
+/// Lock, Sign out, Restart and Shut down as circles (only Restart and
+/// Shut down in live mode).
+pub(crate) fn power_circles(p: &BatteryPanel) -> Element<'_, Message> {
     let choices: &[Power] = if p.live {
         &[Power::Restart, Power::ShutDown]
     } else {
         &[Power::Lock, Power::SignOut, Power::Restart, Power::ShutDown]
     };
-    let circles = Row::with_children(choices.iter().map(|c| power_button(look, *c))).spacing(6);
-    let charge: Element<'_, Message> = match p.details {
-        Some(d) => column![
+    Row::with_children(choices.iter().map(|c| power_button(p.look, *c)))
+        .spacing(6)
+        .into()
+}
+
+/// The charge: the battery symbol, the percentage and what it means
+/// ("2 h left"). `None` without a battery.
+pub(crate) fn charge(p: &BatteryPanel) -> Option<Element<'_, Message>> {
+    let look = p.look;
+    let bold = iced::Font {
+        weight: iced::font::Weight::Bold,
+        ..iced::Font::DEFAULT
+    };
+    let d = p.details?;
+    Some(
+        column![
             row![
                 image(symbols::handle(
                     Symbol::Battery {
@@ -368,107 +389,83 @@ fn view(p: &BatteryPanel) -> Element<'_, Message> {
         ]
         .spacing(2)
         .into(),
-        None => Space::new().into(),
-    };
-    col = col
-        .push(row![charge, Space::new().width(Length::Fill), circles].align_y(Alignment::Center));
+    )
+}
+
+/// The power mode tiles under their heading. `None` when the computer
+/// offers no modes.
+pub(crate) fn modes(p: &BatteryPanel) -> Option<Element<'_, Message>> {
+    let look = p.look;
+    if p.modes.available.is_empty() {
+        return None;
+    }
+    let tiles: Vec<Element<'_, Message>> = p
+        .modes
+        .available
+        .iter()
+        .filter_map(|id| {
+            let (_, label) = battery::MODE_NAMES.iter().find(|(m, _)| m == id)?;
+            Some(mode_tile(look, id, label, p.modes.active == *id))
+        })
+        .collect();
+    Some(
+        column![
+            panel::heading(look, "Power mode"),
+            Row::with_children(tiles).spacing(8)
+        ]
+        .spacing(8)
+        .into(),
+    )
+}
+
+/// The apps using the most power, under their heading. Shown only while
+/// some app uses a fair amount of power (your answer, D66).
+pub(crate) fn busy(p: &BatteryPanel) -> Option<Element<'_, Message>> {
+    let look = p.look;
+    if p.busy.is_empty() {
+        return None;
+    }
+    let mut list = Column::new().spacing(6);
+    for (app, tile) in &p.busy {
+        list = list.push(
+            row![
+                image(tile.clone()).width(22).height(22),
+                text(app.name.clone()).size(13)
+            ]
+            .spacing(10)
+            .align_y(Alignment::Center),
+        );
+    }
+    Some(
+        column![panel::heading(look, "Using the most power"), list]
+            .spacing(8)
+            .into(),
+    )
+}
+
+/// The Battery page: the charge, its bar, the four statistics and the
+/// busiest apps.
+pub(crate) fn details(p: &BatteryPanel) -> Element<'_, Message> {
+    let look = p.look;
+    let mut col = Column::new().spacing(12);
+    if let Some(c) = charge(p) {
+        col = col.push(c);
+    }
     if let Some(d) = p.details {
         col = col.push(level_bar(look, d.percent));
         if let Some(stats) = p.stats {
             col = col.push(stats_grid(look, stats));
         }
     }
-    if !p.modes.available.is_empty() {
-        col = col.push(panel::heading(look, "Power mode"));
-        let tiles: Vec<Element<'_, Message>> = p
-            .modes
-            .available
-            .iter()
-            .filter_map(|id| {
-                let (_, label) = battery::MODE_NAMES.iter().find(|(m, _)| m == id)?;
-                Some(mode_tile(look, id, label, p.modes.active == *id))
-            })
-            .collect();
-        col = col.push(Row::with_children(tiles).spacing(8));
+    if let Some(b) = busy(p) {
+        col = col.push(b);
     }
-    // Shown only while some app uses a fair amount of power (your
-    // answer, D66): no "Nothing is using much power" line.
-    if !p.busy.is_empty() {
-        col = col.push(panel::heading(look, "Using the most power"));
-        let mut list = Column::new().spacing(6);
-        for (app, tile) in &p.busy {
-            list = list.push(
-                row![
-                    image(tile.clone()).width(22).height(22),
-                    text(app.name.clone()).size(13)
-                ]
-                .spacing(10)
-                .align_y(Alignment::Center),
-            );
-        }
-        col = col.push(list);
-    }
-    let x = panel::left(p.click_x, W, p.screen_w);
-    panel::layer(
-        look,
-        panel::frame(look, column![col].into(), W),
-        x,
-        Message::Close,
-        Message::Nothing,
-    )
+    col.into()
 }
 
-fn subscription(_: &BatteryPanel) -> Subscription<Message> {
-    let keys = iced::event::listen_with(|event, _, _| match event {
-        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
-            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
-            ..
-        }) => Some(Message::Close),
-        iced::Event::Window(
-            iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
-        ) => Some(Message::Resized(size)),
-        _ => None,
-    });
-    Subscription::batch([
-        keys,
-        iced::time::every(Duration::from_secs(10)).map(|_| Message::Refresh),
-    ])
-}
-
-pub fn run(click_x: f32) -> anyhow::Result<()> {
-    let look = Look::load();
-    let live = std::fs::read_to_string("/proc/cmdline")
-        .is_ok_and(|c| c.split_whitespace().any(|w| w == "boot=live"));
-    let busy = busiest_apps(&apps::load());
-    iced_layershell::application(
-        move || {
-            (
-                BatteryPanel {
-                    look,
-                    click_x,
-                    screen_w: 1280.0,
-                    details: None,
-                    stats: None,
-                    modes: Modes::default(),
-                    busy: busy.clone(),
-                    live,
-                },
-                Task::perform(load(), |(d, s, m)| Message::Loaded(d, s, m)),
-            )
-        },
-        || "meridian-battery-panel".to_owned(),
-        update,
-        view,
-    )
-    .style(|_: &BatteryPanel, _: &Theme| iced::theme::Style {
-        background_color: Color::TRANSPARENT,
-        text_color: Color::WHITE,
-    })
-    .theme(|_: &BatteryPanel| Theme::Dark)
-    .subscription(subscription)
-    .settings(panel::settings())
-    .run()
-    .map_err(|e| anyhow::anyhow!("battery panel: {e}"))
+/// Reads the battery again every ten seconds.
+pub(crate) fn subscription() -> Subscription<Message> {
+    iced::time::every(Duration::from_secs(10)).map(|_| Message::Refresh)
 }
 
 #[cfg(test)]

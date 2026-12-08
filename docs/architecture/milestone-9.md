@@ -13,7 +13,8 @@ motion, depth, richer highlights) comes once all features work.
   (blueprint 4.10), in the shared menu style. Clicking the icon again,
   clicking elsewhere or Escape closes it. Only one panel at a time.
 - Each panel is a short-lived program, `meridian-shell panel wifi|sound|
-  battery|clock`, like the menus (fast to open, nothing running when
+  battery|clock` (since D84 the first three are one panel, `meridian-shell
+  panel status`), like the menus (fast to open, nothing running when
   closed). The bar now reports exactly where each icon is, so panels line
   up exactly (fixes a Milestone 5 known gap).
 - Live values: panels listen to the system services and update while open.

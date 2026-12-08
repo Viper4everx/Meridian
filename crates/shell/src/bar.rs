@@ -390,23 +390,22 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         bar_button(look, bar.icon(Symbol::Search), Message::Search),
         bar_button(look, bar.icon(Symbol::Camera), Message::Screenshot),
     ]);
-    let mut status: Vec<Element<'_, Message>> = Vec::new();
-    let net = bar.icon(match bar.net {
+    // Network, sound and battery: their three icons side by side in one
+    // button, which opens the one status panel (D84, your request).
+    let mut icons: Vec<Element<'_, Message>> = Vec::new();
+    icons.push(bar.icon(match bar.net {
         NetState::Wifi(level) => Symbol::Wifi(level),
         NetState::Wired => Symbol::Wired,
         NetState::Offline => Symbol::WifiOff,
-    });
-    status.push(bar_button(look, net, Message::Panel("wifi")));
+    }));
     if let Some(s) = bar.sound {
-        let icon = bar.icon(if s.muted {
+        icons.push(bar.icon(if s.muted {
             Symbol::SpeakerMuted
         } else {
             Symbol::Speaker(s.level)
-        });
-        status.push(bar_button(look, icon, Message::Panel("sound")));
+        }));
     }
-    // The battery indicator, always present: it opens the power menu
-    // (decision D21). Without a battery it shows a plug.
+    // The battery, always present (D21). Without a battery it shows a plug.
     let mut battery: Vec<Element<'_, Message>> = match bar.battery {
         Some(b) => vec![
             bar.icon(Symbol::Battery {
@@ -420,33 +419,38 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     if bar.rtl {
         battery.reverse();
     }
-    status.push(
-        button(
-            Row::with_children(battery)
-                .spacing(4)
-                .align_y(Alignment::Center),
-        )
-        .padding(iced::Padding::from([3, 6]))
-        .style(move |_, s| button::Style {
-            background: matches!(s, button::Status::Hovered | button::Status::Pressed).then_some(
-                iced::Background::Color(Color {
-                    a: 0.14,
-                    ..look.white
-                }),
-            ),
-            text_color: look.white,
-            border: iced::Border {
-                radius: 6.0.into(),
-                ..iced::Border::default()
-            },
-            ..button::Style::default()
-        })
-        .on_press(Message::Panel("battery"))
-        .into(),
+    icons.push(
+        Row::with_children(battery)
+            .spacing(4)
+            .align_y(Alignment::Center)
+            .into(),
     );
-    if let Some(battery) = status.pop() {
-        status.push(reach(battery, Message::Panel("battery")));
+    if bar.rtl {
+        icons.reverse();
     }
+    let status_button: Element<'_, Message> = button(
+        Row::with_children(icons)
+            .spacing(12)
+            .align_y(Alignment::Center),
+    )
+    .padding(iced::Padding::from([3, 6]))
+    .style(move |_, s| button::Style {
+        background: matches!(s, button::Status::Hovered | button::Status::Pressed).then_some(
+            iced::Background::Color(Color {
+                a: 0.14,
+                ..look.white
+            }),
+        ),
+        text_color: look.white,
+        border: iced::Border {
+            radius: 6.0.into(),
+            ..iced::Border::default()
+        },
+        ..button::Style::default()
+    })
+    .on_press(Message::Panel("status"))
+    .into();
+    let status: Vec<Element<'_, Message>> = vec![reach(status_button, Message::Panel("status"))];
     // The clock opens the Clock panel (notifications and calendar).
     let clock: Element<'_, Message> = button(label(bar.clock.clone(), look))
         .padding(iced::Padding::from([3, 6]))

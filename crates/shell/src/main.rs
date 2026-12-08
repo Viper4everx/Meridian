@@ -46,6 +46,7 @@ mod search_panel;
 mod snap;
 mod sound_panel;
 use meridian_shell::status;
+mod status_panel;
 mod switcher;
 mod switcher_logic;
 mod wifi_panel;
@@ -83,9 +84,8 @@ fn main() {
                 .unwrap_or(0.0);
             match args.get(1).map(String::as_str) {
                 Some("clock") => clock_panel::run(x),
-                Some("sound") => sound_panel::run(x),
-                Some("battery") => battery_panel::run(x),
-                Some("wifi") => wifi_panel::run_panel(x),
+                // Network, sound and battery in one panel (D84).
+                Some("status") => status_panel::run(x),
                 Some("messages") => messages_panel::run(x, args.get(3).cloned()),
                 Some("remote") => remote_panel::run(x),
                 _ => Err(anyhow::anyhow!("panel needs clock and an x position")),

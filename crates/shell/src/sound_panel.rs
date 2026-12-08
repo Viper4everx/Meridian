@@ -1,12 +1,12 @@
-//! The Sound panel (blueprint 4.10, Milestone 9 part 2): volume slider,
-//! mute, output devices, microphone level meter, microphone mute, input
-//! devices. Through PipeWire's own `wpctl`, and `pw-record` for the meter.
+//! The sound part of the status panel (blueprint 4.10, Milestone 9 part 2;
+//! one panel since D84): volume slider, mute, output devices, microphone
+//! level meter, microphone mute, input devices. Through PipeWire's own
+//! `wpctl`, and `pw-record` for the meter.
 
 use std::time::Duration;
 
-use iced::widget::{button, column, container, image, row, slider, text, Column, Space};
+use iced::widget::{button, container, image, row, slider, text, Column, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
-use iced_layershell::to_layer_message;
 use tokio::io::AsyncReadExt;
 
 use crate::panel;
@@ -14,12 +14,8 @@ use crate::status::sound::{self, Device, Devices};
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
 
-const W: f32 = 340.0;
-
-struct Sound {
+pub(crate) struct Sound {
     look: Look,
-    click_x: f32,
-    screen_w: f32,
     devices: Devices,
     /// The slider's value while it is being dragged (wpctl lags behind).
     out_volume: Option<f32>,
@@ -28,12 +24,10 @@ struct Sound {
     level: f32,
 }
 
-#[to_layer_message]
 #[derive(Debug, Clone)]
-enum Message {
+pub(crate) enum Message {
     Loaded(Devices),
     Refresh,
-    Resized(iced::Size),
     OutVolume(f32),
     InVolume(f32),
     Released,
@@ -42,20 +36,32 @@ enum Message {
     UseOutput(u32),
     UseInput(u32),
     Level(f32),
-    Close,
-    Nothing,
 }
+
+/// The sound part, and the task that reads the devices.
+pub(crate) fn new(look: Look) -> (Sound, Task<Message>) {
+    (
+        Sound {
+            look,
+            devices: Devices::default(),
+            out_volume: None,
+            in_volume: None,
+            level: 0.0,
+        },
+        Task::perform(sound::devices(), Message::Loaded),
+    )
+}
+
 
 fn wpctl(args: &[&str]) -> Task<Message> {
     let args: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
     Task::perform(sound::wpctl(args), |()| Message::Refresh)
 }
 
-fn update(s: &mut Sound, message: Message) -> Task<Message> {
+pub(crate) fn update(s: &mut Sound, message: Message) -> Task<Message> {
     match message {
         Message::Loaded(d) => s.devices = d,
         Message::Refresh => return Task::perform(sound::devices(), Message::Loaded),
-        Message::Resized(size) if size.width > 100.0 => s.screen_w = size.width,
         Message::OutVolume(v) => {
             let old = s.out_volume.replace(v);
             if let Some(o) = s.devices.default_output() {
@@ -107,8 +113,6 @@ fn update(s: &mut Sound, message: Message) -> Task<Message> {
             return wpctl(&["set-default", &id.to_string()]);
         }
         Message::Level(l) => s.level = l,
-        Message::Close => return iced::exit(),
-        _ => {}
     }
     Task::none()
 }
@@ -233,9 +237,9 @@ fn meter<'a>(look: Look, level: f32, muted: bool) -> Element<'a, Message> {
         .into()
 }
 
-fn view(s: &Sound) -> Element<'_, Message> {
+/// The volume row: mute, the slider and the percentage.
+pub(crate) fn volume_row(s: &Sound) -> Element<'_, Message> {
     let look = s.look;
-    let mut col = Column::new().spacing(10);
     match s.devices.default_output() {
         Some(o) => {
             let v = s.out_volume.unwrap_or(o.volume);
@@ -253,21 +257,59 @@ fn view(s: &Sound) -> Element<'_, Message> {
             } else {
                 Symbol::Speaker(level)
             };
-            col = col.push(
-                row![
-                    icon_button(look, symbol, o.muted, Message::MuteOut),
-                    slider(0.0..=1.0, v.min(1.0), Message::OutVolume)
-                        .step(0.01_f32)
-                        .on_release(Message::Released)
-                        .style(slider_style(look)),
-                    container(text(sound::percent(v)).size(12).color(look.text_2)).width(40)
-                ]
-                .spacing(10)
-                .align_y(Alignment::Center),
-            );
+            row![
+                icon_button(look, symbol, o.muted, Message::MuteOut),
+                slider(0.0..=1.0, v.min(1.0), Message::OutVolume)
+                    .step(0.01_f32)
+                    .on_release(Message::Released)
+                    .style(slider_style(look)),
+                container(text(sound::percent(v)).size(12).color(look.text_2)).width(40)
+            ]
+            .spacing(10)
+            .align_y(Alignment::Center)
+            .into()
         }
-        None => col = col.push(text("No sound output").size(13).color(look.text_2)),
+        None => text("No sound output").size(13).color(look.text_2).into(),
     }
+}
+
+/// The microphone row: mute, the slider (with the level meter on the
+/// Sound page) and the percentage. `None` without a microphone.
+pub(crate) fn mic_row(s: &Sound, with_meter: bool) -> Option<Element<'_, Message>> {
+    let look = s.look;
+    let i = s.devices.default_input()?;
+    let v = s.in_volume.unwrap_or(i.volume);
+    let symbol = if i.muted {
+        Symbol::MicMuted
+    } else {
+        Symbol::Mic
+    };
+    let mut middle = Column::new().spacing(6).push(
+        slider(0.0..=1.0, v.min(1.0), Message::InVolume)
+            .step(0.01_f32)
+            .on_release(Message::Released)
+            .style(slider_style(look)),
+    );
+    if with_meter {
+        middle = middle.push(meter(look, s.level, i.muted));
+    }
+    Some(
+        row![
+            icon_button(look, symbol, i.muted, Message::MuteIn),
+            middle,
+            container(text(sound::percent(v)).size(12).color(look.text_2)).width(40)
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center)
+        .into(),
+    )
+}
+
+/// The Sound page: the volume, the outputs, the microphone with its level
+/// meter, and the inputs.
+pub(crate) fn details(s: &Sound) -> Element<'_, Message> {
+    let look = s.look;
+    let mut col = Column::new().spacing(10).push(volume_row(s));
     if !s.devices.outputs.is_empty() {
         col = col.push(panel::heading(look, "Output"));
         let mut list = Column::new().spacing(2);
@@ -282,31 +324,9 @@ fn view(s: &Sound) -> Element<'_, Message> {
             ..container::Style::default()
         },
     ));
-    match s.devices.default_input() {
-        Some(i) => {
-            let v = s.in_volume.unwrap_or(i.volume);
-            let symbol = if i.muted {
-                Symbol::MicMuted
-            } else {
-                Symbol::Mic
-            };
-            col = col.push(
-                row![
-                    icon_button(look, symbol, i.muted, Message::MuteIn),
-                    column![
-                        slider(0.0..=1.0, v.min(1.0), Message::InVolume)
-                            .step(0.01_f32)
-                            .on_release(Message::Released)
-                            .style(slider_style(look)),
-                        meter(look, s.level, i.muted),
-                    ]
-                    .spacing(6),
-                    container(text(sound::percent(v)).size(12).color(look.text_2)).width(40)
-                ]
-                .spacing(10)
-                .align_y(Alignment::Center),
-            );
-            col = col.push(panel::heading(look, "Input"));
+    match mic_row(s, true) {
+        Some(mic) => {
+            col = col.push(mic).push(panel::heading(look, "Input"));
             let mut list = Column::new().spacing(2);
             for d in &s.devices.inputs {
                 list = list.push(device_row(look, d, Message::UseInput(d.id)));
@@ -315,14 +335,7 @@ fn view(s: &Sound) -> Element<'_, Message> {
         }
         None => col = col.push(text("No microphone").size(13).color(look.text_2)),
     }
-    let x = panel::left(s.click_x, W, s.screen_w);
-    panel::layer(
-        look,
-        panel::frame(look, col.into(), W),
-        x,
-        Message::Close,
-        Message::Nothing,
-    )
+    col.into()
 }
 
 /// The microphone's level, ten times a second, from `pw-record` (16-bit, one
@@ -371,53 +384,13 @@ fn mic_levels() -> impl futures_util::Stream<Item = Message> {
     })
 }
 
-fn subscription(_: &Sound) -> Subscription<Message> {
-    let keys = iced::event::listen_with(|event, _, _| match event {
-        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
-            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
-            ..
-        }) => Some(Message::Close),
-        iced::Event::Window(
-            iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
-        ) => Some(Message::Resized(size)),
-        _ => None,
-    });
-    Subscription::batch([
-        keys,
-        Subscription::run(mic_levels),
-        // Devices plugged in or changed elsewhere.
-        iced::time::every(Duration::from_secs(2)).map(|_| Message::Refresh),
-    ])
-}
-
-pub fn run(click_x: f32) -> anyhow::Result<()> {
-    let look = Look::load();
-    iced_layershell::application(
-        move || {
-            (
-                Sound {
-                    look,
-                    click_x,
-                    screen_w: 1280.0,
-                    devices: Devices::default(),
-                    out_volume: None,
-                    in_volume: None,
-                    level: 0.0,
-                },
-                Task::perform(sound::devices(), Message::Loaded),
-            )
-        },
-        || "meridian-sound-panel".to_owned(),
-        update,
-        view,
-    )
-    .style(|_: &Sound, _: &Theme| iced::theme::Style {
-        background_color: Color::TRANSPARENT,
-        text_color: Color::WHITE,
-    })
-    .theme(|_: &Sound| Theme::Dark)
-    .subscription(subscription)
-    .settings(panel::settings())
-    .run()
-    .map_err(|e| anyhow::anyhow!("sound panel: {e}"))
+/// Devices plugged in or changed elsewhere; the microphone's level only
+/// while the Sound page shows the meter.
+pub(crate) fn subscription(meter: bool) -> Subscription<Message> {
+    let refresh = iced::time::every(Duration::from_secs(2)).map(|_| Message::Refresh);
+    if meter {
+        Subscription::batch([refresh, Subscription::run(mic_levels)])
+    } else {
+        refresh
+    }
 }
