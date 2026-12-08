@@ -80,6 +80,8 @@ pub struct WorkChat {
     pub(crate) client: Client,
     dir: PathBuf,
     server: String,
+    /// The organization room `ensure_org` last chose (see `org.rs`).
+    pub(crate) org_pick: std::sync::Arc<std::sync::Mutex<Option<matrix_sdk::ruma::OwnedRoomId>>>,
 }
 
 fn session_file(dir: &Path) -> PathBuf {
@@ -269,6 +271,7 @@ impl WorkChat {
             client,
             dir: dir.to_path_buf(),
             server: server.to_string(),
+            org_pick: Default::default(),
         })
     }
 
@@ -286,6 +289,7 @@ impl WorkChat {
             client,
             dir: dir.to_path_buf(),
             server: saved.server,
+            org_pick: Default::default(),
         }))
     }
 
@@ -549,7 +553,7 @@ impl WorkChat {
             // in it.
             if room
                 .canonical_alias()
-                .is_some_and(|al| al.alias() == crate::org::ORG_ALIAS)
+                .is_some_and(|al| crate::org::is_org_alias(al.alias()))
             {
                 continue;
             }

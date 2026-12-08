@@ -19,7 +19,7 @@ every milestone.
 | Gap | Why | Comes in |
 | :-- | :-- | :-- |
 | Before someone signs in to work chat, their computer doesn't know their role, so Appearance Studio follows IT's lock alone | The role is kept on the organization's chat server | stays |
-| If IT later names a different first Admin in its policy, the old first Admin keeps the top level | Matrix never lets anyone lower the room's maker | later (IT tool) |
+| ~~If IT later names a different first Admin in its policy, the old first Admin keeps the top level~~ | Done: the new first Admin gets a fresh organization room they own, and everyone moves to it (your answer, D78) | D78 |
 | A colleague appears in the directory only after signing in to work chat once | The directory is the organization room, which a computer joins at its first sign-in | stays |
 | ~~Remove doesn't ask "Are you sure?"~~ | Done: Remove asks first (your answer, D74) | D74 |
 | A removed person's chats already started stay on their computer | Matrix leaves existing chats alone; they can't start new ones | later (IT tool) |

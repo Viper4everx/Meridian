@@ -419,3 +419,89 @@ async fn roles_in_an_organization() {
     eprintln!("ALL GOOD");
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// Handing the first-Admin role to someone else (D78). Needs a chat server
+/// with no organization room yet and four fresh accounts named in
+/// WORKCHAT_HANDOVER, e.g. `ann,bea,cal,dex`: Ann is the first Admin, then
+/// Bea, then Ann again.
+#[tokio::test]
+#[ignore]
+async fn first_admin_handover() {
+    use meridian_workchat::Role;
+    let server = std::env::var("WORKCHAT_SERVER").expect("WORKCHAT_SERVER");
+    let names = std::env::var("WORKCHAT_HANDOVER").expect("WORKCHAT_HANDOVER");
+    let names: Vec<&str> = names.split(',').collect();
+    let tmp = std::env::temp_dir().join(format!("workchat-handover-{}", std::process::id()));
+    let mut people = Vec::new();
+    for n in &names {
+        people.push(
+            WorkChat::sign_in(&tmp.join(n), &server, n, PASSWORD)
+                .await
+                .expect("sign in"),
+        );
+    }
+    let [ann, bea, cal, dex] = &people[..] else {
+        panic!("four accounts")
+    };
+    let (a, b, c, d) = (ann.me(), bea.me(), cal.me(), dex.me());
+
+    // Ann is the first Admin: Cal becomes an Admin, the look is set, Dex
+    // is removed.
+    assert!(ann.ensure_org(&a).await.unwrap());
+    for p in [bea, cal, dex] {
+        assert!(p.ensure_org(&a).await.unwrap());
+    }
+    ann.set_role(&c, Role::Admin).await.expect("Cal Admin");
+    let mut look = std::collections::BTreeMap::new();
+    look.insert("theme".to_string(), serde_json::json!("dark"));
+    ann.set_org_look(&look).await.expect("look");
+    ann.act("remove", &args(&[&d])).await.expect("remove Dex");
+    settle(&[ann, bea, cal, dex]).await;
+    let first_room = ann.org_room().await.unwrap();
+
+    // IT names Bea. Her computer makes a fresh organization room.
+    assert!(bea.ensure_org(&b).await.unwrap());
+    let second_room = bea.org_room().await.unwrap();
+    assert_ne!(first_room, second_room);
+    let admins = bea.admins().await.unwrap();
+    eprintln!("after the handover: {admins:?}");
+    assert_eq!(admins.get(&b), Some(&true), "Bea is first Admin");
+    assert_eq!(admins.get(&a), Some(&false), "Ann is still an Admin");
+    assert_eq!(admins.get(&c), Some(&false), "Cal is still an Admin");
+    settle(&[ann, bea, cal, dex]).await;
+    // Everyone else's computer moves by itself; Dex stays removed.
+    for p in [ann, cal] {
+        assert!(p.ensure_org(&b).await.unwrap());
+        assert_eq!(p.org_room().await.unwrap(), second_room);
+    }
+    assert_eq!(cal.org_look().await.unwrap(), Some(look.clone()));
+    assert!(!dex.ensure_org(&b).await.unwrap(), "Dex stays removed");
+    // Bea can now lower Ann, which nobody could do before.
+    bea.set_role(&a, Role::User).await.expect("Bea lowers Ann");
+    assert_eq!(cal.role_of(&a).await.unwrap(), Role::User);
+    assert!(bea.ensure_org(&b).await.unwrap());
+    assert_eq!(
+        bea.org_room().await.unwrap(),
+        second_room,
+        "Bea keeps her room"
+    );
+
+    // IT names Ann again: a third room, with what Bea's held.
+    settle(&[ann, bea, cal]).await;
+    assert!(ann.ensure_org(&a).await.unwrap());
+    let third_room = ann.org_room().await.unwrap();
+    assert!(third_room != first_room && third_room != second_room);
+    let admins = ann.admins().await.unwrap();
+    eprintln!("handed back: {admins:?}");
+    assert_eq!(admins.get(&a), Some(&true));
+    assert_eq!(admins.get(&b), Some(&false));
+    assert_eq!(admins.get(&c), Some(&false));
+    settle(&[ann, bea, cal]).await;
+    for p in [bea, cal] {
+        assert!(p.ensure_org(&a).await.unwrap());
+        assert_eq!(p.org_room().await.unwrap(), third_room);
+    }
+    assert!(!dex.ensure_org(&a).await.unwrap(), "Dex stays removed");
+    eprintln!("ALL GOOD");
+    let _ = std::fs::remove_dir_all(&tmp);
+}

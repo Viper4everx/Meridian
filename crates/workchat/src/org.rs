@@ -9,6 +9,9 @@
 //!   - 0: Users.
 //! - the organization's look, in an `org.amana.look` entry.
 //!
+//! If IT names a new first Admin, their computer makes a fresh
+//! organization room they own (see `ensure_org`, D78).
+//!
 //! Why the first Admin is higher (your answer): Matrix never lets someone
 //! lower a person whose level is the same as their own. So any Admin can
 //! make a User an Admin, and anyone can go back to User themselves, but
@@ -62,6 +65,30 @@ fn not_found(e: &matrix_sdk::HttpError) -> bool {
 fn forbidden(e: &matrix_sdk::HttpError) -> bool {
     e.as_client_api_error()
         .is_some_and(|x| x.status_code.as_u16() == 403)
+}
+
+/// Whether a room address (the part before `:server`) is an
+/// organization room's: the original one, or a later first Admin's.
+pub(crate) fn is_org_alias(local: &str) -> bool {
+    local == ORG_ALIAS
+        || local
+            .strip_prefix(ORG_ALIAS)
+            .is_some_and(|r| r.starts_with('-'))
+}
+
+/// The address (before `:server`) of the organization room a first Admin
+/// makes after a handover: `amana-organization-<their name>`.
+fn own_alias(first_admin: &str) -> String {
+    let name = first_admin.trim_start_matches('@');
+    let name = name.split(':').next().unwrap_or_default();
+    let name: String = name
+        .chars()
+        .map(|c| match c.to_ascii_lowercase() {
+            c @ ('a'..='z' | '0'..='9' | '.' | '_' | '-') => c,
+            _ => '_',
+        })
+        .collect();
+    format!("{ORG_ALIAS}-{name}")
 }
 
 /// The two colleagues of a contact chat an Admin made, from its name.
@@ -171,10 +198,10 @@ impl WorkChat {
         self.me().split_once(':').map(|(_, s)| s.to_string()).unwrap_or_default()
     }
 
-    /// The organization room, if it has been made.
-    pub async fn org_room(&self) -> Result<Option<OwnedRoomId>, WorkError> {
-        let alias = format!("#{ORG_ALIAS}:{}", self.server_name());
-        let alias = RoomAliasId::parse(&alias)
+    /// Finds a room by its address on this server (`local` is the part
+    /// before `:server`).
+    async fn resolve(&self, local: &str) -> Result<Option<OwnedRoomId>, WorkError> {
+        let alias = RoomAliasId::parse(format!("#{local}:{}", self.server_name()))
             .map_err(|_| WorkError::Rule("That is not a work account."))?;
         match self.client.resolve_room_alias(&alias).await {
             Ok(found) => Ok(Some(found.room_id)),
@@ -183,35 +210,223 @@ impl WorkChat {
         }
     }
 
+    /// The organization room, if it has been made: the one `ensure_org`
+    /// last chose, or else the one with the original address.
+    pub async fn org_room(&self) -> Result<Option<OwnedRoomId>, WorkError> {
+        if let Some(id) = self.org_pick.lock().ok().and_then(|g| g.clone()) {
+            return Ok(Some(id));
+        }
+        self.resolve(ORG_ALIAS).await
+    }
+
+    fn remember_org(&self, room: Option<OwnedRoomId>) {
+        if let Ok(mut pick) = self.org_pick.lock() {
+            *pick = room;
+        }
+    }
+
+    /// Joins a room unless already in it. `false`: an Admin removed this
+    /// account from it.
+    async fn join_org(&self, id: &OwnedRoomId) -> Result<bool, WorkError> {
+        let joined = self
+            .client
+            .get_room(id)
+            .is_some_and(|r| r.state() == RoomState::Joined);
+        if joined {
+            return Ok(true);
+        }
+        match self.client.join_room_by_id(id).await {
+            Ok(_) => Ok(true),
+            Err(e)
+                if e.as_client_api_error()
+                    .is_some_and(|x| x.status_code.as_u16() == 403) =>
+            {
+                Ok(false)
+            }
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Who made a room and when (milliseconds), read from the server.
+    async fn made(&self, id: &OwnedRoomId) -> Result<Option<(String, u64)>, WorkError> {
+        let Some(create) = self.state_in(id.clone(), "m.room.create", true).await? else {
+            return Ok(None);
+        };
+        let who = create["sender"].as_str().unwrap_or_default().to_string();
+        let when = create["origin_server_ts"].as_u64().unwrap_or(0);
+        Ok(Some((who, when)))
+    }
+
+    /// The organization rooms this account is in (old ones stay after a
+    /// handover), newest first.
+    async fn joined_org_rooms(&self) -> Result<Vec<(OwnedRoomId, String, u64)>, WorkError> {
+        let mut out = Vec::new();
+        for room in self.client.rooms() {
+            let org = room.canonical_alias().is_some_and(|al| {
+                is_org_alias(al.alias()) && al.server_name().as_str() == self.server_name()
+            });
+            if room.state() != RoomState::Joined || !org {
+                continue;
+            }
+            let id = room.room_id().to_owned();
+            if let Some((who, when)) = self.made(&id).await? {
+                out.push((id, who, when));
+            }
+        }
+        out.sort_by_key(|r| std::cmp::Reverse(r.2));
+        Ok(out)
+    }
+
     /// Joins the organization room, and makes it if this account is the
     /// first Admin IT named and nobody has made it yet. `false`: there is
     /// no organization room yet, so nobody is an Admin.
+    ///
+    /// When IT names a new first Admin (D78), the new first Admin's
+    /// computer makes a fresh organization room that they own, copies the
+    /// Admins, the look and the removed people into it, and everyone
+    /// else's computer joins it by itself. (Matrix never lets anyone lower
+    /// a room's maker, so the old room can't simply change hands.)
     pub async fn ensure_org(&self, first_admin: &str) -> Result<bool, WorkError> {
-        if let Some(id) = self.org_room().await? {
-            let joined = self
-                .client
-                .get_room(&id)
-                .is_some_and(|r| r.state() == RoomState::Joined);
-            if !joined {
-                match self.client.join_room_by_id(&id).await {
-                    Ok(_) => {}
-                    // Removed from the organization by an Admin.
-                    Err(e) if e.as_client_api_error().is_some_and(|x| x.status_code.as_u16() == 403) => {
-                        return Ok(false)
-                    }
-                    Err(e) => return Err(e.into()),
+        let me = self.me();
+        let original = self.resolve(ORG_ALIAS).await?;
+        let own = if first_admin.is_empty() || original.is_none() {
+            None
+        } else {
+            self.resolve(&own_alias(first_admin)).await?
+        };
+        if !first_admin.is_empty() && first_admin == me {
+            let current = own.clone().or(original.clone());
+            if let Some(id) = &current {
+                if self.still_mine(id).await? {
+                    let ready = self.join_org(id).await?;
+                    self.remember_org(ready.then(|| id.clone()));
+                    return Ok(ready);
                 }
             }
+            let id = self.make_org(original.is_some(), current).await?;
+            self.remember_org(Some(id));
             return Ok(true);
         }
-        if first_admin.is_empty() || first_admin != self.me() {
+        // The first Admin's own room, once they have made one. Anyone could
+        // take that address, so it counts only if the first Admin made it.
+        if let Some(id) = own {
+            if !self.join_org(&id).await? {
+                self.remember_org(None);
+                return Ok(false);
+            }
+            if self
+                .made(&id)
+                .await?
+                .is_some_and(|(who, _)| who == first_admin)
+            {
+                self.remember_org(Some(id));
+                return Ok(true);
+            }
+            if let Some(room) = self.client.get_room(&id) {
+                room.leave().await?;
+            }
+        }
+        let Some(id) = original else {
+            self.remember_org(None);
+            return Ok(false);
+        };
+        let ready = self.join_org(&id).await?;
+        self.remember_org(ready.then_some(id));
+        Ok(ready)
+    }
+
+    /// Whether the first Admin can keep using this organization room: they
+    /// made it, and no newer one has been made since (by a first Admin
+    /// after them).
+    async fn still_mine(&self, id: &OwnedRoomId) -> Result<bool, WorkError> {
+        let Some((who, when)) = self.made(id).await? else {
+            return Ok(false);
+        };
+        if who != self.me() {
             return Ok(false);
         }
+        let newer = self
+            .joined_org_rooms()
+            .await?
+            .iter()
+            .any(|(other, _, t)| other != id && *t > when);
+        Ok(!newer)
+    }
+
+    /// Makes a new organization room owned by this account (the first
+    /// Admin), with what the last one held: the Admins, the look and the
+    /// removed people.
+    async fn make_org(
+        &self,
+        original_taken: bool,
+        current: Option<OwnedRoomId>,
+    ) -> Result<OwnedRoomId, WorkError> {
+        let me = self.me();
+        // The organization room to copy from: the newest one this account
+        // is in, or else the one everyone uses now.
+        let mut previous = self.joined_org_rooms().await?.first().map(|r| r.0.clone());
+        if previous.is_none() {
+            if let Some(id) = current {
+                if self.join_org(&id).await? {
+                    previous = Some(id);
+                }
+            }
+        }
+        let mut admins = serde_json::Map::new();
+        let mut look = None;
+        let mut removed = Vec::new();
+        if let Some(prev) = &previous {
+            let mut levels = self
+                .state_in(prev.clone(), "m.room.power_levels", false)
+                .await?
+                .map(|v| levels_of(&v))
+                .unwrap_or_default();
+            if let Some(create) = self.state_in(prev.clone(), "m.room.create", true).await? {
+                for who in makers(&create) {
+                    levels.insert(who, FIRST);
+                }
+            }
+            for (who, level) in levels {
+                if level >= ADMIN && who != me {
+                    admins.insert(who, json!(ADMIN));
+                }
+            }
+            look = self.state_in(prev.clone(), LOOK_EVENT, false).await?;
+            if let Some(room) = self.client.get_room(prev) {
+                for m in room.members(RoomMemberships::BAN).await.unwrap_or_default() {
+                    removed.push(m.user_id().to_owned());
+                }
+            }
+        }
+        // The address: the original one the first time; after a handover,
+        // one named after the new first Admin (replacing their own earlier
+        // one, if they were first Admin before).
+        let local = if original_taken {
+            own_alias(&me)
+        } else {
+            ORG_ALIAS.to_string()
+        };
+        if original_taken {
+            if let Ok(alias) = RoomAliasId::parse(format!("#{local}:{}", self.server_name())) {
+                if self.resolve(&local).await?.is_some() {
+                    match self.client.remove_room_alias(&alias).await {
+                        Ok(()) => {}
+                        Err(e) if forbidden(&e) => {
+                            return Err(WorkError::Rule(
+                                "Someone else took the address for your organization. Ask IT to free it.",
+                            ))
+                        }
+                        Err(e) => return Err(e.into()),
+                    }
+                }
+            }
+        }
         // Only Admins change anything in it; everyone can join and read.
-        // No "users" list: the server gives the maker the highest level
+        // The maker isn't listed: the server gives them the highest level
         // (in Matrix room version 12 the maker outranks everyone and must
         // not be listed; in older versions the maker is listed at 100).
         let levels = json!({
+            "users": admins,
             "users_default": 0,
             "events_default": ADMIN,
             "state_default": ADMIN,
@@ -233,13 +448,32 @@ impl WorkChat {
         });
         let mut request = create_room::v3::Request::new();
         request.name = Some("Amana organization".into());
-        request.room_alias_name = Some(ORG_ALIAS.into());
+        request.room_alias_name = Some(local);
         request.preset = Some(create_room::v3::RoomPreset::PublicChat);
         request.power_level_content_override = Some(Raw::from_json(
-            serde_json::value::to_raw_value(&levels).map_err(|e| WorkError::Saving(e.to_string()))?,
+            serde_json::value::to_raw_value(&levels)
+                .map_err(|e| WorkError::Saving(e.to_string()))?,
         ));
-        self.client.create_room(request).await?;
-        Ok(true)
+        let room = self.client.create_room(request).await?;
+        let id = room.room_id().to_owned();
+        if let Some(look) = look {
+            let body = Raw::from_json(
+                serde_json::value::to_raw_value(&look)
+                    .map_err(|e| WorkError::Saving(e.to_string()))?,
+            );
+            let request = send_state_event::v3::Request::new_raw(
+                id.clone(),
+                StateEventType::from(LOOK_EVENT),
+                String::new(),
+                body,
+            );
+            self.client.send(request).await?;
+        }
+        for who in removed {
+            room.ban_user(&who, Some("Removed from the organization"))
+                .await?;
+        }
+        Ok(id)
     }
 
     /// One entry of the organization room, read from the server (not from
@@ -254,14 +488,27 @@ impl WorkChat {
         let Some(room) = self.org_room().await? else {
             return Ok(None);
         };
-        let mut request =
-            get_state_event_for_key::v3::Request::new(room, StateEventType::from(kind), String::new());
+        self.state_in(room, kind, whole).await
+    }
+
+    /// One entry of a room, read from the server.
+    async fn state_in(
+        &self,
+        room: OwnedRoomId,
+        kind: &str,
+        whole: bool,
+    ) -> Result<Option<Value>, WorkError> {
+        let mut request = get_state_event_for_key::v3::Request::new(
+            room,
+            StateEventType::from(kind),
+            String::new(),
+        );
         if whole {
             request.format = get_state_event_for_key::v3::StateEventFormat::Event;
         }
         match self.client.send(request).await {
             Ok(found) => Ok(serde_json::from_str(found.event_or_content.get()).ok()),
-            Err(e) if not_found(&e) => Ok(None),
+            Err(e) if not_found(&e) || forbidden(&e) => Ok(None),
             Err(e) => Err(e.into()),
         }
     }

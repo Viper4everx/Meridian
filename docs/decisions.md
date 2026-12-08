@@ -1519,3 +1519,27 @@ shell).
 - **My choices (please check):** the speaker button sits at the bottom of
   the Messages list next to your status, not at the top; and Do not
   disturb also mutes channel sounds.
+
+## D78. Handing the first-Admin role to someone else (2026-12-08)
+
+- **The problem (from the outside review):** if IT named a new first
+  Admin in its policy, the old one kept the top level in the organization
+  room, because Matrix never lets anyone lower a room's maker.
+- **Your answer:** fix it.
+- **How it works:** IT changes `[messages] first_admin` in the policy, as
+  before. That's the whole step for IT. When the new first Admin's
+  computer next checks in, it makes a fresh organization room that they
+  own, and copies into it everything from the old one: the Admins (the old
+  first Admin becomes a normal Admin, whom the new first Admin can now
+  lower), the organization's look, and the people who were removed. Every
+  other computer sees the new first Admin's room and moves to it by
+  itself. Nobody has to do anything.
+- **The new room's address** is `#amana-organization-<name>:<server>`
+  (the original stays `#amana-organization`). A room at that address
+  only counts if the first Admin IT named really made it, so nobody can
+  take over the organization by grabbing the address first.
+- **Handing it back** to an earlier first Admin works the same way: they
+  get a fresh room with what the latest one held.
+- **Until the new first Admin's computer checks in,** everyone stays in
+  the old room, so nothing breaks in between.
+
