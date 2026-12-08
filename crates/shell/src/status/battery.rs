@@ -217,7 +217,7 @@ const PPD_PATH: &str = "/org/freedesktop/UPower/PowerProfiles";
 
 /// The order and names the panel uses.
 pub const MODE_NAMES: [(&str, &str); 3] = [
-    ("power-saver", "Saver"),
+    ("power-saver", "Power Saver"),
     ("balanced", "Balanced"),
     ("performance", "Performance"),
 ];

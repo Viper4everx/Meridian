@@ -1,10 +1,9 @@
 //! The battery part of the status panel (blueprint 4.10, Milestone 9 part
 //! 4; one panel since D84): percentage, a
-//! bar, time left; power mode tiles (Saver, Balanced, Performance, your
-//! answer D30); the apps using the most power; and Lock, Sign out, Restart,
-//! Shut down (decision D21, before in the battery indicator's menu). On a
-//! computer without a battery the same panel opens from the plug, without
-//! the battery parts. Live mode keeps only Restart and Shut down.
+//! bar, time left; the power modes (Performance, Balanced, Power Saver;
+//! D30, D86); the apps using the most power; and Settings, Lock, Sign out,
+//! Restart, Shut down (D21, D85). Without a battery the battery parts are
+//! left out. Live mode keeps Settings, Restart and Shut down.
 //!
 //! D66 (your answers): laptop statistics under the charge level (battery
 //! health, charge cycles, power use now, time on battery); the actions as

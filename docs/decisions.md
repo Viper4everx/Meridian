@@ -1676,4 +1676,4 @@ shell).
   Clicking it opens the Power Mode page: Performance, Balanced and Power
   Saver (only those the computer offers), the chosen one with a check
   mark. Choosing one switches to it and returns to the main page.
-- **Not changed:** Settings → Power still names the mode "Saver".
+- **Settings → Power** also says "Power Saver" now (your answer).
