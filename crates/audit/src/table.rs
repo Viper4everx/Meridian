@@ -25,6 +25,8 @@ pub struct Row {
     pub action: String,
     pub details: String,
     pub mark: Mark,
+    /// Hidden in the "Important" view (D79).
+    pub everyday: bool,
 }
 
 impl Row {
@@ -45,6 +47,7 @@ impl Row {
             action,
             details,
             mark,
+            everyday: record.event.is_everyday(),
         }
     }
 
@@ -139,6 +142,16 @@ mod tests {
         assert_eq!(row.details, "window");
         assert_eq!(row.category, Category::Screenshots);
         assert_eq!(row.mark, Mark::Plain);
+    }
+
+    #[test]
+    fn everyday_rows_are_marked_for_the_important_view() {
+        let opened = Row::from_record(&record(1, Event::AppOpened { app: "foot".into() }));
+        assert!(opened.everyday);
+        let signed_in = Row::from_record(&record(2, Event::SignedIn));
+        assert!(!signed_in.everyday);
+        let deleted = Row::from_record(&record(3, Event::FileDeleted { path: "a.txt".into() }));
+        assert!(!deleted.everyday);
     }
 
     #[test]

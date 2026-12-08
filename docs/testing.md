@@ -701,6 +701,7 @@ Live mode, UEFI unless noted; an organization computer for the Audit Log and pro
 | Nobody is an auditor: the Audit Log stays locked | ✅ after fix 1 | `01` |
 | `meridianctl auditor add lee`: the prompt says "Auditor password needed" and asks for lee's password; a wrong one is refused | ✅ after fixes 2, 3 | `02` |
 | The Audit Log: newest first, live, categories, admin rows amber | ✅ | `03` |
+| The Audit Log opens on "Important" (everyday rows hidden, "All" shows them); window moves are no longer recorded (D79) | unit tests | |
 | Verify integrity: "intact (17 records)"; after editing a record on disk: "altered at record 1" | ✅ | `04` |
 | Export: "Audit log 2026-11-19.csv" in Downloads, with numbers and hashes; the export is recorded | ✅ | `04` |
 | Admin filter chip | ✅ | `05` |

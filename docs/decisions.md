@@ -1543,3 +1543,25 @@ shell).
 - **Until the new first Admin's computer checks in,** everyone stays in
   the old room, so nothing breaks in between.
 
+
+## D79. A quieter Audit Log (2026-12-08)
+
+- **The worry (from the outside review):** the Audit Log gets too busy to
+  read when an owner needs to check what happened.
+- **What was already true:** file events are only recorded when a person
+  works with files in Nexus, never from background programs, so the flood
+  the review describes can't happen.
+- **Your answers:**
+  - **Window moves are no longer recorded** (moving, resizing, snapping,
+    maximizing, sending to another desktop). Older logs that have them
+    still read fine.
+  - **The Audit Log opens on "Important".** It hides everyday things;
+    one click on "All" shows everything. Nothing is removed from the log
+    itself, and Export still saves everything.
+- **My choices (please check):** "Important" hides locking and
+  unlocking, apps opened and closed, switching desktops, messages sent and
+  work-chat actions, clipboard copies, look changes and opening a
+  terminal. It keeps everything else: signing in and out, admin
+  passwords, setting and shortcut changes, files, USB drives, sharing,
+  screenshots, terminal commands, remote help, installing and removing
+  apps, and the audit log's own entries.

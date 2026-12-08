@@ -310,19 +310,15 @@ impl Meridian {
     /// Send to desktop: the window moves, and that desktop's pill pulses.
     pub fn send_window(&mut self, window: u64, desktop: u8) {
         let id = WindowId::from_raw(window);
-        let Some(app) = self.managed(id).map(|m| m.app.clone()) else {
+        if self.managed(id).is_none() {
             return;
-        };
+        }
         if self.layout.get(id).is_some_and(|r| r.desktop == desktop) {
             return;
         }
         if self.layout.send_to_desktop(id, desktop).is_ok() {
             info!(desktop, "window sent to another desktop");
             self.desktops_bus.send(Update::WindowArrived { desktop });
-            self.audit.send(meridian_audit::Event::WindowMoved {
-                app,
-                how: meridian_audit::WindowMove::SentToDesktop { desktop },
-            });
             self.sync_space();
         }
     }

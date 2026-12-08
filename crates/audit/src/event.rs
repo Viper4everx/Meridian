@@ -59,6 +59,8 @@ pub enum Event {
     DesktopSwitched {
         to: u8,
     },
+    /// No longer recorded (D79: it only filled the log); kept so older
+    /// logs still read.
     WindowMoved {
         app: String,
         how: WindowMove,
@@ -299,6 +301,26 @@ impl Event {
     }
 
     /// Shown in red in the Audit Log app.
+    /// Everyday things the Audit Log app hides until "All" is chosen
+    /// (D79): they are still recorded and still in the log.
+    pub fn is_everyday(&self) -> bool {
+        use Event::*;
+        matches!(
+            self,
+            Locked
+                | Unlocked
+                | AppOpened { .. }
+                | AppClosed { .. }
+                | DesktopSwitched { .. }
+                | WindowMoved { .. }
+                | MessageSent { .. }
+                | ChatAction { .. }
+                | ClipboardCopied { .. }
+                | AppearanceChanged { .. }
+                | TerminalOpened { .. }
+        )
+    }
+
     pub fn is_permanent_deletion(&self) -> bool {
         matches!(self, Event::FileDeleted { .. })
     }

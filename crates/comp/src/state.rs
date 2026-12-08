@@ -41,7 +41,7 @@ use smithay::wayland::socket::ListeningSocketSource;
 use smithay::wayland::viewporter::ViewporterState;
 use tracing::{info, warn};
 
-use meridian_audit::{Event, WindowMove};
+use meridian_audit::Event;
 use meridian_config::Tokens;
 use meridian_wm::{
     Edges, Layout, Placement, Point, Rect, Shortcuts, Side, Size, SuperKey, SwipeTracker, WindowId,
@@ -78,8 +78,6 @@ pub struct Managed {
     pub requested: Option<Size>,
     /// The app's identifier (for the audit log; never the window title).
     pub app: String,
-    /// The placement last recorded in the audit log.
-    pub recorded_placement: Placement,
 }
 
 /// The screen lock (blueprint: Super+L, and after inactivity).
@@ -682,7 +680,6 @@ impl Meridian {
             resizing: None,
             requested: None,
             app: app.clone(),
-            recorded_placement: Placement::Floating,
         });
         if self.mode == SessionMode::Greeter {
             let _ = self.layout.maximize(id, area);
@@ -694,14 +691,6 @@ impl Meridian {
                 self.desktops_bus
                     .send(crate::desktops_bus::Update::WindowArrived { desktop });
             }
-        }
-        let first = self
-            .layout
-            .get(id)
-            .map_or(Placement::Floating, |r| r.placement);
-        if let Some(m) = self.managed_mut(id) {
-            // The first placement is not a change worth recording.
-            m.recorded_placement = first;
         }
         self.audit.send(Event::AppOpened { app });
         self.update_parents();
@@ -780,29 +769,6 @@ impl Meridian {
             let _ = self
                 .layout
                 .settle_size(id, Size::new(fw, fh), Default::default(), area);
-        }
-    }
-
-    /// Records a change of placement (snapped, maximized, restored) in the
-    /// audit log.
-    fn note_placement(&mut self, id: WindowId, placement: Placement) {
-        let mut placement_change = None;
-        if let Some(m) = self.managed_mut(id) {
-            if m.recorded_placement != placement {
-                m.recorded_placement = placement;
-                placement_change = Some((m.app.clone(), placement));
-            }
-        }
-        if let Some((app, placement)) = placement_change {
-            let how = match placement {
-                Placement::Maximized => WindowMove::Maximized,
-                Placement::Snapped(Side::Left) => WindowMove::SnappedLeft,
-                Placement::Snapped(Side::Right) => WindowMove::SnappedRight,
-                Placement::Floating => WindowMove::Restored,
-                // Not a move people make: the app asks (a video, a game).
-                Placement::FullScreen => return,
-            };
-            self.audit.send(Event::WindowMoved { app, how });
         }
     }
 
@@ -972,7 +938,6 @@ impl Meridian {
             if let Some(m) = self.managed_mut(id) {
                 m.requested = Some(size);
             }
-            self.note_placement(id, record.placement);
             if self.space.elements().any(|w| w == &window) {
                 self.space.map_element(window, (client.x, client.y), false);
             }
@@ -1022,7 +987,6 @@ impl Meridian {
         if let Some(m) = self.managed_mut(id) {
             m.requested = Some(size);
         }
-        self.note_placement(id, record.placement);
         if self.space.elements().any(|w| w == &window) {
             self.space.map_element(window, (client.x, client.y), false);
         }

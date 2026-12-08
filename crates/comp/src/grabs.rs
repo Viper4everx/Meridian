@@ -101,8 +101,6 @@ const BTN_LEFT: u32 = 0x110;
 pub struct MoveGrab {
     start: GrabStartData<Meridian>,
     id: WindowId,
-    /// Where the window was when the drag began (for the audit log).
-    began_at: Rect,
     start_frame: Rect,
     start_pointer: SPoint<f64, Logical>,
     loose: bool,
@@ -120,7 +118,6 @@ impl MoveGrab {
             start_pointer: start.location,
             start,
             id,
-            began_at: start_frame,
             start_frame,
             loose: floating,
         }
@@ -226,20 +223,6 @@ impl PointerGrab<Meridian> for MoveGrab {
             data.snap_target = None;
             data.apply(self.id);
             data.sync_space();
-            // Snapping and maximizing were recorded by `apply`; a plain move
-            // is recorded here, once, when the window is let go.
-            if let Some(record) = data.layout.get(self.id) {
-                if record.placement == meridian_wm::Placement::Floating
-                    && record.frame != self.began_at
-                {
-                    if let Some(m) = data.managed(self.id) {
-                        data.audit.send(meridian_audit::Event::WindowMoved {
-                            app: m.app.clone(),
-                            how: meridian_audit::WindowMove::Moved,
-                        });
-                    }
-                }
-            }
             handle.unset_grab(self, data, event.serial, event.time, true);
         }
     }
@@ -360,18 +343,6 @@ impl PointerGrab<Meridian> for ResizeGrab {
     ) {
         handle.button(data, event);
         if !handle.current_pressed().contains(&BTN_LEFT) {
-            let resized = data
-                .layout
-                .get(self.id)
-                .is_some_and(|r| r.frame.size() != self.start_frame.size());
-            if resized {
-                if let Some(m) = data.managed(self.id) {
-                    data.audit.send(meridian_audit::Event::WindowMoved {
-                        app: m.app.clone(),
-                        how: meridian_audit::WindowMove::Resized,
-                    });
-                }
-            }
             handle.unset_grab(self, data, event.serial, event.time, true);
         }
     }

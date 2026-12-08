@@ -50,6 +50,8 @@ struct App {
     rows: Vec<Row>,
     last_seq: u64,
     category: Option<Category>,
+    /// The "Important" view: everyday things are hidden (D79).
+    important: bool,
     query: String,
     width: f32,
     /// The result of Verify or Export: text, good news?
@@ -66,6 +68,7 @@ enum Message {
     Tick,
     Count(Result<(String, u64), String>),
     Category(Option<Category>),
+    Important,
     Query(String),
     Verify,
     Verified(Result<Integrity, String>),
@@ -273,7 +276,14 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             }
         }
         Message::Count(Err(_)) => {}
-        Message::Category(c) => a.category = c,
+        Message::Category(c) => {
+            a.category = c;
+            a.important = false;
+        }
+        Message::Important => {
+            a.category = None;
+            a.important = true;
+        }
         Message::Query(q) => a.query = q,
         Message::Verify => {
             a.note = Some(("Checking every record…".into(), true));
@@ -377,7 +387,8 @@ fn table(a: &App) -> Element<'_, Message> {
     }
     let mut list = Column::new().spacing(0);
     let mut shown = 0;
-    for r in a.rows.iter().filter(|r| r.shown(a.category, &a.query)) {
+    let rows = a.rows.iter().filter(|r| !(a.important && r.everyday));
+    for r in rows.filter(|r| r.shown(a.category, &a.query)) {
         if shown == MAX_SHOWN {
             break;
         }
@@ -546,12 +557,15 @@ fn view(a: &App) -> Element<'_, Message> {
                 .on_input(Message::Query)
                 .size(14)
                 .padding(9);
-            let mut chips: Vec<Element<'_, Message>> = vec![chip(
-                look,
-                "All",
-                a.category.is_none(),
-                Message::Category(None),
-            )];
+            let mut chips: Vec<Element<'_, Message>> = vec![
+                chip(look, "Important", a.important, Message::Important),
+                chip(
+                    look,
+                    "All",
+                    a.category.is_none() && !a.important,
+                    Message::Category(None),
+                ),
+            ];
             for c in Category::ALL {
                 chips.push(chip(
                     look,
@@ -614,6 +628,7 @@ fn main() -> iced::Result {
                     rows: Vec::new(),
                     last_seq: 0,
                     category: None,
+                    important: true,
                     query: String::new(),
                     width: 1000.0,
                     note: None,
