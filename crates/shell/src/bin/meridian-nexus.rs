@@ -2397,12 +2397,13 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
         background: Some(Background::Color(look.surface_2)),
         ..container::Style::default()
     });
-    // A clear line between the toolbar and the window below it.
-    column![bar, separator(look)].into()
+    // A line between the toolbar and the window below it, in the window
+    // outline's colour.
+    column![bar, outline_line(h, Length::Fill, Length::Fixed(2.0))].into()
 }
 
-/// A dividing line in the window outline's colour (your request): above
-/// the bottom bar and between the sidebar and the files.
+/// A dividing line in the window outline's colour: under the toolbar,
+/// above the bottom bar and between the sidebar and the files.
 fn outline_line<'a>(h: &Nexus, width: Length, height: Length) -> Element<'a, Message> {
     let colour = meridian_shell::style::outline(h.look, h.focused);
     container(Space::new())
@@ -2413,24 +2414,6 @@ fn outline_line<'a>(h: &Nexus, width: Length, height: Length) -> Element<'a, Mes
             ..container::Style::default()
         })
         .into()
-}
-
-/// The clear line under the toolbar.
-fn separator<'a>(look: Look) -> Element<'a, Message> {
-    container(Space::new())
-        .height(2)
-        .width(Length::Fill)
-        .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(toolbar_line(look))),
-            ..container::Style::default()
-        })
-        .into()
-}
-
-/// The line under the toolbar: the theme's line colour, made stronger so it
-/// shows on every theme.
-fn toolbar_line(look: Look) -> Color {
-    meridian_shell::style::strong_line(look)
 }
 
 /// One item in the icon view.
