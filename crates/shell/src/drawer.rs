@@ -335,7 +335,8 @@ fn view(d: &Drawer) -> Element<'_, Message> {
     if d.rtl {
         search_parts.reverse();
     }
-    // A filled search field, like the example picture.
+    // A filled search field, like the example picture, wrapped in the
+    // drawer outline's colour (your request).
     let field = container(
         iced::widget::Row::with_children(search_parts)
             .spacing(8)
@@ -351,8 +352,9 @@ fn view(d: &Drawer) -> Element<'_, Message> {
             ..look.ink
         })),
         border: Border {
+            color: look.accent,
+            width: 1.0,
             radius: 0.0.into(),
-            ..Border::default()
         },
         ..container::Style::default()
     });
