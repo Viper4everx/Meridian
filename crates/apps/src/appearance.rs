@@ -27,7 +27,41 @@ use meridian_shell::style::Look;
 const SETTINGS_NAME: &str = "org.meridian.Settings";
 const SETTINGS_PATH: &str = "/org/meridian/Settings";
 const SETTINGS_IFACE: &str = "org.meridian.Settings1";
-const CONTENT_W: f32 = 760.0;
+const CONTENT_W: f32 = 900.0;
+const SIDEBAR_W: f32 = 190.0;
+
+/// The pages in the side list (your request: one page at a time, D83).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Theme,
+    Wallpaper,
+    Colors,
+    TopBar,
+    FontAndTransparency,
+    Icons,
+}
+
+impl Page {
+    const ALL: [Page; 6] = [
+        Page::Theme,
+        Page::Wallpaper,
+        Page::Colors,
+        Page::TopBar,
+        Page::FontAndTransparency,
+        Page::Icons,
+    ];
+
+    fn title(self) -> &'static str {
+        match self {
+            Page::Theme => "Theme",
+            Page::Wallpaper => "Wallpaper",
+            Page::Colors => "Colors",
+            Page::TopBar => "Top bar",
+            Page::FontAndTransparency => "Font & transparency",
+            Page::Icons => "Icons",
+        }
+    }
+}
 const WHEEL_PX: u32 = 180;
 
 // ------------------------------------------------------------ colours
@@ -211,6 +245,8 @@ struct App {
     look: Look,
     rtl: bool,
     access: Access,
+    /// The page shown (D83).
+    page: Page,
     organization: bool,
     appearance: Appearance,
     layers: Layers,
@@ -239,6 +275,8 @@ enum Message {
     Unlocked(Result<(), String>),
     Lock,
     Set(&'static str, String),
+    /// A page in the side list.
+    Page(Page),
     /// The fonts on the computer were found.
     Fonts(Vec<String>),
     /// A font chosen in the font list (by the name shown).
@@ -469,6 +507,10 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             );
         }
         Message::Fonts(fonts) => a.fonts = fonts,
+        Message::Page(page) => {
+            a.page = page;
+            a.editing = None;
+        }
         Message::Font(shown) => {
             // The four built-in fonts keep their short setting names.
             let value = FONTS
@@ -1011,7 +1053,7 @@ fn colors_section(a: &App) -> Element<'_, Message> {
                 .into(),
             small_button(
                 look,
-                "Reset to Automatic",
+                "Reset",
                 (can && !auto).then_some(Message::Reset(key)),
             ),
         ];
@@ -1147,6 +1189,8 @@ fn transparency_section(a: &App) -> Element<'_, Message> {
             text("Menus, panels and Meridian's own windows. Other apps stay solid.")
                 .size(12)
                 .color(look.text_2),
+            Space::new().height(6),
+            bar_transparency(a),
         ]
         .spacing(10)
         .into(),
@@ -1464,6 +1508,89 @@ fn wallpaper_section(a: &App) -> Element<'_, Message> {
     card(look, col.into())
 }
 
+/// What one page shows (D83).
+fn page_body(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    match a.page {
+        Page::Theme => {
+            let mut themes = Row::new().spacing(8);
+            for (key, name) in THEMES {
+                themes = themes.push(theme_card(a, key, name));
+            }
+            card(look, themes.wrap().into())
+        }
+        Page::Wallpaper => wallpaper_section(a),
+        Page::Colors => {
+            let switcher_editing = a
+                .editing
+                .as_ref()
+                .is_some_and(|e| section_of(e.key) == "switcher");
+            let mut col = Column::new().push(colors_section(a));
+            if a.editing.is_some() && !switcher_editing {
+                col = col.push(Space::new().height(10)).push(wheel_editor(a));
+            }
+            col = col
+                .push(heading(look, "Window switcher"))
+                .push(switcher_section(a));
+            if switcher_editing {
+                col = col.push(Space::new().height(10)).push(wheel_editor(a));
+            }
+            col.into()
+        }
+        Page::TopBar => bar_section(a),
+        Page::FontAndTransparency => column![
+            fonts_section(a),
+            heading(look, "Transparency"),
+            transparency_section(a),
+        ]
+        .into(),
+        Page::Icons => packs_section(a),
+    }
+}
+
+/// The side list of pages, like Settings' (D83).
+fn side_list(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let mut col = Column::new().spacing(2);
+    for page in Page::ALL {
+        let chosen = page == a.page;
+        col = col.push(
+            button(text(page.title()).size(14))
+                .width(Length::Fill)
+                .padding([8, 12])
+                .style(move |_, status| {
+                    let hover =
+                        matches!(status, button::Status::Hovered | button::Status::Pressed);
+                    button::Style {
+                        background: if chosen {
+                            Some(Background::Color(look.accent))
+                        } else if hover {
+                            Some(Background::Color(look.surface_2))
+                        } else {
+                            None
+                        },
+                        text_color: if chosen { look.on_accent } else { look.text },
+                        border: Border {
+                            radius: 6.0.into(),
+                            ..Border::default()
+                        },
+                        ..button::Style::default()
+                    }
+                })
+                .on_press(Message::Page(page)),
+        );
+    }
+    container(col)
+        .width(SIDEBAR_W)
+        .height(Length::Fill)
+        .padding(12)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
 fn bar_section(a: &App) -> Element<'_, Message> {
     use meridian_config::appearance::{IslandShape, TopBarStyle};
     let look = a.look;
@@ -1533,32 +1660,13 @@ fn bar_section(a: &App) -> Element<'_, Message> {
         col = col.push(row_edge);
     }
 
-    // Messaging on or off (D67, your request): off hides the Messages
-    // icon and its shortcut does nothing. On organization computers the
-    // Admin chooses, like the rest of the look.
-    let can_msg = a.can_change() && !a.managed("messages");
-    let mut row_msg = Row::new().spacing(10).align_y(Alignment::Center);
-    row_msg = row_msg.push(
-        column![
-            text("Messages").size(14).color(look.text),
-            text("Off removes the Messages icon from the top bar and turns off its shortcut.")
-                .size(12)
-                .color(look.text_2),
-        ]
-        .spacing(2)
-        .width(Length::Fill),
-    );
-    for (key, name) in [("on", "On"), ("off", "Off")] {
-        row_msg = row_msg.push(choice(
-            look,
-            text(name).size(13).color(look.text).into(),
-            a.appearance.messages == (key == "on"),
-            can_msg.then(|| Message::Set("messages", key.to_string())),
-        ));
-    }
-    col = col.push(row_msg);
+    card(look, col.into())
+}
 
-    // How see-through the bar is (your request after D34).
+/// How see-through the top bar is (your request after D34), shown with the
+/// window transparency (D83).
+fn bar_transparency(a: &App) -> Element<'_, Message> {
+    let look = a.look;
     let can_see = a.can_change() && !a.managed("top_bar_transparency");
     let auto = a.value("top_bar_transparency") == "auto";
     let percent = a.bar_transparency.round() as u8;
@@ -1574,8 +1682,7 @@ fn bar_section(a: &App) -> Element<'_, Message> {
     } else {
         text("Managed").size(12).color(look.text_2).into()
     };
-    col = col.push(
-        column![
+    column![
             row![
                 text("Top bar transparency")
                     .size(14)
@@ -1601,9 +1708,8 @@ fn bar_section(a: &App) -> Element<'_, Message> {
             bar_slider,
             slider_legend(look, can_see, appearance::MAX_BAR_TRANSPARENCY),
         ]
-        .spacing(10),
-    );
-    card(look, col.into())
+        .spacing(10)
+        .into()
 }
 
 fn packs_section(a: &App) -> Element<'_, Message> {
@@ -1820,50 +1926,22 @@ fn view(a: &App) -> Element<'_, Message> {
                     look.red
                 }));
             }
-            let mut themes = Row::new().spacing(8);
-            for (key, name) in THEMES {
-                themes = themes.push(theme_card(a, key, name));
-            }
             page = page
-                .push(heading(look, "Theme"))
-                .push(card(
-                    look,
-                    themes.wrap().into(),
-                ))
-                .push(heading(look, "Window colorway"))
-                .push(colors_section(a));
-            let switcher_editing = a
-                .editing
-                .as_ref()
-                .is_some_and(|e| section_of(e.key) == "switcher");
-            if a.editing.is_some() && !switcher_editing {
-                page = page.push(Space::new().height(10)).push(wheel_editor(a));
-            }
-            page = page
-                .push(heading(look, "Window switcher"))
-                .push(switcher_section(a));
-            if switcher_editing {
-                page = page.push(Space::new().height(10)).push(wheel_editor(a));
-            }
-            page = page
-                .push(heading(look, "Transparency"))
-                .push(transparency_section(a))
-                .push(heading(look, "Font"))
-                .push(fonts_section(a))
-                .push(heading(look, "Wallpaper"))
-                .push(wallpaper_section(a))
-                .push(heading(look, "Top bar"))
-                .push(bar_section(a))
-                .push(heading(look, "Icon packs"))
-                .push(packs_section(a))
+                .push(heading(look, a.page.title()))
+                .push(page_body(a))
                 .push(Space::new().height(24));
-            scrollable(
+            let content: Element<'_, Message> = scrollable(
                 container(page.max_width(CONTENT_W))
                     .center_x(Length::Fill)
                     .padding(20),
             )
             .height(Length::Fill)
-            .into()
+            .into();
+            let mut parts = vec![side_list(a), content];
+            if a.rtl {
+                parts.reverse();
+            }
+            Row::with_children(parts).height(Length::Fill).into()
         }
         _ => locked_view(a),
     };
@@ -1905,6 +1983,7 @@ fn main() -> iced::Result {
                 layers: Layers::load(&SettingsDirs::installed(true), purpose),
                 apps,
                 editing: None,
+                page: Page::Theme,
                 transparency: 0.0,
                 bar_transparency: 0.0,
                 pack_folder: format!("{home}/Pictures"),

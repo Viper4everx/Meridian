@@ -1602,3 +1602,23 @@ shell).
 - **Your request:** remove Plain grey from the wallpaper choices.
 - **Kept behind the scenes:** the grey still shows while a picture is being
   drawn, and an IT policy or older setting of `grey` still works.
+
+## D83. Appearance Studio in pages (2026-12-08)
+
+- **Your request:** make sure Appearance Studio is organized well and laid
+  out efficiently.
+- **Your answers:**
+  - **A side list of pages,** like Settings, instead of one long page:
+    Theme, Wallpaper, Colors, Top bar, Font & transparency, Icons. Only
+    the chosen page shows, so there is little scrolling (all 16 themes fit
+    on one screen).
+  - **Wallpaper comes right after Theme.**
+  - **Colors are together:** the window colors and the window switcher's
+    two colors are on one page.
+  - **Transparency is together:** the window and top bar sliders are on
+    the Font & transparency page.
+  - **"Reset to Automatic" is now a small "Reset"** button, like the
+    switcher colors already had.
+  - **The Messages On/Off switch moved to Settings → Sound,** next to the
+    Messages sound (it turns a feature on or off; it isn't about looks).
+    It works the same way (D67), and IT can still lock it.
