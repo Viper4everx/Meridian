@@ -124,15 +124,29 @@ impl TitleRenderer {
         }
 
         // --- a line between the title bar and the window's contents (your
-        // request after Milestone 10): the title text colour, faint, so it
-        // shows on light and dark title bars alike.
+        // request after Milestone 10), in the window outline's colour (your
+        // request, 2026-12-08): the accent when focused, the outline's
+        // own colour when not. A maximized window has no outline, so its
+        // line stays the title text colour, faint.
         {
+            let (color, opacity) = if key.maximized {
+                (palette.text, 0.6)
+            } else if key.focused {
+                (palette.accent, 1.0)
+            } else {
+                (
+                    palette
+                        .line
+                        .unwrap_or(meridian_config::Color::new(255, 255, 255)),
+                    palette.line_strong_opacity as f32,
+                )
+            };
             // Two pixels, so it reads as a clear edge.
             let line = (2.0 * s).round();
             let left = border as f32 * s;
             if let Some(area) = Rect::from_xywh(left, h as f32 - line, w as f32 - 2.0 * left, line)
             {
-                pixmap.fill_rect(area, &paint(palette.text, 0.6), Transform::identity(), None);
+                pixmap.fill_rect(area, &paint(color, opacity), Transform::identity(), None);
             }
         }
 
