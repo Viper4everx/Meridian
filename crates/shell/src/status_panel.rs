@@ -116,7 +116,7 @@ fn arrow<'a>(look: Look, symbol: Symbol, press: Message) -> Element<'a, Message>
 const PILL_H: f32 = 40.0;
 
 /// A Wi-Fi, Bluetooth or Airplane Mode row, a full-width pill (your
-/// choice): the icon, the name and its state ("Wi-Fi · HomeNet"), and an
+/// choice): the icon, the name and its state ("Wi-Fi - HomeNet"), and an
 /// arrow on the right that opens the list page. Pressing the row turns it
 /// on or off.
 fn tile<'a>(
@@ -135,7 +135,7 @@ fn tile<'a>(
             .height(18),
         text(label).size(13),
         text(format!(
-            "\u{00B7}  {}",
+            "-  {}",
             crate::desktop_menu::one_line(&t.state, 24)
         ))
         .size(12)

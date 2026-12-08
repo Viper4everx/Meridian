@@ -86,7 +86,7 @@ impl WifiPanel {
     pub(crate) fn wifi(&self) -> TileState {
         let s = &self.s;
         let state = if !s.wifi_present {
-            "Not available".to_string()
+            "Not Available".to_string()
         } else if !s.wifi_on {
             "Off".into()
         } else {
@@ -105,7 +105,7 @@ impl WifiPanel {
     pub(crate) fn bluetooth(&self) -> TileState {
         let s = &self.s;
         let state = if !s.bt_present {
-            "Not available".to_string()
+            "Not Available".to_string()
         } else if s.bt_on {
             s.devices
                 .iter()

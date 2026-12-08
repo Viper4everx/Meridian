@@ -1677,3 +1677,6 @@ shell).
   Saver (only those the computer offers), the chosen one with a check
   mark. Choosing one switches to it and returns to the main page.
 - **Settings → Power** also says "Power Saver" now (your answer).
+- **Later (your request):** a dash between the name and its state
+  ("Wi-Fi - Not Available", "Airplane Mode - Off"), and "Not Available"
+  with a capital A.
