@@ -362,11 +362,12 @@ fn view(d: &Drawer) -> Element<'_, Message> {
         .height(SEARCH_H)
         .padding(iced::Padding::from([0, 12]))
         .align_y(Alignment::Center);
+    // The line above the search area, in the drawer outline's colour.
     let divider = container(Space::new())
         .height(1)
         .width(Length::Fill)
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.line)),
+            background: Some(Background::Color(look.accent)),
             ..container::Style::default()
         });
 
