@@ -176,6 +176,26 @@ mokutil
 fonts-inter-variable
 fonts-noto-core
 fonts-atkinson-hyperlegible
+# More fonts for Appearance Studio's font list (your answer, D80; about
+# 40 MB): sans-serif, serif, rounded, a comic-style one and one made for
+# people with dyslexia.
+fonts-roboto-unhinted
+fonts-roboto-slab
+fonts-open-sans
+fonts-lato
+fonts-adobe-sourcesans3
+fonts-cantarell
+fonts-crosextra-carlito
+fonts-crosextra-caladea
+fonts-karla
+fonts-manrope
+fonts-quicksand
+fonts-league-spartan
+fonts-comic-neue
+fonts-opendyslexic
+fonts-ebgaramond
+fonts-linuxlibertine
+fonts-sil-gentium
 
 # Nexus (Milestone 11, decision D35): storage devices appear when plugged in
 # (udisks2, the standard drive service, not part of GNOME), and network

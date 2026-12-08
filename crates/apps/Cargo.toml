@@ -71,6 +71,10 @@ tracing-subscriber.workspace = true
 # Key names for keys like é or ß, the way the compositor names them.
 xkbcommon = { version = "0.8", default-features = false }
 zbus.workspace = true
+# The fonts on the computer, for Appearance Studio's font list (the same
+# library the toolkit already uses to find fonts).
+fontdb = "0.23"
+ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
 
 [lints]
 workspace = true

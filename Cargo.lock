@@ -5509,6 +5509,7 @@ name = "meridian-apps"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "fontdb",
  "futures-util",
  "iced",
  "image",
@@ -5528,6 +5529,7 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
+ "ttf-parser",
  "xkbcommon",
  "zbus 5.19.0",
 ]

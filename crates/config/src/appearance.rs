@@ -144,6 +144,36 @@ impl Wallpaper {
     }
 }
 
+/// A font family name as written in the `font` setting, if it is one: up
+/// to 64 letters, digits, spaces and `- _ . ' & +` (it ends up in other
+/// apps' settings files, so nothing else gets through).
+pub fn font_family_name(value: &str) -> Option<&str> {
+    let value = value.trim();
+    let ok = (1..=64).contains(&value.chars().count())
+        && value
+            .chars()
+            .all(|c| c.is_alphanumeric() || " -_.'&+".contains(c));
+    ok.then_some(value)
+}
+
+/// Keeps one copy of each font name for the whole run (drawing needs names
+/// that last; only the few names people pick are kept).
+fn intern(name: &str) -> &'static str {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, OnceLock};
+    static NAMES: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
+    let names = NAMES.get_or_init(|| Mutex::new(HashSet::new()));
+    let Ok(mut names) = names.lock() else {
+        return FONTS[0].2;
+    };
+    if let Some(found) = names.get(name) {
+        return found;
+    }
+    let kept: &'static str = Box::leak(name.to_string().into_boxed_str());
+    names.insert(kept);
+    kept
+}
+
 /// The theme when nothing is chosen (decision D34).
 pub const DEFAULT_THEME: &str = "navy";
 
@@ -416,11 +446,18 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
     };
 
     let font_key = get("font").unwrap_or_default();
-    let (font, _, font_family) = FONTS
-        .iter()
-        .copied()
-        .find(|(k, _, _)| *k == font_key)
-        .unwrap_or(FONTS[0]);
+    let (font, font_family) = match FONTS.iter().find(|(k, _, _)| *k == font_key) {
+        Some((k, _, family)) => (*k, *family),
+        // Any other font on the computer, by its family name (your request,
+        // D80): the setting holds the name itself.
+        None => match font_family_name(&font_key) {
+            Some(family) => {
+                let family = intern(family);
+                (family, family)
+            }
+            None => (FONTS[0].0, FONTS[0].2),
+        },
+    };
 
     let top_bar = match get("top_bar").as_deref() {
         Some("floating") => TopBarStyle::Floating,
@@ -703,7 +740,11 @@ mod tests {
             with(&[("font", "atkinson")]).font_family,
             "Atkinson Hyperlegible"
         );
-        assert_eq!(with(&[("font", "comic")]).font, "inter");
+        // Any font by name; a name with odd characters is refused.
+        let comic = with(&[("font", "Comic Neue")]);
+        assert_eq!((comic.font, comic.font_family), ("Comic Neue", "Comic Neue"));
+        assert_eq!(with(&[("font", "bad\nname")]).font, "inter");
+        assert_eq!(with(&[("font", "")]).font, "inter");
         let a = with(&[("top_bar", "islands"), ("island_shape", "parallelogram")]);
         assert_eq!(
             (a.top_bar, a.island_shape),

@@ -11,7 +11,8 @@
 use std::collections::HashMap;
 
 use iced::widget::{
-    button, column, container, image, mouse_area, row, scrollable, slider, text, text_input,
+    button, column, container, image, mouse_area, pick_list, row, scrollable, slider, text,
+    text_input,
     Column, Row, Space,
 };
 use iced::{
@@ -227,6 +228,8 @@ struct App {
     walls: HashMap<String, image::Handle>,
     /// The "use my own picture" box.
     own_picture: String,
+    /// Every font on the computer people can choose (D80), once found.
+    fonts: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -236,6 +239,10 @@ enum Message {
     Unlocked(Result<(), String>),
     Lock,
     Set(&'static str, String),
+    /// The fonts on the computer were found.
+    Fonts(Vec<String>),
+    /// A font chosen in the font list (by the name shown).
+    Font(String),
     /// A theme card (also sets Light or Dark, Milestone 14).
     Theme(&'static str),
     /// A top bar design and, for islands, its shape.
@@ -460,6 +467,15 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 },
                 Message::Access,
             );
+        }
+        Message::Fonts(fonts) => a.fonts = fonts,
+        Message::Font(shown) => {
+            // The four built-in fonts keep their short setting names.
+            let value = FONTS
+                .iter()
+                .find(|(_, name, family)| *name == shown || *family == shown)
+                .map_or(shown, |(key, _, _)| (*key).to_string());
+            return update(a, Message::Set("font", value));
         }
         Message::Set(key, value) => {
             if a.can_change() || (key == "wallpaper" && a.can_change_wallpaper()) {
@@ -1230,35 +1246,102 @@ fn slider_legend<'a>(look: Look, shown: bool, max: u8) -> Element<'a, Message> {
     .into()
 }
 
+/// The name shown for a font family: the built-in fonts' own names
+/// ("Inter", not "Inter Variable").
+fn shown_font_name(family: &str) -> String {
+    FONTS
+        .iter()
+        .find(|(_, _, f)| *f == family)
+        .map_or(family, |(_, name, _)| *name)
+        .to_string()
+}
+
+/// Every font on the computer people can choose (your request, D80):
+/// ordinary text fonts that have Latin letters, not monospaced, emoji or
+/// symbol fonts. Sorted by name.
+fn installed_fonts() -> Vec<String> {
+    let mut db = fontdb::Database::new();
+    db.load_system_fonts();
+    let mut chosen = std::collections::BTreeSet::new();
+    let mut refused = std::collections::HashSet::new();
+    for face in db.faces() {
+        let Some((family, _)) = face.families.first() else {
+            continue;
+        };
+        if face.monospaced || chosen.contains(family) || refused.contains(family) {
+            continue;
+        }
+        // Emoji and symbol fonts, and the Chinese, Japanese and Korean
+        // fonts (their Latin letters are another font's).
+        let odd = ["Emoji", "Symbol", "Math", "Music", "Icons", "Dingbats", "CJK", "D050000L"]
+            .iter()
+            .any(|w| family.contains(w));
+        let latin = !odd
+            && appearance::font_family_name(family).is_some()
+            && db
+                .with_face_data(face.id, |data, index| {
+                    ttf_parser::Face::parse(data, index).ok().map(|f| {
+                        "AaBbZz09éß".chars().all(|c| f.glyph_index(c).is_some())
+                    })
+                })
+                .flatten()
+                .unwrap_or(false);
+        if latin {
+            chosen.insert(family.clone());
+        } else {
+            refused.insert(family.clone());
+        }
+    }
+    let mut names: Vec<String> = chosen.iter().map(|f| shown_font_name(f)).collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    names.dedup();
+    names
+}
+
 fn fonts_section(a: &App) -> Element<'_, Message> {
     let look = a.look;
     let can = a.can_change() && !a.managed("font");
-    let mut grid = Row::new().spacing(10);
-    for (key, name, family) in FONTS {
-        let content = column![
-            text("Aa")
-                .size(26)
-                .font(Font::with_name(family))
+    let current = shown_font_name(a.appearance.font_family);
+    let mut options = a.fonts.clone();
+    if !options.contains(&current) {
+        options.push(current.clone());
+    }
+    let chooser: Element<'_, Message> = if can {
+        pick_list(options, Some(current.clone()), Message::Font)
+            .text_size(14)
+            .padding(8)
+            .width(300)
+            .into()
+    } else {
+        text(format!("{current} (managed)"))
+            .size(14)
+            .color(look.text_2)
+            .into()
+    };
+    let family = Font::with_name(a.appearance.font_family);
+    card(
+        look,
+        column![
+            row![
+                text("Used everywhere in Meridian and in other apps")
+                    .size(14)
+                    .color(look.text)
+                    .width(Length::Fill),
+                chooser,
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center),
+            text("Aa  The quick brown fox jumps over the lazy dog")
+                .size(20)
+                .font(family)
                 .color(look.text),
-            text(name)
-                .size(13)
-                .font(Font::with_name(family))
-                .color(look.text),
-            text("The quick brown fox")
-                .size(11)
-                .font(Font::with_name(family))
+            text("Fonts you add to the computer appear in this list too.")
+                .size(12)
                 .color(look.text_2),
         ]
-        .spacing(4)
-        .width(150);
-        grid = grid.push(choice(
-            look,
-            content.into(),
-            a.appearance.font == key,
-            can.then(|| Message::Set("font", key.to_string())),
-        ));
-    }
-    card(look, grid.wrap().into())
+        .spacing(10)
+        .into(),
+    )
 }
 
 /// A small drawing of a top bar design: `design` is full, floating or
@@ -1902,9 +1985,17 @@ fn main() -> iced::Result {
                 previews: HashMap::new(),
                 walls: HashMap::new(),
                 own_picture: String::new(),
+                fonts: Vec::new(),
             };
             app.reload();
-            (app, Task::perform(check_access(), Message::Access))
+            let fonts = Task::perform(
+                async { tokio::task::spawn_blocking(installed_fonts).await.unwrap_or_default() },
+                Message::Fonts,
+            );
+            (
+                app,
+                Task::batch([Task::perform(check_access(), Message::Access), fonts]),
+            )
         },
         update_with_previews,
         view,

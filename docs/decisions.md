@@ -1565,3 +1565,24 @@ shell).
   passwords, setting and shortcut changes, files, USB drives, sharing,
   screenshots, terminal commands, remote help, installing and removing
   apps, and the audit log's own entries.
+
+## D80. A font list instead of four font cards (2026-12-08)
+
+- **Your request:** four fonts are too few; a drop-down with a library of
+  fonts.
+- **Your answers:** one drop-down only (the four font cards are gone), and
+  its fonts come from both places:
+  - **17 more free fonts ship with Amana** (about 40 MB): Roboto, Roboto
+    Slab, Open Sans, Lato, Source Sans 3, Cantarell, Carlito, Caladea,
+    Karla, Manrope, Quicksand, League Spartan, Comic Neue, OpenDyslexic,
+    EB Garamond, Linux Libertine and Gentium. They join Inter, DejaVu,
+    Noto, Atkinson Hyperlegible and Liberation, which were already there.
+  - **Any font someone adds to the computer** shows up in the list too.
+- **What the list leaves out (my choice, please check):** fonts with every
+  letter the same width (made for code), emoji and symbol fonts, fonts
+  without ordinary Latin letters, and the Chinese, Japanese and Korean
+  fonts (they would add ten look-alike entries). A sample line under the
+  drop-down shows the chosen font.
+- **The setting** keeps its short names for the original four fonts
+  (`inter`, `dejavu`, `noto`, `atkinson`); any other font is saved by its
+  name, for example `font = "Open Sans"`. IT can lock it the same way.
