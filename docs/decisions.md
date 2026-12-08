@@ -1586,3 +1586,13 @@ shell).
 - **The setting** keeps its short names for the original four fonts
   (`inter`, `dejavu`, `noto`, `atkinson`); any other font is saved by its
   name, for example `font = "Open Sans"`. IT can lock it the same way.
+
+## D81. No Light, Dark and Auto buttons in Appearance Studio (2026-12-08)
+
+- **Your request:** remove the Light, Dark and Auto buttons and the text
+  under them.
+- **Now:** the theme card you pick is the theme, all day. Picking a card
+  also turns off an earlier Light, Dark or Auto choice, so nothing
+  switches by itself any more. (Changes D42.)
+- **Kept behind the scenes:** the `mode` setting still works, so an IT
+  policy that sets it keeps working.

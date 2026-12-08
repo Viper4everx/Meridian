@@ -542,21 +542,10 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             if !a.can_change() {
                 return Task::none();
             }
-            // The card is remembered as the light or the dark theme; Light
-            // or Dark follows the card unless Auto is on.
-            let tokens = meridian_config::Tokens::installed_or_built_in();
-            let custom = a.value("custom_background");
-            let light = appearance::theme_is_light(&tokens, key, Some(&custom));
-            let mut tasks = vec![
-                save("theme", key.to_string()),
-                save(
-                    if light { "light_theme" } else { "dark_theme" },
-                    key.to_string(),
-                ),
-            ];
-            if a.value("mode") != "auto" {
-                tasks.push(save("mode", if light { "light" } else { "dark" }.into()));
-            }
+            // The card is the theme, all day (Light, Dark and Auto are
+            // gone from here, your request).
+            let mut tasks = vec![save("theme", key.to_string())];
+            tasks.extend(manual_mode(a));
             // Your themes come with their own wallpaper (D53): switch to it,
             // unless the person chose a picture of their own.
             let current = a.value("wallpaper");
@@ -614,19 +603,11 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             if let Some(e) = a.editing.take() {
                 let value = hex(e.rgb());
                 if e.key == "custom_background" {
-                    let tokens = meridian_config::Tokens::installed_or_built_in();
-                    let light = appearance::theme_is_light(&tokens, "custom", Some(&value));
                     let mut tasks = vec![
                         save("custom_background", value),
                         save("theme", "custom".into()),
-                        save(
-                            if light { "light_theme" } else { "dark_theme" },
-                            "custom".into(),
-                        ),
                     ];
-                    if a.value("mode") != "auto" {
-                        tasks.push(save("mode", if light { "light" } else { "dark" }.into()));
-                    }
+                    tasks.extend(manual_mode(a));
                     return Task::batch(tasks);
                 }
                 return save(e.key, value);
@@ -1053,63 +1034,12 @@ fn colors_section(a: &App) -> Element<'_, Message> {
     card(look, col.into())
 }
 
-/// Light, Dark or Auto (Milestone 14, D42), above the theme cards.
-fn mode_row(a: &App) -> Element<'_, Message> {
-    let look = a.look;
+/// Choosing a card makes it the theme all day: an earlier Light, Dark or
+/// Auto choice (D42, no longer shown, your request) is set back to plain.
+fn manual_mode(a: &App) -> Option<Task<Message>> {
     let mode = a.value("mode");
-    let current = match mode.as_str() {
-        "light" | "dark" | "auto" => mode.clone(),
-        // Before a choice: whatever the chosen card is.
-        _ if a.appearance.light => "light".into(),
-        _ => "dark".into(),
-    };
-    let can = a.can_change() && !a.managed("mode");
-    let mut buttons = Row::new().spacing(4);
-    for (key, label) in [("light", "Light"), ("dark", "Dark"), ("auto", "Auto")] {
-        let chosen = current == key;
-        buttons = buttons.push(
-            button(text(label).size(13))
-                .padding(iced::Padding::from([5, 14]))
-                .style(if chosen {
-                    Box::new(look.primary()) as Box<dyn Fn(&Theme, button::Status) -> button::Style>
-                } else {
-                    Box::new(look.secondary())
-                })
-                .on_press_maybe(can.then(|| Message::Set("mode", key.to_string()))),
-        );
-    }
-    let name = |key: &str, default: &str| {
-        let v = a.value(key);
-        let v = if v.is_empty() { default.to_string() } else { v };
-        THEMES
-            .iter()
-            .find(|(k, _)| *k == v)
-            .map_or(v.clone(), |(_, n)| (*n).to_string())
-    };
-    let (light, dark) = (name("light_theme", "daylight"), name("dark_theme", "navy"));
-    let explain = format!(
-        "Light uses {light}, Dark uses {dark}. Auto uses {light} from 7:00 to 19:00 and {dark} \
-         at night. Choosing a card below changes the light or dark one."
-    );
-    let mut parts: Vec<Element<'_, Message>> = vec![
-        buttons.into(),
-        if a.managed("mode") {
-            text("Managed").size(12).color(look.text_2).into()
-        } else {
-            Space::new().into()
-        },
-    ];
-    if a.rtl {
-        parts.reverse();
-    }
-    column![
-        Row::with_children(parts)
-            .spacing(10)
-            .align_y(Alignment::Center),
-        text(explain).size(12).color(look.text_2),
-    ]
-    .spacing(6)
-    .into()
+    (!a.managed("mode") && !mode.is_empty() && mode != "manual")
+        .then(|| save("mode", "manual".into()))
 }
 
 /// The window switcher's colours (moved here from Settings → Keyboard,
@@ -1899,7 +1829,7 @@ fn view(a: &App) -> Element<'_, Message> {
                 .push(heading(look, "Theme"))
                 .push(card(
                     look,
-                    column![mode_row(a), themes.wrap()].spacing(12).into(),
+                    themes.wrap().into(),
                 ))
                 .push(heading(look, "Window colorway"))
                 .push(colors_section(a));
