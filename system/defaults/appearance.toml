@@ -35,7 +35,7 @@ custom_background = "#2C2E33"
 # "auto" means: the theme's own (Glass and Frost are a little see-through).
 transparency = "auto"
 
-# dejavu, inter, noto, atkinson.
+# inter, dejavu, noto, atkinson, or any font's name, like "Open Sans" (D80).
 font = "inter"
 
 # full, floating, islands; island_shape: rounded, rectangle,
