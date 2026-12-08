@@ -1596,3 +1596,9 @@ shell).
   switches by itself any more. (Changes D42.)
 - **Kept behind the scenes:** the `mode` setting still works, so an IT
   policy that sets it keeps working.
+
+## D82. No "Plain grey" wallpaper card (2026-12-08)
+
+- **Your request:** remove Plain grey from the wallpaper choices.
+- **Kept behind the scenes:** the grey still shows while a picture is being
+  drawn, and an IT policy or older setting of `grey` still works.

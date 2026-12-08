@@ -1432,7 +1432,6 @@ fn wallpaper_section(a: &App) -> Element<'_, Message> {
     for (key, name) in WALLPAPERS {
         row_ = row_.push(card_for(key.to_string(), name.to_string()));
     }
-    row_ = row_.push(card_for("grey".into(), "Plain grey".into()));
     if let Wallpaper::Own(p) = &a.appearance.wallpaper {
         let name = p
             .file_name()
