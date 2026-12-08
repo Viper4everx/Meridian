@@ -1197,6 +1197,7 @@ fn transparency_section(a: &App) -> Element<'_, Message> {
             .spacing(12)
             .align_y(Alignment::Center),
             slider,
+            slider_legend(look, can, appearance::MAX_TRANSPARENCY),
             text("Menus, panels and Meridian's own windows. Other apps stay solid.")
                 .size(12)
                 .color(look.text_2),
@@ -1204,6 +1205,29 @@ fn transparency_section(a: &App) -> Element<'_, Message> {
         .spacing(10)
         .into(),
     )
+}
+
+/// The marks under a transparency slider (your request): solid at the
+/// start, see-through at the end, so it's clear which way is which.
+fn slider_legend<'a>(look: Look, shown: bool, max: u8) -> Element<'a, Message> {
+    if !shown {
+        return Space::new().into();
+    }
+    use iced::alignment::Horizontal;
+    // Three equal parts, so the middle mark sits under the slider's middle.
+    let mark = |s: String, at: Horizontal| {
+        text(s)
+            .size(11)
+            .color(look.text_2)
+            .width(Length::Fill)
+            .align_x(at)
+    };
+    row![
+        mark("0% Solid".to_string(), Horizontal::Left),
+        mark(format!("{}%", max / 2), Horizontal::Center),
+        mark(format!("{max}% See-through"), Horizontal::Right),
+    ]
+    .into()
 }
 
 fn fonts_section(a: &App) -> Element<'_, Message> {
@@ -1563,6 +1587,7 @@ fn bar_section(a: &App) -> Element<'_, Message> {
             .spacing(12)
             .align_y(Alignment::Center),
             bar_slider,
+            slider_legend(look, can_see, appearance::MAX_BAR_TRANSPARENCY),
         ]
         .spacing(10),
     );
