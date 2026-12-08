@@ -222,7 +222,7 @@ fn main_page(p: &StatusPanel) -> Element<'_, Message> {
             tile(
                 look,
                 Symbol::Airplane,
-                "Airplane",
+                "Airplane Mode",
                 p.wifi.airplane(),
                 Message::Wifi(wifi_panel::Message::AirplaneTile),
                 None
