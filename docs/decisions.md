@@ -1661,3 +1661,7 @@ shell).
   sliders, like the Settings app's tile), before Lock, Sign out, Restart
   and Shut down. It opens Settings and closes the panel. It shows in the
   live session too. This replaces D66's "no Settings button".
+- **Later the same day (your requests):** the tile is called **Airplane
+  Mode**, and the three tiles are now **full-width pill rows** (your
+  choice): the icon, the name and its state ("Wi-Fi · HomeNet"), and the
+  arrow on the right. Pressing a row still turns it on or off.

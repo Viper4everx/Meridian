@@ -106,8 +106,13 @@ fn arrow<'a>(look: Look, symbol: Symbol, press: Message) -> Element<'a, Message>
     .into()
 }
 
-/// A Wi-Fi, Bluetooth or Airplane tile: pressing it turns that on or off;
-/// its arrow (top corner) opens the list page.
+/// Height of a Wi-Fi, Bluetooth or Airplane Mode row.
+const PILL_H: f32 = 40.0;
+
+/// A Wi-Fi, Bluetooth or Airplane Mode row, a full-width pill (your
+/// choice): the icon, the name and its state ("Wi-Fi · HomeNet"), and an
+/// arrow on the right that opens the list page. Pressing the row turns it
+/// on or off.
 fn tile<'a>(
     look: Look,
     symbol: Symbol,
@@ -118,19 +123,24 @@ fn tile<'a>(
 ) -> Element<'a, Message> {
     let enabled = t.present;
     let on = t.on;
-    let content = column![
-        image(symbols::handle(symbol, 20, crate::style::rgb(look.text)))
-            .width(20)
-            .height(20),
+    let content = row![
+        image(symbols::handle(symbol, 18, crate::style::rgb(look.text)))
+            .width(18)
+            .height(18),
         text(label).size(13),
-        text(crate::desktop_menu::one_line(&t.state, 14))
-            .size(11)
-            .color(if on { look.text } else { look.text_2 }),
+        text(format!(
+            "\u{00B7}  {}",
+            crate::desktop_menu::one_line(&t.state, 24)
+        ))
+        .size(12)
+        .color(if on { look.text } else { look.text_2 }),
     ]
-    .spacing(4);
-    let base: Element<'a, Message> = button(content)
+    .spacing(10)
+    .align_y(Alignment::Center);
+    let base: Element<'a, Message> = button(container(content).center_y(Length::Fill))
         .width(Length::Fill)
-        .padding(10)
+        .height(PILL_H)
+        .padding(iced::Padding::from([0, 14]))
         .style(move |_, status| button::Style {
             background: Some(Background::Color(if on {
                 Color {
@@ -146,7 +156,7 @@ fn tile<'a>(
             border: Border {
                 color: if on { look.accent } else { look.line },
                 width: 1.0,
-                radius: 8.0.into(),
+                radius: (PILL_H / 2.0).into(),
             },
             ..button::Style::default()
         })
@@ -156,9 +166,9 @@ fn tile<'a>(
         Some(open) if enabled => stack![
             base,
             container(arrow(look, Symbol::Chevron, open))
-                .width(Length::Fill)
                 .align_right(Length::Fill)
-                .padding(4)
+                .center_y(PILL_H)
+                .padding(iced::Padding::from([0, 8]))
         ]
         .into(),
         _ => base,
@@ -202,7 +212,7 @@ fn main_page(p: &StatusPanel) -> Element<'_, Message> {
         col = col.push(row![mic.map(Message::Sound), Space::new().width(30)].spacing(4));
     }
     col = col.push(
-        row![
+        column![
             tile(
                 look,
                 Symbol::Wifi(3),
@@ -228,7 +238,7 @@ fn main_page(p: &StatusPanel) -> Element<'_, Message> {
                 None
             ),
         ]
-        .spacing(8),
+        .spacing(6),
     );
     if let Some(problem) = wifi_panel::problem(&p.wifi) {
         col = col.push(problem.map(Message::Wifi));
