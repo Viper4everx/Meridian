@@ -243,15 +243,6 @@ fn tile_style(look: Look, on: bool) -> impl Fn(&Theme, button::Status) -> button
     }
 }
 
-fn mode_tile<'a>(look: Look, id: &str, label: &'a str, on: bool) -> Element<'a, Message> {
-    button(container(text(label).size(13)).center_x(Length::Fill))
-        .width(Length::Fill)
-        .padding(iced::Padding::from([10, 6]))
-        .style(tile_style(look, on))
-        .on_press(Message::Mode(id.to_string()))
-        .into()
-}
-
 /// One statistic: the number, and what it is underneath.
 fn stat_tile<'a>(look: Look, value: String, label: &'a str) -> Element<'a, Message> {
     let bold = iced::Font {
@@ -404,30 +395,76 @@ pub(crate) fn charge(p: &BatteryPanel) -> Option<Element<'_, Message>> {
     )
 }
 
-/// The power mode tiles under their heading. `None` when the computer
+/// The power modes in the status panel, top to bottom, with the names
+/// the panel shows (your request, D86).
+const PANEL_MODES: [(&str, &str); 3] = [
+    ("performance", "Performance"),
+    ("balanced", "Balanced"),
+    ("power-saver", "Power Saver"),
+];
+
+/// The chosen power mode's name ("Balanced"). `None` when the computer
 /// offers no modes.
-pub(crate) fn modes(p: &BatteryPanel) -> Option<Element<'_, Message>> {
-    let look = p.look;
+pub(crate) fn active_mode(p: &BatteryPanel) -> Option<&'static str> {
     if p.modes.available.is_empty() {
         return None;
     }
-    let tiles: Vec<Element<'_, Message>> = p
-        .modes
-        .available
-        .iter()
-        .filter_map(|id| {
-            let (_, label) = battery::MODE_NAMES.iter().find(|(m, _)| m == id)?;
-            Some(mode_tile(look, id, label, p.modes.active == *id))
-        })
-        .collect();
     Some(
-        column![
-            panel::heading(look, "Power mode"),
-            Row::with_children(tiles).spacing(8)
-        ]
-        .spacing(8)
-        .into(),
+        PANEL_MODES
+            .iter()
+            .find(|(id, _)| *id == p.modes.active)
+            .map_or("Balanced", |(_, name)| name),
     )
+}
+
+/// The Power Mode page: Performance, Balanced and Power Saver (those the
+/// computer offers), the chosen one with a check mark.
+pub(crate) fn mode_list(p: &BatteryPanel) -> Element<'_, Message> {
+    let look = p.look;
+    let mut list = Column::new().spacing(2);
+    for (id, name) in PANEL_MODES {
+        if !p.modes.available.iter().any(|a| a == id) {
+            continue;
+        }
+        let on = p.modes.active == id;
+        let mut line = row![
+            image(symbols::handle(Symbol::Gauge, 16, crate::style::rgb(look.text_2)))
+                .width(16)
+                .height(16),
+            text(name).size(13),
+            Space::new().width(Length::Fill),
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center);
+        if on {
+            line = line.push(
+                image(symbols::handle(Symbol::Check, 16, crate::style::rgb(look.accent)))
+                    .width(16)
+                    .height(16),
+            );
+        }
+        list = list.push(
+            button(line)
+                .width(Length::Fill)
+                .padding(iced::Padding::from([8, 8]))
+                .style(move |_, status| button::Style {
+                    background: (on || status == button::Status::Hovered).then_some(
+                        Background::Color(Color {
+                            a: 0.08,
+                            ..look.ink
+                        }),
+                    ),
+                    text_color: look.text,
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Border::default()
+                    },
+                    ..button::Style::default()
+                })
+                .on_press(Message::Mode(id.to_string())),
+        );
+    }
+    list.into()
 }
 
 /// The apps using the most power, under their heading. Shown only while

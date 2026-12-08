@@ -31,6 +31,7 @@ enum Page {
     Bluetooth,
     Sound,
     Battery,
+    PowerMode,
 }
 
 impl Page {
@@ -41,6 +42,7 @@ impl Page {
             Page::Bluetooth => "Bluetooth",
             Page::Sound => "Sound",
             Page::Battery => "Battery",
+            Page::PowerMode => "Power Mode",
         }
     }
 }
@@ -74,7 +76,11 @@ fn update(p: &mut StatusPanel, message: Message) -> Task<Message> {
         Message::Wifi(m) => return wifi_panel::update(&mut p.wifi, m).map(Message::Wifi),
         Message::Sound(m) => return sound_panel::update(&mut p.sound, m).map(Message::Sound),
         Message::Battery(m) => {
-            return battery_panel::update(&mut p.battery, m).map(Message::Battery)
+            // Choosing a power mode goes back to the main page.
+            if matches!(m, battery_panel::Message::Mode(_)) {
+                p.page = Page::Main;
+            }
+            return battery_panel::update(&mut p.battery, m).map(Message::Battery);
         }
         Message::Show(page) => p.page = page,
         Message::Escape if p.page != Page::Main => p.page = Page::Main,
@@ -243,8 +249,21 @@ fn main_page(p: &StatusPanel) -> Element<'_, Message> {
     if let Some(problem) = wifi_panel::problem(&p.wifi) {
         col = col.push(problem.map(Message::Wifi));
     }
-    if let Some(modes) = battery_panel::modes(&p.battery) {
-        col = col.push(modes.map(Message::Battery));
+    // Power Mode: one row like the ones above; it opens the three modes
+    // (your request, D86).
+    if let Some(mode) = battery_panel::active_mode(&p.battery) {
+        col = col.push(tile(
+            look,
+            Symbol::Gauge,
+            "Power Mode",
+            TileState {
+                on: false,
+                present: true,
+                state: mode.to_string(),
+            },
+            Message::Show(Page::PowerMode),
+            Some(Message::Show(Page::PowerMode)),
+        ));
     }
     // Without a battery there is no Battery page: the busiest apps show
     // here, as before.
@@ -294,6 +313,11 @@ fn view(p: &StatusPanel) -> Element<'_, Message> {
         Page::Wifi => list_page(p, scan(), wifi_panel::networks(&p.wifi).map(Message::Wifi)),
         Page::Bluetooth => list_page(p, scan(), wifi_panel::devices(&p.wifi).map(Message::Wifi)),
         Page::Sound => list_page(p, None, sound_panel::details(&p.sound).map(Message::Sound)),
+        Page::PowerMode => list_page(
+            p,
+            None,
+            battery_panel::mode_list(&p.battery).map(Message::Battery),
+        ),
         Page::Battery => list_page(
             p,
             None,

@@ -99,6 +99,10 @@ pub enum Symbol {
     /// Settings in the status panel (D85): three sliders, like the
     /// Settings app's tile.
     Sliders,
+    /// Power Mode in the status panel (D86): a gauge with its needle.
+    Gauge,
+    /// The chosen choice in a list (D86): a check mark.
+    Check,
 }
 
 impl Symbol {
@@ -161,6 +165,8 @@ impl Symbol {
             Symbol::Restart,
             Symbol::Power,
             Symbol::Sliders,
+            Symbol::Gauge,
+            Symbol::Check,
         ]);
         all
     }
@@ -939,6 +945,24 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.move_to(back.0 + 2.5 * side.0, back.1 + 2.5 * side.1);
                 pb.line_to(tip.0, tip.1);
                 pb.line_to(back.0 - 2.5 * side.0, back.1 - 2.5 * side.1);
+            },
+            1.0,
+        ),
+        Symbol::Gauge => c.stroke_path(
+            |pb| {
+                // The dial (open at the bottom) and the needle.
+                arc(pb, 12.0, 14.0, 8.5, 150.0, 390.0);
+                pb.move_to(12.0, 14.0);
+                pb.line_to(15.8, 9.5);
+                circle(pb, 12.0, 14.0, 1.3);
+            },
+            1.0,
+        ),
+        Symbol::Check => c.stroke_path(
+            |pb| {
+                pb.move_to(5.0, 12.5);
+                pb.line_to(10.0, 17.5);
+                pb.line_to(19.0, 7.0);
             },
             1.0,
         ),

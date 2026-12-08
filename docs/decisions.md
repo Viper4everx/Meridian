@@ -1665,3 +1665,15 @@ shell).
   Mode**, and the three tiles are now **full-width pill rows** (your
   choice): the icon, the name and its state ("Wi-Fi · HomeNet"), and the
   arrow on the right. Pressing a row still turns it on or off.
+
+## D86. Power Mode as one row (2026-12-08)
+
+- **Your request:** one button called Power Mode, like GNOME's, that shows
+  Performance, Balanced and Power Saver when clicked.
+- **Built:** the Saver/Balanced/Performance buttons are replaced by a
+  **Power Mode** row, the same pill shape as Wi-Fi, Bluetooth and Airplane
+  Mode, with a gauge icon and the chosen mode ("Power Mode · Balanced").
+  Clicking it opens the Power Mode page: Performance, Balanced and Power
+  Saver (only those the computer offers), the chosen one with a check
+  mark. Choosing one switches to it and returns to the main page.
+- **Not changed:** Settings → Power still names the mode "Saver".
