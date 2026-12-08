@@ -96,6 +96,9 @@ pub enum Symbol {
     SignOut,
     Restart,
     Power,
+    /// Settings in the status panel (D85): three sliders, like the
+    /// Settings app's tile.
+    Sliders,
 }
 
 impl Symbol {
@@ -157,6 +160,7 @@ impl Symbol {
             Symbol::SignOut,
             Symbol::Restart,
             Symbol::Power,
+            Symbol::Sliders,
         ]);
         all
     }
@@ -935,6 +939,18 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.move_to(back.0 + 2.5 * side.0, back.1 + 2.5 * side.1);
                 pb.line_to(tip.0, tip.1);
                 pb.line_to(back.0 - 2.5 * side.0, back.1 - 2.5 * side.1);
+            },
+            1.0,
+        ),
+        Symbol::Sliders => c.stroke_path(
+            |pb| {
+                for (y, knob) in [(6.5, 15.0), (12.0, 8.5), (17.5, 13.0)] {
+                    pb.move_to(4.0, y);
+                    pb.line_to(knob - 2.0, y);
+                    pb.move_to(knob + 2.0, y);
+                    pb.line_to(20.0, y);
+                    circle(pb, knob, y, 2.0);
+                }
             },
             1.0,
         ),

@@ -30,6 +30,8 @@ const MIN_TICKS: u64 = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Power {
+    /// Opens Settings (D85, your request).
+    Settings,
     Lock,
     SignOut,
     Restart,
@@ -39,6 +41,7 @@ pub(crate) enum Power {
 impl Power {
     fn label(self) -> &'static str {
         match self {
+            Power::Settings => "Settings",
             Power::Lock => "Lock",
             Power::SignOut => "Sign out",
             Power::Restart => "Restart",
@@ -168,6 +171,7 @@ pub(crate) fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
                 }
             };
             match choice {
+                Power::Settings => run("meridian-settings", &[]),
                 Power::Lock => {
                     return Task::batch([
                         Task::perform(crate::desktops::lock(), |()| Message::Refresh),
@@ -307,6 +311,7 @@ const CIRCLE: f32 = 32.0;
 /// pointer rests on it.
 fn power_button<'a>(look: Look, choice: Power) -> Element<'a, Message> {
     let symbol = match choice {
+        Power::Settings => Symbol::Sliders,
         Power::Lock => Symbol::Padlock,
         Power::SignOut => Symbol::SignOut,
         Power::Restart => Symbol::Restart,
@@ -346,13 +351,20 @@ fn power_button<'a>(look: Look, choice: Power) -> Element<'a, Message> {
     .into()
 }
 
-/// Lock, Sign out, Restart and Shut down as circles (only Restart and
-/// Shut down in live mode).
+/// Settings, Lock, Sign out, Restart and Shut down as circles (in live
+/// mode Settings, Restart and Shut down: there is no password to unlock
+/// with or account to sign out of).
 pub(crate) fn power_circles(p: &BatteryPanel) -> Element<'_, Message> {
     let choices: &[Power] = if p.live {
-        &[Power::Restart, Power::ShutDown]
+        &[Power::Settings, Power::Restart, Power::ShutDown]
     } else {
-        &[Power::Lock, Power::SignOut, Power::Restart, Power::ShutDown]
+        &[
+            Power::Settings,
+            Power::Lock,
+            Power::SignOut,
+            Power::Restart,
+            Power::ShutDown,
+        ]
     };
     Row::with_children(choices.iter().map(|c| power_button(p.look, *c)))
         .spacing(6)

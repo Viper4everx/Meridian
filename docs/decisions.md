@@ -1648,3 +1648,16 @@ shell).
   meter) only while the Sound page is open.
 - Built as `meridian-shell panel status` (status_panel.rs), using the
   parts in wifi_panel.rs, sound_panel.rs and battery_panel.rs.
+
+## D85. A Settings button in the status panel (2026-12-08)
+
+- **Your request:** add Airplane mode, Lock screen and Settings to the
+  status panel.
+- **Already there:** Airplane mode is the third tile (next to Wi-Fi and
+  Bluetooth), and Lock is one of the round buttons at the top. Lock and
+  Sign out are hidden in the live session (Try Amana), which has no
+  password to unlock with.
+- **New:** a round **Settings** button first in the top row (three
+  sliders, like the Settings app's tile), before Lock, Sign out, Restart
+  and Shut down. It opens Settings and closes the panel. It shows in the
+  live session too. This replaces D66's "no Settings button".
