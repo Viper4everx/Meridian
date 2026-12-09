@@ -1680,3 +1680,12 @@ shell).
 - **Later (your request):** a dash between the name and its state
   ("Wi-Fi - Not Available", "Airplane Mode - Off"), and "Not Available"
   with a capital A.
+
+## D87. Shorter desktop right-click menu (2026-12-09)
+
+- **Your request:** remove Applications and Take a screenshot from the
+  desktop's right-click menu.
+- **Now:** Nexus; Cut, Copy, Paste; Show desktop; Arrange windows;
+  Clipboard. The apps are still in the drawer (the round button and the
+  Super key), and screenshots still come from the camera icon on the top
+  bar and Ctrl+Shift+S.

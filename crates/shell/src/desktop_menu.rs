@@ -46,8 +46,6 @@ pub enum Mode {
 /// One line of the main menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Item {
-    /// Opens the All apps drawer.
-    Applications,
     /// Opens Nexus (Milestone 11; before it existed it was greyed out,
     /// your answer of 2026-11-18).
     Nexus,
@@ -55,8 +53,6 @@ enum Item {
     Edit,
     ShowDesktop,
     Arrange,
-    /// Starts the screenshot tool (Milestone 9).
-    Screenshot,
     Clipboard,
     Desktop(u8),
 }
@@ -135,15 +131,13 @@ impl Menu {
             return Vec::new();
         };
         match self.mode {
-            // Blueprint 4.6, with your order of 2026-11-18: Applications,
-            // then Nexus.
+            // Blueprint 4.6, with your order of 2026-11-18. Applications
+            // and Take a screenshot were removed (D87, your request).
             Mode::Desktop => vec![
-                Item::Applications,
                 Item::Nexus,
                 Item::Edit,
                 Item::ShowDesktop,
                 Item::Arrange,
-                Item::Screenshot,
                 Item::Clipboard,
             ],
             Mode::Clipboard => Vec::new(),
@@ -180,13 +174,11 @@ impl Menu {
     fn label(&self, item: Item) -> String {
         let shown = self.state.as_ref().is_some_and(|s| s.desktop_shown);
         match item {
-            Item::Applications => "Applications".into(),
             Item::Nexus => "Nexus".into(),
             Item::Edit => String::new(),
             Item::ShowDesktop if shown => "Show windows".into(),
             Item::ShowDesktop => "Show desktop".into(),
             Item::Arrange => "Arrange windows".into(),
-            Item::Screenshot => "Take a screenshot".into(),
             Item::Clipboard => "Clipboard".into(),
             Item::Desktop(d) => format!("Desktop {d}"),
         }
@@ -205,11 +197,9 @@ impl Menu {
     /// The small symbol on the leading side of an item.
     fn symbol(item: Item) -> Option<Symbol> {
         match item {
-            Item::Applications => Some(Symbol::Apps),
             Item::Nexus => Some(Symbol::Folder),
             Item::ShowDesktop => Some(Symbol::Screen),
             Item::Arrange => Some(Symbol::Arrange),
-            Item::Screenshot => Some(Symbol::Camera),
             Item::Clipboard => Some(Symbol::History),
             Item::Edit | Item::Desktop(_) => None,
         }
@@ -281,24 +271,12 @@ impl Menu {
                     Message::Done
                 })
             }
-            Item::Applications => Task::perform(desktops::call("ShowApps", ()), |()| Message::Done),
             Item::Edit => self.edit(self.edit_col),
             Item::ShowDesktop => {
                 Task::perform(desktops::call("ToggleShowDesktop", ()), |()| Message::Done)
             }
             Item::Arrange => {
                 Task::perform(desktops::call("ArrangeWindows", ()), |()| Message::Done)
-            }
-            Item::Screenshot => {
-                // The tool waits for this menu to be gone before it
-                // freezes the screen.
-                if let Err(err) = std::process::Command::new("/proc/self/exe")
-                    .args(["screenshot", "--after-menu"])
-                    .spawn()
-                {
-                    tracing::warn!("screenshot: {err}");
-                }
-                iced::exit()
             }
             Item::Clipboard => {
                 self.sub_open = true;
@@ -614,7 +592,7 @@ fn main_menu(m: &Menu) -> Element<'_, Message> {
             }
         };
         list = list.push(element);
-        // Dividers after the two "open" items (Applications and Nexus) and
+        // Dividers after Nexus and
         // after the Cut / Copy / Paste row (your request of 2026-11-18).
         if item == Item::Nexus || item == Item::Edit {
             list = list.push(
