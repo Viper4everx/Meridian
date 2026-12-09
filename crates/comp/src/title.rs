@@ -126,12 +126,10 @@ impl TitleRenderer {
         // --- a line between the title bar and the window's contents (your
         // request after Milestone 10), in the window outline's colour (your
         // request, 2026-12-08): the accent when focused, the outline's
-        // own colour when not. A maximized window has no outline, so its
-        // line stays the title text colour, faint.
+        // own colour when not. The same when maximized (your request), so
+        // it matches the lines inside apps such as Nexus.
         {
-            let (color, opacity) = if key.maximized {
-                (palette.text, 0.6)
-            } else if key.focused {
+            let (color, opacity) = if key.focused {
                 (palette.accent, 1.0)
             } else {
                 (
