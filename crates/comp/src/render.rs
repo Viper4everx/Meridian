@@ -476,6 +476,10 @@ pub fn output_elements(
             rtl: scene.rtl,
             send_to: scene.layout.desktop_count() > 1,
             minimize_only: crate::deco::is_messages(&m.app),
+            button_inset: crate::deco::corner_inset(
+                scene.tokens,
+                full || record.placement == Placement::Maximized,
+            ),
         };
         let client = style.client_rect(record.frame);
         // Opening: faded in over 0.15 s (your request).
@@ -836,6 +840,7 @@ fn title_element(
         scale: int_scale,
         send_to: style.send_to,
         minimize_only: style.minimize_only,
+        inset: style.button_inset,
     };
     let stale = m.title_buffer.as_ref().is_none_or(|(old, _)| old != &key);
     if stale {

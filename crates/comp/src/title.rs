@@ -33,6 +33,9 @@ pub struct TitleKey {
     pub send_to: bool,
     /// Only a minimize button (the expanded Messages window, D40).
     pub minimize_only: bool,
+    /// How far the buttons and title sit in from the ends (the theme's
+    /// corners, D88).
+    pub inset: i32,
 }
 
 /// Keeps the loaded fonts, which are slow to load, for the whole session.
@@ -55,21 +58,6 @@ const ICON_STROKE: f32 = 1.4;
 const ICON_SIZE: f32 = 10.0;
 /// Space between the window edge and the title text.
 const TITLE_PAD: f32 = 14.0;
-
-/// Space before the title text: more when the theme's corners cut into
-/// the title bar (D88, your request: Mecha Cockpit's title was pressed
-/// against the slanted corner), so the text clears the corner.
-fn title_pad(tokens: &Tokens, maximized: bool) -> f32 {
-    if maximized {
-        return TITLE_PAD;
-    }
-    let s = &tokens.dark.style;
-    let corner = match s.corners.as_deref() {
-        Some("cut") => s.cut.unwrap_or(0) as f32,
-        _ => (tokens.window.radius_px as f32 - 8.0).max(0.0),
-    };
-    TITLE_PAD + corner
-}
 
 impl TitleRenderer {
     pub fn new() -> Self {
@@ -112,7 +100,7 @@ impl TitleRenderer {
         };
         let bar_w = key.width as f32;
         for (i, button) in order.iter().enumerate() {
-            let offset = border as f32 + (i as f32) * BUTTON_W as f32;
+            let offset = border as f32 + key.inset as f32 + (i as f32) * BUTTON_W as f32;
             let x = if key.rtl {
                 offset
             } else {
@@ -188,7 +176,8 @@ impl TitleRenderer {
         // --- title text, from the start of the bar up to the buttons, or
         // up to the Send to desktop button in the middle
         let buttons = if key.minimize_only { 1 } else { button_count() };
-        let pad = title_pad(tokens, key.maximized);
+        // Clear of the theme's corners (D88, your request).
+        let pad = TITLE_PAD + key.inset as f32;
         let to_buttons = bar_w - pad * 2.0 - (buttons * BUTTON_W) as f32;
         let to_middle = (bar_w - BUTTON_W as f32) / 2.0 - pad * 1.5;
         let text_w = if key.send_to {

@@ -82,6 +82,23 @@ pub struct FrameStyle {
     pub send_to: bool,
     /// Only a minimize button (the expanded Messages window, D40).
     pub minimize_only: bool,
+    /// How far the buttons (and the title) sit in from the ends of the
+    /// title bar, so the theme's cut or very round corners don't clip
+    /// them (D88, your request).
+    pub button_inset: i32,
+}
+
+/// The inset for a theme's corners: the cut size for cut corners, or how
+/// much rounder than usual the corners are. None when maximized (square).
+pub fn corner_inset(tokens: &meridian_config::Tokens, maximized: bool) -> i32 {
+    if maximized {
+        return 0;
+    }
+    let s = &tokens.dark.style;
+    match s.corners.as_deref() {
+        Some("cut") => s.cut.unwrap_or(0) as i32,
+        _ => (tokens.window.radius_px as i32 - 8).max(0),
+    }
 }
 
 impl FrameStyle {
@@ -155,10 +172,14 @@ pub fn hit_test(frame: Rect, style: FrameStyle, p: Point) -> Option<Hit> {
         // Buttons sit at the end of the title bar: the right end, or the
         // left end in right-to-left languages.
         let from_end = if style.rtl {
-            p.x - frame.x - style.border()
+            p.x - frame.x - style.border() - style.button_inset
         } else {
-            frame.right() - style.border() - p.x
+            frame.right() - style.border() - style.button_inset - p.x
         };
+        if from_end < 0 {
+            // In the corner, before the first button.
+            return Some(Hit::TitleBar);
+        }
         let button = match from_end / BUTTON_W {
             0 if style.minimize_only => Some(Button::Minimize),
             _ if style.minimize_only => None,
@@ -201,6 +222,7 @@ mod tests {
         rtl: false,
         send_to: false,
         minimize_only: false,
+        button_inset: 0,
     };
 
     fn hit(x: i32, y: i32) -> Option<Hit> {
@@ -212,13 +234,46 @@ mod tests {
         assert_eq!(NORMAL.client_rect(FRAME), Rect::new(101, 136, 598, 363));
         assert_eq!(NORMAL.frame_size(598, 363), (600, 400));
         let max = FrameStyle {
-            title_bar: true,
             maximized: true,
-            rtl: false,
-            send_to: false,
-            minimize_only: false,
+            ..NORMAL
         };
         assert_eq!(max.client_rect(FRAME), Rect::new(100, 136, 600, 364));
+    }
+
+    #[test]
+    fn the_inset_follows_the_theme_corners() {
+        let mut tokens = meridian_config::Tokens::built_in();
+        tokens.window.radius_px = 6;
+        assert_eq!(corner_inset(&tokens, false), 0);
+        tokens.window.radius_px = 18;
+        assert_eq!(corner_inset(&tokens, false), 10);
+        tokens.dark.style.corners = Some("cut".into());
+        tokens.dark.style.cut = Some(22);
+        assert_eq!(corner_inset(&tokens, false), 22);
+        // Maximized windows have square corners.
+        assert_eq!(corner_inset(&tokens, true), 0);
+    }
+
+    #[test]
+    fn buttons_move_in_from_cut_corners() {
+        let cut = FrameStyle {
+            button_inset: 22,
+            ..NORMAL
+        };
+        // The close button now starts 22 points in from the right edge.
+        let right = FRAME.right() - 1;
+        assert_eq!(
+            hit_test(FRAME, cut, Point::new(right - 10, 110)),
+            Some(Hit::TitleBar)
+        );
+        assert_eq!(
+            hit_test(FRAME, cut, Point::new(right - 30, 110)),
+            Some(Hit::Button(Button::Close))
+        );
+        assert_eq!(
+            hit_test(FRAME, cut, Point::new(right - 22 - 50, 110)),
+            Some(Hit::Button(Button::Maximize))
+        );
     }
 
     #[test]
@@ -304,11 +359,8 @@ mod tests {
     #[test]
     fn maximized_windows_cannot_be_resized_by_their_edge() {
         let max = FrameStyle {
-            title_bar: true,
             maximized: true,
-            rtl: false,
-            send_to: false,
-            minimize_only: false,
+            ..NORMAL
         };
         assert_eq!(
             hit_test(FRAME, max, Point::new(100, 300)),
@@ -345,10 +397,7 @@ mod tests {
     fn apps_drawing_their_own_title_bar() {
         let csd = FrameStyle {
             title_bar: false,
-            maximized: false,
-            rtl: false,
-            send_to: false,
-            minimize_only: false,
+            ..NORMAL
         };
         assert_eq!(csd.client_rect(FRAME), FRAME);
         assert_eq!(

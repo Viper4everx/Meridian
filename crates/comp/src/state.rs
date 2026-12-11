@@ -575,6 +575,7 @@ impl Meridian {
             rtl: self.rtl,
             send_to: self.layout.desktop_count() > 1,
             minimize_only: crate::deco::is_messages(&m.app),
+            button_inset: crate::deco::corner_inset(&self.tokens, maximized),
         }
     }
 
@@ -657,6 +658,7 @@ impl Meridian {
             rtl: self.rtl,
             send_to: self.layout.desktop_count() > 1,
             minimize_only: crate::deco::is_messages(&app),
+            button_inset: crate::deco::corner_inset(&self.tokens, false),
         };
         let (fw, fh) = style.frame_size(geo.size.w.max(1), geo.size.h.max(1));
         let (mw, mh) = style.frame_size(min.w, min.h);
