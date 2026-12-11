@@ -470,6 +470,8 @@ fn main() -> iced::Result {
     .default_font(look.font)
     .subscription(subscription)
     .window(iced::window::Settings {
+        // See-through themes, with blur behind (D88).
+        transparent: true,
         size: iced::Size::new(640.0, 520.0),
         // See docs/window-sizes.md: below 560 wide the tape takes turns
         // with the keys.

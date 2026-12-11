@@ -621,6 +621,8 @@ fn main() -> iced::Result {
     .default_font(look.font)
     .subscription(subscription)
     .window(iced::window::Settings {
+        // See-through themes, with blur behind (D88).
+        transparent: true,
         size: iced::Size::new(1000.0, 680.0),
         // See docs/window-sizes.md: below 760 wide the day panel goes
         // under the month.

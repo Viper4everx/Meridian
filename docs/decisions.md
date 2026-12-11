@@ -1746,6 +1746,12 @@ shell).
     shows under see-through apps.
   - Appearance Studio → Font & transparency → **Blur: On / Off** (setting
     `blur`, on by default). Themes without blur say so there.
+  - Afterwards ("keep going"): every Meridian app's window can be
+    see-through now (Settings, Appearance Studio, App Center, Audit Log,
+    Calculator, Calendar, Contacts, Image Viewer, Shortcuts, Messages), not
+    just Nexus, and the Terminal follows the theme's see-through too.
+    Apps that stack two see-through layers (Settings' sidebar) stay nearly
+    solid, as their design already did.
 - **Not changed (you didn't ask):** the Nexus layout and the title bar's
   size.
 - The boot screen and installer follow the default theme, so they are now

@@ -1327,6 +1327,8 @@ fn main() -> iced::Result {
     .subscription(subscription)
     .exit_on_close_request(false)
     .window(iced::window::Settings {
+        // See-through themes, with blur behind (D88).
+        transparent: true,
         size: iced::Size::new(760.0, 680.0),
         // Never smaller than its content needs (blueprint, "Windows must
         // never collapse").

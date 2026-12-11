@@ -468,6 +468,8 @@ fn main() -> iced::Result {
         .default_font(look.font)
         .subscription(subscription)
         .window(iced::window::Settings {
+            // See-through themes, with blur behind (D88).
+            transparent: true,
             size: iced::Size::new(960.0, 680.0),
             // See docs/window-sizes.md.
             min_size: Some(iced::Size::new(360.0, 280.0)),
