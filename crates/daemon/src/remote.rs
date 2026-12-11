@@ -84,11 +84,16 @@ fn keep(history: &Path, summary: &Summary) {
             std::fs::create_dir_all(dir)?;
         }
         let line = serde_json::to_string(summary).map_err(std::io::Error::other)?;
+        // Only the service itself may read the file (D90, from the
+        // review); Settings gets the history by asking the service. A file
+        // made by an older version is made private too.
         let mut f = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .mode(0o644)
+            .mode(0o600)
             .open(history)?;
+        use std::os::unix::fs::PermissionsExt;
+        f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
         writeln!(f, "{line}")
     })();
     if let Err(e) = result {
@@ -346,5 +351,49 @@ pub async fn tick_forever(connection: zbus::Connection) {
         if let Err(e) = RemoteService::changed(iface.signal_emitter(), &json(&status)).await {
             warn!("remote help signal: {e}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn summary() -> Summary {
+        Summary {
+            request: meridian_remote::Request {
+                staff: "Sam Patel".into(),
+                team: "IT Service Desk".into(),
+                ticket: "T-1".into(),
+                problem: "Printer".into(),
+            },
+            outcome: meridian_remote::Outcome::Declined,
+            asked: 1,
+            ended: 2,
+            viewed: 0,
+            controlled: 0,
+            paused: 0,
+            ended_by: None,
+        }
+    }
+
+    #[test]
+    fn the_history_is_private_even_if_it_was_not() {
+        let dir = std::env::temp_dir().join(format!("meridian-remote-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let history = dir.join("remote-help.jsonl");
+        // A file from before, readable by everyone.
+        std::fs::create_dir_all(&dir).unwrap_or_default();
+        std::fs::write(&history, "").unwrap_or_default();
+        std::fs::set_permissions(&history, std::fs::Permissions::from_mode(0o644))
+            .unwrap_or_default();
+        keep(&history, &summary());
+        let mode = std::fs::metadata(&history)
+            .map(|m| m.permissions().mode() & 0o777)
+            .unwrap_or(0);
+        let text = std::fs::read_to_string(&history).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(mode, 0o600);
+        assert!(text.contains("Sam Patel"));
     }
 }

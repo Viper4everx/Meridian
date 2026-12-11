@@ -1819,3 +1819,11 @@ shell).
 - In the test machine (very slow, no graphics card) the drawer appeared in
   about 4 to 8 seconds instead of 10 to 20; on a real computer both are
   far quicker.
+
+## D90. Security fixes from the review (2026-12-11)
+
+- **Remote help's history file** (`/var/lib/meridian/remote-help.jsonl`)
+  was readable by everyone on the computer. It is now private to the
+  system service (mode 600), and a file made by an older version is made
+  private the next time a session is kept. Settings → Security still
+  shows the history: it asks the service for it, as before.
