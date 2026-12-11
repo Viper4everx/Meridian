@@ -1,0 +1,390 @@
+//! One helper that keeps Search and the top bar's panels (clock, status,
+//! Messages, remote help) ready (D92, from the review's advice). It keeps
+//! running, with nothing on screen, from the start of the session; asked
+//! to open a panel, it only has to make the panel's layer, instead of a new
+//! program starting from scratch each time (as the drawer, D89).
+//!
+//! It is asked through a small socket in the session's runtime folder, one
+//! line per request:
+//!
+//! - `clock X`, `status X`, `remote X`: open that panel under X (where the
+//!   icon was clicked).
+//! - `messages X [CONVERSATION]`: the Messages panel; X 0 or less from the
+//!   keyboard (at the right).
+//! - `search`: the search box.
+//! - `close`: close whatever is open.
+//!
+//! Asking for the panel that is already open closes it (Ctrl+Space or
+//! Ctrl+Alt+M again). Opening another panel closes the first one: one at a
+//! time, as before.
+//!
+//! If the helper isn't running, `meridian-shell panel ...` (and `search`)
+//! becomes the helper and opens what was asked.
+
+use std::io::Write;
+use std::path::PathBuf;
+
+use iced::{Color, Element, Subscription, Task, Theme};
+use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer, NewLayerShellSettings};
+use iced_layershell::reexport::OutputOption;
+use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
+use iced_layershell::to_layer_message;
+
+use crate::{clock_panel, messages_panel, remote_panel, search_panel, status_panel};
+
+/// The socket the helper listens on.
+pub fn socket() -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("meridian-panels.sock"))
+}
+
+/// Asks the running helper (one request line, see the top of this file).
+/// False if no helper answered.
+pub fn ask(request: &str) -> bool {
+    let Some(path) = socket() else { return false };
+    let Ok(mut stream) = std::os::unix::net::UnixStream::connect(path) else {
+        return false;
+    };
+    stream.write_all(format!("{request}\n").as_bytes()).is_ok()
+}
+
+/// What can be asked for.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Request {
+    Clock(f32),
+    Status(f32),
+    Remote(f32),
+    Messages(f32, Option<String>),
+    Search,
+    Close,
+}
+
+impl Request {
+    /// Reads one request line; None if it isn't one.
+    pub fn parse(line: &str) -> Option<Self> {
+        let mut words = line.split_whitespace();
+        let kind = words.next()?;
+        // Where the icon was clicked; 0 if not said.
+        let x = words
+            .next()
+            .and_then(|w| w.parse::<f32>().ok())
+            .unwrap_or(0.0);
+        Some(match kind {
+            "clock" => Request::Clock(x),
+            "status" => Request::Status(x),
+            "remote" => Request::Remote(x),
+            "messages" => Request::Messages(x, words.next().map(str::to_string)),
+            "search" => Request::Search,
+            "close" => Request::Close,
+            _ => return None,
+        })
+    }
+
+    /// From the command line: `panel KIND X [CONVERSATION]` or `search`.
+    pub fn from_args(args: &[String]) -> Option<Self> {
+        Self::parse(&args.join(" ").replacen("panel ", "", 1))
+    }
+}
+
+/// The panel that is open.
+// Only one exists at a time: its size doesn't matter.
+#[allow(clippy::large_enum_variant)]
+enum Open {
+    Clock(clock_panel::Clock),
+    Status(status_panel::StatusPanel),
+    Remote(remote_panel::RemotePanel),
+    Messages(messages_panel::PanelState),
+    Search(search_panel::Search),
+}
+
+impl Open {
+    /// Same kind as asked for (asking again closes it).
+    fn is(&self, request: &Request) -> bool {
+        matches!(
+            (self, request),
+            (Open::Clock(_), Request::Clock(_))
+                | (Open::Status(_), Request::Status(_))
+                | (Open::Remote(_), Request::Remote(_))
+                | (Open::Messages(_), Request::Messages(..))
+                | (Open::Search(_), Request::Search)
+        )
+    }
+
+    fn namespace(&self) -> &'static str {
+        match self {
+            Open::Clock(_) => clock_panel::NAMESPACE,
+            Open::Status(_) => status_panel::NAMESPACE,
+            Open::Remote(_) => remote_panel::NAMESPACE,
+            Open::Messages(_) => messages_panel::NAMESPACE,
+            Open::Search(_) => search_panel::NAMESPACE,
+        }
+    }
+}
+
+struct Helper {
+    open: Option<(iced::window::Id, Open)>,
+    /// The search box's app pictures, kept between openings.
+    kept: Option<search_panel::Kept>,
+}
+
+#[to_layer_message(multi)]
+#[derive(Debug, Clone)]
+enum Message {
+    Request(Request),
+    /// A panel is on screen: the typing goes to it.
+    Opened(iced::window::Id),
+    Clock(clock_panel::Message),
+    Status(status_panel::Message),
+    Remote(remote_panel::Message),
+    Messages(messages_panel::Message),
+    Search(search_panel::Message),
+}
+
+impl Helper {
+    fn close(&mut self) -> Task<Message> {
+        match self.open.take() {
+            Some((id, _)) => Task::done(Message::RemoveWindow(id)),
+            None => Task::none(),
+        }
+    }
+
+    fn request(&mut self, request: Request) -> Task<Message> {
+        // Asked again for the one that is open: it closes.
+        if self.open.as_ref().is_some_and(|(_, o)| o.is(&request)) {
+            return self.close();
+        }
+        let closing = self.close();
+        let (open, task) = match request {
+            Request::Close => return closing,
+            Request::Clock(x) => {
+                let (s, t) = clock_panel::open(x);
+                (Open::Clock(s), t.map(Message::Clock))
+            }
+            Request::Status(x) => {
+                let (s, t) = status_panel::open(x);
+                (Open::Status(s), t.map(Message::Status))
+            }
+            Request::Remote(x) => {
+                let (s, t) = remote_panel::open(x);
+                (Open::Remote(s), t.map(Message::Remote))
+            }
+            Request::Messages(x, conversation) => {
+                // Messaging turned off in Appearance Studio (D67): nothing
+                // opens.
+                if !meridian_config::appearance::Appearance::load(true).messages {
+                    return closing;
+                }
+                let s = messages_panel::open(x, conversation);
+                (Open::Messages(s), Task::none())
+            }
+            Request::Search => {
+                let (s, t) = search_panel::open(&mut self.kept);
+                (Open::Search(s), t.map(Message::Search))
+            }
+        };
+        let id = iced::window::Id::unique();
+        let namespace = open.namespace();
+        self.open = Some((id, open));
+        Task::batch([
+            closing,
+            Task::done(Message::NewLayerShell {
+                // As every panel was before: the whole screen, above
+                // everything, with the keyboard (Escape, typing).
+                settings: NewLayerShellSettings {
+                    size: None,
+                    layer: Layer::Overlay,
+                    anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,
+                    exclusive_zone: Some(-1),
+                    margin: None,
+                    keyboard_interactivity: KeyboardInteractivity::Exclusive,
+                    output_option: OutputOption::Active,
+                    events_transparent: false,
+                    namespace: Some(namespace.to_string()),
+                },
+                id,
+            }),
+            task,
+        ])
+    }
+}
+
+fn update(h: &mut Helper, message: Message) -> Task<Message> {
+    // A panel's own Close (Escape, a click beside it, an app opened...)
+    // closes it.
+    let closes = matches!(
+        message,
+        Message::Clock(clock_panel::Message::Close)
+            | Message::Status(status_panel::Message::Close)
+            | Message::Remote(remote_panel::Message::Close)
+            | Message::Messages(messages_panel::Message::Close)
+            | Message::Search(search_panel::Message::Close)
+    );
+    if closes {
+        return h.close();
+    }
+    if let Message::Request(r) = message {
+        return h.request(r);
+    }
+    // News for a panel that has closed since is dropped.
+    let Some((open_id, open)) = h.open.as_mut() else {
+        return Task::none();
+    };
+    match (message, open) {
+        (Message::Opened(id), open) if id == *open_id => {
+            match open {
+                Open::Search(_) => iced::widget::operation::focus(search_panel::SEARCH_ID),
+                Open::Messages(_) => {
+                    iced::widget::operation::focus(meridian_shell::chat::COMPOSER)
+                }
+                _ => Task::none(),
+            }
+        }
+        (Message::Clock(m), Open::Clock(s)) => clock_panel::update(s, m).map(Message::Clock),
+        (Message::Status(m), Open::Status(s)) => {
+            status_panel::update(s, m).map(Message::Status)
+        }
+        (Message::Remote(m), Open::Remote(s)) => {
+            remote_panel::update(s, m).map(Message::Remote)
+        }
+        (Message::Messages(m), Open::Messages(s)) => {
+            messages_panel::update(s, m).map(Message::Messages)
+        }
+        (Message::Search(m), Open::Search(s)) => {
+            search_panel::update(s, m).map(Message::Search)
+        }
+        _ => Task::none(),
+    }
+}
+
+fn view(h: &Helper, id: iced::window::Id) -> Element<'_, Message> {
+    match &h.open {
+        Some((open_id, open)) if *open_id == id => match open {
+            Open::Clock(s) => clock_panel::view(s).map(Message::Clock),
+            Open::Status(s) => status_panel::view(s).map(Message::Status),
+            Open::Remote(s) => remote_panel::view(s).map(Message::Remote),
+            Open::Messages(s) => messages_panel::view(s).map(Message::Messages),
+            Open::Search(s) => search_panel::view(s).map(Message::Search),
+        },
+        _ => iced::widget::Space::new().into(),
+    }
+}
+
+fn subscription(h: &Helper) -> Subscription<Message> {
+    let opened = iced::event::listen_with(|event, _, id| match event {
+        iced::Event::Window(iced::window::Event::Opened { .. }) => Some(Message::Opened(id)),
+        _ => None,
+    });
+    let panel = match h.open.as_ref().map(|(_, o)| o) {
+        Some(Open::Clock(s)) => clock_panel::subscription(s).map(Message::Clock),
+        Some(Open::Status(s)) => status_panel::subscription(s).map(Message::Status),
+        Some(Open::Remote(s)) => remote_panel::subscription(s).map(Message::Remote),
+        Some(Open::Messages(s)) => messages_panel::subscription(s).map(Message::Messages),
+        Some(Open::Search(s)) => search_panel::subscription(s).map(Message::Search),
+        None => Subscription::none(),
+    };
+    Subscription::batch([Subscription::run(requests), opened, panel])
+}
+
+/// Requests from the socket.
+fn requests() -> impl futures_util::Stream<Item = Message> {
+    iced::stream::channel(8, async |mut out| {
+        use futures_util::SinkExt;
+        use tokio::io::AsyncBufReadExt;
+        let Some(path) = socket() else { return };
+        // This helper takes over: a socket left behind (or a helper being
+        // replaced, after a language change) gives way.
+        let _ = std::fs::remove_file(&path);
+        let listener = match tokio::net::UnixListener::bind(&path) {
+            Ok(l) => l,
+            Err(err) => {
+                tracing::warn!("panels: {err}");
+                return;
+            }
+        };
+        loop {
+            let Ok((stream, _)) = listener.accept().await else {
+                continue;
+            };
+            let mut lines = tokio::io::BufReader::new(stream).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                if let Some(request) = Request::parse(&line) {
+                    if out.send(Message::Request(request)).await.is_err() {
+                        return;
+                    }
+                }
+            }
+        }
+    })
+}
+
+/// Runs the helper; `first` is opened at once (the helper wasn't running
+/// when it was asked for).
+pub fn run(first: Option<Request>) -> anyhow::Result<()> {
+    iced_layershell::daemon(
+        move || {
+            let mut helper = Helper {
+                open: None,
+                kept: None,
+            };
+            let task = first.clone().map_or(Task::none(), |r| helper.request(r));
+            (helper, task)
+        },
+        || "meridian-panels".to_owned(),
+        update,
+        view,
+    )
+    .style(|_: &Helper, _: &Theme| iced::theme::Style {
+        background_color: Color::TRANSPARENT,
+        text_color: Color::WHITE,
+    })
+    .theme(|_: &Helper, _| Theme::Dark)
+    .subscription(subscription)
+    .settings(Settings {
+        layer_settings: LayerShellSettings {
+            // Nothing on screen until asked.
+            start_mode: StartMode::Background,
+            ..LayerShellSettings::default()
+        },
+        default_font: crate::style::font(),
+        ..Settings::default()
+    })
+    .run()
+    .map_err(|e| anyhow::anyhow!("panels: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests_are_read() {
+        assert_eq!(Request::parse("clock 640"), Some(Request::Clock(640.0)));
+        assert_eq!(Request::parse("status 12"), Some(Request::Status(12.0)));
+        assert_eq!(Request::parse("remote 900"), Some(Request::Remote(900.0)));
+        assert_eq!(
+            Request::parse("messages 0"),
+            Some(Request::Messages(0.0, None))
+        );
+        assert_eq!(
+            Request::parse("messages 300 dm:ada"),
+            Some(Request::Messages(300.0, Some("dm:ada".into())))
+        );
+        assert_eq!(Request::parse("search"), Some(Request::Search));
+        assert_eq!(Request::parse("close"), Some(Request::Close));
+        assert_eq!(Request::parse("clock"), Some(Request::Clock(0.0)));
+        assert_eq!(Request::parse("dance 3"), None);
+    }
+
+    #[test]
+    fn the_command_line_asks_the_same() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            Request::from_args(&args(&["panel", "clock", "640"])),
+            Some(Request::Clock(640.0))
+        );
+        assert_eq!(
+            Request::from_args(&args(&["panel", "messages", "0", "dm:ada"])),
+            Some(Request::Messages(0.0, Some("dm:ada".into())))
+        );
+        assert_eq!(Request::from_args(&args(&["search"])), Some(Request::Search));
+    }
+}

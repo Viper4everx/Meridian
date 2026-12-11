@@ -259,6 +259,8 @@ pub struct Meridian {
 
     /// The All apps drawer: it keeps running, hidden between uses (D89).
     pub drawer: Option<crate::spawn::Running>,
+    /// The helper that keeps Search and the top bar's panels ready (D92).
+    pub panels: Option<crate::spawn::Running>,
     /// A button whose press closed the drawer: its release is not passed on.
     pub swallow_release: Option<u32>,
     /// Where the next app window goes ("Open on desktop").
@@ -454,6 +456,7 @@ impl Meridian {
             clipboard: crate::clipboard::History::default(),
             clipboard_reader: None,
             drawer: None,
+            panels: None,
             swallow_release: None,
             target_desktop: crate::spawn::TargetDesktop::default(),
             backend,
@@ -810,6 +813,7 @@ impl Meridian {
                 crate::language::is_rtl_code(&crate::language::messages_language(&language.locale));
             self.language_now = Some(language.locale.clone());
             crate::language::pass_on(language.locale);
+            self.restart_residents();
             if rtl != self.rtl {
                 self.rtl = rtl;
                 self.restyle();

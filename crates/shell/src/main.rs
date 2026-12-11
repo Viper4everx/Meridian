@@ -12,6 +12,8 @@
 //! meridian-shell panel KIND X        a top bar panel under the click at X (Milestone 9)
 //! meridian-shell panel messages X [CONVERSATION]  the Messages drop-down (Milestone 12)
 //! meridian-shell search              universal search under the bar (Ctrl+Space)
+//! meridian-shell panels              the helper that shows Search and the panels
+//!                                    above (D92); `panel` and `search` ask it
 //! meridian-shell screenshot          the screenshot tool (Ctrl+Shift+S, the camera icon)
 //! meridian-shell cards               notification cards (started by the notifications service)
 //! meridian-shell remote-help         remote help's questions and summary (Milestone 13)
@@ -40,6 +42,7 @@ mod drawer;
 mod notice;
 mod open;
 mod panel;
+mod panels;
 mod pills;
 mod screenshot;
 mod search_panel;
@@ -68,7 +71,20 @@ fn main() {
         Some("switcher") => switcher::run(),
         Some("cards") => cards::run(),
         Some("remote-help") => remote_dialog::run(),
-        Some("search") => search_panel::run(),
+        // Search and the top bar's panels: the resident helper (D92).
+        Some("panels") => panels::run(None),
+        Some("search" | "panel") => match panels::Request::from_args(&args) {
+            Some(request) => {
+                let line = args.join(" ").replacen("panel ", "", 1);
+                if panels::ask(&line) {
+                    Ok(())
+                } else {
+                    // Not running: this becomes the helper.
+                    panels::run(Some(request))
+                }
+            }
+            None => Err(anyhow::anyhow!("panel needs clock and an x position")),
+        },
         Some("share") => share::run(&args[1..]),
         Some("ask-camera") => camera_ask::run(&args[1..]),
         Some("sharing") => sharing_label::run(&args[1..]),
@@ -76,20 +92,6 @@ fn main() {
         Some("open-with") => open_with_window::run(&args[1..]),
         Some("screenshot") => {
             screenshot::run(args.get(1).map(String::as_str) == Some("--after-menu"))
-        }
-        Some("panel") => {
-            let x = args
-                .get(2)
-                .and_then(|v| v.parse::<f32>().ok())
-                .unwrap_or(0.0);
-            match args.get(1).map(String::as_str) {
-                Some("clock") => clock_panel::run(x),
-                // Network, sound and battery in one panel (D84).
-                Some("status") => status_panel::run(x),
-                Some("messages") => messages_panel::run(x, args.get(3).cloned()),
-                Some("remote") => remote_panel::run(x),
-                _ => Err(anyhow::anyhow!("panel needs clock and an x position")),
-            }
         }
         Some("open") => match (args.get(1), args.get(2)) {
             (Some(kind), Some(target)) => open::run(kind, target),

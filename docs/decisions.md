@@ -1875,3 +1875,27 @@ That wastes battery and keeps the computer busy for nothing.
   asked while nothing changes, that someone else's news doesn't wake the
   window, and that my news does, at once. Not yet tried in a virtual
   machine (next ISO).
+
+## D92. Search and the top bar's panels open faster (2026-12-11)
+
+From the review: Search and the top bar's panels started a new program
+from scratch every time they opened, as the drawer did before D89.
+
+- **Now:** one helper keeps Search and all four panels (clock, status,
+  Messages, remote help) ready. The window engine starts it, with nothing
+  on screen, when the session begins. Opening a panel only makes the
+  panel, not a whole new program.
+- **One helper, not five:** the panels share it, so it costs about the
+  memory of one program. Only one panel is open at a time, as before:
+  opening another closes the first.
+- **Unchanged:** how each panel looks and behaves (Escape, a click beside
+  it, the Messages resize corner, pressing Ctrl+Space or Ctrl+Alt+M again
+  to close). Each panel still starts fresh when opened (new
+  notifications, the network, your chats). Search also keeps its app
+  pictures between openings and redraws them only when the app list
+  changes.
+- **If the helper stops,** the next click or shortcut starts it again.
+- **A fix found on the way:** after a language change, the drawer (D89)
+  and this helper start again, so they show the new language. Before, the
+  drawer kept the old one until the next sign-in.
+- The window switcher already kept running (Milestone 7).

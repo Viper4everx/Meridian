@@ -363,7 +363,7 @@ impl Meridian {
             // open closes it; the program itself sees to that.
             Action::Search => {
                 if !self.lock.is_locked() && self.mode == SessionMode::Desktop {
-                    let _ = crate::spawn::spawn(self, "meridian-shell", &["search"]);
+                    self.ask_panels("search");
                 }
             }
             // The Messages drop-down (Milestone 12); pressed again while
@@ -376,8 +376,7 @@ impl Meridian {
                     && self.mode == SessionMode::Desktop
                     && meridian_config::appearance::Appearance::load(true).messages
                 {
-                    let _ =
-                        crate::spawn::spawn(self, "meridian-shell", &["panel", "messages", "0"]);
+                    self.ask_panels("messages 0");
                 }
             }
             Action::Open(n) => {
@@ -431,6 +430,49 @@ impl Meridian {
         if self.drawer.is_none() {
             self.drawer = crate::spawn::spawn(self, "meridian-shell", &["drawer"]);
         }
+    }
+
+    /// Starts the helper that keeps Search and the top bar's panels ready,
+    /// hidden, at the start of the session (D92).
+    pub fn prestart_panels(&mut self) {
+        if !self.panels.as_ref().is_some_and(crate::spawn::Running::is_alive) {
+            self.panels = crate::spawn::spawn(self, "meridian-shell", &["panels"]);
+        }
+    }
+
+    /// Asks the panels helper to open (or close) something, through its
+    /// socket (see meridian-shell's panels.rs). If it isn't running, the
+    /// same request starts it.
+    pub fn ask_panels(&mut self, request: &str) {
+        use std::io::Write;
+        let sent = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(|d| std::path::PathBuf::from(d).join("meridian-panels.sock"))
+            .and_then(|path| std::os::unix::net::UnixStream::connect(path).ok())
+            .is_some_and(|mut s| s.write_all(format!("{request}\n").as_bytes()).is_ok());
+        if sent {
+            return;
+        }
+        let words: Vec<&str> = request.split_whitespace().collect();
+        let args = if words.first() == Some(&"search") {
+            words
+        } else {
+            [&["panel"], &words[..]].concat()
+        };
+        self.panels = crate::spawn::spawn(self, "meridian-shell", &args);
+    }
+
+    /// After a language change: the drawer and the panels helper keep
+    /// running between uses, so they start again to follow it (the top bar
+    /// and the switcher are started again by language.rs).
+    pub fn restart_residents(&mut self) {
+        if let Some(drawer) = self.drawer.take() {
+            drawer.close();
+        }
+        if let Some(panels) = self.panels.take() {
+            panels.close();
+        }
+        self.prestart_drawer();
+        self.prestart_panels();
     }
 
     /// The drawer on the screen, if it is showing: its place, in points.
@@ -798,7 +840,7 @@ impl Meridian {
                     .is_some_and(|m| crate::deco::is_messages(&m.app)) =>
             {
                 self.close_window(id);
-                let _ = crate::spawn::spawn(self, "meridian-shell", &["panel", "messages", "0"]);
+                self.ask_panels("messages 0");
             }
             Button::Minimize => {
                 let _ = self.layout.minimize(id);

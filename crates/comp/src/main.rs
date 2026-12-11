@@ -138,6 +138,7 @@ fn run() -> anyhow::Result<()> {
             wallpaper::start(&event_loop.handle(), &mut state);
             session_ready(&state);
             state.prestart_drawer();
+            state.prestart_panels();
         }
     }
 

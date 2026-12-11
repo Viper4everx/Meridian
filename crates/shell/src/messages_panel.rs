@@ -12,8 +12,7 @@
 use std::path::PathBuf;
 
 use iced::widget::{container, mouse_area, pin, stack, text, Space};
-use iced::{Border, Color, Element, Length, Point, Size, Subscription, Task, Theme};
-use iced_layershell::to_layer_message;
+use iced::{Border, Element, Length, Point, Size, Subscription, Task, Theme};
 use serde::{Deserialize, Serialize};
 
 use crate::panel;
@@ -36,7 +35,7 @@ pub const MIN: Size = Size {
 };
 const CORNER: f32 = 18.0;
 
-struct PanelState {
+pub(crate) struct PanelState {
     look: Look,
     chat: Chat,
     click_x: f32,
@@ -54,9 +53,8 @@ struct PanelState {
     last_corner_press: Option<std::time::Instant>,
 }
 
-#[to_layer_message]
 #[derive(Debug, Clone)]
-enum Message {
+pub(crate) enum Message {
     Chat(chat::Msg),
     Resized(Size),
     Pointer(Point),
@@ -152,7 +150,7 @@ impl PanelState {
     }
 }
 
-fn update(p: &mut PanelState, message: Message) -> Task<Message> {
+pub(crate) fn update(p: &mut PanelState, message: Message) -> Task<Message> {
     match message {
         Message::Chat(m) => {
             let (task, outcome) = p.chat.update(m);
@@ -161,7 +159,7 @@ fn update(p: &mut PanelState, message: Message) -> Task<Message> {
                 let _ = std::process::Command::new("meridian-messages")
                     .arg(&p.chat.selected)
                     .spawn();
-                return iced::exit();
+                return Task::done(Message::Close);
             }
             return task.map(Message::Chat);
         }
@@ -211,9 +209,8 @@ fn update(p: &mut PanelState, message: Message) -> Task<Message> {
         // A click outside closes the panel, but never one on the corner,
         // nor one before the panel has seen where the pointer is.
         Message::Outside if p.pointer.is_some() && !p.resizing && !p.on_corner(p.pointer) => {
-            return iced::exit()
+            return Task::done(Message::Close);
         }
-        Message::Close => return iced::exit(),
         _ => {}
     }
     Task::none()
@@ -232,7 +229,7 @@ fn corner<'a>(look: Look) -> Element<'a, Message> {
         .into()
 }
 
-fn view(p: &PanelState) -> Element<'_, Message> {
+pub(crate) fn view(p: &PanelState) -> Element<'_, Message> {
     let look = p.look;
     let content = p.chat.view().map(Message::Chat);
     // The border is drawn last, over the sidebar and the conversation, so
@@ -278,7 +275,7 @@ fn view(p: &PanelState) -> Element<'_, Message> {
     .into()
 }
 
-fn subscription(w: &PanelState) -> Subscription<Message> {
+pub(crate) fn subscription(w: &PanelState) -> Subscription<Message> {
     // The pointer is followed whatever it is over (while resizing, it
     // leaves the corner at once), so these come straight from the window.
     let events = iced::event::listen_with(|event, _, _| match event {
@@ -311,93 +308,28 @@ fn subscription(w: &PanelState) -> Subscription<Message> {
     ])
 }
 
-fn pid_file() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .map(|d| PathBuf::from(d).join("meridian-messages-panel.pid"))
-}
+/// The panel's layer name (the compositor animates it by this name).
+pub(crate) const NAMESPACE: &str = "meridian-messages-panel";
 
-/// Closes a Messages panel that is already open (Ctrl+Alt+M again, or the
-/// icon clicked again). True if there was one.
-fn close_open_one() -> bool {
-    let Some(file) = pid_file() else { return false };
-    let Some(pid) = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|t| t.trim().parse::<u32>().ok())
-    else {
-        return false;
-    };
-    if pid == std::process::id() {
-        return false;
-    }
-    // Only if that process really is a Messages panel (ids are reused).
-    let cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
-    let words: Vec<&[u8]> = cmdline.split(|b| *b == 0).collect();
-    let is_panel = words
-        .first()
-        .is_some_and(|w| w.ends_with(b"meridian-shell"))
-        && words.get(1) == Some(&&b"panel"[..])
-        && words.get(2) == Some(&&b"messages"[..]);
-    if !is_panel {
-        return false;
-    }
-    let _ = std::fs::remove_file(&file);
-    std::process::Command::new("kill")
-        .arg(pid.to_string())
-        .status()
-        .is_ok_and(|s| s.success())
-}
-
-/// `click_x` is where the icon was clicked; 0 or less from the keyboard.
-pub fn run(click_x: f32, conversation: Option<String>) -> anyhow::Result<()> {
-    // Messaging turned off in Appearance Studio (D67): nothing opens.
-    if !meridian_config::appearance::Appearance::load(true).messages {
-        return Ok(());
-    }
-    if close_open_one() {
-        return Ok(());
-    }
-    if let Some(file) = pid_file() {
-        let _ = std::fs::write(file, std::process::id().to_string());
-    }
+/// Opens the panel: under `click_x`, or at the right from the keyboard
+/// (0 or less); on `conversation` if given.
+pub(crate) fn open(click_x: f32, conversation: Option<String>) -> PanelState {
     let look = Look::load();
     let rtl = meridian_shell::style::is_rtl();
     let size = load_size();
-    let result = iced_layershell::application(
-        move || {
-            let mut chat = Chat::new(look, rtl, Mode::Compact, conversation.clone());
-            chat.width = size.width;
-            (
-                PanelState {
-                    look,
-                    chat,
-                    click_x,
-                    screen: Size::new(1280.0, 800.0),
-                    size,
-                    right: None,
-                    resizing: false,
-                    pointer: None,
-                    last_corner_press: None,
-                },
-                iced::widget::operation::focus(chat::COMPOSER),
-            )
-        },
-        || "meridian-messages-panel".to_owned(),
-        update,
-        view,
-    )
-    .style(|_: &PanelState, _: &Theme| iced::theme::Style {
-        background_color: Color::TRANSPARENT,
-        text_color: Color::WHITE,
-    })
-    .theme(|_: &PanelState| Theme::Dark)
-    .subscription(subscription)
-    .settings(panel::settings())
-    .run()
-    .map_err(|e| anyhow::anyhow!("messages panel: {e}"));
-    if let Some(file) = pid_file() {
-        let _ = std::fs::remove_file(file);
+    let mut chat = Chat::new(look, rtl, Mode::Compact, conversation);
+    chat.width = size.width;
+    PanelState {
+        look,
+        chat,
+        click_x,
+        screen: Size::new(1280.0, 800.0),
+        size,
+        right: None,
+        resizing: false,
+        pointer: None,
+        last_corner_press: None,
     }
-    result
 }
 
 #[cfg(test)]

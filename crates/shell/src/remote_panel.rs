@@ -6,7 +6,6 @@
 
 use iced::widget::{button, column, container, row, text, Column, Row, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
-use iced_layershell::to_layer_message;
 use meridian_remote::{Phase, Status};
 
 use crate::panel;
@@ -15,7 +14,7 @@ use meridian_shell::style::{over, solid, Look};
 
 const WIDTH: f32 = 340.0;
 
-struct RemotePanel {
+pub(crate) struct RemotePanel {
     look: Look,
     rtl: bool,
     click_x: f32,
@@ -24,9 +23,10 @@ struct RemotePanel {
     problem: Option<String>,
 }
 
-#[to_layer_message]
+// Few messages, rarely: their size doesn't matter.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
-enum Message {
+pub(crate) enum Message {
     Status(Status),
     Answer(&'static str),
     Answered(Option<String>),
@@ -35,7 +35,7 @@ enum Message {
     Nothing,
 }
 
-fn update(p: &mut RemotePanel, message: Message) -> Task<Message> {
+pub(crate) fn update(p: &mut RemotePanel, message: Message) -> Task<Message> {
     match message {
         Message::Status(s) => {
             // The session ended: nothing left to show here (the summary
@@ -43,7 +43,7 @@ fn update(p: &mut RemotePanel, message: Message) -> Task<Message> {
             let over = s.phase.indicator().is_none();
             p.status = Some(s);
             if over {
-                return iced::exit();
+                return Task::done(Message::Close);
             }
         }
         Message::Answer(what) => {
@@ -51,7 +51,6 @@ fn update(p: &mut RemotePanel, message: Message) -> Task<Message> {
         }
         Message::Answered(problem) => p.problem = problem,
         Message::Resized(size) if size.width > 100.0 => p.screen_w = size.width,
-        Message::Close => return iced::exit(),
         _ => {}
     }
     Task::none()
@@ -214,7 +213,7 @@ fn content(p: &RemotePanel) -> Element<'_, Message> {
     col.into()
 }
 
-fn view(p: &RemotePanel) -> Element<'_, Message> {
+pub(crate) fn view(p: &RemotePanel) -> Element<'_, Message> {
     let x = panel::left(p.click_x, WIDTH, p.screen_w);
     panel::layer(
         p.look,
@@ -240,7 +239,7 @@ fn view(p: &RemotePanel) -> Element<'_, Message> {
     )
 }
 
-fn subscription(_: &RemotePanel) -> Subscription<Message> {
+pub(crate) fn subscription(_: &RemotePanel) -> Subscription<Message> {
     let keys = iced::event::listen_with(|event, _, _| match event {
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
@@ -257,34 +256,20 @@ fn subscription(_: &RemotePanel) -> Subscription<Message> {
     ])
 }
 
-pub fn run(click_x: f32) -> anyhow::Result<()> {
-    let look = Look::load();
-    let rtl = crate::style::is_rtl();
-    iced_layershell::application(
-        move || {
-            (
-                RemotePanel {
-                    look,
-                    rtl,
-                    click_x,
-                    screen_w: 1280.0,
-                    status: None,
-                    problem: None,
-                },
-                Task::none(),
-            )
+/// The panel's layer name (the compositor animates it by this name).
+pub(crate) const NAMESPACE: &str = "meridian-remote-panel";
+
+/// Opens the panel under `click_x`.
+pub(crate) fn open(click_x: f32) -> (RemotePanel, Task<Message>) {
+    (
+        RemotePanel {
+            look: Look::load(),
+            rtl: crate::style::is_rtl(),
+            click_x,
+            screen_w: 1280.0,
+            status: None,
+            problem: None,
         },
-        || "meridian-remote-panel".to_owned(),
-        update,
-        view,
+        Task::none(),
     )
-    .style(|_: &RemotePanel, _: &Theme| iced::theme::Style {
-        background_color: Color::TRANSPARENT,
-        text_color: Color::WHITE,
-    })
-    .theme(|_: &RemotePanel| Theme::Dark)
-    .subscription(subscription)
-    .settings(panel::settings())
-    .run()
-    .map_err(|e| anyhow::anyhow!("remote help panel: {e}"))
 }

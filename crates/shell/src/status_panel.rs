@@ -11,8 +11,7 @@
 //! battery_panel.rs.
 
 use iced::widget::{button, column, container, image, row, stack, text, Column, Space};
-use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
-use iced_layershell::to_layer_message;
+use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task};
 
 use crate::battery_panel::{self, BatteryPanel};
 use crate::panel;
@@ -25,7 +24,7 @@ const W: f32 = 360.0;
 
 /// Which page the panel shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Page {
+pub(crate) enum Page {
     Main,
     Wifi,
     Bluetooth,
@@ -47,7 +46,7 @@ impl Page {
     }
 }
 
-struct StatusPanel {
+pub(crate) struct StatusPanel {
     look: Look,
     click_x: f32,
     screen_w: f32,
@@ -57,9 +56,8 @@ struct StatusPanel {
     battery: BatteryPanel,
 }
 
-#[to_layer_message]
 #[derive(Debug, Clone)]
-enum Message {
+pub(crate) enum Message {
     Wifi(wifi_panel::Message),
     Sound(sound_panel::Message),
     Battery(battery_panel::Message),
@@ -71,7 +69,7 @@ enum Message {
     Nothing,
 }
 
-fn update(p: &mut StatusPanel, message: Message) -> Task<Message> {
+pub(crate) fn update(p: &mut StatusPanel, message: Message) -> Task<Message> {
     match message {
         Message::Wifi(m) => return wifi_panel::update(&mut p.wifi, m).map(Message::Wifi),
         Message::Sound(m) => return sound_panel::update(&mut p.sound, m).map(Message::Sound),
@@ -80,11 +78,18 @@ fn update(p: &mut StatusPanel, message: Message) -> Task<Message> {
             if matches!(m, battery_panel::Message::Mode(_)) {
                 p.page = Page::Main;
             }
-            return battery_panel::update(&mut p.battery, m).map(Message::Battery);
+            // A power choice (Lock, Restart...) closes the panel.
+            let done = matches!(m, battery_panel::Message::Power(_));
+            let task = battery_panel::update(&mut p.battery, m).map(Message::Battery);
+            return if done {
+                Task::batch([task, Task::done(Message::Close)])
+            } else {
+                task
+            };
         }
         Message::Show(page) => p.page = page,
         Message::Escape if p.page != Page::Main => p.page = Page::Main,
-        Message::Escape | Message::Close => return iced::exit(),
+        Message::Escape => return Task::done(Message::Close),
         Message::Resized(size) if size.width > 100.0 => p.screen_w = size.width,
         _ => {}
     }
@@ -305,7 +310,7 @@ fn list_page<'a>(
     col.push(body).into()
 }
 
-fn view(p: &StatusPanel) -> Element<'_, Message> {
+pub(crate) fn view(p: &StatusPanel) -> Element<'_, Message> {
     let look = p.look;
     let scan = || Some(wifi_panel::scan_button(&p.wifi).map(Message::Wifi));
     let content = match p.page {
@@ -334,7 +339,7 @@ fn view(p: &StatusPanel) -> Element<'_, Message> {
     )
 }
 
-fn subscription(p: &StatusPanel) -> Subscription<Message> {
+pub(crate) fn subscription(p: &StatusPanel) -> Subscription<Message> {
     let keys = iced::event::listen_with(|event, _, _| match event {
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
@@ -354,41 +359,29 @@ fn subscription(p: &StatusPanel) -> Subscription<Message> {
     ])
 }
 
-pub fn run(click_x: f32) -> anyhow::Result<()> {
+/// The panel's layer name (the compositor animates it by this name).
+pub(crate) const NAMESPACE: &str = "meridian-status-panel";
+
+/// Opens the panel under `click_x`.
+pub(crate) fn open(click_x: f32) -> (StatusPanel, Task<Message>) {
     let look = Look::load();
-    iced_layershell::application(
-        move || {
-            let (wifi, w) = wifi_panel::new(look);
-            let (sound, s) = sound_panel::new(look);
-            let (battery, b) = battery_panel::new(look);
-            (
-                StatusPanel {
-                    look,
-                    click_x,
-                    screen_w: 1280.0,
-                    page: Page::Main,
-                    wifi,
-                    sound,
-                    battery,
-                },
-                Task::batch([
-                    w.map(Message::Wifi),
-                    s.map(Message::Sound),
-                    b.map(Message::Battery),
-                ]),
-            )
+    let (wifi, w) = wifi_panel::new(look);
+    let (sound, s) = sound_panel::new(look);
+    let (battery, b) = battery_panel::new(look);
+    (
+        StatusPanel {
+            look,
+            click_x,
+            screen_w: 1280.0,
+            page: Page::Main,
+            wifi,
+            sound,
+            battery,
         },
-        || "meridian-status-panel".to_owned(),
-        update,
-        view,
+        Task::batch([
+            w.map(Message::Wifi),
+            s.map(Message::Sound),
+            b.map(Message::Battery),
+        ]),
     )
-    .style(|_: &StatusPanel, _: &Theme| iced::theme::Style {
-        background_color: Color::TRANSPARENT,
-        text_color: Color::WHITE,
-    })
-    .theme(|_: &StatusPanel| Theme::Dark)
-    .subscription(subscription)
-    .settings(panel::settings())
-    .run()
-    .map_err(|e| anyhow::anyhow!("status panel: {e}"))
 }

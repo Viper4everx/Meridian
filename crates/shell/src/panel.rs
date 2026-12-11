@@ -2,9 +2,10 @@
 //! under the icon that opened it, in the menu style (8 px radius, a border
 //! tinted toward the accent), and closes on Escape or a click elsewhere.
 //!
-//! A panel is a short-lived `meridian-shell panel KIND X` program: X is
-//! where the icon was clicked. It covers the screen with a see-through
-//! layer, so any click outside the panel reaches it and closes it.
+//! A panel is shown by the panels helper (panels.rs, D92), asked with
+//! `meridian-shell panel KIND X`: X is where the icon was clicked. It
+//! covers the screen with a see-through layer, so any click outside the
+//! panel reaches it and closes it.
 
 use iced::widget::{column, container, mouse_area, pin, stack, Space};
 use iced::{Element, Length, Point};

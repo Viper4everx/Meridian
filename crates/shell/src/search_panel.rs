@@ -5,9 +5,9 @@
 //! name. Enter opens the top result. People and settings join in Milestones
 //! 11 and 14.
 //!
-//! It is a short-lived `meridian-shell search` program. Starting it while
-//! one is open closes the open one instead, so the shortcut works like a
-//! switch (the same as Super for the drawer).
+//! It is shown by the panels helper (panels.rs, D92), which keeps running
+//! between uses. Asking for it while it is open closes it instead, so the
+//! shortcut works like a switch (the same as Super for the drawer).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -28,7 +28,7 @@ use meridian_shell::settings_pages::PAGES;
 const WIDTH: f32 = 560.0;
 const ROW_H: f32 = 40.0;
 const ICON_PX: u32 = 24;
-const SEARCH_ID: &str = "search";
+pub(crate) const SEARCH_ID: &str = "search";
 const LIST_ID: &str = "results";
 /// Results shown at most, and per kind.
 const MAX_RESULTS: usize = 8;
@@ -173,45 +173,9 @@ pub fn folder_label(path: &Path, home: &Path) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Only one search box at a time.
-
-fn pid_file() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("meridian-search.pid"))
-}
-
-/// Closes a search box that is already open. True if there was one.
-fn close_open_one() -> bool {
-    let Some(file) = pid_file() else { return false };
-    let Some(pid) = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|t| t.trim().parse::<u32>().ok())
-    else {
-        return false;
-    };
-    if pid == std::process::id() {
-        return false;
-    }
-    // Only if that process really is a search box (process ids are reused).
-    let cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
-    let words: Vec<&[u8]> = cmdline.split(|b| *b == 0).collect();
-    let is_search = words
-        .first()
-        .is_some_and(|w| w.ends_with(b"meridian-shell"))
-        && words.get(1) == Some(&&b"search"[..]);
-    if !is_search {
-        return false;
-    }
-    let _ = std::fs::remove_file(&file);
-    std::process::Command::new("kill")
-        .arg(pid.to_string())
-        .status()
-        .is_ok_and(|s| s.success())
-}
-
-// ---------------------------------------------------------------------------
 // The window.
 
-struct Search {
+pub(crate) struct Search {
     look: Look,
     rtl: bool,
     home: PathBuf,
@@ -226,9 +190,8 @@ struct Search {
     selected: usize,
 }
 
-#[iced_layershell::to_layer_message]
 #[derive(Debug, Clone)]
-enum Message {
+pub(crate) enum Message {
     Query(String),
     Files(Vec<PathBuf>),
     Submit,
@@ -286,7 +249,7 @@ impl Search {
     }
 }
 
-fn update(s: &mut Search, message: Message) -> Task<Message> {
+pub(crate) fn update(s: &mut Search, message: Message) -> Task<Message> {
     match message {
         Message::Query(q) => {
             s.query = q;
@@ -310,14 +273,14 @@ fn update(s: &mut Search, message: Message) -> Task<Message> {
         }
         Message::Hover(p) => s.selected = p,
         Message::Open(p) => return s.open(p),
-        Message::Close | Message::Launched => return iced::exit(),
+        Message::Launched => return Task::done(Message::Close),
         Message::Nothing => {}
         _ => {}
     }
     Task::none()
 }
 
-fn view(s: &Search) -> Element<'_, Message> {
+pub(crate) fn view(s: &Search) -> Element<'_, Message> {
     let look = s.look;
     let align = if s.rtl {
         Alignment::End
@@ -537,7 +500,7 @@ fn result_row(s: &Search, p: usize, hit: Hit) -> Element<'_, Message> {
     .into()
 }
 
-fn subscription(_: &Search) -> Subscription<Message> {
+pub(crate) fn subscription(_: &Search) -> Subscription<Message> {
     iced::event::listen_with(|event, _status, _window| {
         use iced::keyboard::{key::Named, Event, Key};
         match event {
@@ -555,100 +518,83 @@ fn subscription(_: &Search) -> Subscription<Message> {
     })
 }
 
-pub fn run() -> anyhow::Result<()> {
-    // Pressed again while open: close it.
-    if close_open_one() {
-        return Ok(());
-    }
-    if let Some(file) = pid_file() {
-        let _ = std::fs::write(file, std::process::id().to_string());
-    }
+/// The search box's layer name (the compositor animates it by this name).
+pub(crate) const NAMESPACE: &str = "meridian-search";
+
+/// The app pictures, made once and kept while the apps stay the same (they
+/// are the slow part of opening).
+pub(crate) struct Kept {
+    apps: Vec<App>,
+    tiles: HashMap<usize, image::Handle>,
+}
+
+/// Opens the search box. `kept` holds the app pictures between openings;
+/// the app list is read again each time (an app may have been installed).
+pub(crate) fn open(kept: &mut Option<Kept>) -> (Search, Task<Message>) {
     let look = Look::load();
     let rtl = crate::style::is_rtl();
     let apps = crate::apps::load();
+    if kept.as_ref().is_none_or(|k| k.apps != apps) {
+        let tiles = apps
+            .iter()
+            .enumerate()
+            .map(|(i, a)| (i, symbols::app_tile(a, ICON_PX)))
+            .collect();
+        *kept = Some(Kept {
+            apps: apps.clone(),
+            tiles,
+        });
+    }
+    let tiles = kept.as_ref().map(|k| k.tiles.clone()).unwrap_or_default();
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/"));
-    let result = iced_layershell::application(
-        move || {
-            let tiles = apps
-                .iter()
-                .enumerate()
-                .map(|(i, a)| (i, symbols::app_tile(a, ICON_PX)))
-                .collect();
-            let file_icons = FileKind::all()
-                .into_iter()
-                .map(|k| {
-                    let pixels = meridian_icons::file_icon_rgba(k, ICON_PX)
-                        .unwrap_or_else(|| vec![0; (ICON_PX * ICON_PX * 4) as usize]);
-                    (k, image::Handle::from_rgba(ICON_PX, ICON_PX, pixels))
-                })
-                .collect();
-            let walk_home = home.clone();
-            (
-                Search {
-                    look,
-                    rtl,
-                    home: home.clone(),
-                    apps: apps.clone(),
-                    files: Vec::new(),
-                    tiles,
-                    file_icons,
-                    folder_icon: Some({
-                        let tokens = meridian_config::Tokens::installed_or_built_in();
-                        let c = |c: meridian_config::Color| (c.r, c.g, c.b);
-                        image::Handle::from_rgba(
-                            ICON_PX,
-                            ICON_PX,
-                            meridian_shell::nexus::art::folder(
-                                ICON_PX,
-                                c(tokens.folder.top),
-                                c(tokens.folder.bottom),
-                            ),
-                        )
-                    }),
-                    query: String::new(),
-                    hits: Vec::new(),
-                    selected: 0,
-                },
-                Task::batch([
-                    iced::widget::operation::focus(SEARCH_ID),
-                    // The home folder is read in the background, so typing
-                    // can start at once.
-                    Task::perform(
-                        async move {
-                            tokio::task::spawn_blocking(move || {
-                                walk(&walk_home, WALK_LIMIT, WALK_DEPTH)
-                            })
-                            .await
-                            .unwrap_or_default()
-                        },
-                        Message::Files,
+    let file_icons = FileKind::all()
+        .into_iter()
+        .map(|k| {
+            let pixels = meridian_icons::file_icon_rgba(k, ICON_PX)
+                .unwrap_or_else(|| vec![0; (ICON_PX * ICON_PX * 4) as usize]);
+            (k, image::Handle::from_rgba(ICON_PX, ICON_PX, pixels))
+        })
+        .collect();
+    let walk_home = home.clone();
+    (
+        Search {
+            look,
+            rtl,
+            home,
+            apps,
+            files: Vec::new(),
+            tiles,
+            file_icons,
+            folder_icon: Some({
+                let tokens = meridian_config::Tokens::installed_or_built_in();
+                let c = |c: meridian_config::Color| (c.r, c.g, c.b);
+                image::Handle::from_rgba(
+                    ICON_PX,
+                    ICON_PX,
+                    meridian_shell::nexus::art::folder(
+                        ICON_PX,
+                        c(tokens.folder.top),
+                        c(tokens.folder.bottom),
                     ),
-                ]),
-            )
+                )
+            }),
+            query: String::new(),
+            hits: Vec::new(),
+            selected: 0,
         },
-        || "meridian-search".to_owned(),
-        update,
-        view,
+        // The home folder is read in the background, so typing can start
+        // at once. (The search box gets the typing once it is on screen.)
+        Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || walk(&walk_home, WALK_LIMIT, WALK_DEPTH))
+                    .await
+                    .unwrap_or_default()
+            },
+            Message::Files,
+        ),
     )
-    .style(|_: &Search, _: &Theme| iced::theme::Style {
-        background_color: Color::TRANSPARENT,
-        text_color: Color::WHITE,
-    })
-    .theme(|_: &Search| Theme::Dark)
-    .subscription(subscription)
-    .settings(crate::panel::settings())
-    .run()
-    .map_err(|e| anyhow::anyhow!("search: {e}"));
-    if let Some(file) = pid_file() {
-        // Only our own file (a newer search box may have replaced it).
-        if std::fs::read_to_string(&file).is_ok_and(|t| t.trim() == std::process::id().to_string())
-        {
-            let _ = std::fs::remove_file(file);
-        }
-    }
-    result
 }
 
 #[cfg(test)]

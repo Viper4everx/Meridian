@@ -28,10 +28,9 @@ struct Bar {
     sound: Option<SoundState>,
     battery: Option<BatteryState>,
     clock: String,
-    /// The open panel or the battery indicator's menu.
-    menu: Option<std::process::Child>,
-    /// True while `menu` is the search box (a second click closes it).
-    menu_is_search: bool,
+    /// The panels helper, if this bar had to start it (D92); normally the
+    /// window engine starts it with the session.
+    helper: Option<std::process::Child>,
     /// The pointer's place on the bar (panels open under it).
     pointer_x: f32,
     /// Unread direct messages: the red badge on Messages (D40).
@@ -87,21 +86,26 @@ enum Message {
 impl Bar {
     /// Closes the panel this bar opened, if it is still open.
     /// True if the search box this bar opened is still open.
-    fn search_open(&mut self) -> bool {
-        self.menu_is_search
-            && self
-                .menu
-                .as_mut()
-                .is_some_and(|child| matches!(child.try_wait(), Ok(None)))
-    }
-
-    fn close_menu(&mut self) {
-        self.menu_is_search = false;
-        if let Some(mut child) = self.menu.take() {
+    /// Asks the panels helper (D92); starts it if it isn't running.
+    fn ask_panels(&mut self, request: &str) {
+        if crate::panels::ask(request) {
+            return;
+        }
+        // One this bar started before has stopped: tidy it away.
+        if let Some(mut child) = self.helper.take() {
             if matches!(child.try_wait(), Ok(None)) {
-                let _ = child.kill();
-                let _ = child.wait();
+                self.helper = Some(child);
             }
+        }
+        let args: Vec<&str> = request.split_whitespace().collect();
+        let args = if args.first() == Some(&"search") {
+            args
+        } else {
+            [&["panel"], &args[..]].concat()
+        };
+        match std::process::Command::new("/proc/self/exe").args(args).spawn() {
+            Ok(child) => self.helper = Some(child),
+            Err(err) => tracing::warn!("panels: {err}"),
         }
     }
 
@@ -176,19 +180,10 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
             bar.remote = Some(status);
         }
         Message::Pointer(x) => bar.pointer_x = x,
-        Message::Panel(kind) => {
-            bar.close_menu();
-            match std::process::Command::new("/proc/self/exe")
-                .args(["panel", kind, &format!("{:.0}", bar.pointer_x)])
-                .spawn()
-            {
-                Ok(child) => bar.menu = Some(child),
-                Err(err) => tracing::warn!("panel {kind}: {err}"),
-            }
-        }
+        Message::Panel(kind) => bar.ask_panels(&format!("{kind} {:.0}", bar.pointer_x)),
         Message::Screenshot => {
             // A panel left open would be in the picture.
-            bar.close_menu();
+            crate::panels::ask("close");
             if let Err(err) = std::process::Command::new("/proc/self/exe")
                 .arg("screenshot")
                 .spawn()
@@ -196,24 +191,9 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
                 tracing::warn!("screenshot: {err}");
             }
         }
-        Message::Search => {
-            // A second click on the magnifier closes the search box.
-            let was_open = bar.search_open();
-            bar.close_menu();
-            if was_open {
-                return Task::none();
-            }
-            match std::process::Command::new("/proc/self/exe")
-                .arg("search")
-                .spawn()
-            {
-                Ok(child) => {
-                    bar.menu = Some(child);
-                    bar.menu_is_search = true;
-                }
-                Err(err) => tracing::warn!("search: {err}"),
-            }
-        }
+        // A second click on the magnifier closes the search box (the
+        // helper sees to that).
+        Message::Search => bar.ask_panels("search"),
         _ => {}
     }
     Task::none()
@@ -987,8 +967,7 @@ pub fn run() -> anyhow::Result<()> {
             sound: None,
             battery: None,
             clock: String::new(),
-            menu: None,
-            menu_is_search: false,
+            helper: None,
             pointer_x: 0.0,
             unread: 0,
             unread_known: false,

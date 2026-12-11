@@ -9,7 +9,6 @@
 use futures_util::StreamExt;
 use iced::widget::{button, column, container, row, scrollable, text, Column, Row, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
-use iced_layershell::to_layer_message;
 
 use crate::dates::{self, Day};
 use crate::panel;
@@ -26,7 +25,7 @@ const NOTES_IFACE: &str = "org.meridian.Notifications1";
 /// (id, app, summary, body, time, kind, has default action)
 type NoteRow = (u32, String, String, String, u64, String, bool);
 
-struct Clock {
+pub(crate) struct Clock {
     look: Look,
     rtl: bool,
     click_x: f32,
@@ -42,9 +41,8 @@ struct Clock {
     now: u64,
 }
 
-#[to_layer_message]
 #[derive(Debug, Clone)]
-enum Message {
+pub(crate) enum Message {
     Loaded(Vec<NoteRow>),
     Changed,
     Resized(iced::Size),
@@ -124,7 +122,7 @@ fn changes() -> impl futures_util::Stream<Item = Message> {
     })
 }
 
-fn update(c: &mut Clock, message: Message) -> Task<Message> {
+pub(crate) fn update(c: &mut Clock, message: Message) -> Task<Message> {
     match message {
         Message::Loaded(notes) => {
             c.notes = notes;
@@ -141,7 +139,7 @@ fn update(c: &mut Clock, message: Message) -> Task<Message> {
                 Task::perform(call(NOTES_PATH, NOTES_IFACE, "Activate", (id,)), |()| {
                     Message::Nothing
                 }),
-                iced::exit(),
+                Task::done(Message::Close),
             ]);
         }
         Message::Dismiss(id) => {
@@ -162,9 +160,8 @@ fn update(c: &mut Clock, message: Message) -> Task<Message> {
             let _ = std::process::Command::new("meridian-calendar")
                 .args(["--month", &format!("{y:04}-{m:02}")])
                 .spawn();
-            return iced::exit();
+            return Task::done(Message::Close);
         }
-        Message::Close => return iced::exit(),
         _ => {}
     }
     Task::none()
@@ -424,7 +421,7 @@ fn width(c: &Clock) -> f32 {
     inner + 24.0
 }
 
-fn view(c: &Clock) -> Element<'_, Message> {
+pub(crate) fn view(c: &Clock) -> Element<'_, Message> {
     let look = c.look;
     // The expand button (the full Calendar app) at the top right
     // (blueprint 4.10).
@@ -472,7 +469,7 @@ fn view(c: &Clock) -> Element<'_, Message> {
     )
 }
 
-fn subscription(_: &Clock) -> Subscription<Message> {
+pub(crate) fn subscription(_: &Clock) -> Subscription<Message> {
     let keys = iced::event::listen_with(|event, _, _| match event {
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
@@ -486,44 +483,32 @@ fn subscription(_: &Clock) -> Subscription<Message> {
     Subscription::batch([keys, Subscription::run(changes)])
 }
 
-pub fn run(click_x: f32) -> anyhow::Result<()> {
+/// The panel's layer name (the compositor animates it by this name).
+pub(crate) const NAMESPACE: &str = "meridian-clock-panel";
+
+/// Opens the panel under `click_x`.
+pub(crate) fn open(click_x: f32) -> (Clock, Task<Message>) {
     let look = Look::load();
     let rtl = crate::style::is_rtl();
     let offset = dates::local_offset();
     let now = dates::now_secs();
     let (today, _) = dates::local(now, offset);
-    iced_layershell::application(
-        move || {
-            (
-                Clock {
-                    look,
-                    rtl,
-                    click_x,
-                    screen_w: 1280.0,
-                    notes: Vec::new(),
-                    today,
-                    selected: today,
-                    events: meridian_shell::calendar_store::location()
-                        .map(|f| meridian_shell::calendar_store::load(&f))
-                        .unwrap_or_default(),
-                    shown: (today.year, today.month),
-                    offset,
-                    now,
-                },
-                Task::perform(load(), Message::Loaded),
-            )
+    (
+        Clock {
+            look,
+            rtl,
+            click_x,
+            screen_w: 1280.0,
+            notes: Vec::new(),
+            today,
+            selected: today,
+            events: meridian_shell::calendar_store::location()
+                .map(|f| meridian_shell::calendar_store::load(&f))
+                .unwrap_or_default(),
+            shown: (today.year, today.month),
+            offset,
+            now,
         },
-        || "meridian-clock-panel".to_owned(),
-        update,
-        view,
+        Task::perform(load(), Message::Loaded),
     )
-    .style(|_: &Clock, _: &Theme| iced::theme::Style {
-        background_color: Color::TRANSPARENT,
-        text_color: Color::WHITE,
-    })
-    .theme(|_: &Clock| Theme::Dark)
-    .subscription(subscription)
-    .settings(panel::settings())
-    .run()
-    .map_err(|e| anyhow::anyhow!("clock panel: {e}"))
 }

@@ -172,16 +172,13 @@ pub(crate) fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
             match choice {
                 Power::Settings => run("meridian-settings", &[]),
                 Power::Lock => {
-                    return Task::batch([
-                        Task::perform(crate::desktops::lock(), |()| Message::Refresh),
-                        iced::exit(),
-                    ]);
+                    return Task::perform(crate::desktops::lock(), |()| Message::Refresh);
                 }
                 Power::SignOut => run("systemctl", &["--user", "stop", "meridian.service"]),
                 Power::Restart => run("systemctl", &["reboot"]),
                 Power::ShutDown => run("systemctl", &["poweroff"]),
             }
-            return iced::exit();
+            // The status panel closes (it sees the choice).
         }
     }
     Task::none()
