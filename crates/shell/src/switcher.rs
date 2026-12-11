@@ -306,9 +306,58 @@ fn rgb_of(c: Color) -> Rgb {
     (to(c.r), to(c.g), to(c.b))
 }
 
-/// The button as a picture: soft shadow and glow, the round face, a thin
-/// light rim and the layers symbol, `SURFACE` pixels square.
-fn button_picture(face: Rgb, icon: Rgb) -> image::Handle {
+/// The button's outline (D88): a circle, or the theme's own shape,
+/// centred on (cx, cy) and `r` from the centre to its edge.
+fn orb_path(
+    pb: &mut tiny_skia::PathBuilder,
+    cx: f32,
+    cy: f32,
+    r: f32,
+    shape: crate::style::OrbShape,
+) {
+    use crate::style::OrbShape;
+    let polygon = |pb: &mut tiny_skia::PathBuilder, sides: u32, turn: f32, radius: f32| {
+        for i in 0..sides {
+            let a = turn + i as f32 * std::f32::consts::TAU / sides as f32;
+            let (x, y) = (cx + radius * a.cos(), cy + radius * a.sin());
+            if i == 0 {
+                pb.move_to(x, y);
+            } else {
+                pb.line_to(x, y);
+            }
+        }
+        pb.close();
+    };
+    match shape {
+        OrbShape::Circle => pb.push_circle(cx, cy, r),
+        OrbShape::Square(radius) => {
+            // A box with rounded corners, the circle's size.
+            let s = r * 0.9;
+            let k = radius.min(s);
+            pb.move_to(cx - s + k, cy - s);
+            pb.line_to(cx + s - k, cy - s);
+            pb.quad_to(cx + s, cy - s, cx + s, cy - s + k);
+            pb.line_to(cx + s, cy + s - k);
+            pb.quad_to(cx + s, cy + s, cx + s - k, cy + s);
+            pb.line_to(cx - s + k, cy + s);
+            pb.quad_to(cx - s, cy + s, cx - s, cy + s - k);
+            pb.line_to(cx - s, cy - s + k);
+            pb.quad_to(cx - s, cy - s, cx - s + k, cy - s);
+            pb.close();
+        }
+        // Pointy top, like a hexagonal badge (Futuristic).
+        OrbShape::Hexagon => polygon(pb, 6, -std::f32::consts::FRAC_PI_2, r),
+        // Flat top, a stop-sign shape (Army Green).
+        OrbShape::Octagon => polygon(pb, 8, std::f32::consts::PI / 8.0, r),
+        // A square on its point (Mecha Cockpit's targeting badge).
+        OrbShape::Diamond => polygon(pb, 4, -std::f32::consts::FRAC_PI_2, r * 1.08),
+    }
+}
+
+/// The button as a picture: soft shadow and glow, the face (round, or
+/// the theme's shape), a thin light rim and the layers symbol, `SURFACE`
+/// pixels square.
+fn button_picture(face: Rgb, icon: Rgb, shape: crate::style::OrbShape) -> image::Handle {
     use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, PixmapPaint, Stroke, Transform};
     let size = SURFACE as u32;
     let Some(mut pixmap) = Pixmap::new(size, size) else {
@@ -318,7 +367,7 @@ fn button_picture(face: Rgb, icon: Rgb) -> image::Handle {
     let r = BUTTON / 2.0;
     let disc = |pixmap: &mut Pixmap, cx: f32, cy: f32, radius: f32, rgb: Rgb, alpha: f32| {
         let mut pb = PathBuilder::new();
-        pb.push_circle(cx, cy, radius);
+        orb_path(&mut pb, cx, cy, radius, shape);
         if let Some(path) = pb.finish() {
             let mut paint = Paint::default();
             paint.set_color_rgba8(rgb.0, rgb.1, rgb.2, (alpha * 255.0).round() as u8);
@@ -342,7 +391,7 @@ fn button_picture(face: Rgb, icon: Rgb) -> image::Handle {
     disc(&mut pixmap, c, c, r, face, 1.0);
     // The rim.
     let mut pb = PathBuilder::new();
-    pb.push_circle(c, c, r - 0.75);
+    orb_path(&mut pb, c, c, r - 0.75, shape);
     if let Some(path) = pb.finish() {
         let mut paint = Paint::default();
         paint.set_color_rgba8(icon.0, icon.1, icon.2, 150);
@@ -541,7 +590,7 @@ fn open(m: &mut Switcher, by_keyboard: bool) -> Task<Message> {
     if (button, icon) != (m.button_rgb, m.icon_rgb) {
         m.button_rgb = button;
         m.icon_rgb = icon;
-        m.button_image = Some(button_picture(button, icon));
+        m.button_image = Some(button_picture(button, icon, m.look.orb));
     }
     m.apps = apps::load_all();
     m.tiles.borrow_mut().clear();
@@ -647,7 +696,7 @@ fn update(m: &mut Switcher, message: Message) -> Task<Message> {
             m.style = style;
             m.button_rgb = button;
             m.icon_rgb = icon;
-            m.button_image = Some(button_picture(button, icon));
+            m.button_image = Some(button_picture(button, icon, m.look.orb));
             m.tiles.borrow_mut().clear();
             return Task::none();
         }
@@ -1367,7 +1416,7 @@ pub fn run() -> anyhow::Result<()> {
                     style,
                     button_rgb,
                     icon_rgb,
-                    button_image: Some(button_picture(button_rgb, icon_rgb)),
+                    button_image: Some(button_picture(button_rgb, icon_rgb, look.orb)),
                     windows: Vec::new(),
                     counts: Vec::new(),
                     current_desktop: 1,

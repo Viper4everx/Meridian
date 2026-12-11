@@ -28,8 +28,14 @@ pub struct Look {
     pub pill: Color,
     pub pill_idle: Option<Color>,
     pub pill_radius: f32,
+    /// Leaning parallelogram pills (Mecha Cockpit, D88).
+    pub pill_slant: bool,
     /// Window titles in capitals (the theme's choice, D88).
     pub caps: bool,
+    /// The window switcher button's shape (D88).
+    pub orb: OrbShape,
+    /// Floating islands with gaps (Smoked Bento, D88).
+    pub islands: bool,
     /// The theme's canvas pattern (D88).
     pub pattern: Pattern,
     pub pattern_color: Color,
@@ -73,6 +79,30 @@ pub struct Look {
     pub accent_2: Color,
     /// Where the top bar ends (panels open below it).
     pub bar_bottom: f32,
+}
+
+/// The window switcher button's shape (D88).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum OrbShape {
+    Circle,
+    /// A box with corners this round.
+    Square(f32),
+    Hexagon,
+    Octagon,
+    Diamond,
+}
+
+impl OrbShape {
+    pub fn parse(name: Option<&str>) -> Self {
+        match name {
+            Some("square") => OrbShape::Square(2.0),
+            Some("rounded_square") => OrbShape::Square(8.0),
+            Some("hexagon") => OrbShape::Hexagon,
+            Some("octagon") => OrbShape::Octagon,
+            Some("diamond") => OrbShape::Diamond,
+            _ => OrbShape::Circle,
+        }
+    }
 }
 
 /// A theme's canvas pattern (D88): drawn faintly behind the content of
@@ -132,7 +162,10 @@ impl Look {
             pill: s.pill.map(color).unwrap_or(bar_text),
             pill_idle: s.pill_idle.map(color),
             pill_radius: s.pill_radius.unwrap_or(10.0),
+            pill_slant: s.pill_shape.as_deref() == Some("slant"),
             caps: s.caps,
+            orb: OrbShape::parse(s.orb.as_deref()),
+            islands: s.islands,
             pattern: Pattern::parse(s.pattern.as_deref()),
             pattern_color: Color {
                 a: s.pattern_opacity.unwrap_or(0.0) as f32,

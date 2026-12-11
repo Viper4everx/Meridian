@@ -54,8 +54,16 @@ folder_bottom = "#0891B2"
 #   top_bar_shape = "full" or "floating" (when the person hasn't chosen);
 #   pill, pill_text, pill_idle, pill_radius = the desktop pills (1 2 3):
 #          the current one, its text, the others, and corner roundness;
+#          pill_shape = "slant" for leaning parallelograms;
 #   radius, border = window corner roundness and border width in pixels;
+#   highlight = the focused window's outline when not the accent;
+#   corners = "round", "cut" (sliced off at 45 degrees, `cut` pixels) or
+#          "sketch" (hand-drawn); ink_shadow = a hard shadow in the line
+#          colour instead of the soft one;
 #   font = the theme's font family; caps = window titles in capitals;
+#   islands = Nexus's parts as separate floating boxes (Smoked Bento);
+#   orb = the window switcher button's shape: circle, square,
+#          rounded_square, hexagon, octagon or diamond;
 #   pattern = the canvas pattern: dots, grid, ruled, scanlines or radar,
 #          drawn in pattern_color at pattern_opacity, pattern_size apart;
 #   folder_top, folder_bottom = the folder icon's two colours.
@@ -102,6 +110,7 @@ line_strong_opacity = 0.12
 panel_opacity = 0.80
 
 [themes.smoked_bento.style]
+islands = true
 top_bar = "#0F121C"
 top_bar_opacity = 0.35
 radius = 12
@@ -187,6 +196,9 @@ line_opacity = 0.22
 line_strong_opacity = 0.40
 
 [themes.army_green.style]
+orb = "octagon"
+corners = "cut"
+cut = 6
 top_bar = "#10140E"
 top_bar_opacity = 1.0
 top_bar_text = "#E9F0E1"
@@ -223,6 +235,9 @@ line_opacity = 0.45
 line_strong_opacity = 0.90
 
 [themes.swiss_ink.style]
+highlight = "#141414"
+corners = "sketch"
+ink_shadow = true
 top_bar = "#FCFBF7"
 top_bar_opacity = 1.0
 top_bar_text = "#141414"
@@ -255,6 +270,7 @@ line_strong_opacity = 0.26
 panel_opacity = 0.62
 
 [themes.prism_glass.style]
+orb = "square"
 top_bar = "#0C101E"
 top_bar_opacity = 0.42
 pill_radius = 3.0
@@ -314,6 +330,7 @@ line_opacity = 0.14
 line_strong_opacity = 0.24
 
 [themes.industrial.style]
+orb = "rounded_square"
 top_bar = "#181A1E"
 top_bar_opacity = 1.0
 top_bar_text = "#E5E7EB"
@@ -350,6 +367,9 @@ line_strong_opacity = 0.38
 panel_opacity = 0.88
 
 [themes.futuristic.style]
+orb = "hexagon"
+corners = "cut"
+cut = 14
 top_bar = "#060C18"
 top_bar_opacity = 0.86
 top_bar_text = "#E0F2FE"
@@ -474,6 +494,7 @@ line_opacity = 0.30
 line_strong_opacity = 0.55
 
 [themes.crt_terminal.style]
+orb = "square"
 top_bar = "#040804"
 top_bar_opacity = 1.0
 top_bar_text = "#33FF66"
@@ -511,6 +532,11 @@ line_strong_opacity = 0.80
 panel_opacity = 0.88
 
 [themes.mecha_cockpit.style]
+orb = "diamond"
+pill_shape = "slant"
+highlight = "#22D3EE"
+corners = "cut"
+cut = 22
 top_bar = "#040B16"
 top_bar_opacity = 1.0
 top_bar_text = "#A5F3FC"

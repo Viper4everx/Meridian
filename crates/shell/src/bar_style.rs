@@ -81,6 +81,64 @@ pub fn slanted_end(left: bool, height: u32, rgba: (u8, u8, u8), alpha: f32) -> V
     out
 }
 
+/// A slanted desktop pill (Mecha Cockpit, D88): a parallelogram `w` × `h`
+/// whose top leans `skew` pixels right of its bottom, in `fill`, with an
+/// optional 1 px `edge`. RGBA pixels, smoothed edges.
+pub fn slanted_pill(
+    w: u32,
+    h: u32,
+    skew: f32,
+    fill: (u8, u8, u8),
+    edge: Option<(u8, u8, u8)>,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity((w * h * 4) as usize);
+    let hf = h as f32;
+    // The sloped sides' length per pixel of height (keeps the edge 1 px).
+    let slope = (1.0 + (skew / hf).powi(2)).sqrt();
+    for y in 0..h {
+        for x in 0..w {
+            let (mut inside, mut line) = (0u32, 0u32);
+            for sy in 0..4 {
+                for sx in 0..4 {
+                    let px = x as f32 + (sx as f32 + 0.5) / 4.0;
+                    let py = y as f32 + (sy as f32 + 0.5) / 4.0;
+                    // The left side runs from (0, h) up to (skew, 0).
+                    let left = skew * (1.0 - py / hf);
+                    let d_left = px - left;
+                    let d_right = (w as f32 - skew + left) - px;
+                    if d_left < 0.0 || d_right < 0.0 {
+                        continue;
+                    }
+                    inside += 1;
+                    if d_left.min(d_right) / slope < 1.0 || py < 1.0 || py > hf - 1.0 {
+                        line += 1;
+                    }
+                }
+            }
+            let edge_rgb = edge.unwrap_or(fill);
+            let fill_part = if edge.is_some() { inside - line } else { inside };
+            let line_part = if edge.is_some() { line } else { 0 };
+            let a = (fill_part + line_part) as f32 / 16.0;
+            if a <= 0.0 {
+                out.extend_from_slice(&[0, 0, 0, 0]);
+                continue;
+            }
+            let mix = |f: u8, e: u8| {
+                ((f32::from(f) * fill_part as f32 + f32::from(e) * line_part as f32)
+                    / (fill_part + line_part) as f32)
+                    .round() as u8
+            };
+            out.extend_from_slice(&[
+                mix(fill.0, edge_rgb.0),
+                mix(fill.1, edge_rgb.1),
+                mix(fill.2, edge_rgb.2),
+                (a * 255.0).round() as u8,
+            ]);
+        }
+    }
+    out
+}
+
 /// The width of a glowing island edge, in pixels.
 pub const OUTLINE: f32 = 1.5;
 

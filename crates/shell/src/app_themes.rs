@@ -344,12 +344,12 @@ mod tests {
     fn terminal_colours_follow_the_theme() {
         let tokens = meridian_config::Tokens::built_in();
         let look = meridian_config::appearance::resolve(&tokens, |k| {
-            (k == "theme").then(|| "ember".to_string())
+            (k == "theme").then(|| "espresso".to_string())
         });
         let ini = foot_ini(&look.colors);
         assert!(ini.starts_with(FOOT_MARK));
-        assert!(ini.contains("background=2e3038"));
-        assert!(ini.contains("regular4=e69150"));
+        assert!(ini.contains("background=1c1613"));
+        assert!(ini.contains("regular4=d97706"));
         // The terminal keeps its own fixed-width font.
         assert!(!ini.contains("font="));
         assert_eq!(ini.lines().filter(|l| l.starts_with("regular")).count(), 8);
@@ -372,7 +372,7 @@ mod tests {
     #[test]
     fn colour_files_carry_the_look() {
         let a = meridian_config::appearance::resolve(&meridian_config::Tokens::built_in(), |k| {
-            (k == "theme").then(|| "forest".to_string())
+            (k == "theme").then(|| "army_green".to_string())
         });
         let css = gtk_css(&a.colors, a.light);
         assert!(css.starts_with(GTK_MARK));

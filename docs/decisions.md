@@ -1715,9 +1715,24 @@ shell).
 - **Choosing a theme** puts the font, the top bar shape and both
   see-through settings back to the theme's own ("auto"); picking a
   different one afterwards still wins.
-- **Later stages:** the special shapes (Mecha Cockpit's cut corners and
-  slanted tabs, Swiss Ink's hand-drawn borders and offset shadow, Smoked
-  Bento's floating islands), then blur behind see-through windows.
+- **Stage 2 (2026-12-11, "keep going"):**
+  - Windows are cut to the theme's corners all round. Before, only the
+    title bar's corners were shaped and the bottom corners were square in
+    every theme; the window engine now trims the app's picture too.
+  - Cut corners (Mecha Cockpit 22 px, Futuristic 14 px, Army Green 6 px);
+    hand-drawn uneven corners with a hard black ink shadow (Swiss Ink).
+  - A theme can give the focused window its own outline colour: black ink
+    for Swiss Ink, cyan for Mecha Cockpit (the accents stay red and gold).
+  - Mecha Cockpit's desktop pills lean like the picture.
+  - The window switcher button takes the theme's shape: octagon (Army
+    Green), hexagon (Futuristic), diamond (Mecha Cockpit), square (CRT
+    Terminal, Prism Glass), rounded square (Industrial).
+  - Smoked Bento: in Nexus, the title bar and toolbar, the sidebar and the
+    files are separate rounded islands with 8 px gaps showing the desktop.
+    Other apps keep their usual layout under a title bar island.
+  - Nexus's window can now be see-through, so see-through themes really
+    show what is behind it.
+- **Later stage:** blur behind see-through windows.
 - **Not changed (you didn't ask):** the Nexus layout and the title bar's
   size.
 - The boot screen and installer follow the default theme, so they are now

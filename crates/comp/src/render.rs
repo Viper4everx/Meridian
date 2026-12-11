@@ -47,6 +47,7 @@ smithay::backend::renderer::element::render_elements! {
     Memory=MemoryRenderBufferRenderElement<GlesRenderer>,
     Solid=smithay::backend::renderer::element::solid::SolidColorRenderElement,
     Texture=smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::GlesTexture>,
+    Clipped=crate::clip::Clipped,
 }
 
 /// The parts of the state needed to draw, borrowed separately from the
@@ -133,6 +134,8 @@ impl PanelShadows {
             border: [0.0; 4],
             ring: [0.0; 4],
             shadow: 0.0,
+            shape: crate::shaders::PLAIN,
+            ink: [0.0; 4],
         };
         match self.dims.get_mut(id) {
             Some((old, element)) => {
@@ -181,6 +184,8 @@ impl PanelShadows {
             ring: [0.0; 4],
             // A little stronger than under unfocused windows.
             shadow: 0.30 * alpha,
+            shape: crate::shaders::PLAIN,
+            ink: [0.0; 4],
         };
         let area = Rectangle::<i32, Logical>::new(
             (panel.loc.x - SHADOW, panel.loc.y - SHADOW).into(),
@@ -434,7 +439,53 @@ pub fn output_elements(
         let surface_elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = m
             .window
             .render_elements(renderer, to_physical(render_loc, scale), scale, fade);
-        elements.extend(surface_elements.into_iter().map(MeridianElement::from));
+        // Cut to the window's corners (D88). Menus reaching outside the
+        // window are left whole.
+        let clip = match scene.shaders {
+            Some(shaders) if style.title_bar && !style.maximized => {
+                let s = scale.x;
+                let f = record.frame;
+                let frame = Rectangle::<f64, Physical>::new(
+                    (
+                        f64::from(f.x - origin.x) * s,
+                        f64::from(f.y - origin.y) * s,
+                    )
+                        .into(),
+                    (f64::from(f.w) * s, f64::from(f.h) * s).into(),
+                );
+                let mut shape = window_shape(scene.tokens);
+                shape[1] *= s as f32;
+                shape[2] *= s as f32;
+                Some((
+                    shaders.clip.clone(),
+                    frame,
+                    scene.tokens.window.radius_px as f32 * s as f32,
+                    shape,
+                ))
+            }
+            _ => None,
+        };
+        for element in surface_elements {
+            let inside = clip.as_ref().is_some_and(|(_, frame, _, _)| {
+                let g = smithay::backend::renderer::element::Element::geometry(&element, scale).to_f64();
+                g.loc.x >= frame.loc.x - 1.0
+                    && g.loc.y >= frame.loc.y - 1.0
+                    && g.loc.x + g.size.w <= frame.loc.x + frame.size.w + 1.0
+                    && g.loc.y + g.size.h <= frame.loc.y + frame.size.h + 1.0
+            });
+            match &clip {
+                Some((program, frame, radius, shape)) if inside => {
+                    elements.push(MeridianElement::Clipped(crate::clip::Clipped::new(
+                        element,
+                        program.clone(),
+                        *frame,
+                        *radius,
+                        *shape,
+                    )));
+                }
+                _ => elements.push(MeridianElement::from(element)),
+            }
+        }
 
         let is_focused = Some(record.id) == focused;
         if style.title_bar {
@@ -742,6 +793,23 @@ fn title_element(
     }
 }
 
+/// The theme's window shape for the shaders (D88): kind (0 round, 1 cut,
+/// 2 hand-drawn), cut size, border width, ink shadow.
+pub fn window_shape(tokens: &Tokens) -> [f32; 4] {
+    let s = &tokens.dark.style;
+    let kind = match s.corners.as_deref() {
+        Some("cut") => 1.0,
+        Some("sketch") => 2.0,
+        _ => 0.0,
+    };
+    [
+        kind,
+        s.cut.unwrap_or(0) as f32,
+        s.border.unwrap_or(1).max(1) as f32,
+        if s.ink_shadow { 1.0 } else { 0.0 },
+    ]
+}
+
 #[allow(clippy::too_many_arguments)]
 fn frame_element(
     shaders: &Shaders,
@@ -755,8 +823,17 @@ fn frame_element(
 ) -> Option<PixelShaderElement> {
     let palette = &tokens.dark;
     let transparent = [0.0; 4];
+    // Floating islands (Smoked Bento, D88): the frame is only the title
+    // bar, rounded at the top; the app draws its own islands below, with
+    // gaps between them.
+    let islands = tokens.dark.style.islands && style.title_bar && !style.maximized;
+    let frame_h = if islands {
+        crate::deco::TITLE_H.min(frame.h)
+    } else {
+        frame.h
+    };
     let mut look = FrameLook {
-        rect: [SHADOW as f32, SHADOW as f32, frame.w as f32, frame.h as f32],
+        rect: [SHADOW as f32, SHADOW as f32, frame.w as f32, frame_h as f32],
         radius: if style.maximized {
             0.0
         } else {
@@ -785,13 +862,26 @@ fn frame_element(
         } else {
             transparent
         },
-        shadow: if style.maximized || !style.title_bar {
+        shadow: if style.maximized || !style.title_bar || islands {
             0.0
         } else if focused {
             0.32
         } else {
             0.2
         },
+        shape: if style.maximized || !style.title_bar {
+            crate::shaders::PLAIN
+        } else if islands {
+            [3.0, 0.0, 1.0, 0.0]
+        } else {
+            window_shape(tokens)
+        },
+        ink: premultiplied(
+            palette
+                .line
+                .unwrap_or(meridian_config::Color::new(0x14, 0x14, 0x14)),
+            1.0,
+        ),
     };
     // A window opening fades in with its frame and shadow (the colours
     // are premultiplied, so each part is simply scaled).
@@ -852,6 +942,8 @@ fn snap_preview(
         border: premultiplied(tokens.dark.accent, 0.7),
         ring: [0.0; 4],
         shadow: 0.0,
+        shape: crate::shaders::PLAIN,
+        ink: [0.0; 4],
     };
     match cache {
         Some((old, element)) if *old == rect => Some(element.clone()),

@@ -12,6 +12,7 @@
 mod audit;
 mod backend;
 mod cast;
+mod clip;
 mod clipboard;
 mod cursor;
 mod deco;

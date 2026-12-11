@@ -2112,7 +2112,8 @@ fn sidebar(h: &Nexus) -> Element<'_, Message> {
         .width(SIDEBAR_W)
         .height(Length::Fill)
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.surface_2)),
+            // As an island (D88), the island draws the rounded background.
+            background: (!look.islands).then_some(Background::Color(look.surface_2)),
             ..container::Style::default()
         })
         .into()
@@ -2388,11 +2389,56 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
     .width(Length::Fill)
     .style(move |_: &Theme| container::Style {
         background: Some(Background::Color(look.surface_2)),
+        // Islands (D88): the title bar and toolbar are one rounded box.
+        border: if look.islands {
+            Border {
+                radius: island_bottom(),
+                color: look.line,
+                width: 1.0,
+            }
+        } else {
+            Border::default()
+        },
         ..container::Style::default()
     });
+    if look.islands {
+        return bar.into();
+    }
     // A line between the toolbar and the window below it, in the window
     // outline's colour.
     column![bar, outline_line(h, Length::Fill, Length::Fixed(2.0))].into()
+}
+
+/// How round floating islands are (Smoked Bento, D88).
+const ISLAND_RADIUS: f32 = 12.0;
+/// The gap between islands.
+const ISLAND_GAP: f32 = 8.0;
+
+/// Rounded bottom corners only (an island's lower part).
+fn island_bottom() -> iced::border::Radius {
+    iced::border::Radius {
+        top_left: 0.0,
+        top_right: 0.0,
+        bottom_right: ISLAND_RADIUS,
+        bottom_left: ISLAND_RADIUS,
+    }
+}
+
+/// A floating island: a rounded box with a faint edge (D88).
+fn island<'a>(look: Look, content: Element<'a, Message>, fill: Color) -> Element<'a, Message> {
+    container(content)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(fill)),
+            border: Border {
+                radius: ISLAND_RADIUS.into(),
+                color: look.line,
+                width: 1.0,
+            },
+            ..container::Style::default()
+        })
+        .into()
 }
 
 /// A dividing line in the window outline's colour: under the toolbar,
@@ -2921,6 +2967,14 @@ fn footer(h: &Nexus) -> Element<'_, Message> {
     .width(Length::Fill)
     .style(move |_: &Theme| container::Style {
         background: Some(Background::Color(look.surface_2)),
+        border: if look.islands {
+            Border {
+                radius: island_bottom(),
+                ..Border::default()
+            }
+        } else {
+            Border::default()
+        },
         ..container::Style::default()
     });
     // A clear line between the files and the folder path (your request).
@@ -3984,24 +4038,45 @@ fn view(h: &Nexus) -> Element<'_, Message> {
     if let Some(r) = &h.choose {
         main = main.push(chooser_bar(h, r));
     }
+    let islands = look.islands;
     let mut parts: Vec<Element<'_, Message>> = Vec::new();
-    if !narrow {
-        parts.push(sidebar(h));
-        parts.push(outline_line(h, Length::Fixed(2.0), Length::Fill));
+    if islands {
+        // Smoked Bento (D88): the sidebar and the files float apart.
+        if !narrow {
+            parts.push(
+                container(island(look, sidebar(h), look.surface_2))
+                    .width(SIDEBAR_W)
+                    .into(),
+            );
+            parts.push(Space::new().width(ISLAND_GAP).into());
+        }
+        parts.push(island(look, main.into(), look.surface));
+    } else {
+        if !narrow {
+            parts.push(sidebar(h));
+            parts.push(outline_line(h, Length::Fixed(2.0), Length::Fill));
+        }
+        parts.push(main.into());
     }
-    parts.push(main.into());
     if h.rtl {
         parts.reverse();
     }
     // The toolbar runs across the whole window, above the sidebar too.
+    let gap: Element<'_, Message> = if islands {
+        Space::new().height(ISLAND_GAP).into()
+    } else {
+        Space::new().height(0).into()
+    };
     let body = container(column![
         toolbar(h),
+        gap,
         Row::with_children(parts).height(Length::Fill)
     ])
     .width(Length::Fill)
     .height(Length::Fill)
     .style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(look.surface)),
+        // Islands: the gaps show what is behind the window.
+        background: (!islands).then_some(Background::Color(look.surface)),
         text_color: Some(look.text),
         ..container::Style::default()
     });
@@ -4094,7 +4169,11 @@ fn main() -> iced::Result {
         })
         .theme(|h: &Nexus| h.look.theme())
         .style(|h: &Nexus, _t: &Theme| iced::theme::Style {
-            background_color: h.look.surface,
+            background_color: if h.look.islands {
+                Color::TRANSPARENT
+            } else {
+                h.look.surface
+            },
             text_color: h.look.text,
         })
         .default_font(look.font)
@@ -4103,6 +4182,9 @@ fn main() -> iced::Result {
             size: iced::Size::new(960.0, 620.0),
             // See docs/window-sizes.md: the sidebar folds away below 620.
             min_size: Some(iced::Size::new(420.0, 360.0)),
+            // See-through themes and Smoked Bento's gaps (D88) need a
+            // window that can show what is behind it.
+            transparent: true,
             platform_specific: iced::window::settings::PlatformSpecific {
                 application_id: "meridian-nexus".into(),
                 ..Default::default()

@@ -13,7 +13,7 @@
 //! programs ask for high precision and keep their arithmetic small.
 
 use smithay::backend::renderer::gles::{
-    GlesPixelProgram, GlesRenderer, Uniform, UniformName, UniformType,
+    GlesPixelProgram, GlesRenderer, GlesTexProgram, Uniform, UniformName, UniformType,
 };
 
 /// Draws one window frame: shadow, body, border and focus ring.
@@ -39,6 +39,11 @@ uniform vec4 u_fill;     // body color
 uniform vec4 u_border;   // 1 px border just inside the edge
 uniform vec4 u_ring;     // 1 px ring just outside the edge (focus outline)
 uniform float u_shadow;  // shadow opacity, 0 for none
+uniform vec4 u_shape;    // the theme's shape (D88): kind (0 round, 1 cut
+                         // corners, 2 hand-drawn, 3 top corners only),
+                         // cut size, border width,
+                         // and 1 for a hard offset "ink" shadow
+uniform vec4 u_ink;      // the ink shadow's colour
 
 // Signed distance from p to a rounded box centred on 0 with half-size b:
 // negative inside, positive outside, in pixels.
@@ -46,6 +51,8 @@ float rounded_box(vec2 p, vec2 b, float r) {
     vec2 q = abs(p) - b + vec2(r);
     return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 }
+
+SHAPE_FUNCTION
 
 // Paints `top` over `bottom`.
 vec4 over(vec4 top, vec4 bottom) {
@@ -56,16 +63,23 @@ void main() {
     vec2 pos = v_coords * size;
     vec2 half_size = u_rect.zw * 0.5;
     vec2 centre = u_rect.xy + half_size;
-    float d = rounded_box(pos - centre, half_size, u_radius);
+    float d = shape(pos - centre, half_size, u_radius, u_shape);
 
-    // A soft shadow, slightly lower than the window.
-    float ds = rounded_box(pos - centre - vec2(0.0, 4.0), half_size, u_radius);
-    vec4 color = vec4(0.0, 0.0, 0.0, u_shadow * (1.0 - smoothstep(-6.0, 18.0, ds)));
+    vec4 color;
+    if (u_shape.w > 0.5) {
+        // Swiss Ink: a hard ink shadow, down and to the right.
+        float di = shape(pos - centre - vec2(5.0, 6.0), half_size, u_radius, u_shape);
+        color = u_ink * clamp(0.5 - di, 0.0, 1.0);
+    } else {
+        // A soft shadow, slightly lower than the window.
+        float ds = shape(pos - centre - vec2(0.0, 4.0), half_size, u_radius, u_shape);
+        color = vec4(0.0, 0.0, 0.0, u_shadow * (1.0 - smoothstep(-6.0, 18.0, ds)));
+    }
     // No shadow under the window itself (it would darken see-through apps).
     color *= clamp(d, 0.0, 1.0);
 
     float inside = clamp(0.5 - d, 0.0, 1.0);
-    float border_band = inside * clamp(d + 1.5, 0.0, 1.0);
+    float border_band = inside * clamp(d + max(u_shape.z, 1.0) + 0.5, 0.0, 1.0);
     float ring_band = clamp(d + 0.5, 0.0, 1.0) * clamp(1.5 - d, 0.0, 1.0);
 
     color = over(u_fill * inside, color);
@@ -77,6 +91,98 @@ void main() {
         color = vec4(0.0, 0.3, 0.0, 0.2) + color * 0.8;
 #endif
     gl_FragColor = color * alpha;
+}
+"#;
+
+/// The window shapes (D88), shared by the frame and the clip programs.
+/// `p` is relative to the window's centre, `b` its half size.
+const SHAPE: &str = r#"
+float shape(vec2 p, vec2 b, float r, vec4 s) {
+    if (s.x > 2.5) {
+        // Only the top corners round (a title bar island).
+        return rounded_box(p, b, p.y < 0.0 ? r : 0.0);
+    }
+    if (s.x > 1.5) {
+        // Hand-drawn: each corner a different roundness, and edges that
+        // wander by a fraction of a pixel, like a pen line.
+        float rr = p.x < 0.0 ? (p.y < 0.0 ? 14.0 : 6.0) : (p.y < 0.0 ? 4.0 : 12.0);
+        float wobble = 0.6 * sin(p.x * 0.045 + p.y * 0.031) + 0.4 * sin(p.y * 0.09);
+        return rounded_box(p, b, rr) + wobble;
+    }
+    if (s.x > 0.5) {
+        // Cut corners: a box with its four corners sliced off at 45 degrees.
+        vec2 q = abs(p) - b;
+        float box = min(max(q.x, q.y), 0.0) + length(max(q, 0.0));
+        float cut = (q.x + q.y + s.y) * 0.70710678;
+        return max(box, cut);
+    }
+    return rounded_box(p, b, r);
+}
+"#;
+
+/// Cuts an app's picture to its window's shape (D88): pixels outside the
+/// frame's corners are not drawn, so the bottom corners match the theme.
+/// Smithay's own texture program, plus a mask.
+const CLIP: &str = r#"
+#version 100
+
+//_DEFINES_
+
+#if defined(EXTERNAL)
+#extension GL_OES_EGL_image_external : require
+#endif
+
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+#if defined(EXTERNAL)
+uniform samplerExternalOES tex;
+#else
+uniform sampler2D tex;
+#endif
+
+uniform float alpha;
+varying vec2 v_coords;
+
+#if defined(DEBUG_FLAGS)
+uniform float tint;
+#endif
+
+uniform vec4 u_map;      // texture position to screen pixels: scale x, y, offset x, y
+uniform vec4 u_rect;     // the window frame on screen: x, y, width, height
+uniform float u_radius;
+uniform vec4 u_shape;
+
+float rounded_box(vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + vec2(r);
+    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+
+SHAPE_FUNCTION
+
+void main() {
+    vec4 color = texture2D(tex, v_coords);
+
+#if defined(NO_ALPHA)
+    color = vec4(color.rgb, 1.0) * alpha;
+#else
+    color = color * alpha;
+#endif
+
+    vec2 pos = v_coords * u_map.xy + u_map.zw;
+    vec2 half_size = u_rect.zw * 0.5;
+    float d = shape(pos - u_rect.xy - half_size, half_size, u_radius, u_shape);
+    // Inside the border only.
+    color *= clamp(0.5 - (d + max(u_shape.z, 1.0)), 0.0, 1.0);
+
+#if defined(DEBUG_FLAGS)
+    if (tint == 1.0)
+        color = vec4(0.0, 0.2, 0.0, 0.2) + color * 0.8;
+#endif
+
+    gl_FragColor = color;
 }
 "#;
 
@@ -126,13 +232,17 @@ void main() {
 pub struct Shaders {
     pub frame: GlesPixelProgram,
     pub wallpaper: GlesPixelProgram,
+    /// Cuts apps' pictures to their window's shape (D88).
+    pub clip: GlesTexProgram,
 }
 
 impl Shaders {
     pub fn compile(renderer: &mut GlesRenderer) -> anyhow::Result<Self> {
         let frame = renderer.compile_custom_pixel_shader(
-            FRAME,
+            FRAME.replace("SHAPE_FUNCTION", SHAPE),
             &[
+                UniformName::new("u_shape", UniformType::_4f),
+                UniformName::new("u_ink", UniformType::_4f),
                 UniformName::new("u_rect", UniformType::_4f),
                 UniformName::new("u_radius", UniformType::_1f),
                 UniformName::new("u_fill", UniformType::_4f),
@@ -148,7 +258,20 @@ impl Shaders {
                 UniformName::new("u_edge", UniformType::_3f),
             ],
         )?;
-        Ok(Self { frame, wallpaper })
+        let clip = renderer.compile_custom_texture_shader(
+            CLIP.replace("SHAPE_FUNCTION", SHAPE),
+            &[
+                UniformName::new("u_map", UniformType::_4f),
+                UniformName::new("u_rect", UniformType::_4f),
+                UniformName::new("u_radius", UniformType::_1f),
+                UniformName::new("u_shape", UniformType::_4f),
+            ],
+        )?;
+        Ok(Self {
+            frame,
+            wallpaper,
+            clip,
+        })
     }
 }
 
@@ -168,7 +291,14 @@ pub struct FrameLook {
     pub border: [f32; 4],
     pub ring: [f32; 4],
     pub shadow: f32,
+    /// The theme's shape (D88): kind, cut size, border width, ink shadow.
+    pub shape: [f32; 4],
+    /// The ink shadow's colour (premultiplied).
+    pub ink: [f32; 4],
 }
+
+/// A plain shape: rounded corners, 1 px border, soft shadow.
+pub const PLAIN: [f32; 4] = [0.0, 0.0, 1.0, 0.0];
 
 impl FrameLook {
     pub fn uniforms(&self) -> Vec<Uniform<'static>> {
@@ -179,6 +309,8 @@ impl FrameLook {
             Uniform::new("u_border", self.border),
             Uniform::new("u_ring", self.ring),
             Uniform::new("u_shadow", self.shadow),
+            Uniform::new("u_shape", self.shape),
+            Uniform::new("u_ink", self.ink),
         ]
     }
 }

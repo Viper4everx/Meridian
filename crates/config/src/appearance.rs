@@ -435,7 +435,12 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         colors.title_bar = title;
     }
     colors.title_text = readable_on(colors.title_bar);
-    colors.highlight = color_setting(get("window_highlight").as_deref()).unwrap_or(colors.accent);
+    let theme_highlight = (theme != "custom")
+        .then(|| tokens.palette(&theme).style.highlight)
+        .flatten();
+    colors.highlight = color_setting(get("window_highlight").as_deref())
+        .or(theme_highlight)
+        .unwrap_or(colors.accent);
 
     let theme_opacity = if theme == "custom" {
         1.0

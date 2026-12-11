@@ -88,11 +88,32 @@ pub struct ThemeStyle {
     pub pill_text: Option<Color>,
     pub pill_idle: Option<Color>,
     pub pill_radius: Option<f32>,
+    /// "slant": the pills are parallelograms leaning right (Mecha
+    /// Cockpit); otherwise rounded boxes.
+    pub pill_shape: Option<String>,
     /// Window corner roundness and border width, in pixels.
     pub radius: Option<u32>,
     pub border: Option<u32>,
+    /// Window corners: "round" (the default), "cut" (sliced off at 45
+    /// degrees, `cut` pixels) or "sketch" (hand-drawn), stage 2 of D88.
+    pub corners: Option<String>,
+    pub cut: Option<u32>,
+    /// The focused window's outline, when it isn't the accent (Swiss
+    /// Ink's black ink, Mecha Cockpit's cyan frame).
+    pub highlight: Option<Color>,
+    /// A hard ink shadow down and to the right, in the line colour,
+    /// instead of the soft one (Swiss Ink).
+    #[serde(default)]
+    pub ink_shadow: bool,
     /// The theme's font family (when the person hasn't chosen one).
     pub font: Option<String>,
+    /// Floating islands (Smoked Bento): the title bar and toolbar, the
+    /// sidebar and the files are separate rounded boxes with gaps.
+    #[serde(default)]
+    pub islands: bool,
+    /// The window switcher button's shape: circle (the default), square,
+    /// rounded_square, hexagon, octagon or diamond.
+    pub orb: Option<String>,
     /// Window titles in capitals.
     #[serde(default)]
     pub caps: bool,

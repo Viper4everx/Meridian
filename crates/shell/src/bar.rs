@@ -50,7 +50,12 @@ struct Bar {
     /// of the island, and of the next one for joints: 0 plain, 1 accent
     /// edge, 2 second accent edge).
     ends: RefCell<HashMap<(u8, usize, usize), image::Handle>>,
+    /// Slanted pill pictures (D88), by fill and edge colour.
+    slants: RefCell<HashMap<SlantKey, image::Handle>>,
 }
+
+/// A slanted pill's fill and edge colours.
+type SlantKey = ((u8, u8, u8), Option<(u8, u8, u8)>);
 
 #[to_layer_message]
 #[derive(Debug, Clone)]
@@ -279,6 +284,64 @@ fn group(rtl: bool, mut items: Vec<Element<'_, Message>>, spacing: u32) -> Row<'
         .align_y(Alignment::Center)
 }
 
+/// Width and height of a slanted pill, and how far it leans.
+const SLANT_W: u32 = 30;
+const SLANT_H: u32 = 20;
+const SLANT: f32 = 6.0;
+
+/// A desktop pill as a leaning parallelogram (Mecha Cockpit, D88): a
+/// picture under the number. The others get a thin edge in the second
+/// accent, like the theme's picture.
+fn slanted_pill(bar: &Bar, desktop: u8, current: bool) -> Element<'_, Message> {
+    let look = bar.look;
+    let rgb = crate::style::rgb;
+    let (fill, edge, text_colour) = if current {
+        (rgb(look.pill), None, look.pill_text)
+    } else {
+        (
+            rgb(look.pill_idle.unwrap_or(look.bar_background)),
+            Some(rgb(look.accent_2)),
+            look.white,
+        )
+    };
+    let handle = bar
+        .slants
+        .borrow_mut()
+        .entry((fill, edge))
+        .or_insert_with(|| {
+            image::Handle::from_rgba(
+                SLANT_W,
+                SLANT_H,
+                crate::bar_style::slanted_pill(SLANT_W, SLANT_H, SLANT, fill, edge),
+            )
+        })
+        .clone();
+    let bold = Font {
+        weight: iced::font::Weight::Bold,
+        ..look.font
+    };
+    let number = button(
+        text(desktop.to_string())
+            .size(12)
+            .font(bold)
+            .color(text_colour)
+            .width(Length::Fill)
+            .align_x(iced::alignment::Horizontal::Center),
+    )
+    .width(SLANT_W as f32)
+    .height(SLANT_H as f32)
+    .padding(iced::Padding::from([2, 0]))
+    .style(|_, _| button::Style::default())
+    .on_press(Message::SwitchTo(desktop));
+    iced::widget::stack![
+        image(handle)
+            .width(SLANT_W as f32)
+            .height(SLANT_H as f32),
+        number
+    ]
+    .into()
+}
+
 fn label(content: String, look: Look) -> Element<'static, Message> {
     text(content).size(13).color(look.white).into()
 }
@@ -296,6 +359,9 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         .in_order(bar.rtl)
         .into_iter()
         .map(|(desktop, current)| {
+            if look.pill_slant {
+                return reach(slanted_pill(bar, desktop, current), Message::SwitchTo(desktop));
+            }
             let pill: Element<'_, Message> = button(
                 text(desktop.to_string())
                     .size(12)
@@ -895,6 +961,7 @@ pub fn run() -> anyhow::Result<()> {
             remote: None,
             remote_dialog: None,
             icons: RefCell::new(HashMap::new()),
+            slants: RefCell::new(HashMap::new()),
             ends: RefCell::new(HashMap::new()),
         },
         || "meridian-top-bar".to_owned(),
