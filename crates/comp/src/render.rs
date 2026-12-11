@@ -138,6 +138,9 @@ impl PanelShadows {
             shape: crate::shaders::PLAIN,
             ink: [0.0; 4],
             fill_h: crate::shaders::FILL_ALL,
+            glow: [0.0; 4],
+            glow2: [0.0; 4],
+            sheen: 0.0,
         };
         match self.dims.get_mut(id) {
             Some((old, element)) => {
@@ -189,6 +192,9 @@ impl PanelShadows {
             shape: crate::shaders::PLAIN,
             ink: [0.0; 4],
             fill_h: crate::shaders::FILL_ALL,
+            glow: [0.0; 4],
+            glow2: [0.0; 4],
+            sheen: 0.0,
         };
         let area = Rectangle::<i32, Logical>::new(
             (panel.loc.x - SHADOW, panel.loc.y - SHADOW).into(),
@@ -942,7 +948,13 @@ pub fn window_shape(tokens: &Tokens) -> [f32; 4] {
         kind,
         s.cut.unwrap_or(0) as f32,
         s.border.unwrap_or(1).max(1) as f32,
-        if s.ink_shadow { 1.0 } else { 0.0 },
+        if s.stacked_sheets {
+            2.0
+        } else if s.ink_shadow {
+            1.0
+        } else {
+            0.0
+        },
     ]
 }
 
@@ -964,6 +976,9 @@ fn frame_element(
     // gaps between them.
     let islands = tokens.dark.style.islands && style.title_bar && !style.maximized;
     let blur = tokens.dark.style.blur && style.title_bar;
+    let ts = &tokens.dark.style;
+    // Glow and sheen only on framed, unmaximized windows.
+    let plain_frame = style.title_bar && !style.maximized;
     let frame_h = if islands {
         crate::deco::TITLE_H.min(frame.h)
     } else {
@@ -1017,16 +1032,35 @@ fn frame_element(
         } else {
             window_shape(tokens)
         },
+        // Swiss Ink's solid ink; Paper's sheet edges are fainter.
         ink: premultiplied(
             palette
                 .line
                 .unwrap_or(meridian_config::Color::new(0x14, 0x14, 0x14)),
-            1.0,
+            if tokens.dark.style.stacked_sheets {
+                palette.line_strong_opacity as f32
+            } else {
+                1.0
+            },
         ),
         fill_h: if blur {
             crate::deco::TITLE_H as f32
         } else {
             crate::shaders::FILL_ALL
+        },
+        // The theme's glow, on the window in front (D88).
+        glow: match (&ts.glow, focused && plain_frame) {
+            (Some(c), true) => premultiplied(*c, ts.glow_opacity.unwrap_or(0.15) as f32),
+            _ => transparent,
+        },
+        glow2: match (&ts.glow_2, focused && plain_frame) {
+            (Some(c), true) => premultiplied(*c, ts.glow_2_opacity.unwrap_or(0.1) as f32),
+            _ => transparent,
+        },
+        sheen: if plain_frame {
+            ts.sheen.unwrap_or(0.0) as f32
+        } else {
+            0.0
         },
     };
     // A window opening fades in with its frame and shadow (the colours
@@ -1091,6 +1125,9 @@ fn snap_preview(
         shape: crate::shaders::PLAIN,
         ink: [0.0; 4],
         fill_h: crate::shaders::FILL_ALL,
+        glow: [0.0; 4],
+        glow2: [0.0; 4],
+        sheen: 0.0,
     };
     match cache {
         Some((old, element)) if *old == rect => Some(element.clone()),

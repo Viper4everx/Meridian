@@ -1806,7 +1806,19 @@ impl Nexus {
                     } else {
                         meridian_icons::folder_top(colour)
                     };
-                    image::Handle::from_rgba(px, px, art::folder(px, top, colour))
+                    // In the theme's folder shape (D88).
+                    image::Handle::from_rgba(
+                        px,
+                        px,
+                        meridian_icons::folder_shaped_rgba(
+                            px,
+                            self.look.folder_shape,
+                            top,
+                            colour,
+                            rgb(self.look.folder_stroke),
+                            rgb(self.look.folder_mark),
+                        ),
+                    )
                 }
                 2 => {
                     let file_kind = FileKind::all()[usize::from(which).min(9)];

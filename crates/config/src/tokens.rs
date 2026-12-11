@@ -101,6 +101,17 @@ pub struct ThemeStyle {
     /// The focused window's outline, when it isn't the accent (Swiss
     /// Ink's black ink, Mecha Cockpit's cyan frame).
     pub highlight: Option<Color>,
+    /// Two paper sheets peeking out under the window (Paper).
+    #[serde(default)]
+    pub stacked_sheets: bool,
+    /// A soft coloured glow around the window in front, and a second,
+    /// tighter one (Cyberpunk's pink and cyan), with their strengths.
+    pub glow: Option<Color>,
+    pub glow_opacity: Option<f64>,
+    pub glow_2: Option<Color>,
+    pub glow_2_opacity: Option<f64>,
+    /// A thin light line inside the window's top edge (glass), 0 to 1.
+    pub sheen: Option<f64>,
     /// A hard ink shadow down and to the right, in the line colour,
     /// instead of the soft one (Swiss Ink).
     #[serde(default)]
@@ -128,6 +139,11 @@ pub struct ThemeStyle {
     pub pattern_size: Option<u32>,
     pub folder_top: Option<Color>,
     pub folder_bottom: Option<Color>,
+    /// The folder's shape: standard, tech, block or sketch; its outline
+    /// and the small bar or dot on it.
+    pub folder_shape: Option<String>,
+    pub folder_stroke: Option<Color>,
+    pub folder_mark: Option<Color>,
 }
 
 /// The wallpaper's two greys.
@@ -315,6 +331,9 @@ impl Palette {
             ("panel_opacity", self.panel_opacity.unwrap_or(1.0)),
             ("top_bar_opacity", self.style.top_bar_opacity.unwrap_or(1.0)),
             ("pattern_opacity", self.style.pattern_opacity.unwrap_or(0.0)),
+            ("glow_opacity", self.style.glow_opacity.unwrap_or(0.0)),
+            ("glow_2_opacity", self.style.glow_2_opacity.unwrap_or(0.0)),
+            ("sheen", self.style.sheen.unwrap_or(0.0)),
         ] {
             if !(0.0..=1.0).contains(&value) {
                 return Err(ConfigError::BadOpacity(name));

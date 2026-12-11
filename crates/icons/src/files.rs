@@ -266,6 +266,232 @@ pub fn folder_rgba(px: u32, top: (u8, u8, u8), bottom: (u8, u8, u8)) -> Vec<u8> 
         .collect()
 }
 
+/// The folder shapes themes can choose (D88, from your theme file).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FolderShape {
+    /// The standard rounded folder ([`folder_rgba`]).
+    Standard,
+    /// A tech folder: an outline, a corner cut at 45 degrees and a small
+    /// coloured bar (Mecha Cockpit, Industrial, Futuristic, Army Green,
+    /// Cyberpunk).
+    Tech,
+    /// Square blocks with an outline (CRT Terminal).
+    Block,
+    /// Ink outlines with an offset black shadow and a red dot (Swiss Ink).
+    Sketch,
+}
+
+impl FolderShape {
+    pub fn parse(name: Option<&str>) -> Self {
+        match name {
+            Some("tech") => FolderShape::Tech,
+            Some("block") => FolderShape::Block,
+            Some("sketch") => FolderShape::Sketch,
+            _ => FolderShape::Standard,
+        }
+    }
+}
+
+/// A folder in a theme's shape, `px` pixels square, straight RGBA. `top`
+/// and `bottom` are the face's colours, `stroke` the outline and `mark`
+/// the small bar or dot. Drawn on a 36-unit grid like your theme file.
+pub fn folder_shaped_rgba(
+    px: u32,
+    shape: FolderShape,
+    top: (u8, u8, u8),
+    bottom: (u8, u8, u8),
+    stroke: (u8, u8, u8),
+    mark: (u8, u8, u8),
+) -> Vec<u8> {
+    if shape == FolderShape::Standard {
+        return folder_rgba(px, top, bottom);
+    }
+    let Some(mut pm) = Pixmap::new(px, px) else {
+        return vec![0; (px * px * 4) as usize];
+    };
+    let t = Transform::from_scale(px as f32 / 36.0, px as f32 / 36.0);
+    let rgba = |c: (u8, u8, u8), a: u8| Color::from_rgba8(c.0, c.1, c.2, a);
+    let paint_of = |c: Color| Paint {
+        shader: Shader::SolidColor(c),
+        anti_alias: true,
+        ..Paint::default()
+    };
+    // Fills and outlines one shape.
+    let mut draw = |build: &dyn Fn(&mut PathBuilder), face: Option<Shader<'static>>, line: Option<(Color, f32)>| {
+        let mut pb = PathBuilder::new();
+        build(&mut pb);
+        let Some(path) = pb.finish() else {
+            return;
+        };
+        if let Some(shader) = face {
+            let paint = Paint {
+                shader,
+                anti_alias: true,
+                ..Paint::default()
+            };
+            pm.fill_path(&path, &paint, FillRule::Winding, t, None);
+        }
+        if let Some((c, w)) = line {
+            let stroke = tiny_skia::Stroke {
+                width: w,
+                line_join: tiny_skia::LineJoin::Round,
+                ..tiny_skia::Stroke::default()
+            };
+            pm.stroke_path(&path, &paint_of(c), &stroke, t, None);
+        }
+    };
+    let gradient = |from: (u8, u8, u8), to: (u8, u8, u8), y0: f32, y1: f32| {
+        LinearGradient::new(
+            Point::from_xy(0.0, y0),
+            Point::from_xy(0.0, y1),
+            vec![
+                GradientStop::new(0.0, rgba(from, 255)),
+                GradientStop::new(1.0, rgba(to, 255)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+        .unwrap_or(Shader::SolidColor(rgba(to, 255)))
+    };
+    let solid = |c: (u8, u8, u8)| Shader::SolidColor(rgba(c, 255));
+    match shape {
+        FolderShape::Tech => {
+            let back = folder_back(bottom);
+            draw(
+                &|pb| {
+                    pb.move_to(4.0, 9.5);
+                    pb.quad_to(4.0, 7.5, 6.0, 7.5);
+                    pb.line_to(13.5, 7.5);
+                    pb.line_to(16.0, 10.5);
+                    pb.line_to(30.0, 10.5);
+                    pb.quad_to(32.0, 10.5, 32.0, 12.5);
+                    pb.line_to(32.0, 25.5);
+                    pb.line_to(28.5, 29.0);
+                    pb.line_to(6.0, 29.0);
+                    pb.quad_to(4.0, 29.0, 4.0, 27.0);
+                    pb.close();
+                },
+                Some(solid(back)),
+                Some((rgba(stroke, 255), 1.4)),
+            );
+            draw(
+                &|pb| {
+                    pb.move_to(4.0, 13.5);
+                    pb.line_to(32.0, 13.5);
+                    pb.line_to(32.0, 25.5);
+                    pb.line_to(28.5, 29.0);
+                    pb.line_to(6.0, 29.0);
+                    pb.quad_to(4.0, 29.0, 4.0, 27.0);
+                    pb.close();
+                },
+                Some(gradient(top, bottom, 13.5, 29.0)),
+                Some((rgba(stroke, 255), 1.4)),
+            );
+            draw(
+                &|pb| {
+                    pb.move_to(5.0, 14.5);
+                    pb.line_to(31.0, 14.5);
+                },
+                None,
+                Some((rgba((255, 255, 255), 46), 1.0)),
+            );
+            draw(
+                &|pb| {
+                    if let Some(r) = tiny_skia::Rect::from_xywh(8.0, 23.5, 7.0, 2.0) {
+                        pb.push_rect(r);
+                    }
+                },
+                Some(solid(mark)),
+                None,
+            );
+        }
+        FolderShape::Block => {
+            draw(
+                &|pb| {
+                    pb.move_to(4.0, 8.0);
+                    pb.line_to(14.0, 8.0);
+                    pb.line_to(17.0, 11.0);
+                    pb.line_to(32.0, 11.0);
+                    pb.line_to(32.0, 28.0);
+                    pb.line_to(4.0, 28.0);
+                    pb.close();
+                },
+                Some(solid(top)),
+                Some((rgba(stroke, 255), 1.6)),
+            );
+            draw(
+                &|pb| {
+                    if let Some(r) = tiny_skia::Rect::from_xywh(4.0, 13.0, 28.0, 15.0) {
+                        pb.push_rect(r);
+                    }
+                },
+                Some(solid(bottom)),
+                Some((rgba(stroke, 255), 1.6)),
+            );
+            draw(
+                &|pb| {
+                    if let Some(r) = tiny_skia::Rect::from_xywh(8.0, 23.0, 8.0, 2.0) {
+                        pb.push_rect(r);
+                    }
+                },
+                Some(solid(mark)),
+                None,
+            );
+        }
+        FolderShape::Sketch => {
+            // The ink shadow, then the back and the face over it.
+            draw(
+                &|pb| {
+                    pb.move_to(5.0, 10.0);
+                    pb.line_to(14.0, 10.0);
+                    pb.line_to(16.5, 13.0);
+                    pb.line_to(31.0, 13.0);
+                    pb.line_to(31.0, 29.0);
+                    pb.line_to(5.0, 29.0);
+                    pb.close();
+                },
+                Some(solid(stroke)),
+                None,
+            );
+            draw(
+                &|pb| {
+                    pb.move_to(4.0, 9.0);
+                    pb.line_to(13.5, 9.0);
+                    pb.line_to(16.0, 12.0);
+                    pb.line_to(30.0, 12.0);
+                    pb.line_to(30.0, 28.0);
+                    pb.line_to(4.0, 28.0);
+                    pb.close();
+                },
+                Some(solid(top)),
+                Some((rgba(stroke, 255), 1.8)),
+            );
+            draw(
+                &|pb| {
+                    if let Some(r) = tiny_skia::Rect::from_xywh(4.0, 13.5, 26.0, 14.5) {
+                        pb.push_rect(r);
+                    }
+                },
+                Some(solid(bottom)),
+                Some((rgba(stroke, 255), 1.8)),
+            );
+            draw(
+                &|pb| pb.push_circle(9.5, 20.5, 2.2),
+                Some(solid(mark)),
+                None,
+            );
+        }
+        FolderShape::Standard => {}
+    }
+    pm.pixels()
+        .iter()
+        .flat_map(|p| {
+            let c = p.demultiply();
+            [c.red(), c.green(), c.blue(), c.alpha()]
+        })
+        .collect()
+}
+
 /// The face's top colour for a folder colour (its bottom): a quarter of the
 /// way to white, as in the reference (#6C63FF at the bottom, #8F89FF above).
 pub fn folder_top(bottom: (u8, u8, u8)) -> (u8, u8, u8) {
@@ -384,6 +610,19 @@ mod tests {
     #[test]
     fn folder_colours_follow_the_reference() {
         assert_eq!(folder_top((0x6C, 0x63, 0xFF)), (0x8F, 0x88, 0xFF));
+        // Every theme shape draws something, and Standard is the usual folder.
+        let (a, b, s, m) = ((0x40, 0x40, 0x40), (0x20, 0x20, 0x20), (255, 0, 0), (0, 255, 0));
+        for shape in [FolderShape::Tech, FolderShape::Block, FolderShape::Sketch] {
+            let px = folder_shaped_rgba(36, shape, a, b, s, m);
+            assert_eq!(px.len(), 36 * 36 * 4);
+            assert!(px.chunks(4).filter(|p| p[3] > 0).count() > 200, "{shape:?}");
+        }
+        assert_eq!(
+            folder_shaped_rgba(36, FolderShape::Standard, a, b, s, m),
+            folder_rgba(36, a, b)
+        );
+        assert_eq!(FolderShape::parse(Some("tech")), FolderShape::Tech);
+        assert_eq!(FolderShape::parse(None), FolderShape::Standard);
         // Any colour gets its own darker back.
         let orange = folder_rgba(96, folder_top((0xF9, 0x73, 0x16)), (0xF9, 0x73, 0x16));
         let i = ((20 * 96 + 30) * 4) as usize; // on the tab

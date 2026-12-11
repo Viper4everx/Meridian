@@ -43,6 +43,10 @@ pub struct Look {
     /// The folder icon's two colours (D88).
     pub folder_top: Color,
     pub folder_bottom: Color,
+    /// The folder's shape, outline and mark (D88).
+    pub folder_shape: meridian_icons::FolderShape,
+    pub folder_stroke: Color,
+    pub folder_mark: Color,
     pub surface: Color,
     pub surface_2: Color,
     pub surface_3: Color,
@@ -174,6 +178,9 @@ impl Look {
             pattern_size: s.pattern_size.unwrap_or(16).max(2) as f32,
             folder_top: color(s.folder_top.unwrap_or(tokens.folder.top)),
             folder_bottom: color(s.folder_bottom.unwrap_or(tokens.folder.bottom)),
+            folder_shape: meridian_icons::FolderShape::parse(s.folder_shape.as_deref()),
+            folder_stroke: color(s.folder_stroke.unwrap_or(c.accent)),
+            folder_mark: color(s.folder_mark.unwrap_or(c.accent)),
             surface: see_through(color(c.surface)),
             surface_2: see_through(color(c.surface_2)),
             surface_3: color(c.surface_3),

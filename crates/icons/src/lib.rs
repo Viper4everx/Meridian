@@ -9,7 +9,10 @@ pub mod files;
 pub mod symbols;
 pub mod tiles;
 
-pub use files::{file_icon, file_icon_rgba, folder_rgba, folder_top, FileKind, BADGE};
+pub use files::{
+    file_icon, file_icon_rgba, folder_rgba, folder_shaped_rgba, folder_top, FileKind, FolderShape,
+    BADGE,
+};
 pub use symbols::{render_pixmap, render_rgba, write_sheet, Symbol};
 pub use tiles::{
     tile, tile_in, tile_rgba, tile_rgba_in, wants_dark_symbol, write_tile_sheet, AppSymbol, Pack,

@@ -57,6 +57,10 @@ folder_bottom = "#0891B2"
 #          pill_shape = "slant" for leaning parallelograms;
 #   radius, border = window corner roundness and border width in pixels;
 #   highlight = the focused window's outline when not the accent;
+#   glow, glow_opacity, glow_2, glow_2_opacity = soft coloured glows
+#          around the window in front; sheen = a thin light line inside
+#          the window's top edge (0 to 1); stacked_sheets = paper sheets
+#          peeking out under the window;
 #   corners = "round", "cut" (sliced off at 45 degrees, `cut` pixels) or
 #          "sketch" (hand-drawn); ink_shadow = a hard shadow in the line
 #          colour instead of the soft one;
@@ -68,7 +72,10 @@ folder_bottom = "#0891B2"
 #          rounded_square, hexagon, octagon or diamond;
 #   pattern = the canvas pattern: dots, grid, ruled, scanlines or radar,
 #          drawn in pattern_color at pattern_opacity, pattern_size apart;
-#   folder_top, folder_bottom = the folder icon's two colours.
+#   folder_top, folder_bottom = the folder icon's two colours;
+#   folder_shape = standard, tech (an outline, a cut corner and a bar),
+#          block (square, outlined) or sketch (ink and a red dot), with
+#          folder_stroke (the outline) and folder_mark (the bar or dot).
 
 [themes.obsidian_glow]  # deep glass, cyan focal glow
 bar = "#080A10"
@@ -88,6 +95,9 @@ line_strong_opacity = 0.12
 panel_opacity = 0.86
 
 [themes.obsidian_glow.style]
+glow = "#00E5FF"
+glow_opacity = 0.10
+sheen = 0.08
 blur = true
 top_bar = "#080A10"
 top_bar_opacity = 0.65
@@ -113,6 +123,7 @@ line_strong_opacity = 0.12
 panel_opacity = 0.80
 
 [themes.smoked_bento.style]
+sheen = 0.06
 blur = true
 islands = true
 top_bar = "#0F121C"
@@ -141,6 +152,10 @@ line_strong_opacity = 0.45
 panel_opacity = 0.92
 
 [themes.cyberpunk.style]
+glow = "#FF2A85"
+glow_opacity = 0.18
+glow_2 = "#00F0FF"
+glow_2_opacity = 0.12
 blur = true
 top_bar = "#0B0716"
 top_bar_opacity = 0.88
@@ -149,8 +164,11 @@ pattern = "grid"
 pattern_color = "#00F0FF"
 pattern_opacity = 0.04
 pattern_size = 24
-folder_top = "#FF5CA8"
-folder_bottom = "#C0166A"
+folder_top = "#4C145E"
+folder_bottom = "#1B0B2E"
+folder_shape = "tech"
+folder_stroke = "#FF2A85"
+folder_mark = "#00F0FF"
 
 [themes.riced]          # floating pill bar, light pastel blue
 bar = "#DBEAFE"
@@ -171,6 +189,8 @@ line_strong_opacity = 0.60
 panel_opacity = 0.94
 
 [themes.riced.style]
+glow = "#BAE6FD"
+glow_opacity = 0.35
 blur = true
 top_bar = "#E0F2FE"
 top_bar_opacity = 0.88
@@ -221,6 +241,9 @@ pattern_opacity = 0.05
 pattern_size = 24
 folder_top = "#43523A"
 folder_bottom = "#2A3424"
+folder_shape = "tech"
+folder_stroke = "#A3B86C"
+folder_mark = "#EAB308"
 
 [themes.swiss_ink]      # hand-drawn sketchbook: black ink, red marker
 bar = "#F7F3E8"
@@ -255,7 +278,10 @@ radius = 10
 border = 2
 font = "Comic Neue"
 folder_top = "#F3EFE4"
-folder_bottom = "#E5DFCF"
+folder_bottom = "#FCFBF7"
+folder_shape = "sketch"
+folder_stroke = "#141414"
+folder_mark = "#DC2626"
 
 [themes.prism_glass]    # smoked crystal, cyan and violet edges
 bar = "#0A0E1C"
@@ -276,6 +302,7 @@ line_strong_opacity = 0.26
 panel_opacity = 0.62
 
 [themes.prism_glass.style]
+sheen = 0.34
 blur = true
 orb = "square"
 top_bar = "#0C101E"
@@ -337,6 +364,7 @@ line_opacity = 0.14
 line_strong_opacity = 0.24
 
 [themes.industrial.style]
+sheen = 0.06
 orb = "rounded_square"
 top_bar = "#181A1E"
 top_bar_opacity = 1.0
@@ -354,6 +382,9 @@ pattern_opacity = 0.06
 pattern_size = 14
 folder_top = "#454D59"
 folder_bottom = "#2B3038"
+folder_shape = "tech"
+folder_stroke = "#6B7280"
+folder_mark = "#FF5C00"
 
 [themes.futuristic]     # orbital HUD, holo-blue grid
 bar = "#060C18"
@@ -374,6 +405,8 @@ line_strong_opacity = 0.38
 panel_opacity = 0.88
 
 [themes.futuristic.style]
+glow = "#38BDF8"
+glow_opacity = 0.14
 orb = "hexagon"
 corners = "cut"
 cut = 14
@@ -392,6 +425,9 @@ pattern_opacity = 0.05
 pattern_size = 22
 folder_top = "#1E4E79"
 folder_bottom = "#0C2340"
+folder_shape = "tech"
+folder_stroke = "#38BDF8"
+folder_mark = "#7DD3FC"
 
 [themes.paper]          # cotton stationery, red margin rule
 bar = "#F4EFE4"
@@ -411,6 +447,7 @@ line_opacity = 0.12
 line_strong_opacity = 0.22
 
 [themes.paper.style]
+stacked_sheets = true
 top_bar = "#F2ECE0"
 top_bar_opacity = 1.0
 top_bar_text = "#1C1917"
@@ -501,6 +538,8 @@ line_opacity = 0.30
 line_strong_opacity = 0.55
 
 [themes.crt_terminal.style]
+glow = "#33FF66"
+glow_opacity = 0.16
 orb = "square"
 top_bar = "#040804"
 top_bar_opacity = 1.0
@@ -516,8 +555,11 @@ pattern = "scanlines"
 pattern_color = "#33FF66"
 pattern_opacity = 0.05
 pattern_size = 3
-folder_top = "#0B3D14"
-folder_bottom = "#072A0E"
+folder_top = "#071A09"
+folder_bottom = "#041005"
+folder_shape = "block"
+folder_stroke = "#33FF66"
+folder_mark = "#33FF66"
 
 [themes.mecha_cockpit]  # cockpit HUD: cyan frame, targeting gold
 bar = "#040B16"
@@ -539,6 +581,8 @@ line_strong_opacity = 0.80
 panel_opacity = 0.88
 
 [themes.mecha_cockpit.style]
+glow = "#22D3EE"
+glow_opacity = 0.22
 orb = "diamond"
 pill_shape = "slant"
 highlight = "#22D3EE"
@@ -563,6 +607,10 @@ folder_top = "#163B66"
 folder_bottom = "#091529"
 
 # ----------------------------------------------------------------- wallpaper
+folder_shape = "tech"
+folder_stroke = "#38BDF8"
+folder_mark = "#FACC15"
+
 [wallpaper]
 center = "#62666D"      # lighter middle
 edge = "#4E5258"        # darker corners

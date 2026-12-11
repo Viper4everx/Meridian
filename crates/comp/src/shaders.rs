@@ -46,6 +46,9 @@ uniform vec4 u_shape;    // the theme's shape (D88): kind (0 round, 1 cut
 uniform vec4 u_ink;      // the ink shadow's colour
 uniform float u_fill_h;  // the body is filled only this far down (blur
                          // themes fill just the title bar, D88)
+uniform vec4 u_glow;     // a soft coloured glow around the window (D88)
+uniform vec4 u_glow2;    // a second, tighter glow (Cyberpunk's cyan)
+uniform float u_sheen;   // a 1 px light line inside the top edge (glass)
 
 // Signed distance from p to a rounded box centred on 0 with half-size b:
 // negative inside, positive outside, in pixels.
@@ -68,7 +71,20 @@ void main() {
     float d = shape(pos - centre, half_size, u_radius, u_shape);
 
     vec4 color;
-    if (u_shape.w > 0.5) {
+    if (u_shape.w > 1.5) {
+        // Paper: two sheets peeking out below the window, each a little
+        // narrower, with a thin edge, over the soft shadow.
+        float ds = shape(pos - centre - vec2(0.0, 4.0), half_size, u_radius, u_shape);
+        color = vec4(0.0, 0.0, 0.0, u_shadow * (1.0 - smoothstep(-6.0, 18.0, ds)));
+        for (int k = 2; k >= 1; k--) {
+            float fk = float(k);
+            float dk = shape(pos - centre - vec2(0.0, 4.0 * fk), half_size - vec2(fk, 0.0), u_radius, u_shape);
+            float sheet = clamp(0.5 - dk, 0.0, 1.0);
+            float edge = sheet * clamp(dk + 1.5, 0.0, 1.0);
+            color = over(vec4(u_fill.rgb / max(u_fill.a, 0.001), 1.0) * sheet, color);
+            color = over(u_ink * edge, color);
+        }
+    } else if (u_shape.w > 0.5) {
         // Swiss Ink: a hard ink shadow, down and to the right.
         float di = shape(pos - centre - vec2(5.0, 6.0), half_size, u_radius, u_shape);
         color = u_ink * clamp(0.5 - di, 0.0, 1.0);
@@ -77,8 +93,12 @@ void main() {
         float ds = shape(pos - centre - vec2(0.0, 4.0), half_size, u_radius, u_shape);
         color = vec4(0.0, 0.0, 0.0, u_shadow * (1.0 - smoothstep(-6.0, 18.0, ds)));
     }
+    // A coloured glow fading out from the edge (in front windows' only).
+    float outside = clamp(d, 0.0, 1.0);
+    color = over(u_glow * (1.0 - smoothstep(0.0, 22.0, d)) * outside, color);
+    color = over(u_glow2 * (1.0 - smoothstep(0.0, 10.0, d)) * outside, color);
     // No shadow under the window itself (it would darken see-through apps).
-    color *= clamp(d, 0.0, 1.0);
+    color *= outside;
 
     float inside = clamp(0.5 - d, 0.0, 1.0);
     float border_band = inside * clamp(d + max(u_shape.z, 1.0) + 0.5, 0.0, 1.0);
@@ -88,6 +108,10 @@ void main() {
     color = over(u_fill * inside * filled, color);
     color = over(u_border * border_band, color);
     color = over(u_ring * ring_band, color);
+    // Glass: a thin light line just inside the top edge.
+    float top = pos.y - u_rect.y - max(u_shape.z, 1.0);
+    float sheen_band = inside * step(0.0, top) * step(top, 1.0);
+    color = over(vec4(u_sheen) * sheen_band, color);
 
 #if defined(DEBUG_FLAGS)
     if (tint == 1.0)
@@ -247,6 +271,9 @@ impl Shaders {
                 UniformName::new("u_shape", UniformType::_4f),
                 UniformName::new("u_ink", UniformType::_4f),
                 UniformName::new("u_fill_h", UniformType::_1f),
+                UniformName::new("u_glow", UniformType::_4f),
+                UniformName::new("u_glow2", UniformType::_4f),
+                UniformName::new("u_sheen", UniformType::_1f),
                 UniformName::new("u_rect", UniformType::_4f),
                 UniformName::new("u_radius", UniformType::_1f),
                 UniformName::new("u_fill", UniformType::_4f),
@@ -301,6 +328,11 @@ pub struct FrameLook {
     pub ink: [f32; 4],
     /// How far down the body is filled ([`FILL_ALL`]: all of it).
     pub fill_h: f32,
+    /// Soft coloured glows around the window (premultiplied), and the
+    /// strength of the light line inside the top edge (D88).
+    pub glow: [f32; 4],
+    pub glow2: [f32; 4],
+    pub sheen: f32,
 }
 
 /// Fill the whole frame.
@@ -321,6 +353,9 @@ impl FrameLook {
             Uniform::new("u_shape", self.shape),
             Uniform::new("u_ink", self.ink),
             Uniform::new("u_fill_h", self.fill_h),
+            Uniform::new("u_glow", self.glow),
+            Uniform::new("u_glow2", self.glow2),
+            Uniform::new("u_sheen", self.sheen),
         ]
     }
 }

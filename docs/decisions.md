@@ -1752,6 +1752,18 @@ shell).
     just Nexus, and the Terminal follows the theme's see-through too.
     Apps that stack two see-through layers (Settings' sidebar) stay nearly
     solid, as their design already did.
+- **Finishing touches from your theme file ("keep going"):**
+  - A soft coloured glow around the window in front: cyan (Obsidian Glow,
+    Mecha Cockpit, Futuristic), pink with a tighter cyan (Cyberpunk),
+    light blue (Riced), phosphor green (CRT Terminal).
+  - A thin light line inside the top edge of glass windows (Obsidian
+    Glow, Smoked Bento, Prism Glass, Industrial).
+  - Paper: two sheets peek out under the window.
+  - Folder icons in the theme's shape: tech folders with an outline, a cut
+    corner and a coloured bar (Mecha Cockpit, Industrial, Futuristic, Army
+    Green, Cyberpunk), square outlined blocks (CRT Terminal), and ink
+    folders with an offset shadow and a red dot (Swiss Ink). A colour
+    chosen for a folder still applies.
 - **Not changed (you didn't ask):** the Nexus layout and the title bar's
   size.
 - The boot screen and installer follow the default theme, so they are now
