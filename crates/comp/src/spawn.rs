@@ -26,6 +26,15 @@ impl Running {
     pub fn close(&self) {
         let _ = Command::new("kill").arg(self.pid.to_string()).status();
     }
+
+    /// Sends a signal by name ("USR1", "USR2"): how the compositor tells the
+    /// resident drawer to show or hide (D89).
+    pub fn signal(&self, name: &str) {
+        let _ = Command::new("kill")
+            .arg(format!("-{name}"))
+            .arg(self.pid.to_string())
+            .status();
+    }
 }
 
 /// Starts `program` connected to this compositor. It runs in its own process

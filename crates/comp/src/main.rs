@@ -137,6 +137,7 @@ fn run() -> anyhow::Result<()> {
             clipboard::start(&event_loop.handle(), &mut state);
             wallpaper::start(&event_loop.handle(), &mut state);
             session_ready(&state);
+            state.prestart_drawer();
         }
     }
 

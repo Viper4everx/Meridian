@@ -257,8 +257,10 @@ pub struct Meridian {
     pub clipboard_reader:
         Option<smithay::reexports::calloop::channel::Sender<crate::clipboard::Item>>,
 
-    /// The All apps drawer, while open.
+    /// The All apps drawer: it keeps running, hidden between uses (D89).
     pub drawer: Option<crate::spawn::Running>,
+    /// A button whose press closed the drawer: its release is not passed on.
+    pub swallow_release: Option<u32>,
     /// Where the next app window goes ("Open on desktop").
     pub target_desktop: crate::spawn::TargetDesktop,
 
@@ -452,6 +454,7 @@ impl Meridian {
             clipboard: crate::clipboard::History::default(),
             clipboard_reader: None,
             drawer: None,
+            swallow_release: None,
             target_desktop: crate::spawn::TargetDesktop::default(),
             backend,
         })

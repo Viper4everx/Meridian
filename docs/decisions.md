@@ -1793,3 +1793,29 @@ shell).
   Grid Matte's colours; the Amana logo keeps its silver.
 - Hint text is now readable on chips in every theme, so the old
   exception (open question E1) is gone.
+
+## D89. A faster app drawer (2026-12-11)
+
+- **Your request:** follow the review's advice on speeding up the drawer
+  (its #1 and #2).
+- **Always ready:** the drawer no longer starts from scratch on every
+  Super tap. The window engine starts it hidden when the session begins;
+  Super (and Ctrl+Alt+D, Show Apps) sends it a signal to show or hide.
+  Its apps, pictures and look stay loaded between uses, so opening only
+  makes its panel. The app list is read again each time it opens (a new
+  app shows up), and a theme change is picked up at once. If it ever
+  stops, the next Super tap starts it again.
+- **Smaller panel:** the drawer's panel is only the drawer's own size
+  (580 × 380), not the whole screen. The window engine dims the screen
+  behind it (as the drawer did itself before) and closes it on a click
+  beside it; that click goes no further, as before. Locking the screen
+  hides it.
+- **Unchanged:** how it looks and behaves (the dim, the border in the
+  accent colour, the search, Escape, the "Open on desktop" menu, which now
+  stays inside the drawer).
+- **Not changed (already fine):** typing during the opening animation
+  already reached the drawer. **Not done (your earlier choice):** the
+  review's grey drawer border.
+- In the test machine (very slow, no graphics card) the drawer appeared in
+  about 4 to 8 seconds instead of 10 to 20; on a real computer both are
+  far quicker.

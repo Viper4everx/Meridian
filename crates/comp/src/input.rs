@@ -403,21 +403,53 @@ impl Meridian {
     }
 
     /// Blueprint 4.4: tapping Super opens the All apps drawer; tapping it
-    /// again closes it. The drawer is its own short-lived program
-    /// (`meridian-shell drawer`, see docs/architecture/milestone-5.md).
+    /// again closes it. The drawer keeps running between uses (D89): the
+    /// compositor starts it hidden and sends it SIGUSR1 to show or hide, so
+    /// it opens at once instead of starting from scratch each time.
     pub fn open_all_apps(&mut self) {
-        if let Some(drawer) = self.drawer.take() {
+        if let Some(drawer) = self.drawer.as_ref() {
             if drawer.is_alive() {
-                info!("closing the All apps drawer");
-                drawer.close();
+                if self.lock.is_locked() || self.mode != SessionMode::Desktop {
+                    drawer.signal("USR2");
+                } else {
+                    info!("showing or hiding the All apps drawer");
+                    drawer.signal("USR1");
+                }
                 return;
             }
         }
         if self.lock.is_locked() || self.mode != SessionMode::Desktop {
             return;
         }
-        info!("opening the All apps drawer");
-        self.drawer = crate::spawn::spawn(self, "meridian-shell", &["drawer"]);
+        info!("starting the All apps drawer");
+        self.drawer = crate::spawn::spawn(self, "meridian-shell", &["drawer", "--show"]);
+    }
+
+    /// Starts the drawer hidden at the start of the session, so even its
+    /// first opening is quick (D89).
+    pub fn prestart_drawer(&mut self) {
+        if self.drawer.is_none() {
+            self.drawer = crate::spawn::spawn(self, "meridian-shell", &["drawer"]);
+        }
+    }
+
+    /// The drawer on the screen, if it is showing: its place, in points.
+    pub fn drawer_area(&self) -> Option<smithay::utils::Rectangle<i32, smithay::utils::Logical>> {
+        for output in self.space.outputs() {
+            let Some(origin) = self.space.output_geometry(output) else {
+                continue;
+            };
+            let map = smithay::desktop::layer_map_for_output(output);
+            let geo = map
+                .layers()
+                .find(|l| l.namespace() == "meridian-drawer")
+                .and_then(|l| map.layer_geometry(l));
+            drop(map);
+            if let Some(geo) = geo {
+                return Some(smithay::utils::Rectangle::new(origin.loc + geo.loc, geo.size));
+            }
+        }
+        None
     }
 
     /// Starts an app for the drawer: on the current desktop (`desktop` 0) or
@@ -467,6 +499,10 @@ impl Meridian {
             .is_some_and(|t| t.elapsed().as_secs() < 5);
         if !recently {
             self.lock_program_started = Some(Instant::now());
+            // The drawer hides first: it stays running, hidden (D89).
+            if let Some(drawer) = self.drawer.as_ref() {
+                drawer.signal("USR2");
+            }
             let _ = crate::spawn::spawn(self, "meridian-greeter", &["lock"]);
         }
     }
@@ -632,6 +668,23 @@ impl Meridian {
         let serial = SERIAL_COUNTER.next_serial();
         let pos = self.pointer_location;
 
+        // A click beside the open drawer closes it, as the dimmed screen
+        // did when the drawer covered it (D89). The click goes no further.
+        if state == ButtonState::Pressed && !pointer.is_grabbed() {
+            if let Some(area) = self.drawer_area() {
+                if !area.to_f64().contains(pos) {
+                    if let Some(drawer) = self.drawer.as_ref() {
+                        drawer.signal("USR2");
+                    }
+                    self.swallow_release = Some(button);
+                    return;
+                }
+            }
+        }
+        if state == ButtonState::Released && self.swallow_release == Some(button) {
+            self.swallow_release = None;
+            return;
+        }
         if state == ButtonState::Pressed && !pointer.is_grabbed() && !self.lock.is_locked() {
             let (surface, hit) = self.pointer_target(pos);
             // Right-click on the empty desktop: the desktop menu.

@@ -2,8 +2,14 @@
 //! centred, list only, search at the bottom, right-click "Open on
 //! desktop". Since D65 (your example picture): one A–Z list without
 //! category headings, bigger rows, square corners, in the theme's
-//! colours. Started by the compositor on Super tap or Ctrl+Alt+D,
-//! and closed again by it on the next tap.
+//! colours.
+//!
+//! It keeps running between uses (D89, from the review's advice): the
+//! compositor starts it hidden when the session begins and sends SIGUSR1 to
+//! show or hide it (Super tap, Ctrl+Alt+D) and SIGUSR2 to hide it (a click
+//! beside it). Showing creates its panel again with the apps, pictures and
+//! look already loaded, so it opens at once. The panel is only as big as the
+//! drawer itself; the compositor dims the screen behind it.
 
 use std::collections::HashMap;
 
@@ -14,7 +20,9 @@ use iced::widget::{
 use iced::{
     Alignment, Background, Border, Color, Element, Font, Length, Point, Subscription, Task, Theme,
 };
-use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer};
+use iced_layershell::reexport::{
+    Anchor, KeyboardInteractivity, Layer, NewLayerShellSettings, OutputOption,
+};
 use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
 use iced_layershell::to_layer_message;
 
@@ -54,9 +62,11 @@ struct Drawer {
     desktops: u8,
     scroll_y: f32,
     list_h: f32,
+    /// The drawer's panel while it shows; None while hidden.
+    window: Option<iced::window::Id>,
 }
 
-#[to_layer_message]
+#[to_layer_message(multi)]
 #[derive(Debug, Clone)]
 enum Message {
     Query(String),
@@ -75,6 +85,14 @@ enum Message {
     Desktops(u8),
     Launched,
     Nothing,
+    /// From the compositor: show if hidden, hide if showing (SIGUSR1).
+    Toggle,
+    /// From the compositor: hide (SIGUSR2, a click beside the drawer).
+    Hide,
+    /// The look changed in Appearance Studio.
+    LookChanged,
+    /// The panel is on screen: the search box gets the typing.
+    Opened,
 }
 
 impl Drawer {
@@ -160,8 +178,86 @@ impl Drawer {
     }
 }
 
+impl Drawer {
+    /// Shows the drawer: fresh search, the list at the top, the apps read
+    /// again (an app may have been installed), the panel made.
+    fn show(&mut self) -> Task<Message> {
+        if self.window.is_some() {
+            return Task::none();
+        }
+        let apps = crate::apps::load();
+        if apps != self.apps {
+            self.tiles = tiles_for(&apps);
+            self.apps = apps;
+        }
+        self.query.clear();
+        self.selected = 0;
+        self.menu = None;
+        self.scroll_y = 0.0;
+        let id = iced::window::Id::unique();
+        self.window = Some(id);
+        Task::batch([
+            Task::done(Message::NewLayerShell {
+                settings: NewLayerShellSettings {
+                    size: Some((WIDTH as u32, HEIGHT as u32)),
+                    layer: Layer::Overlay,
+                    // No anchor: centred. Exclusive zone 0 keeps it clear
+                    // of the top bar, as before.
+                    anchor: Anchor::empty(),
+                    exclusive_zone: Some(0),
+                    margin: None,
+                    keyboard_interactivity: KeyboardInteractivity::Exclusive,
+                    output_option: OutputOption::Active,
+                    events_transparent: false,
+                    namespace: Some("meridian-drawer".to_string()),
+                },
+                id,
+            }),
+            Task::perform(crate::desktops::count(), Message::Desktops),
+        ])
+    }
+
+    /// Hides the drawer: its panel goes, everything else stays loaded.
+    fn hide(&mut self) -> Task<Message> {
+        self.menu = None;
+        match self.window.take() {
+            Some(id) => Task::done(Message::RemoveWindow(id)),
+            None => Task::none(),
+        }
+    }
+}
+
+/// The app pictures, made once (they are the slow part of opening).
+fn tiles_for(apps: &[App]) -> HashMap<usize, image::Handle> {
+    apps.iter()
+        .enumerate()
+        .map(|(i, a)| (i, symbols::app_tile(a, TILE_PX)))
+        .collect()
+}
+
 fn update(d: &mut Drawer, message: Message) -> Task<Message> {
     match message {
+        Message::Toggle => {
+            return if d.window.is_some() {
+                d.hide()
+            } else {
+                d.show()
+            };
+        }
+        Message::Hide => return d.hide(),
+        Message::Opened => {
+            return Task::batch([
+                iced::widget::operation::focus(SEARCH_ID),
+                iced::widget::operation::scroll_to(
+                    LIST_ID,
+                    scrollable::AbsoluteOffset { x: 0.0, y: 0.0 },
+                ),
+            ]);
+        }
+        Message::LookChanged => {
+            d.look = Look::load();
+            d.tiles = tiles_for(&d.apps);
+        }
         Message::Query(q) => {
             d.query = q;
             d.selected = 0;
@@ -207,10 +303,10 @@ fn update(d: &mut Drawer, message: Message) -> Task<Message> {
         Message::CloseMenu => d.menu = None,
         Message::Escape => {
             if d.menu.take().is_none() {
-                return iced::exit();
+                return d.hide();
             }
         }
-        Message::Close | Message::Launched => return iced::exit(),
+        Message::Close | Message::Launched => return d.hide(),
         Message::Cursor(p) => d.cursor = p,
         Message::Scrolled(viewport) => {
             d.scroll_y = viewport.absolute_offset().y;
@@ -238,7 +334,7 @@ fn row_style(look: Look, highlighted: bool) -> impl Fn(&Theme, button::Status) -
     }
 }
 
-fn view(d: &Drawer) -> Element<'_, Message> {
+fn view(d: &Drawer, _window: iced::window::Id) -> Element<'_, Message> {
     let look = d.look;
     let bold = Font {
         weight: iced::font::Weight::Bold,
@@ -412,25 +508,12 @@ fn view(d: &Drawer) -> Element<'_, Message> {
         ..container::Style::default()
     });
 
-    let dim = mouse_area(
-        container(Space::new())
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .style(|_: &Theme| container::Style {
-                background: Some(Background::Color(Color {
-                    a: 0.30,
-                    ..Color::BLACK
-                })),
-                ..container::Style::default()
-            }),
-    )
-    .on_press(Message::Close);
+    // The panel is the drawer's own size; the compositor dims the screen
+    // behind it and closes it on a click beside it (D89).
     let centred = container(mouse_area(card).on_press(Message::Nothing))
         .width(Length::Fill)
-        .height(Length::Fill)
-        .center(Length::Fill);
-
-    let mut layers = stack![dim, centred];
+        .height(Length::Fill);
+    let mut layers = stack![centred];
     if let Some((app, at)) = d.menu {
         let mut items = column![container(
             text("Open on desktop")
@@ -481,15 +564,62 @@ fn view(d: &Drawer) -> Element<'_, Message> {
                 )
                 .on_press(Message::CloseMenu),
             )
-            .push(pin(mouse_area(menu).on_press(Message::Nothing)).position(at));
+            .push(pin(mouse_area(menu).on_press(Message::Nothing)).position(menu_spot(at, d.desktops)));
     }
     mouse_area(layers).on_move(Message::Cursor).into()
 }
 
+/// Where the "Open on desktop" menu goes: at the pointer, moved in so it
+/// fits inside the drawer (the panel is only the drawer's size, D89).
+fn menu_spot(at: Point, desktops: u8) -> Point {
+    let (w, h) = (MENU_W, MENU_TOP + MENU_ROW * f32::from(desktops.max(1)));
+    Point::new(
+        at.x.min(WIDTH - w - 4.0).max(4.0),
+        at.y.min(HEIGHT - h - 4.0).max(4.0),
+    )
+}
+
+/// The menu's width, its heading and its rows' heights (about).
+const MENU_W: f32 = 180.0;
+const MENU_TOP: f32 = 38.0;
+const MENU_ROW: f32 = 30.0;
+
+/// The compositor's signals: SIGUSR1 shows or hides, SIGUSR2 hides.
+fn signals() -> impl futures_util::Stream<Item = Message> {
+    iced::stream::channel(4, async |mut out| {
+        use futures_util::SinkExt;
+        use tokio::signal::unix::{signal, SignalKind};
+        let (Ok(mut toggle), Ok(mut hide)) = (
+            signal(SignalKind::user_defined1()),
+            signal(SignalKind::user_defined2()),
+        ) else {
+            return;
+        };
+        loop {
+            let message = tokio::select! {
+                _ = toggle.recv() => Message::Toggle,
+                _ = hide.recv() => Message::Hide,
+            };
+            if out.send(message).await.is_err() {
+                return;
+            }
+        }
+    })
+}
+
 fn subscription(_: &Drawer) -> Subscription<Message> {
+    Subscription::batch([
+        keys(),
+        Subscription::run(signals),
+        Subscription::run(crate::style::appearance_changes).map(|()| Message::LookChanged),
+    ])
+}
+
+fn keys() -> Subscription<Message> {
     iced::event::listen_with(|event, _status, _window| {
         use iced::keyboard::{key::Named, Event, Key};
         match event {
+            iced::Event::Window(iced::window::Event::Opened { .. }) => Some(Message::Opened),
             iced::Event::Keyboard(Event::KeyPressed {
                 key: Key::Named(named),
                 ..
@@ -504,36 +634,30 @@ fn subscription(_: &Drawer) -> Subscription<Message> {
     })
 }
 
-pub fn run() -> anyhow::Result<()> {
+/// `show`: show the drawer right away (the compositor started it because
+/// Super was tapped); otherwise it starts hidden, ready for later.
+pub fn run(show: bool) -> anyhow::Result<()> {
     let look = Look::load();
     let rtl = crate::style::is_rtl();
     let apps = crate::apps::load();
-    iced_layershell::application(
+    iced_layershell::daemon(
         move || {
-            let tiles = apps
-                .iter()
-                .enumerate()
-                .map(|(i, a)| (i, symbols::app_tile(a, TILE_PX)))
-                .collect();
-            (
-                Drawer {
-                    look,
-                    rtl,
-                    apps: apps.clone(),
-                    tiles,
-                    query: String::new(),
-                    selected: 0,
-                    menu: None,
-                    cursor: Point::ORIGIN,
-                    desktops: 3,
-                    scroll_y: 0.0,
-                    list_h: HEIGHT - SEARCH_H - 1.0,
-                },
-                Task::batch([
-                    iced::widget::operation::focus(SEARCH_ID),
-                    Task::perform(crate::desktops::count(), Message::Desktops),
-                ]),
-            )
+            let mut drawer = Drawer {
+                look,
+                rtl,
+                tiles: tiles_for(&apps),
+                apps: apps.clone(),
+                query: String::new(),
+                selected: 0,
+                menu: None,
+                cursor: Point::ORIGIN,
+                desktops: 3,
+                scroll_y: 0.0,
+                list_h: HEIGHT - SEARCH_H - 1.0,
+                window: None,
+            };
+            let task = if show { drawer.show() } else { Task::none() };
+            (drawer, task)
         },
         || "meridian-drawer".to_owned(),
         update,
@@ -543,18 +667,12 @@ pub fn run() -> anyhow::Result<()> {
         background_color: Color::TRANSPARENT,
         text_color: Color::WHITE,
     })
-    .theme(|_: &Drawer| Theme::Dark)
+    .theme(|_: &Drawer, _| Theme::Dark)
     .subscription(subscription)
     .settings(Settings {
         layer_settings: LayerShellSettings {
-            // The whole screen below the top bar (exclusive zone 0 keeps the
-            // bar's space free), so clicking beside the drawer closes it.
-            anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,
-            layer: Layer::Overlay,
-            exclusive_zone: 0,
-            size: None,
-            keyboard_interactivity: KeyboardInteractivity::Exclusive,
-            start_mode: StartMode::Active,
+            // Nothing on screen until asked: the panel is made when shown.
+            start_mode: StartMode::Background,
             ..LayerShellSettings::default()
         },
         default_font: crate::style::font(),
@@ -562,4 +680,18 @@ pub fn run() -> anyhow::Result<()> {
     })
     .run()
     .map_err(|e| anyhow::anyhow!("drawer: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_menu_stays_inside_the_drawer() {
+        // Near the bottom right corner: moved in.
+        let p = menu_spot(Point::new(570.0, 370.0), 3);
+        assert!(p.x + MENU_W <= WIDTH && p.y + MENU_TOP + 3.0 * MENU_ROW <= HEIGHT);
+        // In the middle: left where the pointer is.
+        assert_eq!(menu_spot(Point::new(100.0, 80.0), 3), Point::new(100.0, 80.0));
+    }
 }

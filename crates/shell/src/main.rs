@@ -64,7 +64,7 @@ fn main() {
     let result = match args.first().map(String::as_str) {
         Some("bar") => bar::run(),
         Some("live-notice") => notice::run(),
-        Some("drawer") => drawer::run(),
+        Some("drawer") => drawer::run(args.iter().any(|a| a == "--show")),
         Some("switcher") => switcher::run(),
         Some("cards") => cards::run(),
         Some("remote-help") => remote_dialog::run(),

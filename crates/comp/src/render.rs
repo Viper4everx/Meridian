@@ -127,11 +127,12 @@ impl PanelShadows {
         id: &smithay::reexports::wayland_server::backend::ObjectId,
         screen: Rectangle<i32, Logical>,
         alpha: f32,
+        strength: f32,
     ) -> PixelShaderElement {
         let look = FrameLook {
             rect: [0.0, 0.0, screen.size.w as f32, screen.size.h as f32],
             radius: 0.0,
-            fill: [0.0, 0.0, 0.0, 0.45 * alpha],
+            fill: [0.0, 0.0, 0.0, strength * alpha],
             border: [0.0; 4],
             ring: [0.0; 4],
             shadow: 0.0,
@@ -783,9 +784,24 @@ fn layer_elements(
                     );
                 }
             }
-            // Its shadow, just below it (the visual pass, D29).
+            // Its shadow, just below it (the visual pass, D29). The drawer
+            // never had one (it used to cover the screen), and keeps none.
             let id = layer.wl_surface().id();
-            if let (Some(b), Some(shaders)) = (boxes.get(&id), shaders.as_ref()) {
+            let drawer = layer.namespace() == "meridian-drawer";
+            if drawer {
+                // The screen dimmed behind it, below the top bar, as the
+                // drawer itself drew it when it covered the screen (D89).
+                if let Some(shaders) = shaders.as_ref() {
+                    elements.push(MeridianElement::Shader(cache.dim(
+                        shaders,
+                        &id,
+                        map.non_exclusive_zone(),
+                        alpha,
+                        0.30,
+                    )));
+                }
+            }
+            if let (Some(b), Some(shaders), false) = (boxes.get(&id), shaders.as_ref(), drawer) {
                 let panel = Rectangle::<i32, Logical>::new(
                     (geo.loc.x + b.0, geo.loc.y + b.1 + dy.round() as i32).into(),
                     (b.2, b.3).into(),
@@ -802,6 +818,7 @@ fn layer_elements(
                         &id,
                         Rectangle::new((0, 0).into(), geo.size),
                         alpha,
+                        0.45,
                     )));
                 }
             }
