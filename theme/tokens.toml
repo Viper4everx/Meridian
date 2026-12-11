@@ -61,6 +61,8 @@ folder_bottom = "#0891B2"
 #          "sketch" (hand-drawn); ink_shadow = a hard shadow in the line
 #          colour instead of the soft one;
 #   font = the theme's font family; caps = window titles in capitals;
+#   blur = the desktop shows blurred behind see-through windows and the
+#          top bar (people can turn it off in Appearance Studio);
 #   islands = Nexus's parts as separate floating boxes (Smoked Bento);
 #   orb = the window switcher button's shape: circle, square,
 #          rounded_square, hexagon, octagon or diamond;
@@ -86,6 +88,7 @@ line_strong_opacity = 0.12
 panel_opacity = 0.86
 
 [themes.obsidian_glow.style]
+blur = true
 top_bar = "#080A10"
 top_bar_opacity = 0.65
 radius = 14
@@ -110,6 +113,7 @@ line_strong_opacity = 0.12
 panel_opacity = 0.80
 
 [themes.smoked_bento.style]
+blur = true
 islands = true
 top_bar = "#0F121C"
 top_bar_opacity = 0.35
@@ -137,6 +141,7 @@ line_strong_opacity = 0.45
 panel_opacity = 0.92
 
 [themes.cyberpunk.style]
+blur = true
 top_bar = "#0B0716"
 top_bar_opacity = 0.88
 radius = 8
@@ -166,6 +171,7 @@ line_strong_opacity = 0.60
 panel_opacity = 0.94
 
 [themes.riced.style]
+blur = true
 top_bar = "#E0F2FE"
 top_bar_opacity = 0.88
 top_bar_text = "#020617"
@@ -270,6 +276,7 @@ line_strong_opacity = 0.26
 panel_opacity = 0.62
 
 [themes.prism_glass.style]
+blur = true
 orb = "square"
 top_bar = "#0C101E"
 top_bar_opacity = 0.42

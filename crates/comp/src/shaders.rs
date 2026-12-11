@@ -44,6 +44,8 @@ uniform vec4 u_shape;    // the theme's shape (D88): kind (0 round, 1 cut
                          // cut size, border width,
                          // and 1 for a hard offset "ink" shadow
 uniform vec4 u_ink;      // the ink shadow's colour
+uniform float u_fill_h;  // the body is filled only this far down (blur
+                         // themes fill just the title bar, D88)
 
 // Signed distance from p to a rounded box centred on 0 with half-size b:
 // negative inside, positive outside, in pixels.
@@ -82,7 +84,8 @@ void main() {
     float border_band = inside * clamp(d + max(u_shape.z, 1.0) + 0.5, 0.0, 1.0);
     float ring_band = clamp(d + 0.5, 0.0, 1.0) * clamp(1.5 - d, 0.0, 1.0);
 
-    color = over(u_fill * inside, color);
+    float filled = step(pos.y - u_rect.y, u_fill_h);
+    color = over(u_fill * inside * filled, color);
     color = over(u_border * border_band, color);
     color = over(u_ring * ring_band, color);
 
@@ -243,6 +246,7 @@ impl Shaders {
             &[
                 UniformName::new("u_shape", UniformType::_4f),
                 UniformName::new("u_ink", UniformType::_4f),
+                UniformName::new("u_fill_h", UniformType::_1f),
                 UniformName::new("u_rect", UniformType::_4f),
                 UniformName::new("u_radius", UniformType::_1f),
                 UniformName::new("u_fill", UniformType::_4f),
@@ -295,7 +299,12 @@ pub struct FrameLook {
     pub shape: [f32; 4],
     /// The ink shadow's colour (premultiplied).
     pub ink: [f32; 4],
+    /// How far down the body is filled ([`FILL_ALL`]: all of it).
+    pub fill_h: f32,
 }
+
+/// Fill the whole frame.
+pub const FILL_ALL: f32 = 1.0e6;
 
 /// A plain shape: rounded corners, 1 px border, soft shadow.
 pub const PLAIN: [f32; 4] = [0.0, 0.0, 1.0, 0.0];
@@ -311,6 +320,7 @@ impl FrameLook {
             Uniform::new("u_shadow", self.shadow),
             Uniform::new("u_shape", self.shape),
             Uniform::new("u_ink", self.ink),
+            Uniform::new("u_fill_h", self.fill_h),
         ]
     }
 }

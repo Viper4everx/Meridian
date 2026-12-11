@@ -56,6 +56,10 @@ messages = "on"
 # percent.
 top_bar_transparency = "auto"
 
+# Blur behind see-through windows and the top bar, for themes that have
+# it (Obsidian Glow, Smoked Bento, Riced, Cyberpunk, Prism Glass): on or off.
+blur = "on"
+
 # standard, outline, monochrome, or custom:NAME (an uploaded pack).
 icon_pack = "standard"
 

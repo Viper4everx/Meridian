@@ -107,6 +107,10 @@ pub struct ThemeStyle {
     pub ink_shadow: bool,
     /// The theme's font family (when the person hasn't chosen one).
     pub font: Option<String>,
+    /// Blur behind see-through windows and the top bar (stage 3 of D88),
+    /// unless the person turns blur off.
+    #[serde(default)]
+    pub blur: bool,
     /// Floating islands (Smoked Bento): the title bar and toolbar, the
     /// sidebar and the files are separate rounded boxes with gaps.
     #[serde(default)]

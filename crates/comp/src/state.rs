@@ -1255,12 +1255,25 @@ pub fn themed_tokens(user: bool) -> Tokens {
     p.red = c.red;
     p.line = Some(c.line);
     p.line_strong_opacity = c.line_strong_opacity;
+    p.panel_opacity = Some(a.panel_opacity);
     // The theme's corners, title font and capitals (D88).
     if let Some(radius) = a.style.radius {
         tokens.window.radius_px = radius;
     }
     let theme_font = a.style.font.is_some();
+    let blur = a.blur;
     tokens.dark.style = a.style;
+    // Turned off in Appearance Studio: no blur for any theme.
+    tokens.dark.style.blur &= blur;
+    // The top bar's shape in use (the blur behind it follows it).
+    tokens.dark.style.top_bar_shape = Some(
+        match a.top_bar {
+            meridian_config::appearance::TopBarStyle::Full => "full",
+            meridian_config::appearance::TopBarStyle::Floating => "floating",
+            meridian_config::appearance::TopBarStyle::Islands => "islands",
+        }
+        .to_string(),
+    );
     if theme_font {
         // The font in use (the theme's, or the one chosen over it).
         tokens.dark.style.font = Some(a.font_family.to_string());

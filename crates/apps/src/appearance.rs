@@ -1571,6 +1571,8 @@ fn page_body(a: &App) -> Element<'_, Message> {
             fonts_section(a),
             heading(look, "Transparency"),
             transparency_section(a),
+            heading(look, "Blur"),
+            blur_section(a),
         ]
         .into(),
         Page::Icons => packs_section(a),
@@ -1708,6 +1710,38 @@ fn bar_section(a: &App) -> Element<'_, Message> {
     }
 
     card(look, col.into())
+}
+
+/// Blur behind see-through windows and the top bar (stage 3 of D88): on
+/// or off. Only some themes have blur; the others say so.
+fn blur_section(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let can = a.can_change() && !a.managed("blur");
+    let on = a.appearance.blur;
+    let has = a.appearance.style.blur;
+    let note = if has {
+        "The desktop shows softly blurred behind see-through windows and the top bar. Turning it off can make an older computer faster."
+    } else {
+        "This theme has no blur. Obsidian Glow, Smoked Bento, Riced, Cyberpunk and Prism Glass do."
+    };
+    let mut row_blur = Row::new().spacing(10).align_y(Alignment::Center);
+    row_blur = row_blur.push(
+        column![
+            text("Blur").size(14).color(look.text),
+            text(note).size(12).color(look.text_2),
+        ]
+        .spacing(2)
+        .width(Length::Fill),
+    );
+    for (key, name) in [("on", "On"), ("off", "Off")] {
+        row_blur = row_blur.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            on == (key == "on"),
+            can.then(|| Message::Set("blur", key.to_string())),
+        ));
+    }
+    card(look, row_blur.into())
 }
 
 /// How see-through the top bar is (your request after D34), shown with the

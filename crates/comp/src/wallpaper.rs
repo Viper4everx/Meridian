@@ -27,15 +27,92 @@ pub struct WallKey {
     pub height: i32,
 }
 
+/// A loaded picture and its small blurred copy (pixels, width, height).
+type Loaded = (Vec<u8>, (Vec<u8>, i32, i32));
+
+/// The blurred copy is this many times smaller than the screen: blurring
+/// a small picture is quick, and the GPU smooths it when stretching.
+pub const BLUR_SHRINK: u32 = 8;
+/// Blur passes at the small size; three box blurs look like a soft
+/// Gaussian blur (about 24 screen pixels).
+const BLUR_RADIUS: u32 = 2;
+const BLUR_PASSES: u32 = 3;
+
+/// A small blurred copy of an RGBA picture `w` × `h`: shrunk by
+/// [`BLUR_SHRINK`] (each small pixel the average of its block), then
+/// softened. Returns the pixels and the small size.
+pub fn blurred(px: &[u8], w: u32, h: u32) -> (Vec<u8>, u32, u32) {
+    let (sw, sh) = ((w / BLUR_SHRINK).max(1), (h / BLUR_SHRINK).max(1));
+    let mut small = vec![0f32; (sw * sh * 4) as usize];
+    for sy in 0..sh {
+        for sx in 0..sw {
+            let mut sum = [0f32; 4];
+            let mut n = 0f32;
+            for y in sy * BLUR_SHRINK..((sy + 1) * BLUR_SHRINK).min(h) {
+                for x in sx * BLUR_SHRINK..((sx + 1) * BLUR_SHRINK).min(w) {
+                    let i = ((y * w + x) * 4) as usize;
+                    if let Some(p) = px.get(i..i + 4) {
+                        for c in 0..4 {
+                            sum[c] += f32::from(p[c]);
+                        }
+                        n += 1.0;
+                    }
+                }
+            }
+            let o = ((sy * sw + sx) * 4) as usize;
+            for c in 0..4 {
+                small[o + c] = sum[c] / n.max(1.0);
+            }
+        }
+    }
+    // Box blur across, then down, a few times. Edges repeat their pixel.
+    let mut tmp = small.clone();
+    for _ in 0..BLUR_PASSES {
+        for (horizontal, from_tmp) in [(true, false), (false, true)] {
+            let (src, dst) = if from_tmp {
+                (&tmp, &mut small)
+            } else {
+                (&small, &mut tmp)
+            };
+            for y in 0..sh as i64 {
+                for x in 0..sw as i64 {
+                    let mut sum = [0f32; 4];
+                    let r = i64::from(BLUR_RADIUS);
+                    for k in -r..=r {
+                        let (xx, yy) = if horizontal {
+                            ((x + k).clamp(0, sw as i64 - 1), y)
+                        } else {
+                            (x, (y + k).clamp(0, sh as i64 - 1))
+                        };
+                        let i = ((yy * sw as i64 + xx) * 4) as usize;
+                        for c in 0..4 {
+                            sum[c] += src[i + c];
+                        }
+                    }
+                    let o = ((y * sw as i64 + x) * 4) as usize;
+                    for c in 0..4 {
+                        dst[o + c] = sum[c] / (2 * r + 1) as f32;
+                    }
+                }
+            }
+        }
+    }
+    let out = small.iter().map(|v| v.round().clamp(0.0, 255.0) as u8).collect();
+    (out, sw, sh)
+}
+
 #[derive(Debug, Default)]
 pub struct Wallpapers {
     pub choice: Option<Wallpaper>,
     pub ready: HashMap<WallKey, MemoryRenderBuffer>,
+    /// A small blurred copy of each picture, drawn behind see-through
+    /// windows (stage 3 of D88), with its size in pixels.
+    pub blurred: HashMap<WallKey, (MemoryRenderBuffer, (i32, i32))>,
     /// Asked for while drawing; loaded after the frame.
     pub wanted: Vec<WallKey>,
     loading: HashSet<WallKey>,
     failed: HashSet<WallKey>,
-    sender: Option<channel::Sender<(WallKey, Option<Vec<u8>>)>>,
+    sender: Option<channel::Sender<(WallKey, Option<Loaded>)>>,
 }
 
 impl Wallpapers {
@@ -54,6 +131,7 @@ impl Wallpapers {
         if self.choice.as_ref() != Some(&choice) {
             self.choice = Some(choice);
             self.ready.clear();
+            self.blurred.clear();
             self.failed.clear();
         }
     }
@@ -91,13 +169,13 @@ pub fn load(path: &Path, width: i32, height: i32) -> Option<Vec<u8>> {
 
 /// Starts the loader: results come back to the main loop.
 pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
-    let (sender, receiver) = channel::channel::<(WallKey, Option<Vec<u8>>)>();
+    let (sender, receiver) = channel::channel::<(WallKey, Option<Loaded>)>();
     let inserted = handle.insert_source(receiver, |event, _, state| {
         if let channel::Event::Msg((key, pixels)) = event {
             let w = &mut state.wallpaper;
             w.loading.remove(&key);
             match pixels {
-                Some(px) => {
+                Some((px, (small, sw, sh))) => {
                     let buffer = MemoryRenderBuffer::from_slice(
                         &px,
                         Fourcc::Abgr8888,
@@ -106,6 +184,15 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                         Transform::Normal,
                         None,
                     );
+                    let soft = MemoryRenderBuffer::from_slice(
+                        &small,
+                        Fourcc::Abgr8888,
+                        (sw, sh),
+                        1,
+                        Transform::Normal,
+                        None,
+                    );
+                    w.blurred.insert(key.clone(), (soft, (sw, sh)));
                     w.ready.insert(key, buffer);
                 }
                 None => {
@@ -140,7 +227,11 @@ pub fn load_wanted(state: &mut Meridian) {
         let started = std::thread::Builder::new()
             .name("wallpaper".into())
             .spawn(move || {
-                let pixels = load(&key.file, key.width, key.height);
+                let pixels = load(&key.file, key.width, key.height).map(|px| {
+                    let (w, h) = (key.width.max(1) as u32, key.height.max(1) as u32);
+                    let (small, sw, sh) = blurred(&px, w, h);
+                    (px, (small, sw as i32, sh as i32))
+                });
                 let _ = sender.send((key, pixels));
             });
         if let Err(err) = started {
@@ -152,6 +243,28 @@ pub fn load_wanted(state: &mut Meridian) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_blurred_copy_is_small_and_soft() {
+        // Left half black, right half white, 64 × 16.
+        let (w, h) = (64u32, 16u32);
+        let mut px = Vec::new();
+        for _y in 0..h {
+            for x in 0..w {
+                let v = if x < w / 2 { 0 } else { 255 };
+                px.extend_from_slice(&[v, v, v, 255]);
+            }
+        }
+        let (small, sw, sh) = blurred(&px, w, h);
+        assert_eq!((sw, sh), (8, 2));
+        assert_eq!(small.len(), 8 * 2 * 4);
+        // The edges stay dark and light; the middle is in between.
+        assert!(small[0] < 40 && small[(7 * 4) as usize] > 215);
+        let middle = small[(3 * 4) as usize];
+        assert!(middle > 40 && middle < 215, "{middle}");
+        // Fully opaque stays opaque.
+        assert!(small.chunks(4).all(|p| p[3] == 255));
+    }
 
     #[test]
     fn pictures_are_scaled_to_cover_the_screen() {

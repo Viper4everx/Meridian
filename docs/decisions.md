@@ -1732,7 +1732,20 @@ shell).
     Other apps keep their usual layout under a title bar island.
   - Nexus's window can now be see-through, so see-through themes really
     show what is behind it.
-- **Later stage:** blur behind see-through windows.
+- **Stage 3 (2026-12-11, "yes go ahead"): blur.**
+  - Obsidian Glow, Smoked Bento, Riced, Cyberpunk and Prism Glass show the
+    desktop softly blurred behind see-through windows and behind the top
+    bar (full width or floating; islands bars stay clear in their gaps).
+  - How: when a wallpaper picture loads, a small blurred copy is made once
+    in the background (an eighth of the size, three soft passes). Windows
+    and the bar draw their part of it under themselves, cut to their
+    shape. It blurs the wallpaper only, not other windows behind (the
+    same trick other desktops call "x-ray" blur): nearly free to draw.
+    The plain grey wallpaper has nothing to blur.
+  - In blur themes the window frame fills only the title bar, so the blur
+    shows under see-through apps.
+  - Appearance Studio → Font & transparency → **Blur: On / Off** (setting
+    `blur`, on by default). Themes without blur say so there.
 - **Not changed (you didn't ask):** the Nexus layout and the title bar's
   size.
 - The boot screen and installer follow the default theme, so they are now

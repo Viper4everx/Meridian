@@ -6,10 +6,15 @@
 //! which leaves out the pixels outside the frame's rounded, cut or
 //! hand-drawn corners.
 //!
-//! Rust concept: this type "wraps" smithay's surface element and passes
-//! almost every question straight on to it (delegation); only drawing and
-//! the opaque areas change.
+//! The same wrapper cuts the blurred wallpaper drawn behind see-through
+//! windows (stage 3 of D88) to the window's shape.
+//!
+//! Rust concept: this type "wraps" another element and passes almost every
+//! question straight on to it (delegation); only drawing and the opaque
+//! areas change. It is generic: `Clipped<E>` works for any element `E`
+//! that can say which texture it draws ([`ClipSource`]).
 
+use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, WaylandSurfaceTexture,
 };
@@ -21,10 +26,48 @@ use smithay::backend::renderer::utils::{CommitCounter, DamageSet, OpaqueRegions}
 use smithay::backend::renderer::Texture;
 use smithay::utils::{Buffer, Physical, Point, Rectangle, Scale, Transform};
 
-/// One piece of an app's picture, cut to its window's shape.
+/// What the clip program needs to know about the texture an element
+/// draws: its size in pixels and whether it is stored upside down. `None`:
+/// draw it uncut (a solid colour, say).
+pub trait ClipSource {
+    fn texture_info(&self) -> Option<((i32, i32), bool)>;
+}
+
+impl ClipSource for WaylandSurfaceRenderElement<GlesRenderer> {
+    fn texture_info(&self) -> Option<((i32, i32), bool)> {
+        match self.texture() {
+            WaylandSurfaceTexture::Texture(texture) => {
+                let size = texture.size();
+                Some(((size.w, size.h), texture.is_y_inverted()))
+            }
+            WaylandSurfaceTexture::SolidColor(_) => None,
+        }
+    }
+}
+
+/// The blurred wallpaper behind a see-through window: a picture of known
+/// size (pictures from memory are never stored upside down).
 #[derive(Debug)]
-pub struct Clipped {
-    inner: WaylandSurfaceRenderElement<GlesRenderer>,
+pub struct Backdrop {
+    pub inner: MemoryRenderBufferRenderElement<GlesRenderer>,
+    pub size: (i32, i32),
+}
+
+impl ClipSource for Backdrop {
+    fn texture_info(&self) -> Option<((i32, i32), bool)> {
+        Some((self.size, false))
+    }
+}
+
+/// An app's picture cut to its window's shape.
+pub type ClippedSurface = Clipped<WaylandSurfaceRenderElement<GlesRenderer>>;
+/// The blurred wallpaper cut to a window's shape.
+pub type ClippedBackdrop = Clipped<Backdrop>;
+
+/// One piece of a picture, cut to its window's shape.
+#[derive(Debug)]
+pub struct Clipped<E> {
+    inner: E,
     program: GlesTexProgram,
     /// The window frame on the screen, in physical pixels.
     frame: Rectangle<f64, Physical>,
@@ -36,10 +79,10 @@ pub struct Clipped {
     corner: f64,
 }
 
-impl Clipped {
+impl<E> Clipped<E> {
     /// `frame` and the sizes are in physical pixels.
     pub fn new(
-        inner: WaylandSurfaceRenderElement<GlesRenderer>,
+        inner: E,
         program: GlesTexProgram,
         frame: Rectangle<f64, Physical>,
         radius: f32,
@@ -89,7 +132,57 @@ pub fn texture_to_screen(
     Some([sx as f32, sy as f32, ox as f32, oy as f32])
 }
 
-impl Element for Clipped {
+impl Element for Backdrop {
+    fn id(&self) -> &Id {
+        self.inner.id()
+    }
+    fn current_commit(&self) -> CommitCounter {
+        self.inner.current_commit()
+    }
+    fn location(&self, scale: Scale<f64>) -> Point<i32, Physical> {
+        self.inner.location(scale)
+    }
+    fn src(&self) -> Rectangle<f64, Buffer> {
+        self.inner.src()
+    }
+    fn transform(&self) -> Transform {
+        self.inner.transform()
+    }
+    fn geometry(&self, scale: Scale<f64>) -> Rectangle<i32, Physical> {
+        self.inner.geometry(scale)
+    }
+    fn damage_since(
+        &self,
+        scale: Scale<f64>,
+        commit: Option<CommitCounter>,
+    ) -> DamageSet<i32, Physical> {
+        self.inner.damage_since(scale, commit)
+    }
+    fn opaque_regions(&self, scale: Scale<f64>) -> OpaqueRegions<i32, Physical> {
+        self.inner.opaque_regions(scale)
+    }
+    fn alpha(&self) -> f32 {
+        self.inner.alpha()
+    }
+    fn kind(&self) -> Kind {
+        self.inner.kind()
+    }
+}
+
+impl RenderElement<GlesRenderer> for Backdrop {
+    fn draw(
+        &self,
+        frame: &mut GlesFrame<'_, '_>,
+        src: Rectangle<f64, Buffer>,
+        dst: Rectangle<i32, Physical>,
+        damage: &[Rectangle<i32, Physical>],
+        opaque_regions: &[Rectangle<i32, Physical>],
+    ) -> Result<(), GlesError> {
+        self.inner.draw(frame, src, dst, damage, opaque_regions)
+    }
+}
+
+impl<E: Element> Element for Clipped<E> {
     fn id(&self) -> &Id {
         self.inner.id()
     }
@@ -144,7 +237,7 @@ impl Element for Clipped {
     }
 }
 
-impl RenderElement<GlesRenderer> for Clipped {
+impl<E: RenderElement<GlesRenderer> + ClipSource> RenderElement<GlesRenderer> for Clipped<E> {
     fn draw(
         &self,
         frame: &mut GlesFrame<'_, '_>,
@@ -153,19 +246,9 @@ impl RenderElement<GlesRenderer> for Clipped {
         damage: &[Rectangle<i32, Physical>],
         opaque_regions: &[Rectangle<i32, Physical>],
     ) -> Result<(), GlesError> {
-        let map = match self.inner.texture() {
-            WaylandSurfaceTexture::Texture(texture) => {
-                let size = texture.size();
-                texture_to_screen(
-                    src,
-                    dst,
-                    (size.w, size.h),
-                    texture.is_y_inverted(),
-                    self.inner.transform(),
-                )
-            }
-            WaylandSurfaceTexture::SolidColor(_) => None,
-        };
+        let map = self.inner.texture_info().and_then(|(size, y_inverted)| {
+            texture_to_screen(src, dst, size, y_inverted, self.inner.transform())
+        });
         let Some(map) = map else {
             return self.inner.draw(frame, src, dst, damage, opaque_regions);
         };

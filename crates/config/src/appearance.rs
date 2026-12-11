@@ -29,6 +29,8 @@
 //! |                   | bar and its shortcut does nothing (D67)             |
 //! | top_bar_transparency | auto (the theme's) or 0 to 80: how see-through   |
 //! |                   | the top bar is, in percent (your request after D34) |
+//! | blur              | on or off: blur behind see-through windows and the  |
+//! |                   | top bar, for themes that have it (D88)              |
 //! | icon_pack         | standard, outline, monochrome, or custom:NAME       |
 //! | flathub_icons     | amana (the pack's tiles) or own (the apps' own      |
 //! |                   | icons) for apps installed from Flathub              |
@@ -260,6 +262,9 @@ pub struct Appearance {
     /// What the theme changes besides colours (D88): top bar, pills,
     /// corners, pattern, folder colours. Empty for Custom.
     pub style: crate::ThemeStyle,
+    /// Blur behind see-through windows is on (D88; the theme decides if it
+    /// has blur at all, `style.blur`).
+    pub blur: bool,
 }
 
 /// A colour setting: `auto` or anything unreadable gives `None`.
@@ -522,8 +527,10 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
 
     let wallpaper = Wallpaper::parse(&get("wallpaper").unwrap_or_default());
 
+    let blur = get("blur").as_deref() != Some("off");
     Appearance {
         wallpaper,
+        blur,
         style,
         theme,
         colors,
@@ -650,6 +657,11 @@ mod tests {
         // Custom keeps Meridian's standard look.
         let custom = with(&[("theme", "custom")]);
         assert_eq!(custom.style, crate::ThemeStyle::default());
+        // Blur: the theme has it, and it is on unless turned off.
+        let glow = with(&[("theme", "obsidian_glow")]);
+        assert!(glow.style.blur && glow.blur);
+        assert!(!with(&[("theme", "obsidian_glow"), ("blur", "off")]).blur);
+        assert!(!with(&[]).style.blur);
     }
 
     #[test]

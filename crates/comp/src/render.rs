@@ -47,7 +47,8 @@ smithay::backend::renderer::element::render_elements! {
     Memory=MemoryRenderBufferRenderElement<GlesRenderer>,
     Solid=smithay::backend::renderer::element::solid::SolidColorRenderElement,
     Texture=smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::GlesTexture>,
-    Clipped=crate::clip::Clipped,
+    Clipped=crate::clip::ClippedSurface,
+    Backdrop=crate::clip::ClippedBackdrop,
 }
 
 /// The parts of the state needed to draw, borrowed separately from the
@@ -136,6 +137,7 @@ impl PanelShadows {
             shadow: 0.0,
             shape: crate::shaders::PLAIN,
             ink: [0.0; 4],
+            fill_h: crate::shaders::FILL_ALL,
         };
         match self.dims.get_mut(id) {
             Some((old, element)) => {
@@ -186,6 +188,7 @@ impl PanelShadows {
             shadow: 0.30 * alpha,
             shape: crate::shaders::PLAIN,
             ink: [0.0; 4],
+            fill_h: crate::shaders::FILL_ALL,
         };
         let area = Rectangle::<i32, Logical>::new(
             (panel.loc.x - SHADOW, panel.loc.y - SHADOW).into(),
@@ -381,6 +384,56 @@ pub fn output_elements(
         &mut elements,
     );
 
+    // Blur themes (D88): the small blurred copy of this screen's wallpaper,
+    // drawn under see-through windows and the top bar.
+    let backdrop = if scene.tokens.dark.style.blur {
+        let physical = output_geo.size.to_f64().to_physical(scale).to_i32_round::<i32>();
+        scene
+            .wallpaper
+            .key_for(physical.w, physical.h)
+            .and_then(|key| scene.wallpaper.blurred.get(&key).cloned())
+    } else {
+        None
+    };
+    // Under the top bar (not for islands: their gaps stay clear).
+    let bar_shape = scene.tokens.dark.style.top_bar_shape.as_deref();
+    if let (Some((buffer, size)), Some(shaders)) = (&backdrop, scene.shaders) {
+        if bar_shape != Some("islands") && !(full_screen && !scene.bar_revealed) {
+            let map = layer_map_for_output(output);
+            let bar = map
+                .layers()
+                .find(|l| l.namespace() == "meridian-top-bar")
+                .and_then(|l| map.layer_geometry(l));
+            drop(map);
+            if let Some(geo) = bar {
+                let rect = Rect::new(geo.loc.x, geo.loc.y, geo.size.w, geo.size.h);
+                let radius = if bar_shape == Some("floating") { 12.0 } else { 0.0 };
+                let s = scale.x;
+                let frame = Rectangle::<f64, Physical>::new(
+                    (f64::from(rect.x) * s, f64::from(rect.y) * s).into(),
+                    (f64::from(rect.w) * s, f64::from(rect.h) * s).into(),
+                );
+                let clip = (
+                    shaders.clip.clone(),
+                    frame,
+                    radius * s as f32,
+                    [0.0, 0.0, 0.0, 0.0],
+                );
+                if let Some(e) = backdrop_element(
+                    renderer,
+                    (buffer, *size),
+                    rect,
+                    output_geo.size,
+                    scale,
+                    1.0,
+                    Some(&clip),
+                ) {
+                    elements.push(e);
+                }
+            }
+        }
+    }
+
     // --- X11 pop-ups (menus, tooltips) above the windows, top first
     for popup in scene.x11_popups.iter().rev() {
         let Some(surface) = popup.wl_surface() else {
@@ -519,6 +572,23 @@ pub fn output_elements(
                 fade,
             ) {
                 elements.push(MeridianElement::Shader(frame));
+            }
+        }
+
+        // The blurred desktop under the window (D88), cut to its shape.
+        if let (Some((buffer, size)), true) = (&backdrop, style.title_bar) {
+            let f = record.frame;
+            let rect = Rect::new(f.x - origin.x, f.y - origin.y, f.w, f.h);
+            if let Some(e) = backdrop_element(
+                renderer,
+                (buffer, *size),
+                rect,
+                output_geo.size,
+                scale,
+                fade,
+                clip.as_ref(),
+            ) {
+                elements.push(e);
             }
         }
 
@@ -793,6 +863,72 @@ fn title_element(
     }
 }
 
+/// How to cut a picture to a window's shape: the clip program, the frame
+/// in physical pixels, its corner radius and shape (D88).
+type ClipArgs = (
+    smithay::backend::renderer::gles::GlesTexProgram,
+    Rectangle<f64, Physical>,
+    f32,
+    [f32; 4],
+);
+
+/// A piece of the blurred wallpaper (D88) covering `rect` (points, from
+/// the screen's top left), cut to a shape when `clip` is given: the clip
+/// program, the frame in physical pixels, its corner radius and shape.
+fn backdrop_element(
+    renderer: &mut GlesRenderer,
+    (buffer, (sw, sh)): (&MemoryRenderBuffer, (i32, i32)),
+    rect: Rect,
+    screen: smithay::utils::Size<i32, Logical>,
+    scale: Scale<f64>,
+    alpha: f32,
+    clip: Option<&ClipArgs>,
+) -> Option<MeridianElement> {
+    let (sw_f, sh_f) = (f64::from(sw), f64::from(sh));
+    let (out_w, out_h) = (f64::from(screen.w.max(1)), f64::from(screen.h.max(1)));
+    let (x, y) = (f64::from(rect.x), f64::from(rect.y));
+    // The same part of the small blurred picture.
+    let src = Rectangle::<f64, Logical>::new(
+        (x / out_w * sw_f, y / out_h * sh_f).into(),
+        (
+            f64::from(rect.w) / out_w * sw_f,
+            f64::from(rect.h) / out_h * sh_f,
+        )
+            .into(),
+    );
+    let at = SPoint::<f64, Physical>::from((x * scale.x, y * scale.y));
+    let element = match MemoryRenderBufferRenderElement::from_buffer(
+        renderer,
+        at,
+        buffer,
+        Some(alpha),
+        Some(src),
+        Some((rect.w, rect.h).into()),
+        Kind::Unspecified,
+    ) {
+        Ok(element) => element,
+        Err(err) => {
+            warn!(?err, "could not draw the blur");
+            return None;
+        }
+    };
+    Some(match clip {
+        Some((program, frame, radius, shape)) => {
+            MeridianElement::Backdrop(crate::clip::Clipped::new(
+                crate::clip::Backdrop {
+                    inner: element,
+                    size: (sw, sh),
+                },
+                program.clone(),
+                *frame,
+                *radius,
+                *shape,
+            ))
+        }
+        None => MeridianElement::Memory(element),
+    })
+}
+
 /// The theme's window shape for the shaders (D88): kind (0 round, 1 cut,
 /// 2 hand-drawn), cut size, border width, ink shadow.
 pub fn window_shape(tokens: &Tokens) -> [f32; 4] {
@@ -827,6 +963,7 @@ fn frame_element(
     // bar, rounded at the top; the app draws its own islands below, with
     // gaps between them.
     let islands = tokens.dark.style.islands && style.title_bar && !style.maximized;
+    let blur = tokens.dark.style.blur && style.title_bar;
     let frame_h = if islands {
         crate::deco::TITLE_H.min(frame.h)
     } else {
@@ -840,10 +977,14 @@ fn frame_element(
             tokens.window.radius_px as f32
         },
         // Apps drawing their own title bar get only the focus ring.
-        fill: if style.title_bar {
-            premultiplied(palette.surface, 1.0)
-        } else {
+        // Blur themes (D88): a see-through title bar, and the blurred
+        // desktop shows under the app.
+        fill: if !style.title_bar {
             transparent
+        } else if blur {
+            premultiplied(palette.surface, palette.panel_opacity.unwrap_or(1.0) as f32)
+        } else {
+            premultiplied(palette.surface, 1.0)
         },
         border: if style.maximized || !style.title_bar {
             transparent
@@ -882,6 +1023,11 @@ fn frame_element(
                 .unwrap_or(meridian_config::Color::new(0x14, 0x14, 0x14)),
             1.0,
         ),
+        fill_h: if blur {
+            crate::deco::TITLE_H as f32
+        } else {
+            crate::shaders::FILL_ALL
+        },
     };
     // A window opening fades in with its frame and shadow (the colours
     // are premultiplied, so each part is simply scaled).
@@ -944,6 +1090,7 @@ fn snap_preview(
         shadow: 0.0,
         shape: crate::shaders::PLAIN,
         ink: [0.0; 4],
+        fill_h: crate::shaders::FILL_ALL,
     };
     match cache {
         Some((old, element)) if *old == rect => Some(element.clone()),
