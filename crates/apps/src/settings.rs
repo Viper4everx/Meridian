@@ -182,6 +182,9 @@ struct Security {
     /// unknown); whether there is a security chip (Milestone 16, D51).
     disk: String,
     chip: bool,
+    /// The start-up PIN needs setting up again after NVIDIA's driver added
+    /// a key (D90).
+    pin_again: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -214,6 +217,9 @@ struct App {
     busy: bool,
     /// Installing NVIDIA's driver (D68).
     nvidia_job: NvidiaJob,
+    /// The disk unlocks with the chip: the NVIDIA screen explains the one
+    /// password prompt after the restart (D90).
+    nvidia_chip: bool,
     account: Account,
     /// Add a person form (D74), while open.
     person: Option<NewPerson>,
@@ -263,6 +269,9 @@ enum Message {
     /// Install NVIDIA's driver, and its result (D68).
     InstallNvidia,
     NvidiaDone(Result<String, String>),
+    /// Whether the disk unlocks with the chip, asked after NVIDIA's driver
+    /// was installed (D90).
+    NvidiaChip(bool),
     ShowList,
     Query(String),
     Loaded(Loaded),
@@ -406,13 +415,14 @@ where
     call(true, target, method, body).await.map(|_| ())
 }
 
-/// How the disk unlocks and whether there is a security chip.
-async fn disk_state() -> (String, bool) {
+/// How the disk unlocks, whether there is a security chip, and whether
+/// the PIN needs setting up again (D90).
+async fn disk_state() -> (String, bool, bool) {
     let Ok(conn) = zbus::Connection::system().await else {
-        return (String::new(), false);
+        return (String::new(), false, false);
     };
     let Ok(proxy) = zbus::Proxy::new(&conn, DISK.0, DISK.1, DISK.2).await else {
-        return (String::new(), false);
+        return (String::new(), false, false);
     };
     (
         proxy
@@ -420,6 +430,7 @@ async fn disk_state() -> (String, bool) {
             .await
             .unwrap_or_default(),
         proxy.get_property::<bool>("Chip").await.unwrap_or(false),
+        proxy.get_property::<bool>("PinAgain").await.unwrap_or(false),
     )
 }
 
@@ -484,11 +495,12 @@ async fn load(page: Page) -> Option<Loaded> {
             };
             let about = settings_sys::about().await;
             let firewall = firewall_on().await;
-            let (disk, chip) = disk_state().await;
+            let (disk, chip, pin_again) = disk_state().await;
             Loaded::Security(Security {
                 firewall,
                 disk,
                 chip,
+                pin_again,
                 sign_ins,
                 remote: remote
                     .iter()
@@ -647,11 +659,18 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             return Task::perform(settings_sys::install_nvidia(), Message::NvidiaDone);
         }
         Message::NvidiaDone(result) => {
+            let added_key = matches!(&result, Ok(code) if !code.is_empty());
             a.nvidia_job = match result {
                 Ok(code) => NvidiaJob::Done(code),
                 Err(why) => NvidiaJob::Failed(why),
             };
+            if added_key {
+                return Task::perform(disk_state(), |(disk, _, _)| {
+                    Message::NvidiaChip(disk == "chip")
+                });
+            }
         }
+        Message::NvidiaChip(chip) => a.nvidia_chip = chip,
         Message::Set(section, key, value) => return save(section, key, value),
         Message::Saved(result) => {
             a.reload_layers();
@@ -2344,12 +2363,22 @@ fn disk_section(a: &App) -> Vec<El<'_>> {
         }
         _ => "Unknown.",
     };
+    // D90: after NVIDIA's driver added a key, the PIN is set up again.
+    let status = if sec.pin_again {
+        "Your computer asked for the disk password at start-up because NVIDIA's driver \
+         added a new security key. That's normal, and your files are safe. Set up your PIN \
+         below to use it again."
+    } else {
+        status
+    };
     let mut rows: Vec<El<'_>> = vec![note_text(look, status)];
     let can_set_up = sec.chip && matches!(sec.disk.as_str(), "passphrase" | "chip");
     if can_set_up {
         rows.push(
             column![
-                text(if sec.disk == "chip" {
+                text(if sec.pin_again {
+                    "Turn your PIN back on"
+                } else if sec.disk == "chip" {
                     "Change the PIN"
                 } else {
                     "Unlock with the security chip and a PIN"
@@ -2358,7 +2387,13 @@ fn disk_section(a: &App) -> Vec<El<'_>> {
                 .color(look.text),
                 note_text(
                     look,
-                    "At least 4 characters. You will also be asked for the administrator password."
+                    if sec.pin_again {
+                        "Type your disk password, then your PIN (the same one as before is \
+                         fine). You will also be asked for the administrator password."
+                    } else {
+                        "At least 4 characters. You will also be asked for the administrator \
+                         password."
+                    }
                 ),
                 input(look, "Disk passphrase", &a.disk_pass, Message::DiskPass).secure(true),
                 input(look, "New PIN", &a.disk_pin, Message::DiskPin).secure(true),
@@ -2367,7 +2402,9 @@ fn disk_section(a: &App) -> Vec<El<'_>> {
                     .on_submit(Message::DiskSetUp),
                 primary_button(
                     look,
-                    if sec.disk == "chip" {
+                    if sec.pin_again {
+                        "Turn PIN back on"
+                    } else if sec.disk == "chip" {
                         "Change PIN"
                     } else {
                         "Set up PIN"
@@ -2671,6 +2708,32 @@ fn nvidia_rows(a: &App) -> Option<Vec<El<'_>>> {
                     .spacing(6)
                     .into(),
                 );
+                if a.nvidia_chip {
+                    // D90: the chip checks the key list, so it will ask
+                    // for the disk password once. Said kindly, in advance.
+                    rows.push(
+                        column![
+                            text("Then, one time only: your disk password")
+                                .size(14)
+                                .color(look.text),
+                            note_text(
+                                look,
+                                "Because a new key was added, your computer will ask for \
+                                 your disk password (the long one from when Amana was \
+                                 installed) instead of your short PIN, just this once. \
+                                 That's normal and keeps your files safe.",
+                            ),
+                            note_text(
+                                look,
+                                "After you sign in, a message will offer to turn your PIN \
+                                 back on. Click it and follow the steps; it takes about a \
+                                 minute.",
+                            ),
+                        ]
+                        .spacing(6)
+                        .into(),
+                    );
+                }
             }
             return Some(rows);
         }
@@ -2977,6 +3040,7 @@ fn main() -> iced::Result {
                 disk_pin2: String::new(),
                 about: About::default(),
                 nvidia_job: NvidiaJob::Idle,
+                nvidia_chip: false,
                 speed: 0.0,
             };
             app.reload_layers();

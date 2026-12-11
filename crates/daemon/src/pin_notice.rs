@@ -4,6 +4,10 @@
 //! computer has a security chip, a card a minute after sign-in says so;
 //! clicking it opens Settings → Security, where the PIN is set up. Shown
 //! once per sign-in, and not at all once the PIN is set up.
+//!
+//! The same card, worded for the moment, comes after NVIDIA's driver added
+//! a key (D90): the disk asked for its passphrase this time, which is
+//! expected, and the PIN is turned back on in a minute.
 
 use std::time::Duration;
 
@@ -15,12 +19,18 @@ pub const TITLE: &str = "Set up a start-up PIN";
 pub const BODY: &str =
     "Unlock the disk with the security chip and a short PIN instead of the long passphrase.";
 
+/// After NVIDIA's driver added a key (D90).
+pub const AGAIN_TITLE: &str = "Turn your start-up PIN back on";
+pub const AGAIN_BODY: &str = "Your computer asked for the disk password this time because \
+    NVIDIA's driver added a new security key. That's normal, and your files are safe. Click \
+    here to use your short PIN again; it takes a minute.";
+
 /// Whether to remind: encrypted with the passphrase only, and a chip.
 pub fn should_remind(unlocking: &str, chip: bool) -> bool {
     unlocking == "passphrase" && chip
 }
 
-async fn disk_state(conn: &zbus::Connection) -> Option<(String, bool)> {
+async fn disk_state(conn: &zbus::Connection) -> Option<(String, bool, bool)> {
     let proxy = zbus::Proxy::new(
         conn,
         meridian_audit::client::BUS_NAME,
@@ -32,6 +42,7 @@ async fn disk_state(conn: &zbus::Connection) -> Option<(String, bool)> {
     Some((
         proxy.get_property::<String>("Unlocking").await.ok()?,
         proxy.get_property::<bool>("Chip").await.ok()?,
+        proxy.get_property::<bool>("PinAgain").await.unwrap_or(false),
     ))
 }
 
@@ -41,12 +52,16 @@ pub async fn watch(session: zbus::Connection) {
     let Ok(system) = zbus::Connection::system().await else {
         return;
     };
-    let Some((unlocking, chip)) = disk_state(&system).await else {
+    let Some((unlocking, chip, again)) = disk_state(&system).await else {
         return;
     };
-    if !should_remind(&unlocking, chip) {
+    let (title, body) = if again {
+        (AGAIN_TITLE, AGAIN_BODY)
+    } else if should_remind(&unlocking, chip) {
+        (TITLE, BODY)
+    } else {
         return;
-    }
+    };
     let hints: std::collections::HashMap<&str, zbus::zvariant::Value<'_>> =
         std::collections::HashMap::new();
     let id: u32 = match session
@@ -59,8 +74,8 @@ pub async fn watch(session: zbus::Connection) {
                 "Settings",
                 0u32,
                 "meridian-settings",
-                TITLE,
-                BODY,
+                title,
+                body,
                 vec!["default", "Open Settings"],
                 hints,
                 0i32,

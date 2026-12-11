@@ -10,6 +10,13 @@
 //!
 //! Setting it up needs the administrator password (polkit
 //! `org.meridian.disk.manage`) and the disk's passphrase.
+//!
+//! What the chip checks before it gives the key (D90): that Secure Boot is
+//! unchanged (PCR 7) and that nobody added a key to the start-up program's
+//! own key list (PCR 14), as someone could to start a changed system. Adding
+//! NVIDIA's driver adds such a key, so after that the disk asks for its
+//! passphrase once and the PIN is set up again; a friendly reminder says so
+//! (`pin_notice`). A stronger, signed way is on the roadmap (D90).
 
 use tracing::{info, warn};
 use zbus::message::Header;
@@ -92,6 +99,25 @@ async fn slots(device: &str) -> String {
         .unwrap_or_default()
 }
 
+/// What the chip checks (D90): Secure Boot (7) and the added-keys list (14).
+pub const TPM_PCRS: &str = "--tpm2-pcrs=7+14";
+
+/// Left by the NVIDIA driver's set-up when it adds a key while the chip
+/// unlocks the disk: the PIN will need setting up again (D90).
+pub const PIN_AGAIN_FLAG: &str = "/var/lib/meridian/chip-pin-again";
+/// The key the NVIDIA driver's set-up adds (DKMS's).
+const DRIVER_KEY: &str = "/var/lib/dkms/mok.pub";
+
+/// Whether the added key is now approved (so the chip no longer matches).
+async fn driver_key_enrolled() -> bool {
+    tokio::process::Command::new("mokutil")
+        .args(["--test-key", DRIVER_KEY])
+        .output()
+        .await
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains("already enrolled"))
+        .unwrap_or(false)
+}
+
 pub struct DiskService;
 
 #[zbus::interface(name = "org.meridian.Disk1")]
@@ -118,6 +144,14 @@ impl DiskService {
         chip_present()
     }
 
+    /// Whether the start-up PIN needs setting up again (D90): NVIDIA's
+    /// driver added a key and the person approved it, so the chip no longer
+    /// gives the key and the disk asked for its passphrase. Anyone may ask.
+    #[zbus(property)]
+    async fn pin_again(&self) -> bool {
+        std::path::Path::new(PIN_AGAIN_FLAG).exists() && driver_key_enrolled().await
+    }
+
     /// Sets up (or replaces) unlocking with the security chip and `pin`;
     /// `passphrase` is the disk's current passphrase.
     async fn set_up_chip_pin(
@@ -141,14 +175,15 @@ impl DiskService {
         }
         for (name, device) in parts {
             let path = device_path(&device);
-            // PCR 7: the chip only gives the key while Secure Boot's state
-            // is unchanged. The passphrase and PIN go through the
-            // environment, never the command line (others could read it).
+            // PCR 7: Secure Boot's state is unchanged; PCR 14: no key was
+            // added to the start-up program's list (D90). The passphrase
+            // and PIN go through the environment, never the command line
+            // (others could read it).
             let out = tokio::process::Command::new("systemd-cryptenroll")
                 .args([
                     "--tpm2-device=auto",
                     "--tpm2-with-pin=yes",
-                    "--tpm2-pcrs=7",
+                    TPM_PCRS,
                     "--wipe-slot=tpm2",
                     &path,
                 ])
@@ -174,6 +209,8 @@ impl DiskService {
             }
         }
         info!(user = %caller.user, "disk unlocking: security chip + PIN");
+        // Set up again: no reminder needed any more.
+        let _ = std::fs::remove_file(PIN_AGAIN_FLAG);
         Ok(())
     }
 }
@@ -200,6 +237,11 @@ mod tests {
         let with = "SLOT TYPE\n   0 password\n   1 tpm2\n";
         assert!(!has_chip_slot(without));
         assert!(has_chip_slot(with));
+    }
+
+    #[test]
+    fn the_chip_checks_secure_boot_and_added_keys() {
+        assert_eq!(TPM_PCRS, "--tpm2-pcrs=7+14");
     }
 
     #[test]

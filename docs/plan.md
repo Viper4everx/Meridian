@@ -327,6 +327,25 @@ server; Admins give roles and add contacts in Contacts; the Admin's look
 applies to every organization computer; Users can't add contacts or change
 the look. Home computers: no roles. Only the first Admin makes another Admin a User (D62). Write-up: `milestones/milestone-19.md`.
 
+## Roadmap (later, your choices)
+
+### Signed start-up for the disk chip (D90, option D)
+
+The disk chip today checks Secure Boot and the start-up program's key list
+(PCR 7 + 14) and asks for your PIN. The future-proof way, for later:
+
+- Linux and its start-up files packed into one signed file (a "unified
+  kernel image"), signed with Amana's own key.
+- The chip then checks the *signature*, not exact measurements, so every
+  kernel update keeps working with the PIN while a changed system is still
+  refused. systemd's `systemd-pcrlock` also predicts firmware updates.
+- Costs: Amana's key must be trusted at start-up (one confirmation on a
+  blue screen when installing, unless Microsoft signs Amana's start-up
+  program); changes to the installer and to how updates install the
+  kernel; testing on real computers.
+- Before it: the disk recovery key in the installer (in case anything goes
+  wrong while the start-up changes), and the ThinkPad hardware test.
+
 ## Risks I want you to know about now
 
 1. **Size.** This is a very large project: a compositor, a shell, eight or more

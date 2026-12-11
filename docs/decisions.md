@@ -1827,3 +1827,28 @@ shell).
   system service (mode 600), and a file made by an older version is made
   private the next time a session is kept. Settings → Security still
   shows the history: it asks the service for it, as before.
+- **The disk chip (your choice: B).** Before giving the disk key, the chip
+  now checks two things: that Secure Boot is unchanged (PCR 7, as before)
+  and that nobody added a key to the start-up program's own key list
+  (PCR 14). Someone with the computer alone could add their own key there
+  to start a changed system; now the chip refuses and the disk asks for its
+  password. Your PIN is still needed as before.
+- **NVIDIA's driver** adds such a key, so after approving it the disk asks
+  for its password once. For people who aren't technical (your request),
+  this is said kindly and in advance:
+  - On the NVIDIA screen in Settings, under the blue-screen code: "Then, one
+    time only: your disk password", explaining why and that it's normal.
+  - After the restart, a card a minute after sign-in: "Turn your start-up
+    PIN back on", which opens Settings → Security, where the button says
+    "Turn PIN back on" and the same PIN may be used again.
+  - The card only comes once the key was really approved, and stops as
+    soon as the PIN is set up again.
+- Computers that set up the PIN before this change keep the old check
+  until the PIN is changed or set up again.
+- **Tested:** in a virtual machine with a test security chip and Secure
+  Boot, the two checked values were identical over two separate starts,
+  so the PIN keeps working from one start to the next. Not yet tested: a
+  full install with the PIN, then NVIDIA's key added (this needs a real
+  NVIDIA computer, so it is part of the ThinkPad test).
+- **Option D** (signed start-up, the most future-proof) is on the roadmap
+  in docs/plan.md.

@@ -10,6 +10,9 @@
 #   KEY <one-time code>   Secure Boot is on: the person approves the
 #                         driver's key once at the next restart, typing
 #                         this code on the blue key screen.
+#   CHIP                  The disk unlocks with the security chip: after
+#                         the key is approved, the disk asks for its
+#                         passphrase once and the PIN is set up again (D90).
 #   DONE                  Installed; restart to use it.
 #   FAIL <why>
 #
@@ -72,6 +75,19 @@ if mokutil --sb-state 2>/dev/null | grep -q "SecureBoot enabled"; then
         printf '%s\n%s\n' "$code" "$code" | mokutil --import "$key" >/dev/null 2>&1 \
             || fail "Couldn't prepare the key approval."
         echo "KEY $code"
+        # The security chip checks the start-up program's key list (D90):
+        # once this key is approved, the disk asks for its passphrase once
+        # and the PIN is set up again. Note it, so a reminder says so.
+        dev=$(awk '!/^[[:space:]]*(#|$)/ {print $2; exit}' /etc/crypttab 2>/dev/null)
+        case "$dev" in
+            UUID=*) dev="/dev/disk/by-uuid/${dev#UUID=}" ;;
+            PARTUUID=*) dev="/dev/disk/by-partuuid/${dev#PARTUUID=}" ;;
+        esac
+        if [ -n "$dev" ] && systemd-cryptenroll "$dev" 2>/dev/null | awk '{print $2}' | grep -qx tpm2; then
+            mkdir -p /var/lib/meridian
+            touch /var/lib/meridian/chip-pin-again
+            echo "CHIP"
+        fi
     fi
 fi
 echo "DONE"
