@@ -628,7 +628,9 @@ impl Nexus {
     /// The colour a folder is drawn in: the one chosen for it, or the
     /// theme's folder colour.
     fn folder_colour(&self, folder: &Path) -> (u8, u8, u8) {
-        self.colors.get(folder).unwrap_or_else(default_folder)
+        self.colors
+            .get(folder)
+            .unwrap_or_else(|| rgb(self.look.folder_bottom))
     }
 
     /// Shows the listed items whose names contain the Search text (any
@@ -1783,14 +1785,6 @@ fn keys(h: &mut Nexus, key: Key, mods: Modifiers) -> Task<Message> {
 
 // ------------------------------------------------------------------- view
 
-/// The theme's folder colour (the tokens' `[folder] bottom`).
-fn default_folder() -> (u8, u8, u8) {
-    let b = meridian_config::Tokens::installed_or_built_in()
-        .folder
-        .bottom;
-    (b.r, b.g, b.b)
-}
-
 fn rgb(c: Color) -> (u8, u8, u8) {
     style::rgb(c)
 }
@@ -1805,11 +1799,10 @@ impl Nexus {
             .entry(key)
             .or_insert_with(|| match kind {
                 1 => {
-                    // `colour` is the folder's colour (its face's bottom).
-                    let tokens = meridian_config::Tokens::installed_or_built_in();
-                    let c = |c: meridian_config::Color| (c.r, c.g, c.b);
-                    let top = if colour == c(tokens.folder.bottom) {
-                        c(tokens.folder.top)
+                    // `colour` is the folder's colour (its face's bottom);
+                    // the theme's own folder has its own top (D88).
+                    let top = if colour == rgb(self.look.folder_bottom) {
+                        rgb(self.look.folder_top)
                     } else {
                         meridian_icons::folder_top(colour)
                     };
@@ -3230,7 +3223,7 @@ fn folder_colors<'a>(h: &'a Nexus, folder: &Path) -> Element<'a, Message> {
             .on_press(Message::FolderColor(name))
             .into()
     };
-    let mut swatches = vec![swatch(default_folder(), None)];
+    let mut swatches = vec![swatch(rgb(look.folder_bottom), None)];
     for (name, rgb) in colors::PALETTE {
         swatches.push(swatch(rgb, Some(name)));
     }
@@ -3981,7 +3974,11 @@ fn chooser_bar<'a>(h: &'a Nexus, r: &'a chooser::Request) -> Element<'a, Message
 fn view(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
     let narrow = h.size.width < NARROW;
-    let mut main = column![content(h), footer(h)]
+    // The theme's faint pattern behind the files (D88).
+    let canvas = stack![meridian_shell::pattern::pattern(look), content(h)]
+        .width(Length::Fill)
+        .height(Length::Fill);
+    let mut main = column![canvas, footer(h)]
         .width(Length::Fill)
         .height(Length::Fill);
     if let Some(r) = &h.choose {

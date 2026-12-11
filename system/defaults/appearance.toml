@@ -3,16 +3,18 @@
 # ~/.config/meridian/ and win over this file, unless IT has locked the setting.
 # See crates/config/src/appearance.rs for every value.
 
-# navy (default), graphite, midnight, forest, daylight, sand, black, glass,
-# frost, custom.
-theme = "navy"
+# grid_matte (default), obsidian_glow, smoked_bento, cyberpunk, riced,
+# army_green, swiss_ink, prism_glass, strawberry_ribbon, industrial,
+# futuristic, paper, nordic_frost, espresso, crt_terminal, mecha_cockpit,
+# custom (D88).
+theme = "grid_matte"
 
 # Light, Dark or Auto (Milestone 14): "manual" uses the theme above; "light"
 # and "dark" use the themes below; "auto" uses the light one from 7:00 to
 # 19:00 and the dark one at night.
 mode = "manual"
-light_theme = "daylight"
-dark_theme = "navy"
+light_theme = "nordic_frost"
+dark_theme = "grid_matte"
 
 # Accent color: selections, switches, the focused window's outline.
 # "auto" means: the theme's own.
@@ -32,15 +34,17 @@ text_color = "auto"
 custom_background = "#2C2E33"
 
 # Percent see-through for menus, panels and Meridian's own windows, 0 to 60.
-# "auto" means: the theme's own (Glass and Frost are a little see-through).
+# "auto" means: the theme's own (glass themes are a little see-through).
 transparency = "auto"
 
-# inter, dejavu, noto, atkinson, or any font's name, like "Open Sans" (D80).
-font = "inter"
+# auto (the theme's own font, Inter for most), inter, dejavu, noto,
+# atkinson, or any font's name, like "Open Sans" (D80, D88).
+font = "auto"
 
-# full, floating, islands; island_shape: rounded, rectangle,
+# auto (the theme's own: full, or floating for Riced and Strawberry
+# Ribbon), full, floating, islands; island_shape: rounded, rectangle,
 # parallelogram. island_outline: on or off (glowing coloured edges).
-top_bar = "full"
+top_bar = "auto"
 island_shape = "rounded"
 island_outline = "off"
 
@@ -48,7 +52,7 @@ island_outline = "off"
 # keyboard shortcut does nothing.
 messages = "on"
 
-# How see-through the top bar is: auto (the standard 42) or 0 to 80
+# How see-through the top bar is: auto (the theme's own) or 0 to 80
 # percent.
 top_bar_transparency = "auto"
 

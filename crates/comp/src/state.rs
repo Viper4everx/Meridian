@@ -1255,6 +1255,16 @@ pub fn themed_tokens(user: bool) -> Tokens {
     p.red = c.red;
     p.line = Some(c.line);
     p.line_strong_opacity = c.line_strong_opacity;
+    // The theme's corners, title font and capitals (D88).
+    if let Some(radius) = a.style.radius {
+        tokens.window.radius_px = radius;
+    }
+    let theme_font = a.style.font.is_some();
+    tokens.dark.style = a.style;
+    if theme_font {
+        // The font in use (the theme's, or the one chosen over it).
+        tokens.dark.style.font = Some(a.font_family.to_string());
+    }
     tokens
 }
 

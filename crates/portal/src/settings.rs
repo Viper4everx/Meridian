@@ -222,14 +222,14 @@ mod tests {
     fn apps_get_dark_or_light_and_the_accent() {
         let tokens = meridian_config::Tokens::built_in();
         let dark = meridian_config::appearance::resolve(&tokens, |k| {
-            (k == "theme").then(|| "navy".to_string())
+            (k == "theme").then(|| "grid_matte".to_string())
         });
         let look = Look::from_appearance(&dark);
         assert!(look.dark);
         let values: HashMap<_, _> = look.values().into_iter().collect();
         assert_eq!(values["color-scheme"], OwnedValue::from(1u32));
         let light = meridian_config::appearance::resolve(&tokens, |k| {
-            (k == "theme").then(|| "daylight".to_string())
+            (k == "theme").then(|| "nordic_frost".to_string())
         });
         let look = Look::from_appearance(&light);
         assert!(!look.dark);

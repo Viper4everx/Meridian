@@ -690,7 +690,11 @@ fn title_element(
     int_scale: i32,
     fade: f32,
 ) -> Option<MemoryRenderBufferRenderElement<GlesRenderer>> {
-    let title = crate::desktop::window_title(&m.window);
+    let mut title = crate::desktop::window_title(&m.window);
+    if tokens.dark.style.caps {
+        // Themes with capital titles (D88).
+        title = title.to_uppercase();
+    }
     let key = TitleKey {
         title,
         width: frame.w,

@@ -607,6 +607,13 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             // gone from here, your request).
             let mut tasks = vec![save("theme", key.to_string())];
             tasks.extend(manual_mode(a));
+            // A theme brings its own font, top bar and see-through (D88):
+            // earlier choices of these go back to the theme's.
+            for setting in ["font", "top_bar", "top_bar_transparency", "transparency"] {
+                if !a.managed(setting) && a.value(setting) != "auto" {
+                    tasks.push(save(setting, "auto".to_string()));
+                }
+            }
             // Your themes come with their own wallpaper (D53): switch to it,
             // unless the person chose a picture of their own.
             let current = a.value("wallpaper");
@@ -898,8 +905,11 @@ fn theme_card<'a>(a: &App, key: &'static str, name: &'static str) -> Element<'a,
     } else {
         appearance::resolve(&tokens, |k| (k == "theme").then(|| key.to_string())).colors
     };
-    let see_through = matches!(key, "glass" | "frost");
-    let alpha = if see_through { 0.8 } else { 1.0 };
+    let alpha = if key == "custom" {
+        1.0
+    } else {
+        tokens.palette(key).panel_opacity.unwrap_or(1.0).max(0.8) as f32
+    };
     let surface = Color {
         a: alpha,
         ..iced(colors.surface)

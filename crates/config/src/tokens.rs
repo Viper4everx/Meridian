@@ -66,6 +66,43 @@ pub struct Palette {
     /// (the Neon theme). The accent itself when not given.
     #[serde(default)]
     pub accent_2: Option<Color>,
+    /// Everything else the theme changes (D88).
+    #[serde(default)]
+    pub style: ThemeStyle,
+}
+
+/// What a theme changes besides its colours (D88): the top bar, the
+/// desktop pills, window corners, font, and the canvas pattern. Anything
+/// left out keeps Meridian's standard look.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThemeStyle {
+    pub top_bar: Option<Color>,
+    pub top_bar_opacity: Option<f64>,
+    pub top_bar_text: Option<Color>,
+    /// "full" or "floating": the top bar's shape when the person hasn't
+    /// chosen one.
+    pub top_bar_shape: Option<String>,
+    /// The current desktop pill, its text, and the other pills.
+    pub pill: Option<Color>,
+    pub pill_text: Option<Color>,
+    pub pill_idle: Option<Color>,
+    pub pill_radius: Option<f32>,
+    /// Window corner roundness and border width, in pixels.
+    pub radius: Option<u32>,
+    pub border: Option<u32>,
+    /// The theme's font family (when the person hasn't chosen one).
+    pub font: Option<String>,
+    /// Window titles in capitals.
+    #[serde(default)]
+    pub caps: bool,
+    /// The canvas pattern: dots, grid, ruled, scanlines or radar.
+    pub pattern: Option<String>,
+    pub pattern_color: Option<Color>,
+    pub pattern_opacity: Option<f64>,
+    pub pattern_size: Option<u32>,
+    pub folder_top: Option<Color>,
+    pub folder_bottom: Option<Color>,
 }
 
 /// The wallpaper's two greys.
@@ -164,23 +201,35 @@ impl Tokens {
         let c = |r, g, b| Color::new(r, g, b);
         Self {
             dark: Palette {
-                bar: c(0x1C, 0x1D, 0x20),
-                surface: c(0x2C, 0x2E, 0x33),
-                surface_2: c(0x25, 0x27, 0x2B),
-                surface_3: c(0x36, 0x38, 0x3E),
-                text: c(0xFA, 0xFA, 0xFB),
-                text_2: c(0xC9, 0xCB, 0xD0),
-                text_3: c(0x9C, 0x9F, 0xA6),
-                accent: c(0x8F, 0x86, 0xFF),
+                bar: c(0x0D, 0x0F, 0x13),
+                surface: c(0x13, 0x16, 0x1C),
+                surface_2: c(0x10, 0x12, 0x17),
+                surface_3: c(0x1D, 0x22, 0x2B),
+                text: c(0xF1, 0xF5, 0xF9),
+                text_2: c(0xCB, 0xD5, 0xE1),
+                text_3: c(0x94, 0xA3, 0xB8),
+                accent: c(0x22, 0xD3, 0xEE),
                 green: c(0x4C, 0xC3, 0x8A),
                 red: c(0xF0, 0x70, 0x67),
-                amber: c(0xE8, 0xA3, 0x3D),
-                line_opacity: 0.09,
-                line_strong_opacity: 0.18,
+                amber: c(0xF5, 0x9E, 0x0B),
+                line_opacity: 0.08,
+                line_strong_opacity: 0.14,
                 line: None,
                 panel_opacity: None,
-                title_bar: None,
+                title_bar: Some(c(0x15, 0x18, 0x20)),
                 accent_2: None,
+                style: ThemeStyle {
+                    top_bar: Some(c(0x0D, 0x0F, 0x13)),
+                    top_bar_opacity: Some(1.0),
+                    radius: Some(10),
+                    pattern: Some("dots".into()),
+                    pattern_color: Some(c(0xFF, 0xFF, 0xFF)),
+                    pattern_opacity: Some(0.07),
+                    pattern_size: Some(16),
+                    folder_top: Some(c(0x22, 0xD3, 0xEE)),
+                    folder_bottom: Some(c(0x08, 0x91, 0xB2)),
+                    ..ThemeStyle::default()
+                },
             },
             themes: BTreeMap::new(),
             wallpaper: Wallpaper {
@@ -214,8 +263,8 @@ impl Tokens {
         }
     }
 
-    /// A theme's palette by name ("graphite" is [`Tokens::dark`]). Unknown
-    /// names give Graphite.
+    /// A theme's palette by name ("grid_matte" is [`Tokens::dark`]). Unknown
+    /// names give Grid Matte.
     pub fn palette(&self, name: &str) -> &Palette {
         self.themes.get(name).unwrap_or(&self.dark)
     }
@@ -239,6 +288,8 @@ impl Palette {
             ("line_opacity", self.line_opacity),
             ("line_strong_opacity", self.line_strong_opacity),
             ("panel_opacity", self.panel_opacity.unwrap_or(1.0)),
+            ("top_bar_opacity", self.style.top_bar_opacity.unwrap_or(1.0)),
+            ("pattern_opacity", self.style.pattern_opacity.unwrap_or(0.0)),
         ] {
             if !(0.0..=1.0).contains(&value) {
                 return Err(ConfigError::BadOpacity(name));
@@ -259,13 +310,6 @@ impl Palette {
         ];
         for (text, text_color) in texts {
             for (background, background_color) in backgrounds {
-                // Open design question (docs/open-questions.md, E1): with the
-                // blueprint's values, hint text on a chip measures 4.42:1,
-                // just under the limit. Until that is settled, hint text must
-                // not be placed on chips, so that pair is not checked here.
-                if text == "text_3" && background == "surface_3" {
-                    continue;
-                }
                 let ratio = text_color.contrast(background_color);
                 if ratio < MIN_TEXT_CONTRAST {
                     return Err(ConfigError::LowContrast {
@@ -308,7 +352,7 @@ mod tests {
     #[test]
     fn the_shipped_file_is_valid() -> Result<(), ConfigError> {
         let tokens = shipped()?;
-        assert_eq!(tokens.dark.accent.hex(), "#8F86FF");
+        assert_eq!(tokens.dark.accent.hex(), "#22D3EE");
         assert_eq!(tokens.top_bar.height_px, 32);
         assert_eq!(tokens.window.radius_px, 6);
         assert_eq!(tokens.menu.radius_px, 8);
@@ -374,20 +418,6 @@ mod tests {
             tokens.validate(),
             Err(ConfigError::LowContrast { text: "text_3", .. })
         ));
-        Ok(())
-    }
-
-    /// Records the open question so it cannot be forgotten: when the design
-    /// values change and this pair passes, this test fails and the exception
-    /// in `validate` should be removed.
-    #[test]
-    fn hint_text_on_chips_is_still_below_the_limit() -> Result<(), ConfigError> {
-        let dark = shipped()?.dark;
-        let ratio = dark.text_3.contrast(dark.surface_3);
-        assert!(
-            ratio < MIN_TEXT_CONTRAST,
-            "now {ratio:.2}:1; remove the exception"
-        );
         Ok(())
     }
 

@@ -182,8 +182,13 @@ impl TitleRenderer {
         };
         if text_w > 8.0 && !key.title.is_empty() {
             let metrics = Metrics::new(TITLE_FONT * s, TITLE_FONT * 1.4 * s);
+            // The theme's own font (D88), or the standard one.
+            let family = match tokens.dark.style.font.as_deref() {
+                Some(name) => Family::Name(name),
+                None => Family::SansSerif,
+            };
             let attrs = Attrs::new()
-                .family(Family::SansSerif)
+                .family(family)
                 .weight(if key.focused {
                     Weight::MEDIUM
                 } else {

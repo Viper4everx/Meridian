@@ -8,8 +8,7 @@
 //!
 //! | key               | values                                              |
 //! | :---------------- | :-------------------------------------------------- |
-//! | theme             | graphite, midnight, forest, daylight, sand, black,  |
-//! |                   | glass, frost, custom                                |
+//! | theme             | one of [`THEMES`] (D88), or custom                  |
 //! | mode              | manual (the theme above), light, dark or auto       |
 //! |                   | (Milestone 14): see [`effective_theme`]              |
 //! | light_theme       | the theme Light and daytime Auto use                |
@@ -20,14 +19,15 @@
 //! | text_color        | auto (the theme's) or a colour                      |
 //! | custom_background | the Custom theme's colour                           |
 //! | transparency      | auto (the theme's) or 0 to 60 (percent see-through) |
-//! | font              | dejavu, inter, noto, atkinson                       |
-//! | top_bar           | full, floating, islands ("solid", from before, is    |
+//! | font              | auto (the theme's), dejavu, inter, noto, atkinson   |
+//! | top_bar           | auto (the theme's), full, floating, islands        |
+//! |                   | ("solid", from before, is                           |
 //! |                   | full width with no see-through)                     |
 //! | island_shape      | rounded, rectangle, parallelogram                   |
 //! | island_outline    | on or off: glowing coloured edges on islands        |
 //! | messages          | on or off: off hides the Messages icon on the top    |
 //! |                   | bar and its shortcut does nothing (D67)             |
-//! | top_bar_transparency | auto (the standard 42) or 0 to 80: how see-through |
+//! | top_bar_transparency | auto (the theme's) or 0 to 80: how see-through   |
 //! |                   | the top bar is, in percent (your request after D34) |
 //! | icon_pack         | standard, outline, monochrome, or custom:NAME       |
 //! | flathub_icons     | amana (the pack's tiles) or own (the apps' own      |
@@ -44,23 +44,25 @@ pub const MAX_TRANSPARENCY: u8 = 60;
 /// menus: the bar only holds white symbols and the clock.
 pub const MAX_BAR_TRANSPARENCY: u8 = 80;
 
-/// The themes, in the order Appearance Studio shows them.
-pub const THEMES: [(&str, &str); 16] = [
-    ("navy", "Navy"),
-    ("graphite", "Graphite"),
-    ("midnight", "Midnight"),
-    ("forest", "Forest"),
-    ("daylight", "Daylight"),
-    ("sand", "Sand"),
-    ("black", "Black"),
-    ("glass", "Glass"),
-    ("frost", "Frost"),
-    ("neon", "Neon"),
-    ("ember", "Ember"),
-    ("dusk", "Dusk"),
-    ("mist", "Mist"),
-    ("cipher", "Cipher"),
-    ("jade", "Jade"),
+/// The themes, in the order Appearance Studio shows them (D88, from your
+/// theme files). Grid Matte is [`Tokens::dark`].
+pub const THEMES: [(&str, &str); 17] = [
+    ("grid_matte", "Grid Matte"),
+    ("obsidian_glow", "Obsidian Glow"),
+    ("smoked_bento", "Smoked Bento"),
+    ("cyberpunk", "Cyberpunk"),
+    ("riced", "Riced"),
+    ("army_green", "Army Green"),
+    ("swiss_ink", "Swiss Ink"),
+    ("prism_glass", "Prism Glass"),
+    ("strawberry_ribbon", "Strawberry Ribbon"),
+    ("industrial", "Industrial"),
+    ("futuristic", "Futuristic"),
+    ("paper", "Paper"),
+    ("nordic_frost", "Nordic Frost"),
+    ("espresso", "Espresso"),
+    ("crt_terminal", "CRT Terminal"),
+    ("mecha_cockpit", "Mecha Cockpit"),
     ("custom", "Custom"),
 ];
 
@@ -174,8 +176,8 @@ fn intern(name: &str) -> &'static str {
     kept
 }
 
-/// The theme when nothing is chosen (decision D34).
-pub const DEFAULT_THEME: &str = "navy";
+/// The theme when nothing is chosen (D88).
+pub const DEFAULT_THEME: &str = "grid_matte";
 
 /// The fonts people may choose (D33): key, name shown, font family. The
 /// first is the default: Inter since the visual pass (D29).
@@ -255,6 +257,9 @@ pub struct Appearance {
     /// Apps from Flathub show their own icons instead of the pack's tiles.
     pub flathub_own_icons: bool,
     pub wallpaper: Wallpaper,
+    /// What the theme changes besides colours (D88): top bar, pills,
+    /// corners, pattern, folder colours. Empty for Custom.
+    pub style: crate::ThemeStyle,
 }
 
 /// A colour setting: `auto` or anything unreadable gives `None`.
@@ -288,7 +293,7 @@ pub fn is_light(background: Color) -> bool {
 pub fn custom_colors(tokens: &Tokens, background: Color) -> Colors {
     let light = is_light(background);
     // Start from the matching built-in theme for text and status colours.
-    let base = tokens.palette(if light { "daylight" } else { "graphite" });
+    let base = tokens.palette(if light { "nordic_frost" } else { "grid_matte" });
     let toward = if light {
         Color::new(0, 0, 0)
     } else {
@@ -445,7 +450,17 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         None => theme_opacity,
     };
 
-    let font_key = get("font").unwrap_or_default();
+    let style = if theme == "custom" {
+        crate::ThemeStyle::default()
+    } else {
+        tokens.palette(&theme).style.clone()
+    };
+
+    // "auto" (or nothing chosen): the theme's own font (D88).
+    let font_key = get("font")
+        .filter(|f| !f.is_empty() && f != "auto")
+        .or_else(|| style.font.clone())
+        .unwrap_or_default();
     let (font, font_family) = match FONTS.iter().find(|(k, _, _)| *k == font_key) {
         Some((k, _, family)) => (*k, *family),
         // Any other font on the computer, by its family name (your request,
@@ -459,7 +474,11 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         },
     };
 
-    let top_bar = match get("top_bar").as_deref() {
+    // "auto" (or nothing chosen): the theme's own shape (D88).
+    let shape = get("top_bar")
+        .filter(|s| s != "auto")
+        .or_else(|| style.top_bar_shape.clone());
+    let top_bar = match shape.as_deref() {
         Some("floating") => TopBarStyle::Floating,
         Some("islands") => TopBarStyle::Islands,
         _ => TopBarStyle::Full,
@@ -469,7 +488,10 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         Some("parallelogram") => IslandShape::Parallelogram,
         _ => IslandShape::Rounded,
     };
-    let standard_bar = ((1.0 - tokens.top_bar.background_opacity) * 100.0).round() as u8;
+    let bar_opacity = style
+        .top_bar_opacity
+        .unwrap_or(tokens.top_bar.background_opacity);
+    let standard_bar = ((1.0 - bar_opacity) * 100.0).round() as u8;
     let top_bar_transparency = get("top_bar_transparency")
         .filter(|t| t != "auto")
         .and_then(|t| t.trim().parse::<f64>().ok())
@@ -497,6 +519,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
 
     Appearance {
         wallpaper,
+        style,
         theme,
         colors,
         light,
@@ -550,7 +573,7 @@ impl Appearance {
             Some(effective_theme(
                 &mode,
                 &get("theme").unwrap_or_default(),
-                &get("light_theme").unwrap_or_else(|| "daylight".into()),
+                &get("light_theme").unwrap_or_else(|| "nordic_frost".into()),
                 &get("dark_theme").unwrap_or_else(|| DEFAULT_THEME.into()),
                 if mode == "auto" { local_minutes() } else { 0 },
             ))
@@ -580,8 +603,8 @@ mod tests {
         assert_eq!(t("auto", 19 * 60), "midnight");
         assert_eq!(t("auto", 3 * 60), "midnight");
         let tokens = Tokens::built_in();
-        assert!(theme_is_light(&tokens, "daylight", None));
-        assert!(!theme_is_light(&tokens, "navy", None));
+        assert!(theme_is_light(&tokens, "nordic_frost", None));
+        assert!(!theme_is_light(&tokens, "grid_matte", None));
         assert!(theme_is_light(&tokens, "custom", Some("#F0F0F0")));
     }
 
@@ -594,24 +617,34 @@ mod tests {
     }
 
     #[test]
-    fn defaults_are_navy_with_silver_title_bars() {
+    fn defaults_are_grid_matte() {
         let a = with(&[]);
         let t = Tokens::built_in();
-        let navy = t.palette("navy");
-        assert_eq!(a.theme, "navy");
-        assert_eq!(a.colors.surface, navy.surface);
-        assert_eq!(a.colors.highlight, navy.accent);
-        // Silver title bars, dark title text (D34).
-        assert_eq!(Some(a.colors.title_bar), navy.title_bar);
-        assert!(is_light(a.colors.title_bar) && a.colors.title_text.luminance() < 0.1);
-        // Graphite is still there, with its own title bars.
-        let g = with(&[("theme", "graphite")]);
-        assert_eq!(g.colors.surface, t.dark.surface);
-        assert_eq!(g.colors.title_bar, t.dark.surface_2);
+        assert_eq!(a.theme, "grid_matte");
+        assert_eq!(a.colors.surface, t.dark.surface);
+        assert_eq!(a.colors.highlight, t.dark.accent);
+        assert_eq!(Some(a.colors.title_bar), t.dark.title_bar);
         assert_eq!(a.panel_opacity, 1.0);
         assert_eq!(a.top_bar, TopBarStyle::Full);
+        assert_eq!(a.top_bar_transparency, 0);
         assert_eq!(a.font_family, "Inter Variable");
+        assert_eq!(a.style.pattern.as_deref(), Some("dots"));
         assert!(!a.light);
+    }
+
+    #[test]
+    fn a_theme_brings_its_font_and_bar_shape_unless_chosen() {
+        let crt = with(&[("theme", "crt_terminal")]);
+        assert_eq!(crt.font_family, "DejaVu Sans Mono");
+        assert!(crt.style.caps);
+        let chosen = with(&[("theme", "crt_terminal"), ("font", "inter")]);
+        assert_eq!(chosen.font_family, "Inter Variable");
+        assert_eq!(with(&[("theme", "riced")]).top_bar, TopBarStyle::Floating);
+        let full = with(&[("theme", "riced"), ("top_bar", "full")]);
+        assert_eq!(full.top_bar, TopBarStyle::Full);
+        // Custom keeps Meridian's standard look.
+        let custom = with(&[("theme", "custom")]);
+        assert_eq!(custom.style, crate::ThemeStyle::default());
     }
 
     #[test]
@@ -624,7 +657,7 @@ mod tests {
             let a = with(&[("theme", key)]);
             assert_eq!(a.theme, key);
             assert!(text_contrast(&a.colors) >= 4.5, "{key}");
-            if key != "graphite" {
+            if key != "grid_matte" {
                 assert!(t.themes.contains_key(key), "{key} missing");
             }
             // Title text stays readable on the theme's own title bars.
@@ -633,8 +666,8 @@ mod tests {
                 "{key}"
             );
         }
-        assert!(with(&[("theme", "daylight")]).light);
-        assert!(with(&[("theme", "glass")]).panel_opacity < 1.0);
+        assert!(with(&[("theme", "nordic_frost")]).light);
+        assert!(with(&[("theme", "obsidian_glow")]).panel_opacity < 1.0);
         // Unknown themes fall back to the default.
         assert_eq!(with(&[("theme", "vaporwave")]).theme, DEFAULT_THEME);
     }
@@ -678,16 +711,16 @@ mod tests {
     }
 
     #[test]
-    fn neon_has_two_accents_and_outlines_are_a_choice() {
-        let n = with(&[("theme", "neon")]);
+    fn cyberpunk_has_two_accents_and_outlines_are_a_choice() {
+        let n = with(&[("theme", "cyberpunk")]);
         assert_ne!(n.colors.accent, n.colors.accent_2);
-        let g = with(&[("theme", "graphite")]);
+        let g = with(&[("theme", "grid_matte")]);
         assert_eq!(g.colors.accent, g.colors.accent_2);
-        // Choosing an accent: one-accent themes follow it; Neon keeps purple.
+        // Choosing an accent: one-accent themes follow it; Cyberpunk keeps cyan.
         let red = Some(Color::new(0xE0, 0x40, 0x40));
-        let g2 = with(&[("theme", "graphite"), ("accent", "#E04040")]);
+        let g2 = with(&[("theme", "grid_matte"), ("accent", "#E04040")]);
         assert_eq!(Some(g2.colors.accent_2), red);
-        let n2 = with(&[("theme", "neon"), ("accent", "#E04040")]);
+        let n2 = with(&[("theme", "cyberpunk"), ("accent", "#E04040")]);
         assert_eq!(n2.colors.accent_2, n.colors.accent_2);
         assert!(!with(&[]).island_outline);
         assert!(with(&[("island_outline", "on")]).island_outline);
@@ -697,10 +730,15 @@ mod tests {
 
     #[test]
     fn top_bar_transparency_is_chosen_and_limited() {
-        assert_eq!(with(&[]).top_bar_transparency, 42);
+        // Grid Matte's bar is solid; Obsidian Glow's is 35 % see-through.
+        assert_eq!(with(&[]).top_bar_transparency, 0);
         assert_eq!(
             with(&[("top_bar_transparency", "auto")]).top_bar_transparency,
-            42
+            0
+        );
+        assert_eq!(
+            with(&[("theme", "obsidian_glow")]).top_bar_transparency,
+            35
         );
         assert_eq!(
             with(&[("top_bar_transparency", "0")]).top_bar_transparency,
@@ -720,7 +758,7 @@ mod tests {
         );
         assert_eq!(
             with(&[("top_bar_transparency", "lots")]).top_bar_transparency,
-            42
+            0
         );
     }
 
@@ -730,7 +768,7 @@ mod tests {
         assert_eq!(with(&[("transparency", "95")]).panel_opacity, 0.4);
         assert_eq!(with(&[("transparency", "-5")]).panel_opacity, 1.0);
         // "auto": the theme's own.
-        let glass = with(&[("theme", "glass"), ("transparency", "auto")]);
+        let glass = with(&[("theme", "smoked_bento"), ("transparency", "auto")]);
         assert!(glass.panel_opacity < 1.0);
     }
 

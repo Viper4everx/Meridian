@@ -4,263 +4,530 @@
 # generated for third-party apps. Nothing else in the project may hard-code a
 # color. Values come from section 3 of the blueprint.
 #
-# Not here yet (waiting for the prototype): the light theme, the four other
-# Appearance Studio themes, fonts, and spacing. See docs/known-gaps.md.
+# The themes are Appearance Studio's 16 (D88); the Custom theme is built
+# from one colour in code (crates/config/src/appearance.rs).
 
-# ---------------------------------------------------------------- dark theme
+# ------------------------------------------------------- Grid Matte (default)
+# The [dark] palette is Grid Matte, the default theme (D88), and the one used
+# when a theme name is unknown.
 [dark]
-bar = "#1C1D20"         # base dark
-surface = "#2C2E33"     # windows, menus, panels
-surface_2 = "#25272B"   # sidebars, cards, inputs
-surface_3 = "#36383E"   # chips, tags
-text = "#FAFAFB"        # main text
-text_2 = "#C9CBD0"      # secondary text
-text_3 = "#9C9FA6"      # hints and labels; must keep 4.5:1 contrast
-accent = "#8F86FF"      # selections, focused window outline, switches
+bar = "#0D0F13"         # base dark
+surface = "#13161C"     # windows, menus, panels
+surface_2 = "#101217"   # sidebars, cards, inputs
+surface_3 = "#1D222B"   # chips, tags
+text = "#F1F5F9"        # main text
+text_2 = "#CBD5E1"      # secondary text
+text_3 = "#94A3B8"      # hints and labels; must keep 4.5:1 contrast
+accent = "#22D3EE"      # selections, focused window outline, switches
 green = "#4CC38A"       # healthy status only
 red = "#F07067"         # errors, destructive actions
-amber = "#E8A33D"       # administrator actions in the Audit Log
+amber = "#F59E0B"       # administrator actions in the Audit Log
+title_bar = "#151820"
 
 # Borders are white at these opacities (0.0 to 1.0).
-line_opacity = 0.09
-line_strong_opacity = 0.18
+line_opacity = 0.08
+line_strong_opacity = 0.14
+
+[dark.style]
+top_bar = "#0D0F13"
+top_bar_opacity = 1.0
+radius = 10
+pattern = "dots"
+pattern_color = "#FFFFFF"
+pattern_opacity = 0.07
+pattern_size = 16
+folder_top = "#22D3EE"
+folder_bottom = "#0891B2"
 
 # ------------------------------------------------------------ other themes
-# Appearance Studio's themes (Milestone 10, decisions D32 and D33). The
-# [dark] palette above is Graphite. Each has the same names; two extras:
-#   line = the colour borders are drawn in (default white; light themes
-#          use black), at line_opacity / line_strong_opacity;
+# Appearance Studio's themes (D88, from your theme files). Each has the
+# same names as [dark]; the extras:
+#   line = the colour borders are drawn in (default white), at
+#          line_opacity / line_strong_opacity;
 #   panel_opacity = how solid menus, panels and Meridian's own windows
 #          are by default (1.0 = solid; see-through themes use less);
-#   title_bar = the theme's own title bar colour (default: surface_2).
+#   title_bar = the theme's own title bar colour (default: surface_2);
+#   accent_2 = a second accent colour.
+# And in [themes.NAME.style], everything else a theme changes:
+#   top_bar, top_bar_opacity, top_bar_text = the top bar's colour, how
+#          solid it is, and its text (default: today's dark bar, white text);
+#   top_bar_shape = "full" or "floating" (when the person hasn't chosen);
+#   pill, pill_text, pill_idle, pill_radius = the desktop pills (1 2 3):
+#          the current one, its text, the others, and corner roundness;
+#   radius, border = window corner roundness and border width in pixels;
+#   font = the theme's font family; caps = window titles in capitals;
+#   pattern = the canvas pattern: dots, grid, ruled, scanlines or radar,
+#          drawn in pattern_color at pattern_opacity, pattern_size apart;
+#   folder_top, folder_bottom = the folder icon's two colours.
 
-[themes.navy]           # the default (decision D34): deep navy, silver title bars
-bar = "#0A1428"
-surface = "#14213D"
-surface_2 = "#0F1A33"
-surface_3 = "#1F2E4F"
-text = "#F3F6FC"
-text_2 = "#C2CCE0"
-text_3 = "#8D9AB6"
-accent = "#5B9BFF"
+[themes.obsidian_glow]  # deep glass, cyan focal glow
+bar = "#080A10"
+surface = "#0E111A"
+surface_2 = "#0A0D14"
+surface_3 = "#1A2030"
+text = "#F1F5F9"
+text_2 = "#CBD5E1"
+text_3 = "#94A3B8"
+accent = "#00E5FF"
 green = "#4CC38A"
 red = "#F07067"
-amber = "#E8A33D"
-title_bar = "#D5DBE5"
-line_opacity = 0.10
-line_strong_opacity = 0.20
+amber = "#F59E0B"
+title_bar = "#10141E"
+line_opacity = 0.07
+line_strong_opacity = 0.12
+panel_opacity = 0.86
 
-[themes.midnight]       # blue-black
-bar = "#0B0F1A"
-surface = "#161C2B"
-surface_2 = "#111623"
-surface_3 = "#222B3D"
-text = "#F4F6FB"
-text_2 = "#C3CAD9"
-text_3 = "#8E98AD"
-accent = "#6EA8FF"
+[themes.obsidian_glow.style]
+top_bar = "#080A10"
+top_bar_opacity = 0.65
+radius = 14
+folder_top = "#22D3EE"
+folder_bottom = "#0891B2"
+
+[themes.smoked_bento]   # floating glass islands
+bar = "#0F121C"
+surface = "#131722"
+surface_2 = "#0F121C"
+surface_3 = "#1E2433"
+text = "#F1F5F9"
+text_2 = "#CBD5E1"
+text_3 = "#94A3B8"
+accent = "#22D3EE"
 green = "#4CC38A"
 red = "#F07067"
-amber = "#E8A33D"
-line_opacity = 0.09
-line_strong_opacity = 0.18
-
-[themes.forest]         # dark green, gold accent
-bar = "#0E1612"
-surface = "#1A2620"
-surface_2 = "#141F1A"
-surface_3 = "#25352D"
-text = "#F3F7F4"
-text_2 = "#C4D1C9"
-text_3 = "#91A398"
-accent = "#E0B25C"
-green = "#5CCB94"
-red = "#F07067"
-amber = "#E8A33D"
-line_opacity = 0.09
-line_strong_opacity = 0.18
-
-[themes.daylight]       # light
-bar = "#E6E8EC"
-surface = "#FFFFFF"
-surface_2 = "#F3F4F6"
-surface_3 = "#E4E6EA"
-text = "#1B1C1F"
-text_2 = "#454952"
-text_3 = "#626772"
-accent = "#5A4FE0"
-green = "#16704A"
-red = "#B5322A"
-amber = "#8A5200"
-line = "#000000"
-line_opacity = 0.10
-line_strong_opacity = 0.18
-
-[themes.sand]           # warm light, terracotta accent
-bar = "#E9E1D3"
-surface = "#FBF8F2"
-surface_2 = "#F3EDE2"
-surface_3 = "#E6DCCB"
-text = "#29231E"
-text_2 = "#51473D"
-text_3 = "#6A5E51"
-accent = "#A9532B"
-green = "#256B42"
-red = "#A8231C"
-amber = "#7E4F00"
-line = "#000000"
-line_opacity = 0.10
-line_strong_opacity = 0.18
-
-[themes.black]          # pure black, for OLED screens
-bar = "#000000"
-surface = "#0A0A0B"
-surface_2 = "#050506"
-surface_3 = "#1C1C1E"
-text = "#FFFFFF"
-text_2 = "#CACACE"
-text_3 = "#9D9DA3"
-accent = "#8F86FF"
-green = "#4CC38A"
-red = "#F07067"
-amber = "#E8A33D"
-line_opacity = 0.12
-line_strong_opacity = 0.22
-
-[themes.neon]           # cyberpunk: cyan and purple on blue-black (your request)
-bar = "#07080F"
-surface = "#0E1020"
-surface_2 = "#0A0C18"
-surface_3 = "#1A1D33"
-text = "#E8FBFF"
-text_2 = "#B4C6DA"
-text_3 = "#8390AC"
-accent = "#22E6F0"
-accent_2 = "#B15CFF"
-green = "#3DF5A0"
-red = "#FF5C7A"
-amber = "#FFC53D"
-title_bar = "#141733"
-line = "#22E6F0"
-line_opacity = 0.16
-line_strong_opacity = 0.32
-
-# ------------------------------------------- your palettes (D53, D54, D55)
-# Built from the five palettes you sent. Where a palette colour is too dark
-# to read as text or as a highlight, its hue is kept and it is lightened.
-
-[themes.ember]          # warm charcoal, orange and gold
-bar = "#23252B"
-surface = "#2E3038"
-surface_2 = "#282A31"
-surface_3 = "#433A3B"
-text = "#ECEAE5"
-text_2 = "#E8C8AE"
-text_3 = "#B3A99F"
-accent = "#E69150"
-accent_2 = "#F4BD73"
-green = "#7FC08A"
-red = "#E3685D"
-amber = "#F4BD73"
-line_opacity = 0.10
-line_strong_opacity = 0.20
-
-[themes.dusk]           # deep green-black, blue and old gold
-bar = "#161B16"
-surface = "#1F261F"
-surface_2 = "#1A201A"
-surface_3 = "#223946"
-text = "#EAE6D8"
-text_2 = "#C4C0AE"
-text_3 = "#9C9888"
-accent = "#C9A651"
-accent_2 = "#9A9BC0"
-green = "#7FC08A"
-red = "#E3746A"
-amber = "#D9A441"
-line_opacity = 0.10
-line_strong_opacity = 0.20
-
-[themes.mist]           # light: pale mint, grey-blue and slate
-bar = "#D2E2DC"
-surface = "#F2F8F6"
-surface_2 = "#E2F0EB"
-surface_3 = "#BDDED3"
-text = "#22253A"
-text_2 = "#3E4259"
-text_3 = "#55597A"
-accent = "#4F5378"
-green = "#1E6B48"
-red = "#A8322B"
-amber = "#7E5200"
-line = "#000000"
-line_opacity = 0.10
-line_strong_opacity = 0.18
-
-[themes.cipher]         # moody grey, violet and red
-bar = "#29272C"
-surface = "#353338"
-surface_2 = "#2F2D32"
-surface_3 = "#4F4C51"
-text = "#F2EAE2"
-text_2 = "#D9C6B7"
-text_3 = "#AFA59C"
-accent = "#ABA0D6"
-accent_2 = "#C06A6D"
-green = "#7FC08A"
-red = "#E07174"
-amber = "#E2AE5C"
-line_opacity = 0.10
-line_strong_opacity = 0.20
-
-[themes.jade]           # dark grey, green, sand and plum
-bar = "#212529"
-surface = "#2A2F34"
-surface_2 = "#252A2F"
-surface_3 = "#215C48"
-text = "#EEEEEE"
-text_2 = "#EFD3C8"
-text_3 = "#ABB0B4"
-accent = "#6AB57D"
-accent_2 = "#C59BB9"
-green = "#6AB57D"
-red = "#E07A80"
-amber = "#D2BD8E"
-line_opacity = 0.10
-line_strong_opacity = 0.20
-
-[themes.glass]          # Graphite, see-through
-bar = "#1C1D20"
-surface = "#2C2E33"
-surface_2 = "#25272B"
-surface_3 = "#36383E"
-text = "#FAFAFB"
-text_2 = "#C9CBD0"
-text_3 = "#9C9FA6"
-accent = "#8F86FF"
-green = "#4CC38A"
-red = "#F07067"
-amber = "#E8A33D"
-line_opacity = 0.12
-line_strong_opacity = 0.22
+amber = "#F59E0B"
+title_bar = "#0F121C"
+line_opacity = 0.07
+line_strong_opacity = 0.12
 panel_opacity = 0.80
 
-[themes.frost]          # Daylight, see-through
-bar = "#E6E8EC"
-surface = "#FFFFFF"
-surface_2 = "#F3F4F6"
-surface_3 = "#E4E6EA"
-text = "#1B1C1F"
-text_2 = "#454952"
-text_3 = "#626772"
-accent = "#5A4FE0"
+[themes.smoked_bento.style]
+top_bar = "#0F121C"
+top_bar_opacity = 0.35
+radius = 12
+folder_top = "#38BDF8"
+folder_bottom = "#0284C7"
+
+[themes.cyberpunk]      # night-city violet, neon magenta and cyber yellow
+bar = "#0B0716"
+surface = "#0E0A1B"
+surface_2 = "#0A0714"
+surface_3 = "#1C1433"
+text = "#FFFFFF"
+text_2 = "#CBD5E1"
+text_3 = "#A3A9C9"
+accent = "#FF2A85"
+accent_2 = "#00F0FF"
+green = "#3DF5A0"
+red = "#FF5C7A"
+amber = "#FCEE09"
+title_bar = "#120C22"
+line = "#FF2A85"
+line_opacity = 0.24
+line_strong_opacity = 0.45
+panel_opacity = 0.92
+
+[themes.cyberpunk.style]
+top_bar = "#0B0716"
+top_bar_opacity = 0.88
+radius = 8
+pattern = "grid"
+pattern_color = "#00F0FF"
+pattern_opacity = 0.04
+pattern_size = 24
+folder_top = "#FF5CA8"
+folder_bottom = "#C0166A"
+
+[themes.riced]          # floating pill bar, light pastel blue
+bar = "#DBEAFE"
+surface = "#F0F9FF"
+surface_2 = "#E0F2FE"
+surface_3 = "#BAE6FD"
+text = "#020617"
+text_2 = "#1E293B"
+text_3 = "#334155"
+accent = "#0369A1"
 green = "#16704A"
 red = "#B5322A"
 amber = "#8A5200"
+title_bar = "#DBEAFE"
+line = "#0284C7"
+line_opacity = 0.30
+line_strong_opacity = 0.60
+panel_opacity = 0.94
+
+[themes.riced.style]
+top_bar = "#E0F2FE"
+top_bar_opacity = 0.88
+top_bar_text = "#020617"
+top_bar_shape = "floating"
+pill = "#0369A1"
+pill_text = "#FFFFFF"
+pill_idle = "#BAE6FD"
+radius = 12
+folder_top = "#7DD3FC"
+folder_bottom = "#38BDF8"
+
+[themes.army_green]     # tactical: olive, amber, sharp corners
+bar = "#10140E"
+surface = "#151B13"
+surface_2 = "#11160F"
+surface_3 = "#1E261A"
+text = "#EEF3E8"
+text_2 = "#DBE4D2"
+text_3 = "#A3B86C"
+accent = "#A3B86C"
+accent_2 = "#EAB308"
+green = "#7FC08A"
+red = "#E3685D"
+amber = "#EAB308"
+title_bar = "#1A2117"
+line = "#A3B86C"
+line_opacity = 0.22
+line_strong_opacity = 0.40
+
+[themes.army_green.style]
+top_bar = "#10140E"
+top_bar_opacity = 1.0
+top_bar_text = "#E9F0E1"
+pill = "#A3B86C"
+pill_text = "#0C100A"
+pill_idle = "#1C2318"
+pill_radius = 2.0
+radius = 2
+font = "DejaVu Sans Mono"
+caps = true
+pattern = "grid"
+pattern_color = "#A3B86C"
+pattern_opacity = 0.05
+pattern_size = 24
+folder_top = "#43523A"
+folder_bottom = "#2A3424"
+
+[themes.swiss_ink]      # hand-drawn sketchbook: black ink, red marker
+bar = "#F7F3E8"
+surface = "#FCFBF7"
+surface_2 = "#F7F3E8"
+surface_3 = "#EFEADC"
+text = "#141414"
+text_2 = "#3F3F46"
+text_3 = "#525252"
+accent = "#DC2626"
+accent_2 = "#FEF08A"
+green = "#15803D"
+red = "#B91C1C"
+amber = "#8A5200"
+title_bar = "#F7F3E8"
+line = "#141414"
+line_opacity = 0.45
+line_strong_opacity = 0.90
+
+[themes.swiss_ink.style]
+top_bar = "#FCFBF7"
+top_bar_opacity = 1.0
+top_bar_text = "#141414"
+pill = "#DC2626"
+pill_text = "#FCFBF7"
+pill_idle = "#F3EFE4"
+pill_radius = 7.0
+radius = 10
+border = 2
+font = "Comic Neue"
+folder_top = "#F3EFE4"
+folder_bottom = "#E5DFCF"
+
+[themes.prism_glass]    # smoked crystal, cyan and violet edges
+bar = "#0A0E1C"
+surface = "#0C1120"
+surface_2 = "#080C18"
+surface_3 = "#1C2438"
+text = "#F1F5F9"
+text_2 = "#E2E8F0"
+text_3 = "#A5B4C8"
+accent = "#67E8F9"
+accent_2 = "#A78BFA"
+green = "#4CC38A"
+red = "#F07067"
+amber = "#F59E0B"
+title_bar = "#161B2C"
+line_opacity = 0.16
+line_strong_opacity = 0.26
+panel_opacity = 0.62
+
+[themes.prism_glass.style]
+top_bar = "#0C101E"
+top_bar_opacity = 0.42
+pill_radius = 3.0
+radius = 4
+folder_top = "#8B9CF8"
+folder_bottom = "#6D5AE6"
+
+[themes.strawberry_ribbon]  # pastel milk-pink, cherry accents
+bar = "#FFE8F0"
+surface = "#FFFAFD"
+surface_2 = "#FFEEF4"
+surface_3 = "#FFE4EC"
+text = "#4C0519"
+text_2 = "#881337"
+text_3 = "#9F1239"
+accent = "#E11D48"
+green = "#15803D"
+red = "#BE123C"
+amber = "#9A3412"
+title_bar = "#FFE8F0"
+line = "#E11D48"
+line_opacity = 0.22
+line_strong_opacity = 0.42
+
+[themes.strawberry_ribbon.style]
+top_bar = "#FFF5F8"
+top_bar_opacity = 0.90
+top_bar_text = "#4C0519"
+top_bar_shape = "floating"
+pill = "#E11D48"
+pill_text = "#FFFFFF"
+pill_idle = "#FFE4EC"
+radius = 18
+border = 2
+pattern = "dots"
+pattern_color = "#F43F5E"
+pattern_opacity = 0.14
+pattern_size = 18
+folder_top = "#FBCFE8"
+folder_bottom = "#F472B6"
+
+[themes.industrial]     # machined gunmetal, safety orange
+bar = "#181A1E"
+surface = "#1C1F24"
+surface_2 = "#181A1E"
+surface_3 = "#2B3038"
+text = "#F3F4F6"
+text_2 = "#D1D5DB"
+text_3 = "#9CA3AF"
+accent = "#FF5C00"
+accent_2 = "#F59E0B"
+green = "#4CC38A"
+red = "#F07067"
+amber = "#F59E0B"
+title_bar = "#23272D"
+line_opacity = 0.14
+line_strong_opacity = 0.24
+
+[themes.industrial.style]
+top_bar = "#181A1E"
+top_bar_opacity = 1.0
+top_bar_text = "#E5E7EB"
+pill = "#FF5C00"
+pill_text = "#111315"
+pill_idle = "#262A30"
+pill_radius = 3.0
+radius = 4
+border = 2
+caps = true
+pattern = "dots"
+pattern_color = "#FFFFFF"
+pattern_opacity = 0.06
+pattern_size = 14
+folder_top = "#454D59"
+folder_bottom = "#2B3038"
+
+[themes.futuristic]     # orbital HUD, holo-blue grid
+bar = "#060C18"
+surface = "#070E1C"
+surface_2 = "#060B16"
+surface_3 = "#11213A"
+text = "#E0F2FE"
+text_2 = "#BAE6FD"
+text_3 = "#7DD3FC"
+accent = "#38BDF8"
+green = "#4CC38A"
+red = "#F07067"
+amber = "#F59E0B"
+title_bar = "#0A1324"
+line = "#38BDF8"
+line_opacity = 0.22
+line_strong_opacity = 0.38
+panel_opacity = 0.88
+
+[themes.futuristic.style]
+top_bar = "#060C18"
+top_bar_opacity = 0.86
+top_bar_text = "#E0F2FE"
+pill = "#38BDF8"
+pill_text = "#030712"
+pill_idle = "#0E2A44"
+pill_radius = 3.0
+radius = 4
+caps = true
+pattern = "grid"
+pattern_color = "#38BDF8"
+pattern_opacity = 0.05
+pattern_size = 22
+folder_top = "#1E4E79"
+folder_bottom = "#0C2340"
+
+[themes.paper]          # cotton stationery, red margin rule
+bar = "#F4EFE4"
+surface = "#FBF8F1"
+surface_2 = "#F4EFE4"
+surface_3 = "#E5DECB"
+text = "#1C1917"
+text_2 = "#44403C"
+text_3 = "#57534E"
+accent = "#B91C1C"
+green = "#166534"
+red = "#B91C1C"
+amber = "#92400E"
+title_bar = "#F4EFE4"
 line = "#000000"
 line_opacity = 0.12
-line_strong_opacity = 0.20
-panel_opacity = 0.82
+line_strong_opacity = 0.22
+
+[themes.paper.style]
+top_bar = "#F2ECE0"
+top_bar_opacity = 1.0
+top_bar_text = "#1C1917"
+pill = "#B91C1C"
+pill_text = "#FAF7F0"
+pill_idle = "#E5DECB"
+radius = 3
+font = "Noto Serif"
+pattern = "ruled"
+pattern_color = "#78716C"
+pattern_opacity = 0.14
+pattern_size = 24
+folder_top = "#F4EFE4"
+folder_bottom = "#E5DECB"
+
+[themes.nordic_frost]   # crisp snow white, slate blue
+bar = "#F4F6F9"
+surface = "#FFFFFF"
+surface_2 = "#F4F6F9"
+surface_3 = "#E2E8F0"
+text = "#0F172A"
+text_2 = "#334155"
+text_3 = "#556275"
+accent = "#5E81AC"
+green = "#16704A"
+red = "#B5322A"
+amber = "#8A5200"
+title_bar = "#F8FAFC"
+line = "#000000"
+line_opacity = 0.10
+line_strong_opacity = 0.18
+
+[themes.nordic_frost.style]
+top_bar = "#F4F6F9"
+top_bar_opacity = 0.92
+top_bar_text = "#1E293B"
+pill = "#5E81AC"
+pill_text = "#FFFFFF"
+pill_idle = "#E2E8F0"
+radius = 16
+folder_top = "#DBEAFE"
+folder_bottom = "#93B4E0"
+
+[themes.espresso]       # warm roasted dark, caramel amber, no blue light
+bar = "#16110E"
+surface = "#1C1613"
+surface_2 = "#17120F"
+surface_3 = "#2E231C"
+text = "#F5EBE0"
+text_2 = "#E6D7C6"
+text_3 = "#A89078"
+accent = "#D97706"
+accent_2 = "#FBBF24"
+green = "#7FC08A"
+red = "#E3685D"
+amber = "#FBBF24"
+title_bar = "#221A16"
+line = "#F5EBE0"
+line_opacity = 0.10
+line_strong_opacity = 0.18
+
+[themes.espresso.style]
+top_bar = "#16110E"
+top_bar_opacity = 0.92
+top_bar_text = "#F5EBE0"
+pill = "#D97706"
+pill_text = "#16110E"
+pill_idle = "#2A201B"
+radius = 12
+folder_top = "#D97706"
+folder_bottom = "#92400E"
+
+[themes.crt_terminal]   # phosphor green on black, scanlines
+bar = "#040804"
+surface = "#050A05"
+surface_2 = "#040804"
+surface_3 = "#071408"
+text = "#33FF66"
+text_2 = "#22C55E"
+text_3 = "#16A34A"
+accent = "#33FF66"
+green = "#33FF66"
+red = "#FF5C5C"
+amber = "#FFD23F"
+title_bar = "#071207"
+line = "#33FF66"
+line_opacity = 0.30
+line_strong_opacity = 0.55
+
+[themes.crt_terminal.style]
+top_bar = "#040804"
+top_bar_opacity = 1.0
+top_bar_text = "#33FF66"
+pill = "#33FF66"
+pill_text = "#040804"
+pill_idle = "#0B2A12"
+pill_radius = 0.0
+radius = 0
+font = "DejaVu Sans Mono"
+caps = true
+pattern = "scanlines"
+pattern_color = "#33FF66"
+pattern_opacity = 0.05
+pattern_size = 3
+folder_top = "#0B3D14"
+folder_bottom = "#072A0E"
+
+[themes.mecha_cockpit]  # cockpit HUD: cyan frame, targeting gold
+bar = "#040B16"
+surface = "#040D1A"
+surface_2 = "#040A14"
+surface_3 = "#0A1B2E"
+text = "#ECFEFF"
+text_2 = "#A5F3FC"
+text_3 = "#67E8F9"
+accent = "#FACC15"
+accent_2 = "#22D3EE"
+green = "#4ADE80"
+red = "#EF4444"
+amber = "#FACC15"
+title_bar = "#061222"
+line = "#22D3EE"
+line_opacity = 0.40
+line_strong_opacity = 0.80
+panel_opacity = 0.88
+
+[themes.mecha_cockpit.style]
+top_bar = "#040B16"
+top_bar_opacity = 1.0
+top_bar_text = "#A5F3FC"
+pill = "#FACC15"
+pill_text = "#040812"
+pill_idle = "#0A1B2E"
+pill_radius = 1.0
+radius = 2
+border = 2
+font = "DejaVu Sans Mono"
+caps = true
+pattern = "radar"
+pattern_color = "#22D3EE"
+pattern_opacity = 0.16
+pattern_size = 60
+folder_top = "#163B66"
+folder_bottom = "#091529"
 
 # ----------------------------------------------------------------- wallpaper
 [wallpaper]

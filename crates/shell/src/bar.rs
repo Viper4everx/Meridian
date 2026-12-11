@@ -42,8 +42,9 @@ struct Bar {
     remote: Option<meridian_remote::Status>,
     /// The remote help question or summary, while it is showing.
     remote_dialog: Option<std::process::Child>,
-    /// Drawn symbols, kept so each is drawn once.
-    icons: RefCell<HashMap<Symbol, image::Handle>>,
+    /// Drawn symbols, kept so each is drawn once (by symbol and colour:
+    /// the theme's bar text colour, D88).
+    icons: RefCell<HashMap<IconKey, image::Handle>>,
     /// The end and joint pieces of parallelogram islands, by (kind: 0/1
     /// slanted left/right end, 2/3 upright left/right end, 4 joint; colour
     /// of the island, and of the next one for joints: 0 plain, 1 accent
@@ -103,8 +104,8 @@ impl Bar {
         let handle = self
             .icons
             .borrow_mut()
-            .entry(symbol)
-            .or_insert_with(|| symbols::handle(symbol, SYMBOL_PX, (255, 255, 255)))
+            .entry((symbol, crate::style::rgb(self.look.white)))
+            .or_insert_with(|| symbols::handle(symbol, SYMBOL_PX, crate::style::rgb(self.look.white)))
             .clone();
         image(handle)
             .width(Length::Fixed(SYMBOL_PX as f32))
@@ -261,6 +262,9 @@ fn bar_button_only<'a>(
         .on_press(press)
         .into()
 }
+
+/// A drawn top bar symbol: which one, and its colour.
+type IconKey = (Symbol, (u8, u8, u8));
 
 /// The gap between neighbouring islands, in pixels.
 const ISLAND_GAP: u32 = 4;

@@ -139,7 +139,7 @@ fn slider_style(look: Look) -> impl Fn(&Theme, slider::Status) -> slider::Style 
                     7.0
                 },
             },
-            background: Background::Color(look.white),
+            background: Background::Color(Color::WHITE),
             border_width: 2.0,
             border_color: look.accent,
         },

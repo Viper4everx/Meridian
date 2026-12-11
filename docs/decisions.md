@@ -1689,3 +1689,38 @@ shell).
   Clipboard. The apps are still in the drawer (the round button and the
   Super key), and screenshots still come from the camera icon on the top
   bar and Ctrl+Shift+S.
+
+## D88. Sixteen new themes, stage 1 (2026-12-11)
+
+- **Your request:** replace every theme with the 16 from your theme files
+  and pictures, keep Custom, and build them in stages.
+- **The themes:** Grid Matte (the new default), Obsidian Glow, Smoked
+  Bento, Cyberpunk, Riced, Army Green, Swiss Ink, Prism Glass, Strawberry
+  Ribbon, Industrial, Futuristic, Paper, Nordic Frost, Espresso, CRT
+  Terminal and Mecha Cockpit, plus Custom. Navy, Graphite, Midnight,
+  Forest, Daylight, Sand, Black, Glass, Frost, Neon, Ember, Dusk, Mist,
+  Cipher and Jade are gone; a computer set to one of them shows Grid Matte.
+- **The default:** you didn't pick one, so I chose Grid Matte: it is the
+  only one that looks complete without blur. Easy to change.
+- **Stage 1 (this):** each theme's colours (windows, sidebars, title
+  bars, borders, accent), its top bar (colour, see-through, text, the
+  desktop pills' colours and roundness, and a floating pill bar for Riced
+  and Strawberry Ribbon), window corner roundness, its font (DejaVu Sans
+  Mono for Army Green, CRT Terminal and Mecha Cockpit; Noto Serif for
+  Paper; Comic Neue, a free hand-drawn style font, for Swiss Ink in place
+  of the Apple-only Bradley Hand), window titles in capitals for the
+  tactical themes, its folder colours, and a faint pattern behind Nexus's
+  files (dots, grid, notebook lines with a red margin, scanlines, or radar
+  rings).
+- **Choosing a theme** puts the font, the top bar shape and both
+  see-through settings back to the theme's own ("auto"); picking a
+  different one afterwards still wins.
+- **Later stages:** the special shapes (Mecha Cockpit's cut corners and
+  slanted tabs, Swiss Ink's hand-drawn borders and offset shadow, Smoked
+  Bento's floating islands), then blur behind see-through windows.
+- **Not changed (you didn't ask):** the Nexus layout and the title bar's
+  size.
+- The boot screen and installer follow the default theme, so they are now
+  Grid Matte's colours; the Amana logo keeps its silver.
+- Hint text is now readable on chips in every theme, so the old
+  exception (open question E1) is gone.

@@ -20,7 +20,7 @@ pub struct Vars(Vec<(String, String)>);
 
 impl Vars {
     pub fn new(branding: &Branding, tokens: &Tokens, image: &ImageSettings) -> Self {
-        // The default theme (Navy, decision D34) dresses everything the image
+        // The default theme (Grid Matte, D88) dresses everything the image
         // ships: other apps' colours, the boot splash, the installer.
         let dark = tokens.palette(meridian_config::appearance::DEFAULT_THEME);
         let title = dark.title_bar.unwrap_or(dark.surface_2);
@@ -267,10 +267,8 @@ pub fn render(
     // D44). The boot screen gets the pixel style; the sign-in screen and the
     // installer the clean logo.
     let white = meridian_config::Color::new(0xFF, 0xFF, 0xFF);
-    let silver = tokens
-        .palette("navy")
-        .title_bar
-        .unwrap_or(meridian_config::Color::new(0xD5, 0xDB, 0xE5));
+    // The silver is kept as it was when Navy was the default (D88).
+    let silver = meridian_config::Color::new(0xD5, 0xDB, 0xE5);
     let bright = {
         let c = silver.mix(white, 0.7);
         meridian_config::Color::new(c[0] as u8, c[1] as u8, c[2] as u8)
@@ -655,13 +653,13 @@ mod tests {
         let vars = vars()?;
         assert_eq!(vars.fill("Try @DISTRO_NAME@"), "Try Test OS");
         assert_eq!(vars.fill("@DISTRO_SLUG@.iso"), "test-os.iso");
-        // The default theme's colours (Navy, D34).
-        assert_eq!(vars.fill("color=@C_ACCENT@"), "color=#5B9BFF");
-        assert_eq!(vars.fill("(@C_TEXT_FLOAT@)"), "(0.953, 0.965, 0.988)");
-        assert_eq!(vars.fill("#ff@H_ACCENT@"), "#ff5b9bff");
-        // Silver title bars with dark text.
-        assert_eq!(vars.fill("@C_TITLE@"), "#D5DBE5");
-        assert_eq!(vars.fill("@C_TITLE_TEXT@"), "#1B1C1F");
+        // The default theme's colours (Grid Matte, D88).
+        assert_eq!(vars.fill("color=@C_ACCENT@"), "color=#22D3EE");
+        assert_eq!(vars.fill("(@C_TEXT_FLOAT@)"), "(0.945, 0.961, 0.976)");
+        assert_eq!(vars.fill("#ff@H_ACCENT@"), "#ff22d3ee");
+        // Dark title bars with white text.
+        assert_eq!(vars.fill("@C_TITLE@"), "#151820");
+        assert_eq!(vars.fill("@C_TITLE_TEXT@"), "#FFFFFF");
         Ok(())
     }
 
@@ -677,9 +675,9 @@ mod tests {
     fn similar_markers_do_not_clash() -> Result<()> {
         // @C_SURFACE@ must not eat the start of @C_SURFACE_2@.
         let vars = vars()?;
-        assert_eq!(vars.fill("@C_SURFACE_2@ @C_SURFACE@"), "#0F1A33 #14213D");
-        assert_eq!(vars.fill("@C_TEXT_3@ @C_TEXT@"), "#8D9AB6 #F3F6FC");
-        assert_eq!(vars.fill("@C_TITLE_TEXT@ @C_TITLE@"), "#1B1C1F #D5DBE5");
+        assert_eq!(vars.fill("@C_SURFACE_2@ @C_SURFACE@"), "#101217 #13161C");
+        assert_eq!(vars.fill("@C_TEXT_3@ @C_TEXT@"), "#94A3B8 #F1F5F9");
+        assert_eq!(vars.fill("@C_TITLE_TEXT@ @C_TITLE@"), "#FFFFFF #151820");
         Ok(())
     }
 

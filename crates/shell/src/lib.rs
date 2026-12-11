@@ -14,6 +14,7 @@ pub mod icon_packs;
 pub mod message_sounds;
 pub mod nexus;
 pub mod open_with;
+pub mod pattern;
 pub mod remote_help;
 pub mod search;
 pub mod settings_pages;

@@ -1151,7 +1151,7 @@ fn icons_view(m: &Switcher, center: Pt) -> Vec<Element<'_, Message>> {
         let ring = if selected {
             look.accent
         } else if w.3 {
-            look.white
+            Color::WHITE
         } else {
             Color::TRANSPARENT
         };

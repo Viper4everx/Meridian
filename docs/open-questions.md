@@ -30,6 +30,8 @@ suggestions where I had one. Each is easy to reverse; tell me if any is wrong.
 backgrounds it passes. I changed no colors. Options: lighten Text 3 slightly
 (`#9FA2A9` reaches 4.58:1 on chips), or rule that hint text is never placed on
 chips. A test in `crates/config` records this so it cannot be forgotten.
+**Settled by D88:** every one of the new themes passes on chips too, so the
+exception and its test are gone.
 
 **E2. Firmware that is not open source.** Wi-Fi, graphics and sound on most
 laptops, ThinkPads included, need small programs from the hardware makers

@@ -33,5 +33,5 @@ pub use purpose::{
     purpose_file_text, read_purpose, write_purpose, BadPurpose, Purpose, PurposeNote, PURPOSE_FILE,
 };
 pub use tokens::{
-    FileIcon, FolderIcon, MenuStyle, Palette, Tokens, TopBar, Wallpaper, WindowStyle,
+    FileIcon, FolderIcon, MenuStyle, Palette, ThemeStyle, Tokens, TopBar, Wallpaper, WindowStyle,
 };

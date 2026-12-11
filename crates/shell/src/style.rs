@@ -20,8 +20,23 @@ pub struct Look {
     pub white: Color,
     /// The background of Meridian's own app windows (see-through as set).
     pub dark: Color,
-    /// Text on the current (white) pill.
+    /// Text on the current pill.
     pub pill_text: Color,
+    /// The current desktop pill (the bar's text colour unless the theme
+    /// has its own, D88), the other pills (`None`: the text colour, faint),
+    /// and how round they are.
+    pub pill: Color,
+    pub pill_idle: Option<Color>,
+    pub pill_radius: f32,
+    /// Window titles in capitals (the theme's choice, D88).
+    pub caps: bool,
+    /// The theme's canvas pattern (D88).
+    pub pattern: Pattern,
+    pub pattern_color: Color,
+    pub pattern_size: f32,
+    /// The folder icon's two colours (D88).
+    pub folder_top: Color,
+    pub folder_bottom: Color,
     pub surface: Color,
     pub surface_2: Color,
     pub surface_3: Color,
@@ -60,6 +75,36 @@ pub struct Look {
     pub bar_bottom: f32,
 }
 
+/// A theme's canvas pattern (D88): drawn faintly behind the content of
+/// Meridian's windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pattern {
+    None,
+    /// A dot every `pattern_size` pixels.
+    Dots,
+    /// Thin lines both ways, `pattern_size` apart.
+    Grid,
+    /// Notebook lines with a red margin rule (Paper).
+    Ruled,
+    /// Close horizontal lines (CRT Terminal).
+    Scanlines,
+    /// Rings and a cross in the middle (Mecha Cockpit).
+    Radar,
+}
+
+impl Pattern {
+    pub fn parse(name: Option<&str>) -> Self {
+        match name {
+            Some("dots") => Pattern::Dots,
+            Some("grid") => Pattern::Grid,
+            Some("ruled") => Pattern::Ruled,
+            Some("scanlines") => Pattern::Scanlines,
+            Some("radar") => Pattern::Radar,
+            _ => Pattern::None,
+        }
+    }
+}
+
 impl Look {
     /// The look chosen in Appearance Studio (decisions D32, D33).
     pub fn load() -> Self {
@@ -69,16 +114,33 @@ impl Look {
         crate::symbols::set_pack(&a.icon_pack, a.flathub_own_icons);
         let opacity = a.panel_opacity as f32;
         let see_through = |col: Color| Color { a: opacity, ..col };
+        let s = &a.style;
+        let bar_text = s.top_bar_text.map(color).unwrap_or(Color::WHITE);
         Self {
             bar_height: tokens.top_bar.height_px,
             bar_background: Color {
                 // The slider in Appearance Studio (your request).
                 a: 1.0 - f32::from(a.top_bar_transparency) / 100.0,
-                ..color(tokens.top_bar.background)
+                ..color(s.top_bar.unwrap_or(tokens.top_bar.background))
             },
-            white: Color::WHITE,
+            white: bar_text,
             dark: see_through(color(c.bar)),
-            pill_text: color(tokens.dark.bar),
+            pill_text: s
+                .pill_text
+                .map(color)
+                .unwrap_or(color(tokens.top_bar.background)),
+            pill: s.pill.map(color).unwrap_or(bar_text),
+            pill_idle: s.pill_idle.map(color),
+            pill_radius: s.pill_radius.unwrap_or(10.0),
+            caps: s.caps,
+            pattern: Pattern::parse(s.pattern.as_deref()),
+            pattern_color: Color {
+                a: s.pattern_opacity.unwrap_or(0.0) as f32,
+                ..color(s.pattern_color.unwrap_or(c.line))
+            },
+            pattern_size: s.pattern_size.unwrap_or(16).max(2) as f32,
+            folder_top: color(s.folder_top.unwrap_or(tokens.folder.top)),
+            folder_bottom: color(s.folder_bottom.unwrap_or(tokens.folder.bottom)),
             surface: see_through(color(c.surface)),
             surface_2: see_through(color(c.surface_2)),
             surface_3: color(c.surface_3),
@@ -142,13 +204,15 @@ impl Look {
         glow: f32,
     ) -> impl Fn(&Theme, button::Status) -> button::Style {
         move |_, status| {
+            let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
             let (background, text) = if current {
-                (self.white, self.pill_text)
+                (self.pill, self.pill_text)
+            } else if let Some(idle) = self.pill_idle {
+                // The theme's own colour for the other pills (D88).
+                let lift = if hovered { 0.25 } else { 0.0 } + 0.5 * glow;
+                (over(self.pill, lift.min(1.0), idle), self.white)
             } else {
-                let base = match status {
-                    button::Status::Hovered | button::Status::Pressed => 0.24,
-                    _ => 0.12,
-                };
+                let base = if hovered { 0.24 } else { 0.12 };
                 (
                     Color {
                         a: base + 0.5 * glow,
@@ -161,7 +225,7 @@ impl Look {
                 background: Some(Background::Color(background)),
                 text_color: text,
                 border: Border {
-                    radius: 10.0.into(),
+                    radius: self.pill_radius.into(),
                     ..Border::default()
                 },
                 ..button::Style::default()
