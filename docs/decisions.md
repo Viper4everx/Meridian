@@ -1899,3 +1899,12 @@ from scratch every time they opened, as the drawer did before D89.
   and this helper start again, so they show the new language. Before, the
   drawer kept the old one until the next sign-in.
 - The window switcher already kept running (Milestone 7).
+- **Tested** in the test machine (very slow, no graphics card): the
+  clock panel, status panel, Messages and Search all open and close as
+  before. Escape works, and so does clicking beside a panel. Ctrl+Space
+  pressed again closes Search, and opening an app from Search closes it.
+  Only one helper runs, using about 21 MB of memory. When the helper was
+  stopped on purpose, the next click on the clock started it again. The
+  clock panel showed about 3 seconds after the click in that machine; a
+  real computer is far quicker. Not tested: the language-change restart
+  (it needs a second language installed).
