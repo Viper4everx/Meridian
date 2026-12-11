@@ -1749,7 +1749,8 @@ shell).
   - Afterwards ("keep going"): every Meridian app's window can be
     see-through now (Settings, Appearance Studio, App Center, Audit Log,
     Calculator, Calendar, Contacts, Image Viewer, Shortcuts, Messages), not
-    just Nexus, and the Terminal follows the theme's see-through too.
+    just Nexus. (The Terminal was made see-through too, then put back to
+    solid: in testing it stopped taking typing under see-through themes.)
     Apps that stack two see-through layers (Settings' sidebar) stay nearly
     solid, as their design already did.
 - **Finishing touches from your theme file ("keep going"):**
@@ -1764,6 +1765,9 @@ shell).
     Green, Cyberpunk), square outlined blocks (CRT Terminal), and ink
     folders with an offset shadow and a red dot (Swiss Ink). A colour
     chosen for a folder still applies.
+- **Your request:** the window title was pressed against Mecha Cockpit's
+  cut corner. Titles now start clear of cut corners (and of the rounder
+  corners of Nordic Frost and Strawberry Ribbon).
 - **Not changed (you didn't ask):** the Nexus layout and the title bar's
   size.
 - The boot screen and installer follow the default theme, so they are now

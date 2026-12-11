@@ -56,6 +56,21 @@ const ICON_SIZE: f32 = 10.0;
 /// Space between the window edge and the title text.
 const TITLE_PAD: f32 = 14.0;
 
+/// Space before the title text: more when the theme's corners cut into
+/// the title bar (D88, your request: Mecha Cockpit's title was pressed
+/// against the slanted corner), so the text clears the corner.
+fn title_pad(tokens: &Tokens, maximized: bool) -> f32 {
+    if maximized {
+        return TITLE_PAD;
+    }
+    let s = &tokens.dark.style;
+    let corner = match s.corners.as_deref() {
+        Some("cut") => s.cut.unwrap_or(0) as f32,
+        _ => (tokens.window.radius_px as f32 - 8.0).max(0.0),
+    };
+    TITLE_PAD + corner
+}
+
 impl TitleRenderer {
     pub fn new() -> Self {
         Self {
@@ -173,8 +188,9 @@ impl TitleRenderer {
         // --- title text, from the start of the bar up to the buttons, or
         // up to the Send to desktop button in the middle
         let buttons = if key.minimize_only { 1 } else { button_count() };
-        let to_buttons = bar_w - TITLE_PAD * 2.0 - (buttons * BUTTON_W) as f32;
-        let to_middle = (bar_w - BUTTON_W as f32) / 2.0 - TITLE_PAD * 1.5;
+        let pad = title_pad(tokens, key.maximized);
+        let to_buttons = bar_w - pad * 2.0 - (buttons * BUTTON_W) as f32;
+        let to_middle = (bar_w - BUTTON_W as f32) / 2.0 - pad * 1.5;
         let text_w = if key.send_to {
             to_buttons.min(to_middle)
         } else {
@@ -209,9 +225,9 @@ impl TitleRenderer {
                 .map(|run| (run.line_w, run.line_height))
                 .unwrap_or((0.0, TITLE_FONT * 1.4 * s));
             let x0 = if key.rtl {
-                bar_w * s - TITLE_PAD * s - line_w
+                bar_w * s - pad * s - line_w
             } else {
-                TITLE_PAD * s
+                pad * s
             };
             let y0 = ((TITLE_H as f32 * s) - line_h) / 2.0;
             let base = text_color;

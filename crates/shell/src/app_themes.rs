@@ -73,9 +73,7 @@ fn blend(c: meridian_config::Color, other: meridian_config::Color, t: f64) -> St
 /// (D53) colour the terminal too. Its 16 colours come from the theme; it
 /// keeps its own fixed-width font (the interface font would space letters
 /// unevenly, seen in the VM test).
-/// `opacity` (1.0 solid): see-through themes make the terminal
-/// see-through too (D88), with the blur behind in blur themes.
-pub fn foot_ini(c: &Colors, opacity: f64) -> String {
+pub fn foot_ini(c: &Colors) -> String {
     let plain = |x: meridian_config::Color| blend(x, x, 0.0);
     // Bright colours lean toward the text colour (lighter on dark themes,
     // darker on light ones), so they stay readable.
@@ -89,7 +87,7 @@ pub fn foot_ini(c: &Colors, opacity: f64) -> String {
          regular0={r0}\nregular1={r1}\nregular2={r2}\nregular3={r3}\n\
          regular4={r4}\nregular5={r5}\nregular6={cyan}\nregular7={r7}\n\
          bright0={b0}\nbright1={b1}\nbright2={b2}\nbright3={b3}\n\
-         bright4={b4}\nbright5={b5}\nbright6={b6}\nbright7={b7}\n{alpha}",
+         bright4={b4}\nbright5={b5}\nbright6={b6}\nbright7={b7}\n",
         fg = plain(c.text),
         bg = plain(c.surface),
         sel_fg = plain(c.on_accent),
@@ -109,11 +107,6 @@ pub fn foot_ini(c: &Colors, opacity: f64) -> String {
         b5 = bright(c.accent_2),
         b6 = blend(c.accent, c.green, 0.5),
         b7 = plain(c.text),
-        alpha = if opacity < 1.0 {
-            format!("alpha={:.2}\n", opacity.clamp(0.4, 1.0))
-        } else {
-            String::new()
-        },
     )
 }
 
@@ -298,7 +291,7 @@ pub fn apply(look: &Appearance, apps: &[crate::apps::App]) -> Vec<String> {
         .map(|t| t.starts_with(FOOT_MARK))
         .unwrap_or(true);
     if ours {
-        note(write(&foot, &foot_ini(c, look.panel_opacity)), "terminal colours");
+        note(write(&foot, &foot_ini(c)), "terminal colours");
     }
 
     // The icon theme from the pack.
@@ -353,7 +346,7 @@ mod tests {
         let look = meridian_config::appearance::resolve(&tokens, |k| {
             (k == "theme").then(|| "espresso".to_string())
         });
-        let ini = foot_ini(&look.colors, 1.0);
+        let ini = foot_ini(&look.colors);
         assert!(ini.starts_with(FOOT_MARK));
         assert!(ini.contains("background=1c1613"));
         assert!(ini.contains("regular4=d97706"));
@@ -361,9 +354,8 @@ mod tests {
         assert!(!ini.contains("font="));
         assert_eq!(ini.lines().filter(|l| l.starts_with("regular")).count(), 8);
         assert_eq!(ini.lines().filter(|l| l.starts_with("bright")).count(), 8);
-        // Solid themes: no see-through line; see-through ones get one.
+        // The terminal stays solid (see D88).
         assert!(!ini.contains("alpha="));
-        assert!(foot_ini(&look.colors, 0.8).contains("alpha=0.80"));
     }
 
     #[test]
