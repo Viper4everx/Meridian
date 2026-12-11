@@ -1,0 +1,26 @@
+# Glues the test ISO pieces back together and puts the one file on the
+# Releases page, so it can be downloaded with a click. Lives only on the
+# iso-test branch.
+name: Test ISO download page
+on:
+  push:
+    branches: [iso-test]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Glue the pieces and check the fingerprint
+        run: |
+          cat parts/iso.part* > amana-20261211-milestone-19-amd64.iso
+          echo "69712418e3f2af8e026cc3f6bde219ac598a1e2a44a901ac6f88f85fba03bf8a  amana-20261211-milestone-19-amd64.iso" | sha256sum -c -
+      - name: Make the download page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create test-20261211-build12 amana-20261211-milestone-19-amd64.iso \
+            --repo "$GITHUB_REPOSITORY" --target iso-test --prerelease \
+            --title "Test ISO 2026-12-11 (new themes, faster drawer)" \
+            --notes "Amana test version with the 16 new themes (D88) and the faster app drawer (D89). SHA-256 69712418e3f2af8e026cc3f6bde219ac598a1e2a44a901ac6f88f85fba03bf8a. Steps for the USB stick: docs/usb.md on main."
