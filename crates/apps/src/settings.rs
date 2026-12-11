@@ -185,6 +185,9 @@ struct Security {
     /// The start-up PIN needs setting up again after NVIDIA's driver added
     /// a key (D90).
     pin_again: bool,
+    /// The disk's recovery key (D93): "waiting" (made when Amana was
+    /// installed, not yet written down), "saved" or "none".
+    recovery: String,
 }
 
 #[derive(Debug, Clone)]
@@ -247,6 +250,10 @@ struct App {
     disk_pass: String,
     disk_pin: String,
     disk_pin2: String,
+    /// The recovery key on screen, to write down (D93).
+    recovery_key: Option<String>,
+    /// The disk password typed to make a new recovery key.
+    recovery_pass: String,
     about: About,
     /// Pointer speed, -100 to 100, while the slider moves.
     speed: f32,
@@ -337,6 +344,14 @@ enum Message {
     DiskPin(String),
     DiskPin2(String),
     DiskSetUp,
+    /// The disk's recovery key (D93): show the one made when Amana was
+    /// installed, the key to show (or why not), "I've written it down",
+    /// and a new one (the disk password typed for it).
+    RecoveryShow,
+    RecoveryShown(Result<String, String>),
+    RecoverySaved,
+    RecoveryPass(String),
+    RecoveryNew,
     CopyLost,
     OpenShortcuts,
     OpenAppearance,
@@ -415,14 +430,14 @@ where
     call(true, target, method, body).await.map(|_| ())
 }
 
-/// How the disk unlocks, whether there is a security chip, and whether
-/// the PIN needs setting up again (D90).
-async fn disk_state() -> (String, bool, bool) {
+/// How the disk unlocks, whether there is a security chip, whether the
+/// PIN needs setting up again (D90), and the recovery key's state (D93).
+async fn disk_state() -> (String, bool, bool, String) {
     let Ok(conn) = zbus::Connection::system().await else {
-        return (String::new(), false, false);
+        return (String::new(), false, false, String::new());
     };
     let Ok(proxy) = zbus::Proxy::new(&conn, DISK.0, DISK.1, DISK.2).await else {
-        return (String::new(), false, false);
+        return (String::new(), false, false, String::new());
     };
     (
         proxy
@@ -431,7 +446,21 @@ async fn disk_state() -> (String, bool, bool) {
             .unwrap_or_default(),
         proxy.get_property::<bool>("Chip").await.unwrap_or(false),
         proxy.get_property::<bool>("PinAgain").await.unwrap_or(false),
+        proxy
+            .get_property::<String>("RecoveryKey")
+            .await
+            .unwrap_or_default(),
     )
+}
+
+/// Asks the disk service for a recovery key (D93): the one made when Amana
+/// was installed, or a new one.
+async fn recovery_key(method: &'static str, passphrase: Option<String>) -> Result<String, String> {
+    let reply = match passphrase {
+        Some(p) => call(true, DISK, method, (p,)).await?,
+        None => call(true, DISK, method, ()).await?,
+    };
+    reply.body().deserialize::<String>().map_err(|e| e.to_string())
 }
 
 /// Whether the firewall is on; None when its service can't be asked.
@@ -495,12 +524,13 @@ async fn load(page: Page) -> Option<Loaded> {
             };
             let about = settings_sys::about().await;
             let firewall = firewall_on().await;
-            let (disk, chip, pin_again) = disk_state().await;
+            let (disk, chip, pin_again, recovery) = disk_state().await;
             Loaded::Security(Security {
                 firewall,
                 disk,
                 chip,
                 pin_again,
+                recovery,
                 sign_ins,
                 remote: remote
                     .iter()
@@ -665,7 +695,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 Err(why) => NvidiaJob::Failed(why),
             };
             if added_key {
-                return Task::perform(disk_state(), |(disk, _, _)| {
+                return Task::perform(disk_state(), |(disk, _, _, _)| {
                     Message::NvidiaChip(disk == "chip")
                 });
             }
@@ -959,6 +989,45 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             return Task::perform(
                 async move { system_unit(DISK, "SetUpChipPin", (pass, pin)).await },
                 |r| Message::Done(r, "Done. At start-up, type your PIN to unlock the disk."),
+            );
+        }
+        Message::RecoveryShow => {
+            a.busy = true;
+            return Task::perform(recovery_key("ShowRecoveryKey", None), Message::RecoveryShown);
+        }
+        Message::RecoveryPass(t) => a.recovery_pass = t,
+        Message::RecoveryNew => {
+            a.busy = true;
+            let pass = std::mem::take(&mut a.recovery_pass);
+            return Task::perform(
+                recovery_key("NewRecoveryKey", Some(pass)),
+                Message::RecoveryShown,
+            );
+        }
+        Message::RecoveryShown(result) => {
+            a.busy = false;
+            match result {
+                Ok(key) => {
+                    a.recovery_key = Some(key);
+                    a.note = None;
+                }
+                Err(e) if e.contains("Not authorized") || e.contains("dismissed") => {
+                    a.note = Some(("Nothing was shown: the password was not given.".into(), false));
+                }
+                Err(e) => a.note = Some((e, false)),
+            }
+        }
+        Message::RecoverySaved => {
+            a.busy = true;
+            a.recovery_key = None;
+            return Task::perform(
+                async move { system_unit(DISK, "RecoveryKeySaved", ()).await },
+                |r| {
+                    Message::Done(
+                        r,
+                        "Keep your recovery key somewhere safe. This computer no longer keeps a copy.",
+                    )
+                },
             );
         }
         Message::HomeName(t) => a.hn_name = t,
@@ -2417,7 +2486,85 @@ fn disk_section(a: &App) -> Vec<El<'_>> {
             .into(),
         );
     }
+    if sec.disk != "none" && !sec.disk.is_empty() {
+        rows.push(recovery_rows(a));
+    }
     vec![heading(look, "Disk encryption"), card(look, rows)]
+}
+
+/// The recovery key part of Disk encryption (D93).
+fn recovery_rows(a: &App) -> El<'_> {
+    let look = a.look;
+    let ready = !a.busy;
+    let what = "Your recovery key opens the disk if you ever forget your disk password or \
+                PIN: at start-up, type it where the password is asked.";
+    // On screen: write it down.
+    if let Some(key) = &a.recovery_key {
+        let mono = iced::Font::MONOSPACE;
+        return column![
+            text("Your recovery key").size(14).color(look.text),
+            note_text(
+                look,
+                "Write it down exactly, or print it, and keep it somewhere safe, away from \
+                 this computer. Anyone who has it can open the disk.",
+            ),
+            container(text(key.as_str()).font(mono).size(16).color(look.text))
+                .padding([10, 12])
+                .style(move |_: &Theme| container::Style {
+                    background: Some(look.depth()),
+                    border: iced::Border {
+                        color: look.line,
+                        width: 1.0,
+                        radius: look.radius.into(),
+                    },
+                    ..container::Style::default()
+                }),
+            primary_button(look, "I've written it down", ready.then_some(Message::RecoverySaved)),
+        ]
+        .spacing(6)
+        .into();
+    }
+    if a.security.recovery == "waiting" {
+        return column![
+            text("Write down your recovery key").size(14).color(look.text),
+            note_text(
+                look,
+                "A recovery key was made when Amana was installed. You will be asked for \
+                 the administrator password to see it.",
+            ),
+            note_text(look, what),
+            primary_button(look, "Show my recovery key", ready.then_some(Message::RecoveryShow)),
+        ]
+        .spacing(6)
+        .into();
+    }
+    let saved = a.security.recovery == "saved";
+    column![
+        text(if saved { "Recovery key" } else { "Make a recovery key" })
+            .size(14)
+            .color(look.text),
+        note_text(look, what),
+        note_text(
+            look,
+            if saved {
+                "Lost it? Make a new one: the old one stops working. Type your disk \
+                 password; you will also be asked for the administrator password."
+            } else {
+                "Type your disk password; you will also be asked for the administrator \
+                 password."
+            },
+        ),
+        input(look, "Disk password", &a.recovery_pass, Message::RecoveryPass)
+            .secure(true)
+            .on_submit(Message::RecoveryNew),
+        primary_button(
+            look,
+            if saved { "Make a new recovery key" } else { "Make a recovery key" },
+            (ready && !a.recovery_pass.is_empty()).then_some(Message::RecoveryNew),
+        ),
+    ]
+    .spacing(6)
+    .into()
 }
 
 fn security_page(a: &App) -> Vec<El<'_>> {
@@ -3038,6 +3185,8 @@ fn main() -> iced::Result {
                 disk_pass: String::new(),
                 disk_pin: String::new(),
                 disk_pin2: String::new(),
+                recovery_key: None,
+                recovery_pass: String::new(),
                 about: About::default(),
                 nvidia_job: NvidiaJob::Idle,
                 nvidia_chip: false,

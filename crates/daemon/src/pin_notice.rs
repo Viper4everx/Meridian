@@ -8,6 +8,11 @@
 //! The same card, worded for the moment, comes after NVIDIA's driver added
 //! a key (D90): the disk asked for its passphrase this time, which is
 //! expected, and the PIN is turned back on in a minute.
+//!
+//! First of all, though (D93): while the recovery key made by the installer
+//! hasn't been written down, the card asks for that instead (people who
+//! may set up the computer only, since it needs the administrator
+//! password).
 
 use std::time::Duration;
 
@@ -25,12 +30,30 @@ pub const AGAIN_BODY: &str = "Your computer asked for the disk password this tim
     NVIDIA's driver added a new security key. That's normal, and your files are safe. Click \
     here to use your short PIN again; it takes a minute.";
 
+/// The recovery key made by the installer is waiting to be written down
+/// (D93).
+pub const RECOVERY_TITLE: &str = "Write down your recovery key";
+pub const RECOVERY_BODY: &str = "If you ever forget your disk password, this key opens your \
+    disk. Click here to see it and write it down. It takes a minute.";
+
+/// Whether this person is an administrator (the sudo group).
+fn is_admin() -> bool {
+    std::process::Command::new("id")
+        .arg("-Gn")
+        .output()
+        .is_ok_and(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .split_whitespace()
+                .any(|g| g == "sudo")
+        })
+}
+
 /// Whether to remind: encrypted with the passphrase only, and a chip.
 pub fn should_remind(unlocking: &str, chip: bool) -> bool {
     unlocking == "passphrase" && chip
 }
 
-async fn disk_state(conn: &zbus::Connection) -> Option<(String, bool, bool)> {
+async fn disk_state(conn: &zbus::Connection) -> Option<(String, bool, bool, String)> {
     let proxy = zbus::Proxy::new(
         conn,
         meridian_audit::client::BUS_NAME,
@@ -43,6 +66,10 @@ async fn disk_state(conn: &zbus::Connection) -> Option<(String, bool, bool)> {
         proxy.get_property::<String>("Unlocking").await.ok()?,
         proxy.get_property::<bool>("Chip").await.ok()?,
         proxy.get_property::<bool>("PinAgain").await.unwrap_or(false),
+        proxy
+            .get_property::<String>("RecoveryKey")
+            .await
+            .unwrap_or_default(),
     ))
 }
 
@@ -52,10 +79,12 @@ pub async fn watch(session: zbus::Connection) {
     let Ok(system) = zbus::Connection::system().await else {
         return;
     };
-    let Some((unlocking, chip, again)) = disk_state(&system).await else {
+    let Some((unlocking, chip, again, recovery)) = disk_state(&system).await else {
         return;
     };
-    let (title, body) = if again {
+    let (title, body) = if recovery == "waiting" && is_admin() {
+        (RECOVERY_TITLE, RECOVERY_BODY)
+    } else if again {
         (AGAIN_TITLE, AGAIN_BODY)
     } else if should_remind(&unlocking, chip) {
         (TITLE, BODY)

@@ -1,0 +1,7 @@
+# D93: makes the disk's recovery key while the installer still knows the
+# disk password (see main.py).
+---
+type: "job"
+name: "recoverykey"
+interface: "python"
+script: "main.py"

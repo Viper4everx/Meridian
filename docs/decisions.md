@@ -1908,3 +1908,27 @@ from scratch every time they opened, as the drawer did before D89.
   clock panel showed about 3 seconds after the click in that machine; a
   real computer is far quicker. Not tested: the language-change restart
   (it needs a second language installed).
+
+## D93. A recovery key for the encrypted disk (2026-12-11)
+
+From the review: if someone forgot the disk password (and the PIN), their
+files were lost for good. Your choice: the installer makes the key.
+
+- **The installer** quietly adds a recovery key while it still knows the
+  disk password: 64 letters in 8 groups (the same kind of key systemd
+  uses; its letters sit in the same place on most keyboard layouts). One
+  key opens every encrypted part of the disk. Nobody has to type anything.
+- **At the first sign-in** (for administrators), a card says "Write down
+  your recovery key". It opens Settings → Security, where "Show my
+  recovery key" shows it after the administrator password. "I've written
+  it down" makes this computer delete its copy. Until then, the copy is
+  kept in a file that only the system can read, inside the encrypted disk.
+- **Using it:** at start-up, type it where the disk password is asked.
+- **Lost it?** Settings → Security → "Make a new recovery key" (disk
+  password + administrator password). The old key stops working. Before
+  removing the old key, the system checks that it really is the old key
+  (never the disk password's own slot, never the security chip's).
+- If the key can't be made during installation, installing carries on
+  without one, and Settings offers "Make a recovery key".
+- The installer step is a small Python job (the installer, Calamares,
+  runs its steps in Python or shell; there is no Rust option there).
