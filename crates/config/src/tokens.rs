@@ -80,6 +80,13 @@ pub struct ThemeStyle {
     pub top_bar: Option<Color>,
     pub top_bar_opacity: Option<f64>,
     pub top_bar_text: Option<Color>,
+    /// A line under the top bar (all round a floating bar): its colour,
+    /// width in pixels, and a second, glowing line under it (Mecha
+    /// Cockpit's gold).
+    pub top_bar_line: Option<Color>,
+    pub top_bar_line_opacity: Option<f64>,
+    pub top_bar_line_width: Option<f32>,
+    pub top_bar_glow: Option<Color>,
     /// "full" or "floating": the top bar's shape when the person hasn't
     /// chosen one.
     pub top_bar_shape: Option<String>,
@@ -137,6 +144,28 @@ pub struct ThemeStyle {
     pub pattern_color: Option<Color>,
     pub pattern_opacity: Option<f64>,
     pub pattern_size: Option<u32>,
+    /// A second pattern colour: the grid's upright lines (Cyberpunk's
+    /// pink), and a darker screen edge (CRT Terminal).
+    pub pattern_color_2: Option<Color>,
+    #[serde(default)]
+    pub vignette: bool,
+    /// Dividing lines drawn dashed, like pen (Swiss Ink).
+    #[serde(default)]
+    pub dashed_lines: bool,
+    /// The current folder in Nexus's path at the bottom: its colour and
+    /// text (Swiss Ink's yellow highlighter).
+    pub crumb: Option<Color>,
+    pub crumb_text: Option<Color>,
+    /// The title bar's own touch: "fade" (a colour fading from the left)
+    /// or "stripes" (diagonal milled stripes), in `title_fx_color`.
+    pub title_fx: Option<String>,
+    pub title_fx_color: Option<Color>,
+    pub title_fx_opacity: Option<f64>,
+    /// Boxes around the title bar's buttons: "box" or "slant" (leaning,
+    /// Mecha Cockpit).
+    pub button_boxes: Option<String>,
+    /// A font for titles only (Paper's serif).
+    pub title_font: Option<String>,
     pub folder_top: Option<Color>,
     pub folder_bottom: Option<Color>,
     /// The folder's shape: standard, tech, block or sketch; its outline
@@ -261,6 +290,7 @@ impl Tokens {
                 accent_2: None,
                 style: ThemeStyle {
                     top_bar: Some(c(0x0D, 0x0F, 0x13)),
+                    top_bar_line: Some(c(0x23, 0x27, 0x30)),
                     top_bar_opacity: Some(1.0),
                     radius: Some(10),
                     pattern: Some("dots".into()),
@@ -334,6 +364,8 @@ impl Palette {
             ("glow_opacity", self.style.glow_opacity.unwrap_or(0.0)),
             ("glow_2_opacity", self.style.glow_2_opacity.unwrap_or(0.0)),
             ("sheen", self.style.sheen.unwrap_or(0.0)),
+            ("title_fx_opacity", self.style.title_fx_opacity.unwrap_or(0.0)),
+            ("top_bar_line_opacity", self.style.top_bar_line_opacity.unwrap_or(1.0)),
         ] {
             if !(0.0..=1.0).contains(&value) {
                 return Err(ConfigError::BadOpacity(name));

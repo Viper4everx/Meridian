@@ -141,6 +141,8 @@ impl PanelShadows {
             glow: [0.0; 4],
             glow2: [0.0; 4],
             sheen: 0.0,
+            title_fx: [0.0; 4],
+            title_color: [0.0; 4],
         };
         match self.dims.get_mut(id) {
             Some((old, element)) => {
@@ -195,6 +197,8 @@ impl PanelShadows {
             glow: [0.0; 4],
             glow2: [0.0; 4],
             sheen: 0.0,
+            title_fx: [0.0; 4],
+            title_color: [0.0; 4],
         };
         let area = Rectangle::<i32, Logical>::new(
             (panel.loc.x - SHADOW, panel.loc.y - SHADOW).into(),
@@ -1067,6 +1071,20 @@ fn frame_element(
         } else {
             0.0
         },
+        title_fx: [
+            match (ts.title_fx.as_deref(), style.title_bar) {
+                (Some("fade"), true) => 1.0,
+                (Some("stripes"), true) => 2.0,
+                _ => 0.0,
+            },
+            crate::deco::TITLE_H as f32,
+            0.0,
+            0.0,
+        ],
+        title_color: match ts.title_fx_color {
+            Some(c) => premultiplied(c, ts.title_fx_opacity.unwrap_or(0.12) as f32),
+            None => transparent,
+        },
     };
     // A window opening fades in with its frame and shadow (the colours
     // are premultiplied, so each part is simply scaled).
@@ -1133,6 +1151,8 @@ fn snap_preview(
         glow: [0.0; 4],
         glow2: [0.0; 4],
         sheen: 0.0,
+        title_fx: [0.0; 4],
+        title_color: [0.0; 4],
     };
     match cache {
         Some((old, element)) if *old == rect => Some(element.clone()),

@@ -1952,6 +1952,38 @@ fn when(t: Option<SystemTime>, offset: i64) -> String {
     )
 }
 
+/// A folder in the path at the bottom. The current one is marked: the
+/// theme's own way (Swiss Ink's yellow highlighter with an ink edge, D88)
+/// or a soft accent tint.
+fn crumb_button<'a>(
+    look: Look,
+    content: Element<'a, Message>,
+    current: bool,
+) -> button::Button<'a, Message> {
+    match (current, look.crumb) {
+        (true, Some(fill)) => button(content).style(move |_, _| button::Style {
+            background: Some(Background::Color(fill)),
+            text_color: look.crumb_text.unwrap_or(look.text),
+            border: Border {
+                radius: if look.dashed {
+                    iced::border::Radius {
+                        top_left: 8.0,
+                        top_right: 3.0,
+                        bottom_right: 10.0,
+                        bottom_left: 4.0,
+                    }
+                } else {
+                    3.0.into()
+                },
+                color: look.crumb_text.unwrap_or(look.text),
+                width: 1.5,
+            },
+            ..button::Style::default()
+        }),
+        _ => plain_button(look, content, current),
+    }
+}
+
 fn plain_button<'a>(
     look: Look,
     content: Element<'a, Message>,
@@ -2154,6 +2186,33 @@ fn title_of(h: &Nexus) -> String {
     }
 }
 
+/// The leaning Back/Forward frame picture, made once per colour pair.
+fn slant_frame(fill: (u8, u8, u8), edge: (u8, u8, u8)) -> image::Handle {
+    type Kept = Option<(((u8, u8, u8), (u8, u8, u8)), image::Handle)>;
+    thread_local! {
+        static KEPT: std::cell::RefCell<Kept> = const { std::cell::RefCell::new(None) };
+    }
+    KEPT.with(|k| {
+        let mut k = k.borrow_mut();
+        if let Some((key, handle)) = k.as_ref() {
+            if *key == (fill, edge) {
+                return handle.clone();
+            }
+        }
+        let handle = image::Handle::from_rgba(
+            NAV_W,
+            NAV_H,
+            meridian_shell::bar_style::slanted_pill(NAV_W, NAV_H, 7.0, fill, Some(edge)),
+        );
+        *k = Some(((fill, edge), handle.clone()));
+        handle
+    })
+}
+
+/// The leaning Back/Forward frame's size (Mecha Cockpit, D88).
+const NAV_W: u32 = 96;
+const NAV_H: u32 = 38;
+
 /// Below this width the toolbar's buttons lose their names.
 const COMPACT: f32 = 760.0;
 /// Height of the toolbar (the View menu opens just below it).
@@ -2220,16 +2279,35 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
     if h.rtl {
         nav.reverse();
     }
+    let slant = look.pill_slant;
     let nav = container(Row::with_children(nav).align_y(Alignment::Center))
         .padding(1)
         .style(move |_: &Theme| container::Style {
             border: Border {
                 radius: 8.0.into(),
-                color: look.line,
+                // Mecha Cockpit: the leaning frame is a picture below.
+                color: if slant { Color::TRANSPARENT } else { look.line },
                 width: 1.0,
             },
             ..container::Style::default()
         });
+    let nav: Element<'_, Message> = if slant {
+        // Mecha Cockpit (D88): Back and Forward in a leaning frame, like
+        // the desktop pills.
+        let (w, hgt) = (NAV_W, NAV_H);
+        let edge = rgb(look.accent_2);
+        let fill = rgb(meridian_shell::style::solid(look.surface_3));
+        let picture = slant_frame(fill, edge);
+        stack![
+            image(picture).width(w as f32).height(hgt as f32),
+            container(nav).center(Length::Fill),
+        ]
+        .width(w as f32)
+        .height(hgt as f32)
+        .into()
+    } else {
+        nav.into()
+    };
     let mut left: Vec<Element<'_, Message>> = Vec::new();
     if h.size.width < NARROW {
         left.push(action(
@@ -2239,13 +2317,14 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
             h.sidebar_open,
         ));
     }
-    left.push(nav.into());
+    left.push(nav);
     left.push(
         text(title_of(h))
             .size(15)
             .font(iced::Font {
                 weight: iced::font::Weight::Bold,
-                ..iced::Font::DEFAULT
+                // Paper's serif titles (D88).
+                ..look.title_font.unwrap_or(iced::Font::DEFAULT)
             })
             .color(look.text)
             .wrapping(iced::widget::text::Wrapping::None)
@@ -2457,6 +2536,10 @@ fn island<'a>(look: Look, content: Element<'a, Message>, fill: Color) -> Element
 /// above the bottom bar and between the sidebar and the files.
 fn outline_line<'a>(h: &Nexus, width: Length, height: Length) -> Element<'a, Message> {
     let colour = meridian_shell::style::outline(h.look, h.focused);
+    if h.look.dashed {
+        // Swiss Ink (D88): a dashed pen line.
+        return meridian_shell::pattern::dashes(colour, width == Length::Fill).into();
+    }
     container(Space::new())
         .width(width)
         .height(height)
@@ -2942,7 +3025,7 @@ fn footer(h: &Nexus) -> Element<'_, Message> {
                 ));
             }
             items.push(
-                plain_button(look, text(name).size(13).into(), i == last)
+                crumb_button(look, text(name).size(13).into(), i == last)
                     .padding([3, 8])
                     .on_press(Message::Go(Location::Folder(path)))
                     .into(),

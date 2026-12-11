@@ -118,6 +118,41 @@ impl TitleRenderer {
                 };
                 pixmap.fill_rect(area, &paint(color, opacity), Transform::identity(), None);
             }
+            // The theme's button boxes (D88): an outline, leaning for
+            // Mecha Cockpit.
+            if let Some(slant) = match palette.style.button_boxes.as_deref() {
+                Some("box") => Some(0.0),
+                Some("slant") => Some(0.21),
+                _ => None,
+            } {
+                let line = palette
+                    .line
+                    .unwrap_or(meridian_config::Color::new(255, 255, 255));
+                let size = 24.0 * s;
+                let (cx, cy) = (area.x() + area.width() / 2.0, area.y() + area.height() / 2.0);
+                let lean = size * slant / 2.0;
+                let mut pb = PathBuilder::new();
+                let (l, r, top, bot) = (cx - size / 2.0, cx + size / 2.0, cy - size / 2.0, cy + size / 2.0);
+                pb.move_to(l + lean, top);
+                pb.line_to(r + lean, top);
+                pb.line_to(r - lean, bot);
+                pb.line_to(l - lean, bot);
+                pb.close();
+                if let Some(path) = pb.finish() {
+                    let stroke = Stroke {
+                        width: s.max(1.0),
+                        line_join: LineJoin::Round,
+                        ..Stroke::default()
+                    };
+                    pixmap.stroke_path(
+                        &path,
+                        &paint(line, palette.line_strong_opacity as f32),
+                        &stroke,
+                        Transform::identity(),
+                        None,
+                    );
+                }
+            }
             let color = if active && *button == Button::Close {
                 palette.text
             } else {
@@ -188,7 +223,13 @@ impl TitleRenderer {
         if text_w > 8.0 && !key.title.is_empty() {
             let metrics = Metrics::new(TITLE_FONT * s, TITLE_FONT * 1.4 * s);
             // The theme's own font (D88), or the standard one.
-            let family = match tokens.dark.style.font.as_deref() {
+            let family = match tokens
+                .dark
+                .style
+                .title_font
+                .as_deref()
+                .or(tokens.dark.style.font.as_deref())
+            {
                 Some(name) => Family::Name(name),
                 None => Family::SansSerif,
             };

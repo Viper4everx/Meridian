@@ -18,6 +18,10 @@ const MAX_MARKS: usize = 6000;
 pub struct Backdrop {
     kind: Pattern,
     color: Color,
+    /// The grid's upright lines, when not `color` (Cyberpunk's pink).
+    color_2: Option<Color>,
+    /// Darker edges, like an old screen (CRT Terminal).
+    vignette: bool,
     size: f32,
 }
 
@@ -26,7 +30,99 @@ pub fn pattern(look: Look) -> Backdrop {
     Backdrop {
         kind: look.pattern,
         color: look.pattern_color,
+        color_2: look.pattern_color_2,
+        vignette: look.vignette,
         size: look.pattern_size,
+    }
+}
+
+/// How many rings make up the darker edges, and how dark the outermost
+/// one is. Each ring is a thin frame; together they fade inwards.
+const VIGNETTE_RINGS: u32 = 14;
+const VIGNETTE_STEP: f32 = 0.035;
+
+/// A dashed line (Swiss Ink's pen dividers, D88): across when
+/// `horizontal`, otherwise down. Two pixels thick.
+pub struct Dashes {
+    color: Color,
+    horizontal: bool,
+}
+
+pub fn dashes(color: Color, horizontal: bool) -> Dashes {
+    Dashes { color, horizontal }
+}
+
+/// Dash and gap lengths in pixels.
+const DASH: f32 = 6.0;
+const GAP: f32 = 4.0;
+
+impl<Message, Theme, Renderer: iced::advanced::Renderer> Widget<Message, Theme, Renderer>
+    for Dashes
+{
+    fn size(&self) -> Size<Length> {
+        if self.horizontal {
+            Size::new(Length::Fill, Length::Fixed(2.0))
+        } else {
+            Size::new(Length::Fixed(2.0), Length::Fill)
+        }
+    }
+
+    fn layout(
+        &mut self,
+        _tree: &mut Tree,
+        _renderer: &Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let max = limits.max();
+        let size = if self.horizontal {
+            Size::new(max.width, 2.0)
+        } else {
+            Size::new(2.0, max.height)
+        };
+        layout::Node::new(size)
+    }
+
+    fn draw(
+        &self,
+        _tree: &Tree,
+        renderer: &mut Renderer,
+        _theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+    ) {
+        let b = layout.bounds();
+        let length = if self.horizontal { b.width } else { b.height };
+        let mut at = 0.0;
+        while at < length {
+            let piece = DASH.min(length - at);
+            let bounds = if self.horizontal {
+                Rectangle::new(iced::Point::new(b.x + at, b.y + 0.25), Size::new(piece, 1.5))
+            } else {
+                Rectangle::new(iced::Point::new(b.x + 0.25, b.y + at), Size::new(1.5, piece))
+            };
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    ..renderer::Quad::default()
+                },
+                self.color,
+            );
+            at += DASH + GAP;
+        }
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::stateless()
+    }
+}
+
+impl<'a, Message: 'a, Theme: 'a, Renderer: iced::advanced::Renderer + 'a> From<Dashes>
+    for Element<'a, Message, Theme, Renderer>
+{
+    fn from(d: Dashes) -> Self {
+        Element::new(d)
     }
 }
 
@@ -128,30 +224,66 @@ impl<Message, Theme, Renderer: iced::advanced::Renderer> Widget<Message, Theme, 
         _cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        if self.kind == Pattern::None || self.color.a <= 0.0 {
-            return;
-        }
         let area = layout.bounds();
         let Some(visible) = area.intersection(viewport) else {
             return;
         };
+        if self.vignette {
+            // Thin frames, darkest at the edge, fading inwards.
+            let dark = self.color_2.unwrap_or(Color::BLACK);
+            let step = (area.width.min(area.height) / 2.0 / VIGNETTE_RINGS as f32).max(1.0);
+            for i in 0..VIGNETTE_RINGS {
+                let inset = i as f32 * step;
+                renderer.fill_quad(
+                    renderer::Quad {
+                        bounds: Rectangle::new(
+                            iced::Point::new(area.x + inset, area.y + inset),
+                            Size::new(
+                                (area.width - 2.0 * inset).max(0.0),
+                                (area.height - 2.0 * inset).max(0.0),
+                            ),
+                        ),
+                        border: Border {
+                            color: Color {
+                                a: VIGNETTE_STEP * (VIGNETTE_RINGS - i) as f32 / 2.0,
+                                ..dark
+                            },
+                            width: step,
+                            radius: 0.0.into(),
+                        },
+                        ..renderer::Quad::default()
+                    },
+                    Color::TRANSPARENT,
+                );
+            }
+        }
+        if self.kind == Pattern::None || self.color.a <= 0.0 {
+            return;
+        }
         for (rect, radius) in marks(self.kind, area, self.size) {
             if rect.intersection(&visible).is_none() {
                 continue;
             }
+            // Upright grid lines in the second colour (Cyberpunk, D88).
+            let colour = match self.color_2 {
+                Some(c2) if self.kind == Pattern::Grid && rect.width <= 1.0 && rect.height > 1.0 => {
+                    c2
+                }
+                _ => self.color,
+            };
             let (background, border) = if radius < 0.0 {
                 // A ring: only the outline.
                 (
                     Color::TRANSPARENT,
                     Border {
-                        color: self.color,
+                        color: colour,
                         width: 1.0,
                         radius: (-radius).into(),
                     },
                 )
             } else {
                 (
-                    self.color,
+                    colour,
                     Border {
                         radius: radius.into(),
                         ..Border::default()

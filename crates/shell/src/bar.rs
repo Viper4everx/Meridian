@@ -584,18 +584,52 @@ fn view(bar: &Bar) -> Element<'_, Message> {
             row![left, filler, right]
         };
         let radius = crate::bar_style::radius(look.top_bar, IslandShape::Rounded);
-        container(content.align_y(Alignment::Center).height(Length::Fill))
-            .padding(iced::Padding::from([0, 10]))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .style(move |t: &Theme| container::Style {
-                border: iced::Border {
-                    radius: radius.into(),
-                    ..iced::Border::default()
-                },
-                ..look.bar()(t)
-            })
-            .into()
+        let floating = look.top_bar == TopBarStyle::Floating;
+        let bar: Element<'_, Message> =
+            container(content.align_y(Alignment::Center).height(Length::Fill))
+                .padding(iced::Padding::from([0, 10]))
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .style(move |t: &Theme| container::Style {
+                    border: iced::Border {
+                        radius: radius.into(),
+                        // A floating bar: the theme's line all round (D88).
+                        color: if floating {
+                            look.bar_line.unwrap_or(Color::TRANSPARENT)
+                        } else {
+                            Color::TRANSPARENT
+                        },
+                        width: if floating && look.bar_line.is_some() {
+                            look.bar_line_w
+                        } else {
+                            0.0
+                        },
+                    },
+                    ..look.bar()(t)
+                })
+                .into();
+        match look.bar_line {
+            // Full width: the theme's line along the bottom (D88), with
+            // Mecha Cockpit's glowing gold line under it.
+            Some(line) if !floating => {
+                let strip = |c: Color, h: f32| -> Element<'_, Message> {
+                    container(Space::new())
+                        .width(Length::Fill)
+                        .height(h)
+                        .style(move |_: &Theme| container::Style {
+                            background: Some(iced::Background::Color(c)),
+                            ..container::Style::default()
+                        })
+                        .into()
+                };
+                let mut col = iced::widget::Column::new().push(bar).push(strip(line, look.bar_line_w));
+                if let Some(glow) = look.bar_glow {
+                    col = col.push(strip(Color { a: 0.55, ..glow }, look.bar_line_w));
+                }
+                col.into()
+            }
+            _ => bar,
+        }
     };
     // The whole bar notes where the pointer is, so a panel can open right
     // under the icon that was clicked.

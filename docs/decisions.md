@@ -1764,6 +1764,25 @@ shell).
     Green, Cyberpunk), square outlined blocks (CRT Terminal), and ink
     folders with an offset shadow and a red dot (Swiss Ink). A colour
     chosen for a folder still applies.
+- **The small details (your "yes finish the small details"):**
+  - A line under the top bar in every theme's own colour (all round a
+    floating bar); Mecha Cockpit adds a glowing gold line under its cyan
+    one; Army Green, Industrial and Swiss Ink use a thicker line.
+  - Title bars: a pink fade (Cyberpunk), a cyan fade (Futuristic), a red
+    fade (Mecha Cockpit) from the left, and diagonal milled stripes
+    (Industrial).
+  - Boxes around the title bar's buttons (Army Green, Swiss Ink, Prism
+    Glass, Industrial), leaning ones for Mecha Cockpit, whose Back and
+    Forward buttons in Nexus also sit in a leaning frame.
+  - Swiss Ink: dashed pen lines in Nexus, hand-drawn desktop pills with an
+    ink edge, and the current folder in a yellow highlighter.
+  - Mecha Cockpit's current folder in gold.
+  - Cyberpunk's grid has pink upright lines and cyan across.
+  - Paper uses its serif font for titles only (window titles and the
+    folder name in Nexus); everything else is the standard font.
+  - CRT Terminal's screen edges are darker, like an old monitor.
+  - Not possible: a glow on CRT Terminal's text (the toolkit draws text
+    without glows).
 - **Your request:** the window title, then the close button, were pressed
   against Mecha Cockpit's cut corner. The title and the buttons now sit
   in from the corners by the cut size (or by how much rounder than usual

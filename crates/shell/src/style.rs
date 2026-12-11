@@ -30,6 +30,23 @@ pub struct Look {
     pub pill_radius: f32,
     /// Leaning parallelogram pills (Mecha Cockpit, D88).
     pub pill_slant: bool,
+    /// Hand-drawn pills with an ink edge (Swiss Ink, D88).
+    pub pill_sketch: bool,
+    /// The line under the top bar (all round a floating one), its width,
+    /// and a glowing second line under it (D88).
+    pub bar_line: Option<Color>,
+    pub bar_line_w: f32,
+    pub bar_glow: Option<Color>,
+    /// The grid's upright lines' colour, and darker screen edges (D88).
+    pub pattern_color_2: Option<Color>,
+    pub vignette: bool,
+    /// Dividers drawn dashed (Swiss Ink, D88).
+    pub dashed: bool,
+    /// The current folder in Nexus's path: background and text (D88).
+    pub crumb: Option<Color>,
+    pub crumb_text: Option<Color>,
+    /// A font for titles only (Paper's serif, D88).
+    pub title_font: Option<iced::Font>,
     /// Window titles in capitals (the theme's choice, D88).
     pub caps: bool,
     /// The window switcher button's shape (D88).
@@ -167,6 +184,25 @@ impl Look {
             pill_idle: s.pill_idle.map(color),
             pill_radius: s.pill_radius.unwrap_or(10.0),
             pill_slant: s.pill_shape.as_deref() == Some("slant"),
+            pill_sketch: s.pill_shape.as_deref() == Some("sketch"),
+            bar_line: s.top_bar_line.map(|l| Color {
+                a: s.top_bar_line_opacity.unwrap_or(1.0) as f32,
+                ..color(l)
+            }),
+            bar_line_w: s.top_bar_line_width.unwrap_or(1.0).max(1.0),
+            bar_glow: s.top_bar_glow.map(color),
+            pattern_color_2: s.pattern_color_2.map(|p| Color {
+                a: s.pattern_opacity.unwrap_or(0.0) as f32,
+                ..color(p)
+            }),
+            vignette: s.vignette,
+            dashed: s.dashed_lines,
+            crumb: s.crumb.map(color),
+            crumb_text: s.crumb_text.map(color),
+            title_font: s
+                .title_font
+                .as_deref()
+                .map(|f| iced::Font::with_name(meridian_config::appearance::intern(f))),
             caps: s.caps,
             orb: OrbShape::parse(s.orb.as_deref()),
             islands: s.islands,
@@ -261,6 +297,24 @@ impl Look {
                     self.white,
                 )
             };
+            if self.pill_sketch {
+                // Swiss Ink: uneven corners and an ink edge, like a pen.
+                return button::Style {
+                    background: Some(Background::Color(background)),
+                    text_color: text,
+                    border: Border {
+                        radius: iced::border::Radius {
+                            top_left: 9.0,
+                            top_right: 4.0,
+                            bottom_right: 10.0,
+                            bottom_left: 5.0,
+                        },
+                        color: self.white,
+                        width: 1.5,
+                    },
+                    ..button::Style::default()
+                };
+            }
             button::Style {
                 background: Some(Background::Color(background)),
                 text_color: text,

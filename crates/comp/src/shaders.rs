@@ -49,6 +49,10 @@ uniform float u_fill_h;  // the body is filled only this far down (blur
 uniform vec4 u_glow;     // a soft coloured glow around the window (D88)
 uniform vec4 u_glow2;    // a second, tighter glow (Cyberpunk's cyan)
 uniform float u_sheen;   // a 1 px light line inside the top edge (glass)
+uniform vec4 u_title_fx; // the title bar's touch (D88): kind (1 a colour
+                         // fading from the left, 2 diagonal stripes) and
+                         // the title bar's height
+uniform vec4 u_title_color; // its colour (premultiplied)
 
 // Signed distance from p to a rounded box centred on 0 with half-size b:
 // negative inside, positive outside, in pixels.
@@ -106,6 +110,18 @@ void main() {
 
     float filled = step(pos.y - u_rect.y, u_fill_h);
     color = over(u_fill * inside * filled, color);
+    if (u_title_fx.x > 0.5) {
+        float in_title = inside * step(pos.y - u_rect.y, u_title_fx.y);
+        float amount;
+        if (u_title_fx.x > 1.5) {
+            // Milled metal: diagonal stripes 8 px wide.
+            amount = step(8.0, mod(pos.x + pos.y, 16.0));
+        } else {
+            // A colour fading out from the left edge.
+            amount = clamp(1.0 - (pos.x - u_rect.x) / (u_rect.z * 0.6), 0.0, 1.0);
+        }
+        color = over(u_title_color * amount * in_title, color);
+    }
     color = over(u_border * border_band, color);
     color = over(u_ring * ring_band, color);
     // Glass: a thin light line just inside the top edge.
@@ -274,6 +290,8 @@ impl Shaders {
                 UniformName::new("u_glow", UniformType::_4f),
                 UniformName::new("u_glow2", UniformType::_4f),
                 UniformName::new("u_sheen", UniformType::_1f),
+                UniformName::new("u_title_fx", UniformType::_4f),
+                UniformName::new("u_title_color", UniformType::_4f),
                 UniformName::new("u_rect", UniformType::_4f),
                 UniformName::new("u_radius", UniformType::_1f),
                 UniformName::new("u_fill", UniformType::_4f),
@@ -333,6 +351,9 @@ pub struct FrameLook {
     pub glow: [f32; 4],
     pub glow2: [f32; 4],
     pub sheen: f32,
+    /// The title bar's touch (kind, title height) and colour (D88).
+    pub title_fx: [f32; 4],
+    pub title_color: [f32; 4],
 }
 
 /// Fill the whole frame.
@@ -356,6 +377,8 @@ impl FrameLook {
             Uniform::new("u_glow", self.glow),
             Uniform::new("u_glow2", self.glow2),
             Uniform::new("u_sheen", self.sheen),
+            Uniform::new("u_title_fx", self.title_fx),
+            Uniform::new("u_title_color", self.title_color),
         ]
     }
 }

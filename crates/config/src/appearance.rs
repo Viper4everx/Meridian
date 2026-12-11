@@ -162,7 +162,7 @@ pub fn font_family_name(value: &str) -> Option<&str> {
 
 /// Keeps one copy of each font name for the whole run (drawing needs names
 /// that last; only the few names people pick are kept).
-fn intern(name: &str) -> &'static str {
+pub fn intern(name: &str) -> &'static str {
     use std::collections::HashSet;
     use std::sync::{Mutex, OnceLock};
     static NAMES: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
