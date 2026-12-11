@@ -1852,3 +1852,26 @@ shell).
   NVIDIA computer, so it is part of the ThinkPad test).
 - **Option D** (signed start-up, the most future-proof) is on the roadmap
   in docs/plan.md.
+
+## D91. Messages waits to be told about news (2026-12-11)
+
+From the review: Messages asked the chat service for everything once a
+second, the whole time it was open, opening a new connection each time.
+That wastes battery and keeps the computer busy for nothing.
+
+- **Now:** Messages asks once when it opens, then waits. Home chat and
+  work chat already say "something changed" (their `Changed` signal); only
+  then does Messages ask again. One connection is kept the whole time.
+- **Only my news wakes the window.** The home chat service tells everyone
+  when anyone's chats change; Messages checks whether *mine* changed before
+  waking the window.
+- **A safety net:** it also asks once a minute, in case a signal was
+  missed (the service restarted, say), and connects again if the
+  connection is lost.
+- The chime, "seen" marks and unread counts work as before.
+- The made-up chat (organization computers without a chat server) is
+  files on this computer, so it still looks once a second; that is cheap.
+- **Tested:** a test with a pretend chat service checks that nothing is
+  asked while nothing changes, that someone else's news doesn't wake the
+  window, and that my news does, at once. Not yet tried in a virtual
+  machine (next ISO).

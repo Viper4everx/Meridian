@@ -294,25 +294,97 @@ pub struct HomeSource {
     conversations: Vec<Conversation>,
     /// How many messages of each conversation have been seen.
     read: HashMap<String, usize>,
-    /// The newest copy of my book, fetched in the background every second,
-    /// so the window never waits for the service while it checks for news
-    /// (it waited before, and keys typed meanwhile were lost).
+    /// The newest copy of my book, fetched in the background when the
+    /// service says something changed, so the window never waits for the
+    /// service while it checks for news (it waited before, and keys typed
+    /// meanwhile were lost).
     latest: Arc<Mutex<Option<String>>>,
 }
 
-/// Fetches my book every second while the source is open.
+/// Wakes the screen when a newer copy of my book is waiting (see
+/// [`news`]).
+static NEWS: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// Waits for news, then says so; the screen takes the new copy with
+/// `refresh`. Nothing runs while nothing changes.
+pub fn news() -> impl futures_util::Stream<Item = ()> {
+    futures_util::stream::unfold((), |()| async {
+        NEWS.notified().await;
+        Some(((), ()))
+    })
+}
+
+/// Keeps my book up to date while the source is open: fetched once at the
+/// start, then again only when the chat service says something changed
+/// (its `Changed` signal), plus once a minute in case a signal was missed
+/// (the service restarted, say). One connection is kept the whole time.
 fn fetch_in_background(backend: Backend, latest: Weak<Mutex<Option<String>>>) {
-    std::thread::spawn(move || loop {
-        std::thread::sleep(std::time::Duration::from_secs(1));
-        let Some(slot) = latest.upgrade() else {
+    std::thread::spawn(move || {
+        let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        else {
             return;
         };
-        if let Ok(raw) = call_on(backend, "Book", (String::new(), Vec::new())) {
-            if let Ok(mut s) = slot.lock() {
-                *s = Some(raw);
+        rt.block_on(async move {
+            // Starts again after a lost connection, a little later.
+            while latest.strong_count() > 0 {
+                watch(backend, &latest).await;
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            }
+        });
+    });
+}
+
+/// One connection's worth of [`fetch_in_background`]; returns when the
+/// connection is lost or the source is closed.
+async fn watch(backend: Backend, latest: &Weak<Mutex<Option<String>>>) {
+    use futures_util::StreamExt;
+    let (conn, name, path, iface) = if backend == Backend::Work {
+        (zbus::Connection::session().await, WORK_NAME, WORK_PATH, WORK_IFACE)
+    } else {
+        (zbus::Connection::system().await, NAME, PATH, IFACE)
+    };
+    let Ok(conn) = conn else { return };
+    let Ok(rule) = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface(iface)
+        .and_then(|b| b.path(path))
+        .and_then(|b| b.member("Changed"))
+        .map(|b| b.build())
+    else {
+        return;
+    };
+    let Ok(mut signals) = zbus::MessageStream::for_match_rule(rule, &conn, Some(16)).await else {
+        return;
+    };
+    // The copy last handed over: the service tells everyone when anyone's
+    // book changes, so the screen is only woken when mine did.
+    let mut last = String::new();
+    loop {
+        let Some(slot) = latest.upgrade() else { return };
+        if let Ok(reply) = conn
+            .call_method(Some(name), path, Some(iface), "Book", &())
+            .await
+        {
+            let raw = reply.body().deserialize::<String>().unwrap_or_default();
+            if raw != last {
+                last.clone_from(&raw);
+                if let Ok(mut s) = slot.lock() {
+                    *s = Some(raw);
+                }
+                NEWS.notify_one();
             }
         }
-    });
+        drop(slot);
+        tokio::select! {
+            signal = signals.next() => match signal {
+                Some(Ok(_)) => {}
+                _ => return,
+            },
+            () = tokio::time::sleep(std::time::Duration::from_secs(60)) => {}
+        }
+    }
 }
 
 fn person(id: &str, name: &str) -> Person {
@@ -648,6 +720,90 @@ impl MessageSource for HomeSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A pretend work chat service: counts how often the book is asked
+    /// for and hands out whatever book it holds.
+    struct FakeChat {
+        asked: Arc<std::sync::atomic::AtomicUsize>,
+        book: Arc<Mutex<String>>,
+    }
+
+    #[zbus::interface(name = "org.meridian.WorkChat1")]
+    impl FakeChat {
+        fn book(&self) -> String {
+            self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.book.lock().map(|b| b.clone()).unwrap_or_default()
+        }
+        #[zbus(signal)]
+        async fn changed(emitter: &zbus::object_server::SignalEmitter<'_>) -> zbus::Result<()>;
+    }
+
+    /// News comes when the service says so, and only then: no asking every
+    /// second. Needs a session bus (run with `dbus-run-session`).
+    #[test]
+    #[ignore = "needs a D-Bus session bus"]
+    fn news_comes_from_the_changed_signal() -> Result<(), Box<dyn std::error::Error>> {
+        use futures_util::StreamExt;
+        use std::sync::atomic::Ordering::SeqCst;
+        let rt = tokio::runtime::Runtime::new()?;
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let book = Arc::new(Mutex::new(serde_json::to_string(&Book::new("me", "Me"))?));
+        let fake = FakeChat {
+            asked: asked.clone(),
+            book: book.clone(),
+        };
+        let conn = rt.block_on(
+            zbus::connection::Builder::session()?
+                .name(WORK_NAME)?
+                .serve_at(WORK_PATH, fake)?
+                .build(),
+        )?;
+        let iface = rt.block_on(
+            conn.object_server()
+                .interface::<_, FakeChat>(WORK_PATH),
+        )?;
+        let Some(mut source) = HomeSource::start(Backend::Work, "test".into()) else {
+            return Err("no source".into());
+        };
+        let mut news = Box::pin(news());
+        // The first look, then quiet: a few seconds pass with no asking.
+        rt.block_on(async { tokio::time::sleep(std::time::Duration::from_secs(4)).await });
+        let quiet = asked.load(SeqCst);
+        assert!(quiet <= 2, "asked {quiet} times");
+        let mut woken = |wait_ms| {
+            rt.block_on(async {
+                tokio::time::timeout(std::time::Duration::from_millis(wait_ms), news.next())
+                    .await
+                    .is_ok()
+            })
+        };
+        let emit = || {
+            rt.block_on(async {
+                let _ = FakeChat::changed(iface.signal_emitter()).await;
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            });
+        };
+        // The first copy woke the screen once.
+        assert!(woken(100));
+        source.refresh();
+        // Someone else's book changed: the service says so, mine is the
+        // same, so the screen isn't woken.
+        emit();
+        assert_eq!(asked.load(SeqCst), quiet + 1);
+        assert!(!woken(300));
+        assert!(!source.refresh());
+        // My book changed: woken, and the new copy is there.
+        let mut newer = Book::new("me", "Me again");
+        newer.network.push(("ada".into(), "Ada".into()));
+        if let Ok(mut b) = book.lock() {
+            *b = serde_json::to_string(&newer)?;
+        }
+        emit();
+        assert!(woken(2000));
+        assert!(source.refresh());
+        assert_eq!(source.me().name, "Me again");
+        Ok(())
+    }
 
     #[test]
     fn conversation_ids_go_both_ways() {

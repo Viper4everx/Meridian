@@ -278,7 +278,7 @@ fn view(p: &PanelState) -> Element<'_, Message> {
     .into()
 }
 
-fn subscription(_: &PanelState) -> Subscription<Message> {
+fn subscription(w: &PanelState) -> Subscription<Message> {
     // The pointer is followed whatever it is over (while resizing, it
     // leaves the corner at once), so these come straight from the window.
     let events = iced::event::listen_with(|event, _, _| match event {
@@ -307,8 +307,7 @@ fn subscription(_: &PanelState) -> Subscription<Message> {
     });
     Subscription::batch([
         events,
-        iced::time::every(std::time::Duration::from_secs(1))
-            .map(|_| Message::Chat(chat::Msg::Tick)),
+        w.chat.news().map(Message::Chat),
     ])
 }
 

@@ -57,7 +57,7 @@ fn view(w: &Window) -> Element<'_, Message> {
     w.chat.view().map(Message::Chat)
 }
 
-fn subscription(_: &Window) -> Subscription<Message> {
+fn subscription(w: &Window) -> Subscription<Message> {
     let events = iced::event::listen_with(|event, _, _| match event {
         iced::Event::Window(
             iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
@@ -71,8 +71,7 @@ fn subscription(_: &Window) -> Subscription<Message> {
     });
     Subscription::batch([
         events,
-        iced::time::every(std::time::Duration::from_secs(1))
-            .map(|_| Message::Chat(chat::Msg::Tick)),
+        w.chat.news().map(Message::Chat),
     ])
 }
 

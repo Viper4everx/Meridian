@@ -368,6 +368,21 @@ impl Chat {
     }
 
     /// The unread direct messages (the top bar's badge).
+    /// When to look for news. Home and work chat say when something
+    /// changed, so nothing runs in between; the made-up source is files on
+    /// this computer, looked at once a second.
+    pub fn news(&self) -> iced::Subscription<Msg> {
+        match self.source {
+            Some(Source::Home(_)) => {
+                iced::Subscription::run(crate::home_source::news).map(|()| Msg::Tick)
+            }
+            Some(Source::Mock(_)) => {
+                iced::time::every(std::time::Duration::from_secs(1)).map(|_| Msg::Tick)
+            }
+            None => iced::Subscription::none(),
+        }
+    }
+
     pub fn badge(&self) -> usize {
         self.source
             .as_ref()
