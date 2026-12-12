@@ -158,6 +158,8 @@ pub struct ThemeStyle {
     /// text (Swiss Ink's yellow highlighter).
     pub crumb: Option<Color>,
     pub crumb_text: Option<Color>,
+    /// The current folder's outline in Nexus's path (D95).
+    pub crumb_box: Option<Color>,
     /// The title bar's own touch: "fade" (a colour fading from the left)
     /// or "stripes" (diagonal milled stripes), in `title_fx_color`.
     pub title_fx: Option<String>,
@@ -184,6 +186,11 @@ pub struct ThemeStyle {
     pub side_box: Option<Color>,
     /// Section names in the sidebar (HOME, SHARED DRIVES).
     pub side_heading: Option<Color>,
+    /// The list's names and column names in this font, slanted (Paper's
+    /// italic serif, D95).
+    pub list_font: Option<String>,
+    #[serde(default)]
+    pub list_italic: bool,
     /// The list's dates, sizes and kinds, and its file symbols.
     pub list_meta: Option<Color>,
     pub list_icon: Option<Color>,
@@ -193,6 +200,10 @@ pub struct ThemeStyle {
     pub foot_mono: bool,
     #[serde(default)]
     pub foot_caps: bool,
+    /// The desktop's own colours (centre, edges) while the wallpaper is
+    /// "auto" (D95).
+    pub desktop: Option<Color>,
+    pub desktop_edge: Option<Color>,
     /// The window switcher button: its face, ring and symbol.
     pub orb_fill: Option<Color>,
     pub orb_ring: Option<Color>,
@@ -334,6 +345,8 @@ impl Tokens {
                     orb_fill: Some(c(0x18, 0x1B, 0x22)),
                     orb_ring: Some(c(0x2E, 0x34, 0x40)),
                     orb_icon: Some(c(0x22, 0xD3, 0xEE)),
+                    crumb: Some(c(0x28, 0x2A, 0x2E)),
+                    crumb_text: Some(c(0xE2, 0xE8, 0xF0)),
                     ..ThemeStyle::default()
                 },
             },

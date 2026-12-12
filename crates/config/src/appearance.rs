@@ -262,6 +262,10 @@ pub struct Appearance {
     /// Apps from Flathub show their own icons instead of the pack's tiles.
     pub flathub_own_icons: bool,
     pub wallpaper: Wallpaper,
+    /// The theme's own desktop colours (centre, edges), used while the
+    /// wallpaper is "auto" (D95: Strawberry Ribbon, Swiss Ink and Paper, as
+    /// in your theme pictures). The wallpaper is then the plain colour.
+    pub desktop: Option<(Color, Color)>,
     /// What the theme changes besides colours (D88): top bar, pills,
     /// corners, pattern, folder colours. Empty for Custom.
     pub style: crate::ThemeStyle,
@@ -528,11 +532,22 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
 
     let flathub_own_icons = get("flathub_icons").as_deref() == Some("own");
 
-    let wallpaper = Wallpaper::parse(&get("wallpaper").unwrap_or_default());
+    let wallpaper_setting = get("wallpaper").unwrap_or_default();
+    let auto = matches!(wallpaper_setting.trim(), "" | "auto");
+    let desktop = match (auto, style.desktop, style.desktop_edge) {
+        (true, Some(center), edge) => Some((center, edge.unwrap_or(center))),
+        _ => None,
+    };
+    let wallpaper = if desktop.is_some() {
+        Wallpaper::Grey
+    } else {
+        Wallpaper::parse(&wallpaper_setting)
+    };
 
     let blur = get("blur").as_deref() != Some("off");
     Appearance {
         wallpaper,
+        desktop,
         blur,
         style,
         theme,

@@ -67,6 +67,7 @@ icon_pack = "standard"
 # icons they come with).
 flathub_icons = "amana"
 
-# tide (default), ridges, aurora, bloom, grey, or the full path of your
-# own PNG or JPEG picture.
-wallpaper = "tide"
+# auto (default: the theme's own background where it has one, as Strawberry
+# Ribbon, Swiss Ink and Paper do, D95; otherwise tide), tide, ridges,
+# aurora, bloom, grey, or the full path of your own PNG or JPEG picture.
+wallpaper = "auto"

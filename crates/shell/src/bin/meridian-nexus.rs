@@ -2051,10 +2051,11 @@ fn crumb_button<'a>(
                         bottom_left: 4.0,
                     }
                 } else {
-                    3.0.into()
+                    (look.radius * 0.6).clamp(3.0, 14.0).into()
                 },
-                color: look.crumb_text.unwrap_or(look.text),
-                width: 1.5,
+                // The theme's outline (D95), if it has one.
+                color: look.crumb_box.unwrap_or(Color::TRANSPARENT),
+                width: if look.crumb_box.is_some() { 1.5 } else { 0.0 },
             },
             ..button::Style::default()
         }),
@@ -2600,11 +2601,12 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
             .then_some(Message::Delete),
         false,
     ));
+    // The symbol of the view it switches to (D95, as in your pictures).
     right.push(action(
         if h.shown_view() == View::List {
-            Symbol::List
-        } else {
             Symbol::Grid
+        } else {
+            Symbol::List
         },
         "View",
         // One press switches between icons and list (your request).
@@ -2880,9 +2882,10 @@ fn list_header(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
     let wide = h.size.width >= LIST_WIDE;
     let medium = h.size.width >= LIST_MEDIUM;
+    // In the list's font (Paper's italic serif, D95), semibold.
     let bold = iced::Font {
         weight: iced::font::Weight::Semibold,
-        ..look.font
+        ..look.list_font
     };
     // Each column's name, its sort mark at the column's far end, and a
     // thin line before the next column (D95, as in your theme pictures).
@@ -2997,6 +3000,7 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
             .into(),
         _ => text(e.name.clone())
             .size(14)
+            .font(look.list_font)
             .color(look.text)
             .wrapping(iced::widget::text::Wrapping::None)
             .into(),

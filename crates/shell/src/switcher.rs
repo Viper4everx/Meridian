@@ -294,8 +294,9 @@ fn read_settings(accent: Rgb, look: &Look) -> (Style, Rgb, Rgb, Rgb) {
     } else {
         Style::List
     };
-    let chosen = layers.get("switcher", "button_color").is_some()
-        || layers.get("switcher", "border_and_icon_color").is_some();
+    // "accent" and "auto" (the defaults) mean: the theme's own colours.
+    let chosen = !text("button_color", "accent").eq_ignore_ascii_case("accent")
+        || !text("border_and_icon_color", "auto").eq_ignore_ascii_case("auto");
     if let (Some((face, ring, icon)), false) = (look.orb_colors, chosen) {
         return (style, rgb_of(face), rgb_of(icon), rgb_of(ring));
     }

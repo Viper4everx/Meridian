@@ -1271,6 +1271,11 @@ pub fn themed_tokens(user: bool) -> Tokens {
     if let Some(radius) = a.style.radius {
         tokens.window.radius_px = radius;
     }
+    // The theme's own desktop colours, while the wallpaper is "auto" (D95).
+    if let Some((center, edge)) = a.desktop {
+        tokens.wallpaper.center = center;
+        tokens.wallpaper.edge = edge;
+    }
     let theme_font = a.style.font.is_some();
     let blur = a.blur;
     tokens.dark.style = a.style;

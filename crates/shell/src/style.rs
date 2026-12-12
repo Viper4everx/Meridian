@@ -47,6 +47,7 @@ pub struct Look {
     /// The current folder in Nexus's path: background and text (D88).
     pub crumb: Option<Color>,
     pub crumb_text: Option<Color>,
+    pub crumb_box: Option<Color>,
     /// A font for titles only (Paper's serif, D88).
     pub title_font: Option<iced::Font>,
     /// Window titles in capitals (the theme's choice, D88).
@@ -74,6 +75,8 @@ pub struct Look {
     pub side_box: Option<Color>,
     pub side_heading: Color,
     pub list_meta: Color,
+    /// The list's names and column names (Paper's italic serif, D95).
+    pub list_font: iced::Font,
     pub list_icon: Color,
     pub foot_text: Color,
     pub foot_mono: bool,
@@ -222,6 +225,7 @@ impl Look {
             dashed: s.dashed_lines,
             crumb: s.crumb.map(color),
             crumb_text: s.crumb_text.map(color),
+            crumb_box: s.crumb_box.map(color),
             title_font: s
                 .title_font
                 .as_deref()
@@ -246,6 +250,20 @@ impl Look {
             side_box: s.side_box.map(color),
             side_heading: color(s.side_heading.unwrap_or(c.text_2)),
             list_meta: color(s.list_meta.unwrap_or(c.text_2)),
+            list_font: {
+                let base = s.list_font.as_deref().map_or(
+                    iced::Font::with_name(a.font_family),
+                    |f| iced::Font::with_name(meridian_config::appearance::intern(f)),
+                );
+                if s.list_italic {
+                    iced::Font {
+                        style: iced::font::Style::Italic,
+                        ..base
+                    }
+                } else {
+                    base
+                }
+            },
             list_icon: color(s.list_icon.or(s.list_meta).unwrap_or(c.text_2)),
             foot_text: color(s.foot_text.unwrap_or(c.text_2)),
             foot_mono: s.foot_mono,

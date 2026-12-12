@@ -105,6 +105,8 @@ foot_mono = true
 orb_fill = "#181B22"
 orb_ring = "#2E3440"
 orb_icon = "#22D3EE"
+crumb = "#282A2E"
+crumb_text = "#E2E8F0"
 
 [themes.obsidian_glow]  # deep glass, cyan focal glow
 bar = "#080A10"
@@ -145,6 +147,8 @@ foot_text = "#94A3B8"
 orb_fill = "#0D121E"
 orb_ring = "#0E7490"
 orb_icon = "#22D3EE"
+crumb = "#23252B"
+crumb_text = "#E2E8F0"
 
 [themes.smoked_bento]   # floating glass islands
 bar = "#0F121C"
@@ -182,6 +186,8 @@ foot_text = "#94A3B8"
 orb_fill = "#0F1320"
 orb_ring = "#3A4252"
 orb_icon = "#E2E8F0"
+crumb = "#272C37"
+crumb_text = "#E2E8F0"
 
 [themes.cyberpunk]      # night-city violet, neon magenta and cyber yellow
 bar = "#0B0716"
@@ -239,6 +245,8 @@ foot_mono = true
 orb_fill = "#140C26"
 orb_ring = "#FF2A85"
 orb_icon = "#FDE047"
+crumb = "#3F0D2C"
+crumb_text = "#F1F5F9"
 
 [themes.riced]          # floating pill bar, light pastel blue
 bar = "#DBEAFE"
@@ -287,6 +295,8 @@ foot_mono = true
 orb_fill = "#D6E7F3"
 orb_ring = "#7DD3FC"
 orb_icon = "#0369A1"
+crumb = "#B6D9F4"
+crumb_text = "#082F49"
 
 [themes.army_green]     # tactical: olive, amber, sharp corners
 bar = "#10140E"
@@ -346,6 +356,9 @@ foot_caps = true
 orb_fill = "#182015"
 orb_ring = "#5B6B45"
 orb_icon = "#EAB308"
+crumb = "#1E261A"
+crumb_text = "#E7EDE1"
+crumb_box = "#5B6B45"
 
 [themes.swiss_ink]      # hand-drawn sketchbook: black ink, red marker
 bar = "#F7F3E8"
@@ -378,7 +391,7 @@ pill_idle = "#F3EFE4"
 pill_radius = 7.0
 radius = 10
 border = 2
-font = "Comic Neue"
+font = "Kalam"
 folder_top = "#F3EFE4"
 folder_bottom = "#FCFBF7"
 folder_shape = "sketch"
@@ -402,6 +415,9 @@ foot_text = "#141414"
 orb_fill = "#DC2626"
 orb_ring = "#141414"
 orb_icon = "#FFFFFF"
+crumb_box = "#141414"
+desktop = "#EAE6DC"
+desktop_edge = "#E3DED2"
 
 [themes.prism_glass]    # smoked crystal, cyan and violet edges
 bar = "#0A0E1C"
@@ -446,6 +462,9 @@ foot_text = "#DDE3EB"
 orb_fill = "#2E2E45"
 orb_ring = "#8B90A0"
 orb_icon = "#FFFFFF"
+crumb = "#2C3242"
+crumb_text = "#F1F5F9"
+crumb_box = "#5A6474"
 
 [themes.strawberry_ribbon]  # pastel milk-pink, cherry accents
 bar = "#FFE8F0"
@@ -493,6 +512,11 @@ foot_text = "#9F1239"
 orb_fill = "#E11D48"
 orb_ring = "#FFFFFF"
 orb_icon = "#FFFFFF"
+crumb = "#FFE4EC"
+crumb_text = "#9F1239"
+crumb_box = "#FDA4AF"
+desktop = "#FAC7DC"
+desktop_edge = "#F7B8CF"
 
 [themes.industrial]     # machined gunmetal, safety orange
 bar = "#181A1E"
@@ -553,6 +577,9 @@ foot_caps = true
 orb_fill = "#252930"
 orb_ring = "#4B525C"
 orb_icon = "#FF5C00"
+crumb = "#2B3038"
+crumb_text = "#FFFFFF"
+crumb_box = "#4B525C"
 
 [themes.futuristic]     # orbital HUD, holo-blue grid
 bar = "#060C18"
@@ -615,6 +642,9 @@ foot_caps = true
 orb_fill = "#07101E"
 orb_ring = "#38BDF8"
 orb_icon = "#38BDF8"
+crumb = "#0D273A"
+crumb_text = "#E9F3F9"
+crumb_box = "#1E5A80"
 
 [themes.paper]          # cotton stationery, red margin rule
 bar = "#F4EFE4"
@@ -661,6 +691,12 @@ foot_text = "#57534E"
 orb_fill = "#FBF8F1"
 orb_ring = "#E7DFD0"
 orb_icon = "#B91C1C"
+crumb = "#E5DECB"
+crumb_text = "#292524"
+desktop = "#38322C"
+desktop_edge = "#231F1B"
+list_font = "Noto Serif"
+list_italic = true
 
 [themes.nordic_frost]   # crisp snow white, slate blue
 bar = "#F4F6F9"
@@ -700,6 +736,8 @@ foot_text = "#4A586B"
 orb_fill = "#FFFFFF"
 orb_ring = "#E2E8F0"
 orb_icon = "#5E81AC"
+crumb = "#E2E8F0"
+crumb_text = "#1E293B"
 
 [themes.espresso]       # warm roasted dark, caramel amber, no blue light
 bar = "#16110E"
@@ -741,6 +779,8 @@ foot_text = "#D97706"
 orb_fill = "#261D17"
 orb_ring = "#3B2E26"
 orb_icon = "#F59E0B"
+crumb = "#2E231C"
+crumb_text = "#E7DCD3"
 
 [themes.crt_terminal]   # phosphor green on black, scanlines
 bar = "#040804"
@@ -798,6 +838,8 @@ foot_mono = true
 orb_fill = "#040804"
 orb_ring = "#33FF66"
 orb_icon = "#33FF66"
+crumb = "#33FF66"
+crumb_text = "#030803"
 
 [themes.mecha_cockpit]  # cockpit HUD: cyan frame, targeting gold
 bar = "#040B16"
@@ -855,7 +897,7 @@ title_fx = "fade"
 title_fx_color = "#EF4444"
 title_fx_opacity = 0.28
 button_boxes = "slant"
-crumb = "#3B3412"
+crumb = "#2F2B12"
 crumb_text = "#FACC15"
 # From your theme picture (D95).
 side_fill = "#152524"
@@ -871,6 +913,7 @@ foot_caps = true
 orb_fill = "#061324"
 orb_ring = "#22D3EE"
 orb_icon = "#EAB308"
+crumb_box = "#EAB308"
 
 [wallpaper]
 center = "#62666D"      # lighter middle
