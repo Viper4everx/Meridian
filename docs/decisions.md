@@ -1949,3 +1949,42 @@ files were lost for good. Your choice: the installer makes the key.
   by a test), and a computer with the security chip.
 - **The start-up prompt** now says "Enter your disk password or
   recovery key" (your choice), so people know the key goes there.
+
+## D94. Three new themes, a smaller title bar, and Nexus's list view (2026-12-12)
+
+From your document "New Themes 2026", with your yes to its changes for
+every theme.
+
+- **New themes** in Appearance Studio:
+  - **Cosmic:** deep-space glass (see-through, with blur), violet and
+    cyan glows round the window in front, a violet line under the top bar,
+    pink desktop pills, and a starfield behind Meridian's windows (a new
+    "stars" pattern: three scattered layers of tiny white, gold and cyan
+    stars). Violet folders.
+  - **Executive Pro:** solid charcoal, executive blue, no blur.
+  - **Executive Light:** clean cool grey with dark text, executive blue,
+    no blur.
+- **What the themes can't do yet** (the existing theme settings don't
+  have these; say if you want them): gradient desktop pills (Cosmic's pink
+  to violet is one pink), gold section headings, a nebula wallpaper chosen
+  with the theme, and theme-coloured terminal accents beyond what the
+  Terminal already takes from the theme.
+- **Title bar, every theme:** 28 points tall (it was 36), with 24-point
+  buttons (they were 40) and 12-point symbols drawn with 2-point lines.
+- **App drawer:** its edge now uses the theme's line colour and corner
+  roundness, not the accent colour; the search box too.
+- **Nexus:**
+  - Opens in the **list view**: Name | Date Modified | Size | Kind,
+    24-point rows, every other row shaded, a shaded header, "--" as a
+    folder's size, a › mark before folders, and a folder's colour as a dot
+    after its name. The Gallery keeps its photo grid until you pick a view
+    with View.
+  - The **icon view** has no boxes round items, only a soft tint under the
+    pointer (and the accent on selected ones).
+  - The sidebar is narrower (176 points), with HOME and SHARED DRIVES as
+    small bold capitals, and "+ Connect drive" on one line.
+  - Sidebar and toolbar symbols are drawn with 1.8-point lines at any
+    size; Back and Forward are bolder (14 points, 2.4-point lines).
+  - Already as asked: the toolbar's labelled New folder, Rename, Delete
+    and View buttons, the bold folder name, and Trash at the bottom.
+  - Kept (not in your choices): the search box in the toolbar.
