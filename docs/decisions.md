@@ -2092,3 +2092,11 @@ that crashes starts again two seconds later. Super+M and the next-window
 keys open the switcher on the screen with the mouse pointer. All the bars
 show the same desktops, clock and status. The switcher remembers one
 position for all screens.
+
+**"Not delivered yet" notice.** In Messages, when a message to a friend or
+someone on the home network is still waiting half a minute after sending,
+a small grey line appears above the typing box: "Not delivered yet: Sam's
+computer is off or asleep. Your messages will arrive when it's on." (For a
+room: "Not delivered yet to Sam and Ana: their computers are off or
+asleep..."). It goes away once their computer takes the messages. Work
+chat doesn't need it: its server always takes the message.

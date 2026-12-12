@@ -694,6 +694,23 @@ impl MessageSource for HomeSource {
             .count()
     }
 
+    /// Who hasn't received this conversation's messages after half a
+    /// minute: their computer is off or asleep (D96).
+    fn not_delivered(&self, conversation: &str) -> Vec<String> {
+        let Some(c) = from_id(conversation) else {
+            return Vec::new();
+        };
+        self.book
+            .not_delivered(&c, meridian_messages::now_ms(), 30_000)
+            .into_iter()
+            .map(|id| {
+                self.person(&id)
+                    .map(|p| p.name.clone())
+                    .unwrap_or_else(|| "Someone".to_string())
+            })
+            .collect()
+    }
+
     /// Active, Away or Do not disturb, as each person last said (D77).
     fn presence(&self, person: &str) -> Presence {
         Presence::from_code(self.book.status_of(person))

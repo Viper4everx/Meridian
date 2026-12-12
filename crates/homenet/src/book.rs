@@ -720,6 +720,27 @@ impl Book {
         Ok(message)
     }
 
+    /// Who hasn't received this conversation's messages yet, `grace_ms`
+    /// after they were sent (D96): their computer is off or asleep. Each
+    /// person once, in the order they were first waited for.
+    pub fn not_delivered(&self, to: &Conversation, now_ms: u64, grace_ms: u64) -> Vec<String> {
+        let mut who: Vec<String> = Vec::new();
+        for o in &self.outbox {
+            let Event::Text { room, sent, .. } = &o.event else {
+                continue;
+            };
+            let here = match (to, room) {
+                (Conversation::Direct(person), None) => *person == o.to,
+                (Conversation::Room(r), Some(x)) => r == x,
+                _ => false,
+            };
+            if here && now_ms.saturating_sub(*sent) >= grace_ms && !who.contains(&o.to) {
+                who.push(o.to.clone());
+            }
+        }
+        who
+    }
+
     /// The recipient's computer confirmed it: no longer waiting.
     pub fn delivered(&mut self, seq: u64) {
         self.outbox.retain(|o| o.seq != seq);
@@ -998,8 +1019,15 @@ mod tests {
         assert!(a.send(&to_ben, "m1", 10, "Hello Ben").is_ok());
         // Waits until delivered.
         assert_eq!(a.waiting_for("ben").len(), 1);
+        // Said to be waiting only after the grace time (D96).
+        assert!(a.not_delivered(&to_ben, 20, 30).is_empty());
+        assert_eq!(a.not_delivered(&to_ben, 40, 30), vec!["ben".to_string()]);
+        assert!(a
+            .not_delivered(&Conversation::Direct("cy".into()), 40, 30)
+            .is_empty());
         deliver(&mut a, &mut b);
         assert!(a.waiting_for("ben").is_empty());
+        assert!(a.not_delivered(&to_ben, 40, 30).is_empty());
         let got = b.conversation(&Conversation::Direct("ada".into()));
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].text, "Hello Ben");

@@ -138,6 +138,30 @@ pub trait MessageSource {
     fn conversation(&self, id: &str) -> Option<&Conversation> {
         self.conversations().iter().find(|c| c.id == id)
     }
+
+    /// The names of the people whose computers haven't received this
+    /// conversation's messages yet, a while after sending: off or asleep
+    /// (home and friends chat, D96). Work chat's server always takes them.
+    fn not_delivered(&self, _conversation: &str) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+/// The note under a conversation when messages are waiting (D96).
+pub fn not_delivered_note(names: &[String]) -> Option<String> {
+    let who = match names {
+        [] => return None,
+        [one] => return Some(format!(
+            "Not delivered yet: {one}\u{2019}s computer is off or asleep. \
+             Your messages will arrive when it\u{2019}s on."
+        )),
+        [a, b] => format!("{a} and {b}"),
+        [a, b, rest @ ..] => format!("{a}, {b} and {} more", rest.len()),
+    };
+    Some(format!(
+        "Not delivered yet to {who}: their computers are off or asleep. \
+         Your messages will arrive when they\u{2019}re on."
+    ))
 }
 
 /// Text shown in place of the composer in Announcements (blueprint).
@@ -236,5 +260,17 @@ mod tests {
         ] {
             assert!(counts_unread(k));
         }
+    }
+
+    #[test]
+    fn the_not_delivered_note() {
+        let names = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(not_delivered_note(&[]), None);
+        assert!(not_delivered_note(&names(&["Sam"]))
+            .is_some_and(|n| n.starts_with("Not delivered yet: Sam\u{2019}s computer")));
+        assert!(not_delivered_note(&names(&["Sam", "Ana"]))
+            .is_some_and(|n| n.starts_with("Not delivered yet to Sam and Ana:")));
+        assert!(not_delivered_note(&names(&["Sam", "Ana", "Bo", "Cy"]))
+            .is_some_and(|n| n.starts_with("Not delivered yet to Sam, Ana and 2 more:")));
     }
 }

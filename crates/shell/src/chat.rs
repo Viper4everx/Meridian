@@ -373,9 +373,12 @@ impl Chat {
     /// this computer, looked at once a second.
     pub fn news(&self) -> iced::Subscription<Msg> {
         match self.source {
-            Some(Source::Home(_)) => {
-                iced::Subscription::run(crate::home_source::news).map(|()| Msg::Tick)
-            }
+            Some(Source::Home(_)) => iced::Subscription::batch([
+                iced::Subscription::run(crate::home_source::news).map(|()| Msg::Tick),
+                // Looks again now and then, so "Not delivered yet" (D96)
+                // shows once half a minute has passed.
+                iced::time::every(std::time::Duration::from_secs(15)).map(|_| Msg::Tick),
+            ]),
             Some(Source::Mock(_)) => {
                 iced::time::every(std::time::Duration::from_secs(1)).map(|_| Msg::Tick)
             }
@@ -1783,16 +1786,21 @@ impl Chat {
             .anchor_bottom()
             .height(Length::Fill)
             .width(Length::Fill);
-        column![
-            self.header(s, c, narrow),
-            horizontal_line(look),
-            list,
-            horizontal_line(look),
-            self.composer(s, c),
-        ]
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+        let mut parts = column![self.header(s, c, narrow), horizontal_line(look), list];
+        // Their computer is off or asleep (D96).
+        if let Some(note) = meridian_messages::not_delivered_note(&s.not_delivered(&c.id)) {
+            parts = parts.push(
+                container(text(note).size(12).color(look.text_2))
+                    .padding([6, 14])
+                    .width(Length::Fill),
+            );
+        }
+        parts
+            .push(horizontal_line(look))
+            .push(self.composer(s, c))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into()
     }
 
     fn message_view<'a>(
