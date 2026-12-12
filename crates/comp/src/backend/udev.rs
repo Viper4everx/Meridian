@@ -374,6 +374,13 @@ fn scan_screens(state: &mut Meridian, node: DrmNode) {
             DrmScanEvent::Disconnected {
                 crtc: Some(crtc), ..
             } => screen_disconnected(state, crtc),
+            DrmScanEvent::Connected {
+                connector,
+                crtc: None,
+            } => warn!(
+                screen = %format!("{}-{}", connector.interface().as_str(), connector.interface_id()),
+                "a screen is plugged in but the graphics card has no free output for it"
+            ),
             _ => {}
         }
     }

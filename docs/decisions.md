@@ -2067,6 +2067,9 @@ Tested in the VM side by side with the pictures; clippy and tests pass.
 **Calculator in Search.** Typing a sum in Search ("12*8", "200 + 10%",
 "1,250 / 4") shows the answer as the first result, with the Calculator's
 icon: "12 × 8 = 96". Enter or a click copies the answer and closes Search.
+The compositor holds the copy (new `CopyText` method), because Search's
+own clipboard goes away when its box closes; it shows in the clipboard
+list (Ctrl+Alt+V) as "from Search".
 It uses the Calculator's own arithmetic (moved from the Calculator app to
 `meridian-shell`'s `calc_math.rs` so both share it), so the answers match:
 exact decimals, percent like accountants expect, and left to right like a
@@ -2091,7 +2094,21 @@ plugged in or out (the compositor's new `ScreensChanged` signal). A copy
 that crashes starts again two seconds later. Super+M and the next-window
 keys open the switcher on the screen with the mouse pointer. All the bars
 show the same desktops, clock and status. The switcher remembers one
-position for all screens.
+position for all screens. At the start of a session the bar waits up to
+half a minute for the compositor before falling back to a single bar
+(found in testing: it asked too early).
+
+**Tested in the test computer (two screens, 1280×800 and 1024×768):**
+- Both screens get a top bar and a switcher button, at login and after a
+  session restart. Super+M opens only the switcher on the screen with the
+  mouse.
+- Search: "12*8" shows "12 × 8 = 96", "200+10%" shows "200 + 10% = 220";
+  Enter copies it (the clipboard list shows "220, from Search").
+- Not tested there: plugging a screen in or out while running (the test
+  computer's fake screen can't send that signal; the compositor's plug-in
+  code is older and unchanged), the auditors card (needs an organization
+  computer) and the "Not delivered yet" note (needs a second computer).
+  Their logic has unit tests. To check on real hardware.
 
 **"Not delivered yet" notice.** In Messages, when a message to a friend or
 someone on the home network is still waiting half a minute after sending,

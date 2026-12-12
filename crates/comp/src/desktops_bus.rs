@@ -137,6 +137,8 @@ pub enum Request {
     Arrange,
     SendWindow(u64, u8),
     Recopy(u32),
+    /// Search's answer to a sum (D96): Meridian offers it as the clipboard.
+    CopyText(String),
     Activate(u64),
     CloseWindow(u64),
     ToggleMaximize(u64),
@@ -269,6 +271,13 @@ impl Desktops {
     /// Copies a history item again.
     fn recopy(&self, index: u32) -> zbus::fdo::Result<()> {
         self.ask(Request::Recopy(index))
+    }
+
+    /// Puts text on the clipboard (and in its history), offered by
+    /// Meridian itself, so it stays there after the panel that copied it
+    /// closes (Search's answers, D96).
+    fn copy_text(&self, text: String) -> zbus::fdo::Result<()> {
+        self.ask(Request::CopyText(text))
     }
 
     /// The desktop is shown (the menu then offers "Show windows").
@@ -451,6 +460,7 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 Request::Arrange => state.arrange_windows(),
                 Request::SendWindow(window, desktop) => state.send_window(window, desktop),
                 Request::Recopy(index) => state.recopy(index as usize),
+                Request::CopyText(text) => state.copy_text(text),
                 Request::Activate(window) => state.activate_window(window),
                 Request::CloseWindow(window) => {
                     state.close_window(meridian_wm::WindowId::from_raw(window));

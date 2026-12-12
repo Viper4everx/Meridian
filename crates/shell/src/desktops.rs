@@ -145,6 +145,20 @@ pub async fn launch(argv: Vec<String>, desktop: u8) {
     }
 }
 
+/// Asks the compositor to put `text` on the clipboard (D96).
+pub async fn copy_text(text: String) {
+    let result = async {
+        let conn = zbus::Connection::session().await?;
+        conn.call_method(Some(BUS_NAME), PATH, Some(INTERFACE), "CopyText", &(text,))
+            .await?;
+        zbus::Result::Ok(())
+    }
+    .await;
+    if let Err(err) = result {
+        tracing::warn!("could not copy: {err}");
+    }
+}
+
 /// Asks the compositor to lock the screen.
 pub async fn lock() {
     let result = async {

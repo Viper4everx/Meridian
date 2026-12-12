@@ -8,8 +8,8 @@
 //! started or stopped to match. A copy that stops by itself (a crash) is
 //! started again two seconds later.
 //!
-//! If the compositor can't be asked (an older one), the program simply
-//! runs once, on the screen the compositor picks, as before.
+//! If the compositor can't be asked within half a minute (an older one),
+//! the program simply runs once, on the screen the compositor picks, as before.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -81,7 +81,17 @@ pub fn supervise(role: &'static str) -> anyhow::Result<bool> {
             .build();
         // Listen first, so a screen plugged in meanwhile isn't missed.
         let mut signals = zbus::MessageStream::for_match_rule(rule, &conn, Some(8)).await?;
-        let Some(mut names) = screens(&conn).await else {
+        // At the start of a session the compositor may not be on the bus
+        // yet: ask again for up to half a minute.
+        let mut names = None;
+        for _ in 0..30 {
+            names = screens(&conn).await;
+            if names.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        let Some(mut names) = names else {
             return Ok(false);
         };
         let program = std::env::current_exe()?;

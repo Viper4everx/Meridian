@@ -323,6 +323,14 @@ impl Meridian {
         }
     }
 
+    /// Copies text from Meridian itself (Search's answers, D96): it goes
+    /// to the top of the history and is offered as the clipboard.
+    pub fn copy_text(&mut self, text: String) {
+        if self.clipboard.add(text, "Search".into()) {
+            self.recopy(0);
+        }
+    }
+
     /// Copies a history item again: Meridian offers it as the clipboard.
     pub fn recopy(&mut self, index: usize) {
         let Some(item) = self.clipboard.promote(index) else {

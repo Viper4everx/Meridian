@@ -243,10 +243,12 @@ impl Search {
             Some(Hit::Answer) => {
                 // Copy the answer (not "Error"), then close.
                 return match &self.answer {
-                    Some((_, a)) if a != "Error" => {
-                        iced::clipboard::write(a.replace(',', ""))
-                            .chain(Task::done(Message::Close))
-                    }
+                    // The compositor keeps it: this box's own clipboard
+                    // would go away with the box.
+                    Some((_, a)) if a != "Error" => Task::perform(
+                        crate::desktops::copy_text(a.replace(',', "")),
+                        |()| Message::Launched,
+                    ),
                     _ => Task::none(),
                 };
             }
