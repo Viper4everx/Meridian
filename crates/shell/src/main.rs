@@ -44,6 +44,7 @@ mod open;
 mod panel;
 mod panels;
 mod pills;
+mod screens;
 mod screenshot;
 mod search_panel;
 mod snap;
@@ -65,10 +66,24 @@ fn main() {
         .init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
-        Some("bar") => bar::run(),
+        // One top bar and one switcher per screen (D96): without
+        // --screen, start a copy for each screen.
+        Some("bar") => match screens::screen_arg(&args) {
+            Some(screen) => bar::run(Some(screen)),
+            None => match screens::supervise("bar") {
+                Ok(true) => Ok(()),
+                _ => bar::run(None),
+            },
+        },
         Some("live-notice") => notice::run(),
         Some("drawer") => drawer::run(args.iter().any(|a| a == "--show")),
-        Some("switcher") => switcher::run(),
+        Some("switcher") => match screens::screen_arg(&args) {
+            Some(screen) => switcher::run(Some(screen)),
+            None => match screens::supervise("switcher") {
+                Ok(true) => Ok(()),
+                _ => switcher::run(None),
+            },
+        },
         Some("cards") => cards::run(),
         Some("remote-help") => remote_dialog::run(),
         // Search and the top bar's panels: the resident helper (D92).

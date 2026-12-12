@@ -2082,3 +2082,13 @@ administrator password (the same rule as `meridianctl auditor add/remove`,
 which still works) and is recorded in the log. It takes effect from that
 person's next sign-in. Personal computers don't show it: there, nobody
 reads an audit log (D32).
+
+**Every monitor.** With a second screen plugged in, it now gets its own top
+bar and its own window switcher button, the same as the first screen.
+`meridian-shell bar` and `meridian-shell switcher` start one copy per
+screen (`--screen NAME`), and start or stop copies when a screen is
+plugged in or out (the compositor's new `ScreensChanged` signal). A copy
+that crashes starts again two seconds later. Super+M and the next-window
+keys open the switcher on the screen with the mouse pointer. All the bars
+show the same desktops, clock and status. The switcher remembers one
+position for all screens.

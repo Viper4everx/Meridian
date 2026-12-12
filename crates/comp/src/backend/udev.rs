@@ -469,6 +469,10 @@ fn screen_connected(state: &mut Meridian, connector: connector::Info, crtc: crtc
             cycle: Cycle::Idle,
         },
     );
+    // A top bar and a switcher for it (D96).
+    state
+        .desktops_bus
+        .send(crate::desktops_bus::Update::ScreensChanged);
 }
 
 fn screen_disconnected(state: &mut Meridian, crtc: crtc::Handle) {
@@ -480,6 +484,9 @@ fn screen_disconnected(state: &mut Meridian, crtc: crtc::Handle) {
         info!(name = %screen.output.name(), "screen disconnected");
         state.space.unmap_output(&screen.output);
         state.wallpapers.remove(&screen.output.name());
+        state
+            .desktops_bus
+            .send(crate::desktops_bus::Update::ScreensChanged);
     }
 }
 

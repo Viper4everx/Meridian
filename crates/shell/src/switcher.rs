@@ -24,7 +24,7 @@ use iced::{
     Theme,
 };
 use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer};
-use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
+use iced_layershell::settings::{LayerShellSettings, Settings};
 use iced_layershell::to_layer_message;
 
 use crate::apps::{self, App};
@@ -207,10 +207,17 @@ async fn follow(send: &mut impl FnMut(Message)) -> zbus::Result<()> {
                 let (current, _count): (u8, u8) = message.body().deserialize()?;
                 send(Message::Desktop(current));
             }
-            Some("OpenSwitcher") => send(Message::OpenByKeyboard),
+            Some("OpenSwitcher") => {
+                let screen: String = message.body().deserialize().unwrap_or_default();
+                if for_me(&screen) {
+                    send(Message::OpenByKeyboard);
+                }
+            }
             Some("CycleByKeyboard") => {
-                let step: i32 = message.body().deserialize()?;
-                send(Message::CycleBy(step));
+                let (step, screen): (i32, String) = message.body().deserialize()?;
+                if for_me(&screen) {
+                    send(Message::CycleBy(step));
+                }
             }
             _ => {}
         }
@@ -1405,7 +1412,24 @@ fn subscription(_: &Switcher) -> Subscription<Message> {
     ])
 }
 
-pub fn run() -> anyhow::Result<()> {
+/// This copy's screen (D96): Super+M and the next-window keys only work
+/// the switcher on the screen with the pointer.
+static MY_SCREEN: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+/// Is a keyboard request for `screen` meant for this copy? Yes if it is
+/// ours, or if either side doesn't know its screen.
+fn for_me(screen: &str) -> bool {
+    match MY_SCREEN.get() {
+        Some(Some(mine)) => screen.is_empty() || mine == screen,
+        _ => true,
+    }
+}
+
+/// The window switcher, on `screen` (D96) or, without one, where the
+/// compositor puts it.
+pub fn run(screen: Option<String>) -> anyhow::Result<()> {
+    let start_mode = crate::screens::start_mode(screen.as_deref());
+    let _ = MY_SCREEN.set(screen);
     let look = Look::load();
     let rtl = crate::style::is_rtl();
     let accent = rgb_of(look.accent);
@@ -1464,7 +1488,7 @@ pub fn run() -> anyhow::Result<()> {
             exclusive_zone: -1,
             size: None,
             keyboard_interactivity: KeyboardInteractivity::None,
-            start_mode: StartMode::Active,
+            start_mode,
             ..LayerShellSettings::default()
         },
         default_font: crate::style::font(),

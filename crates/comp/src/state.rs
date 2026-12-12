@@ -503,6 +503,13 @@ impl Meridian {
     // ------------------------------------------------------------ geometry
 
     /// The output (screen) that contains a point, or the first one.
+    /// The name of the screen with the pointer ("" before any screen).
+    pub fn pointer_screen(&self) -> String {
+        self.output_at(self.pointer_location)
+            .map(|o| o.name())
+            .unwrap_or_default()
+    }
+
     pub fn output_at(&self, p: SPoint<f64, Logical>) -> Option<Output> {
         self.space
             .output_under(p)

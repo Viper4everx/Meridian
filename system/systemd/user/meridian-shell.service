@@ -1,4 +1,6 @@
 # The top bar (meridian-shell bar). Starts once the compositor is ready.
+# It starts one top bar per screen and follows screens being plugged in
+# or out (D96).
 [Unit]
 Description=Meridian top bar
 PartOf=graphical-session.target

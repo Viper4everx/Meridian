@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use iced::widget::{button, container, image, row, stack, text, Row, Space};
 use iced::{Alignment, Color, Element, Font, Length, Subscription, Task, Theme};
 use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer};
-use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
+use iced_layershell::settings::{LayerShellSettings, Settings};
 use iced_layershell::to_layer_message;
 
 use crate::desktops::{self, DesktopEvent};
@@ -956,7 +956,9 @@ fn subscription(bar: &Bar) -> Subscription<Message> {
     Subscription::batch(subs)
 }
 
-pub fn run() -> anyhow::Result<()> {
+/// The top bar, on `screen` (D96) or, without one, where the compositor
+/// puts it.
+pub fn run(screen: Option<String>) -> anyhow::Result<()> {
     let look = Look::load();
     iced_layershell::application(
         move || Bar {
@@ -996,7 +998,7 @@ pub fn run() -> anyhow::Result<()> {
             size: Some((0, look.bar_height)),
             margin: crate::bar_style::margins(look.top_bar),
             keyboard_interactivity: KeyboardInteractivity::None,
-            start_mode: StartMode::Active,
+            start_mode: crate::screens::start_mode(screen.as_deref()),
             ..LayerShellSettings::default()
         },
         default_font: crate::style::font(),

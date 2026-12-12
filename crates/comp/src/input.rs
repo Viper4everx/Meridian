@@ -386,16 +386,19 @@ impl Meridian {
             }
             // The switcher (meridian-shell switcher) is always running; it
             // opens when told.
-            Action::WindowSwitcher => self
-                .desktops_bus
-                .send(crate::desktops_bus::Update::OpenSwitcher),
+            Action::WindowSwitcher => {
+                let screen = self.pointer_screen();
+                self.desktops_bus
+                    .send(crate::desktops_bus::Update::OpenSwitcher(screen));
+            }
             // The switcher does the same as when scrolling over its button,
             // label included.
             Action::NextWindow | Action::PreviousWindow => {
                 if !self.lock.is_locked() && self.mode == SessionMode::Desktop {
                     let step = if action == Action::NextWindow { 1 } else { -1 };
+                    let screen = self.pointer_screen();
                     self.desktops_bus
-                        .send(crate::desktops_bus::Update::CycleByKeyboard(step));
+                        .send(crate::desktops_bus::Update::CycleByKeyboard(step, screen));
                 }
             }
         }

@@ -1,5 +1,6 @@
 # The floating window switcher (meridian-shell switcher, Milestone 7).
 # Always on: there is deliberately no setting to turn it off (blueprint 4.7).
+# One per screen (D96).
 [Unit]
 Description=Meridian window switcher
 PartOf=graphical-session.target

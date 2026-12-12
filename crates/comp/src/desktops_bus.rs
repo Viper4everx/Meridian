@@ -46,11 +46,16 @@ pub enum Update {
     /// The window switcher's list for the current desktop, and how many
     /// listed windows each desktop holds.
     Windows(Vec<WindowInfo>, Vec<u8>),
-    /// Super+M: the switcher should open.
-    OpenSwitcher,
-    /// The next/previous window shortcut: the switcher brings that window
-    /// forward and shows its label (+1 next, -1 previous).
-    CycleByKeyboard(i32),
+    /// Super+M: the switcher on this screen (the one with the pointer)
+    /// should open (D96: there is one switcher per screen).
+    OpenSwitcher(String),
+    /// The next/previous window shortcut: the switcher on this screen
+    /// brings that window forward and shows its label (+1 next, -1
+    /// previous).
+    CycleByKeyboard(i32, String),
+    /// A screen was plugged in or out: the top bar and the switcher start
+    /// or stop one copy per screen (D96).
+    ScreensChanged,
 }
 
 /// One window as the switcher shows it: (id, title, app, focused,
@@ -407,12 +412,22 @@ impl Desktops {
     #[zbus(signal)]
     async fn windows_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
+    /// Super+M, for the switcher on `screen`.
     #[zbus(signal)]
-    async fn open_switcher(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+    async fn open_switcher(emitter: &SignalEmitter<'_>, screen: &str) -> zbus::Result<()>;
 
-    /// The next/previous window shortcut was pressed (+1 or -1).
+    /// The next/previous window shortcut was pressed (+1 or -1), for the
+    /// switcher on `screen`.
     #[zbus(signal)]
-    async fn cycle_by_keyboard(emitter: &SignalEmitter<'_>, step: i32) -> zbus::Result<()>;
+    async fn cycle_by_keyboard(
+        emitter: &SignalEmitter<'_>,
+        step: i32,
+        screen: &str,
+    ) -> zbus::Result<()>;
+
+    /// A screen was plugged in or out (D96); `Screens` lists them.
+    #[zbus(signal)]
+    async fn screens_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
     #[zbus(signal)]
     async fn changed(emitter: &SignalEmitter<'_>, current: u8, count: u8) -> zbus::Result<()>;
@@ -555,11 +570,14 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                             }
                             Desktops::windows_changed(emitter).await?;
                         }
-                        Update::OpenSwitcher => {
-                            Desktops::open_switcher(emitter).await?;
+                        Update::OpenSwitcher(screen) => {
+                            Desktops::open_switcher(emitter, &screen).await?;
                         }
-                        Update::CycleByKeyboard(step) => {
-                            Desktops::cycle_by_keyboard(emitter, step).await?;
+                        Update::CycleByKeyboard(step, screen) => {
+                            Desktops::cycle_by_keyboard(emitter, step, &screen).await?;
+                        }
+                        Update::ScreensChanged => {
+                            Desktops::screens_changed(emitter).await?;
                         }
                     }
                 }
