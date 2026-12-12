@@ -2162,3 +2162,45 @@ Contacts:
   and a "Copy picture" button (only suggested).
 - **Tested in the test computer:** the new layout, From a QR picture
   (Sam's picture in Downloads), Add, and "Request sent."
+
+## D97. Calculator: Scientific and Finance tabs (2026-12-12)
+
+- **Your request:** make the Calculator a scientific and finance
+  calculator. **Your answers:** three tabs; school math order in
+  Scientific; Finance with Loan and mortgage, Savings growth, and Percent /
+  discount / markup.
+- **Tabs** at the top: **Basic | Scientific | Finance**. **Basic is
+  unchanged** (left to right like a desk calculator, D42).
+- **Scientific:** the Basic keys on the right, 20 more on the left: 2nd,
+  Deg/Rad, ( ), sin, cos, tan (2nd: sin⁻¹, cos⁻¹, tan⁻¹), π, ln, log, e,
+  x!, x² (2nd: x³), xʸ, √, 1/x, Ans, eˣ, 10ˣ, ∛. **School math order**
+  (2 + 3 × 4 = 14), brackets left open are closed at the end, 2π and
+  3(4+1) multiply without a × sign. Degrees by default ("Deg" shows on the
+  display). Impossible things (√ of a negative, log 0, tan 90°, dividing by
+  zero) show "Error". Answers are rounded to 12 digits, so sin 180° is 0;
+  very big or small answers show as "1.5 × 10²⁰". After an answer, an
+  operation goes on from it (Ans) and a number starts afresh. Keyboard:
+  digits, + − * / ^ ( ) ! % Enter, Backspace, Escape. The tape works in
+  Scientific too (click a line to use its answer).
+- **Finance:** three forms, answers appear as the boxes are filled in
+  (boxes take "250,000", "$1,200", "5%"):
+  - **Loan or mortgage:** amount, yearly rate, years → **monthly
+    payment**, total paid, total interest.
+  - **Savings growth:** starting amount, each month (optional), yearly
+    rate, years → **what you'll have**, what you put in, interest earned
+    (interest added monthly).
+  - **Percent:** percent change (from → to); discount (price, % off → new
+    price, you save); markup on cost or profit margin on price (cost, % →
+    price, profit).
+  - Empty boxes show an example as "e.g. 250,000" (found in testing: a
+    plain grey "250,000" looked like a value already typed in).
+- **Window:** the same size as before (640 × 520). Scientific has 8
+  columns of keys, so below 820 wide its tape takes turns with the keys
+  (Basic: below 560, as before).
+- **Tests:** 14 new: math order, brackets, functions in degrees and
+  radians, errors, tidy answers; a 200,000 mortgage at 6% over 30 years is
+  1,199.10 a month; 10,000 at 5% for 10 years grows to 16,470.09; percent,
+  discount, markup and margin; the keys build the right expression; Basic
+  unchanged. **In the test computer:** sin(30)+2² = 4.5 by the keys,
+  2+3×4 = 14 by the keyboard, the loan and savings answers above, and the
+  Percent forms.
