@@ -10,6 +10,21 @@ pub fn handle(symbol: Symbol, px: u32, rgb: (u8, u8, u8)) -> iced::widget::image
     iced::widget::image::Handle::from_rgba(px, px, pixels)
 }
 
+/// A symbol whose lines are `line` pixels wide whatever its size (D94):
+/// drawn `px` pixels square for `shown` pixels on screen.
+pub fn handle_with_line(
+    symbol: Symbol,
+    px: u32,
+    shown: u32,
+    line: f32,
+    rgb: (u8, u8, u8),
+) -> iced::widget::image::Handle {
+    let stroke = line * 24.0 / shown.max(1) as f32;
+    let pixels = meridian_icons::render_rgba_stroke(symbol, px, rgb, stroke)
+        .unwrap_or_else(|| vec![0; (px * px * 4) as usize]);
+    iced::widget::image::Handle::from_rgba(px, px, pixels)
+}
+
 /// An app tile as an image iced can show.
 pub fn tile(
     symbol: meridian_icons::AppSymbol,

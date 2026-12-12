@@ -1,5 +1,6 @@
 //! The theme's canvas pattern (D88): dots, a grid, notebook lines,
-//! scanlines or radar rings, drawn faintly behind a window's content.
+//! scanlines, radar rings or a starfield (D94), drawn faintly behind a
+//! window's content.
 //!
 //! Each mark is a small filled rectangle (a dot is a rectangle with round
 //! corners), so no drawing library is needed. Put it under the content with
@@ -20,6 +21,8 @@ pub struct Backdrop {
     color: Color,
     /// The grid's upright lines, when not `color` (Cyberpunk's pink).
     color_2: Option<Color>,
+    /// The third star colour (Cosmic's cyan).
+    color_3: Option<Color>,
     /// Darker edges, like an old screen (CRT Terminal).
     vignette: bool,
     size: f32,
@@ -31,6 +34,7 @@ pub fn pattern(look: Look) -> Backdrop {
         kind: look.pattern,
         color: look.pattern_color,
         color_2: look.pattern_color_2,
+        color_3: look.pattern_color_3,
         vignette: look.vignette,
         size: look.pattern_size,
     }
@@ -126,6 +130,11 @@ impl<'a, Message: 'a, Theme: 'a, Renderer: iced::advanced::Renderer + 'a> From<D
     }
 }
 
+/// The starfield's three layers (D94): how far apart the stars are, as a
+/// share of `pattern_size`, and how big they are. Each layer is a lattice
+/// pushed sideways a little on every row, so the stars look scattered.
+const STAR_LAYERS: [(f32, f32); 3] = [(1.0, 1.0), (61.0 / 37.0, 1.5), (83.0 / 37.0, 1.25)];
+
 /// The rectangles (and their corner radius) that make up `kind` in
 /// `area`, `size` apart. Kept apart from drawing so it can be tested.
 pub fn marks(kind: Pattern, area: Rectangle, size: f32) -> Vec<(Rectangle, f32)> {
@@ -176,6 +185,30 @@ pub fn marks(kind: Pattern, area: Rectangle, size: f32) -> Vec<(Rectangle, f32)>
                 y += size;
             }
         }
+        Pattern::Stars => {
+            for (layer, (spread, star)) in STAR_LAYERS.iter().enumerate() {
+                let step = size * spread;
+                let mut row = 0u32;
+                let mut y = step * (0.3 + 0.2 * layer as f32);
+                while y < h && out.len() < MAX_MARKS {
+                    // A different sideways shift on each row and layer.
+                    let shift = ((row * 7 + layer as u32 * 3) % 11) as f32 / 11.0;
+                    let mut x = step * shift;
+                    while x < w && out.len() < MAX_MARKS {
+                        out.push((
+                            Rectangle::new(
+                                iced::Point::new(x0 + x, y0 + y),
+                                Size::new(*star, *star),
+                            ),
+                            star / 2.0,
+                        ));
+                        x += step;
+                    }
+                    y += step;
+                    row += 1;
+                }
+            }
+        }
         Pattern::Radar => {
             // A cross through the middle and two rings.
             let (cx, cy) = (x0 + w / 2.0, y0 + h / 2.0);
@@ -196,6 +229,17 @@ pub fn marks(kind: Pattern, area: Rectangle, size: f32) -> Vec<(Rectangle, f32)>
         }
     }
     out
+}
+
+/// A star's colour from its size (one size per layer, see `STAR_LAYERS`).
+fn star_colour(size: f32, first: Color, second: Option<Color>, third: Option<Color>) -> Color {
+    if (size - STAR_LAYERS[1].1).abs() < 0.01 {
+        second.unwrap_or(first)
+    } else if (size - STAR_LAYERS[2].1).abs() < 0.01 {
+        third.or(second).unwrap_or(first)
+    } else {
+        first
+    }
 }
 
 impl<Message, Theme, Renderer: iced::advanced::Renderer> Widget<Message, Theme, Renderer>
@@ -264,11 +308,19 @@ impl<Message, Theme, Renderer: iced::advanced::Renderer> Widget<Message, Theme, 
             if rect.intersection(&visible).is_none() {
                 continue;
             }
-            // Upright grid lines in the second colour (Cyberpunk, D88).
+            // Upright grid lines in the second colour (Cyberpunk, D88);
+            // the starfield's layers in its three colours, told apart by
+            // their size (D94).
             let colour = match self.color_2 {
                 Some(c2) if self.kind == Pattern::Grid && rect.width <= 1.0 && rect.height > 1.0 => {
                     c2
                 }
+                _ if self.kind == Pattern::Stars => star_colour(
+                    rect.width,
+                    self.color,
+                    self.color_2,
+                    self.color_3,
+                ),
                 _ => self.color,
             };
             let (background, border) = if radius < 0.0 {
@@ -351,6 +403,13 @@ mod tests {
 
     #[test]
     fn radar_has_a_cross_and_rings_that_fit() {
+        let stars = marks(Pattern::Stars, area(), 37.0);
+        assert!(!stars.is_empty());
+        // Three sizes, one per layer, all inside the area.
+        for (r, _) in &stars {
+            assert!(STAR_LAYERS.iter().any(|(_, s)| (r.width - s).abs() < 0.01));
+            assert!(r.x >= 0.0 && r.y >= 0.0);
+        }
         let m = marks(Pattern::Radar, area(), 30.0);
         assert_eq!(m.iter().filter(|(_, r)| *r < 0.0).count(), 1);
         assert_eq!(m.len(), 3);

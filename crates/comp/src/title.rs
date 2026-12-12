@@ -52,10 +52,9 @@ impl std::fmt::Debug for TitleRenderer {
 
 /// Font size of window titles, in points.
 const TITLE_FONT: f32 = 13.0;
-/// Stroke width of interface symbols (blueprint: 1.7 px on a 24 grid; our
-/// symbols are drawn at 12 px, so the stroke stays visually the same weight).
-const ICON_STROKE: f32 = 1.4;
-const ICON_SIZE: f32 = 10.0;
+/// The title bar's button symbols: 12 points with a 2-point stroke (D94).
+const ICON_STROKE: f32 = 2.0;
+const ICON_SIZE: f32 = 12.0;
 /// Space between the window edge and the title text.
 const TITLE_PAD: f32 = 14.0;
 

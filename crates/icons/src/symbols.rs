@@ -1047,13 +1047,24 @@ pub fn render_pixmap(symbol: Symbol, px: u32, rgb: (u8, u8, u8)) -> Option<Pixma
 /// Draws a symbol `px` pixels square. Returns straight (not premultiplied)
 /// RGBA pixels, row by row.
 pub fn render_rgba(symbol: Symbol, px: u32, rgb: (u8, u8, u8)) -> Option<Vec<u8>> {
+    render_rgba_stroke(symbol, px, rgb, STROKE)
+}
+
+/// [`render_rgba`] with its own line width, in units of the 24-unit grid
+/// (Nexus's fixed-weight lines, D94).
+pub fn render_rgba_stroke(
+    symbol: Symbol,
+    px: u32,
+    rgb: (u8, u8, u8),
+    stroke: f32,
+) -> Option<Vec<u8>> {
     let pixmap = Pixmap::new(px, px)?;
     let scale = px as f32 / 24.0;
     let mut canvas = Canvas {
         pixmap,
         transform: Transform::from_scale(scale, scale),
         color: Color::from_rgba8(rgb.0, rgb.1, rgb.2, 255),
-        stroke: STROKE,
+        stroke,
     };
     draw(&mut canvas, symbol);
     Some(

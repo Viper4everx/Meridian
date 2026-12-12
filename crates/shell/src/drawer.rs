@@ -447,10 +447,11 @@ fn view(d: &Drawer, _window: iced::window::Id) -> Element<'_, Message> {
             a: 0.06,
             ..look.ink
         })),
+        // The theme's line colour and roundness (D94, your choice).
         border: Border {
-            color: look.accent,
+            color: look.line,
             width: 1.0,
-            radius: 0.0.into(),
+            radius: (look.radius - 4.0).max(0.0).into(),
         },
         ..container::Style::default()
     });
@@ -486,12 +487,9 @@ fn view(d: &Drawer, _window: iced::window::Id) -> Element<'_, Message> {
             .style(move |_: &Theme| container::Style {
                 background: Some(look.depth()),
                 border: Border {
-                    color: Color {
-                        a: 0.55,
-                        ..look.accent
-                    },
+                    color: look.line,
                     width: 1.0,
-                    radius: 0.0.into(),
+                    radius: (look.radius - 1.0).max(0.0).into(),
                 },
                 ..container::Style::default()
             }),
@@ -499,11 +497,13 @@ fn view(d: &Drawer, _window: iced::window::Id) -> Element<'_, Message> {
     .padding(1)
     .width(WIDTH)
     .height(HEIGHT)
+    // The card's edge: the theme's (stronger) line colour and its
+    // roundness, not the accent (D94, your choice).
     .style(move |_: &Theme| container::Style {
         border: Border {
-            color: look.accent,
+            color: crate::style::strong_line(look),
             width: 1.0,
-            radius: 0.0.into(),
+            radius: look.radius.into(),
         },
         ..container::Style::default()
     });

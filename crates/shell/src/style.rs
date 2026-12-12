@@ -39,6 +39,8 @@ pub struct Look {
     pub bar_glow: Option<Color>,
     /// The grid's upright lines' colour, and darker screen edges (D88).
     pub pattern_color_2: Option<Color>,
+    /// The third star colour (Cosmic).
+    pub pattern_color_3: Option<Color>,
     pub vignette: bool,
     /// Dividers drawn dashed (Swiss Ink, D88).
     pub dashed: bool,
@@ -141,6 +143,8 @@ pub enum Pattern {
     Scanlines,
     /// Rings and a cross in the middle (Mecha Cockpit).
     Radar,
+    /// A starfield: three scattered layers of tiny stars (Cosmic).
+    Stars,
 }
 
 impl Pattern {
@@ -151,6 +155,7 @@ impl Pattern {
             Some("ruled") => Pattern::Ruled,
             Some("scanlines") => Pattern::Scanlines,
             Some("radar") => Pattern::Radar,
+            Some("stars") => Pattern::Stars,
             _ => Pattern::None,
         }
     }
@@ -192,6 +197,10 @@ impl Look {
             bar_line_w: s.top_bar_line_width.unwrap_or(1.0).max(1.0),
             bar_glow: s.top_bar_glow.map(color),
             pattern_color_2: s.pattern_color_2.map(|p| Color {
+                a: s.pattern_opacity.unwrap_or(0.0) as f32,
+                ..color(p)
+            }),
+            pattern_color_3: s.pattern_color_3.map(|p| Color {
                 a: s.pattern_opacity.unwrap_or(0.0) as f32,
                 ..color(p)
             }),

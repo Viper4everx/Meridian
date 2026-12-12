@@ -48,7 +48,7 @@ pub const MAX_BAR_TRANSPARENCY: u8 = 80;
 
 /// The themes, in the order Appearance Studio shows them (D88, from your
 /// theme files). Grid Matte is [`Tokens::dark`].
-pub const THEMES: [(&str, &str); 17] = [
+pub const THEMES: [(&str, &str); 20] = [
     ("grid_matte", "Grid Matte"),
     ("obsidian_glow", "Obsidian Glow"),
     ("smoked_bento", "Smoked Bento"),
@@ -65,6 +65,9 @@ pub const THEMES: [(&str, &str); 17] = [
     ("espresso", "Espresso"),
     ("crt_terminal", "CRT Terminal"),
     ("mecha_cockpit", "Mecha Cockpit"),
+    ("cosmic", "Cosmic"),
+    ("executive_pro", "Executive Pro"),
+    ("executive_light", "Executive Light"),
     ("custom", "Custom"),
 ];
 

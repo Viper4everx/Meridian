@@ -139,7 +139,7 @@ pub struct ThemeStyle {
     /// Window titles in capitals.
     #[serde(default)]
     pub caps: bool,
-    /// The canvas pattern: dots, grid, ruled, scanlines or radar.
+    /// The canvas pattern: dots, grid, ruled, scanlines, radar or stars.
     pub pattern: Option<String>,
     pub pattern_color: Option<Color>,
     pub pattern_opacity: Option<f64>,
@@ -147,6 +147,8 @@ pub struct ThemeStyle {
     /// A second pattern colour: the grid's upright lines (Cyberpunk's
     /// pink), and a darker screen edge (CRT Terminal).
     pub pattern_color_2: Option<Color>,
+    /// A third pattern colour: Cosmic's cyan stars.
+    pub pattern_color_3: Option<Color>,
     #[serde(default)]
     pub vignette: bool,
     /// Dividing lines drawn dashed, like pen (Swiss Ink).

@@ -7,9 +7,8 @@
 
 use meridian_wm::{Edges, Point, Rect};
 
-/// Height of the title bar. The prototype is not available yet; this matches
-/// the 32-point top bar plus a little air. See docs/known-gaps.md.
-pub const TITLE_H: i32 = 36;
+/// Height of the title bar: 28 points (D94, your choice; it was 36).
+pub const TITLE_H: i32 = 28;
 /// The thin border around every window (blueprint: 1 px).
 pub const BORDER: i32 = 1;
 /// How far outside the border the pointer can grab an edge to resize.
@@ -18,8 +17,9 @@ pub const RESIZE_MARGIN: i32 = 6;
 pub const CORNER: i32 = 14;
 /// Room around a frame for its shadow and focus ring.
 pub const SHADOW: i32 = 24;
-/// Width of each title bar button (minimize, maximize, close).
-pub const BUTTON_W: i32 = 40;
+/// Width of each title bar button (minimize, maximize, close): 24 points,
+/// square with the title bar's height (D94; it was 40).
+pub const BUTTON_W: i32 = 24;
 
 /// The minimize button was hidden until the floating window switcher
 /// existed (Milestone 7), which brings minimized windows back.
@@ -231,13 +231,13 @@ mod tests {
 
     #[test]
     fn client_area_is_inside_border_and_title_bar() {
-        assert_eq!(NORMAL.client_rect(FRAME), Rect::new(101, 136, 598, 363));
-        assert_eq!(NORMAL.frame_size(598, 363), (600, 400));
+        assert_eq!(NORMAL.client_rect(FRAME), Rect::new(101, 128, 598, 371));
+        assert_eq!(NORMAL.frame_size(598, 371), (600, 400));
         let max = FrameStyle {
             maximized: true,
             ..NORMAL
         };
-        assert_eq!(max.client_rect(FRAME), Rect::new(100, 136, 600, 364));
+        assert_eq!(max.client_rect(FRAME), Rect::new(100, 128, 600, 372));
     }
 
     #[test]
@@ -271,7 +271,7 @@ mod tests {
             Some(Hit::Button(Button::Close))
         );
         assert_eq!(
-            hit_test(FRAME, cut, Point::new(right - 22 - 50, 110)),
+            hit_test(FRAME, cut, Point::new(right - 22 - 30, 110)),
             Some(Hit::Button(Button::Maximize))
         );
     }
@@ -321,13 +321,13 @@ mod tests {
         assert_eq!(hit(400, 300), Some(Hit::Client));
         assert_eq!(hit(300, 110), Some(Hit::TitleBar));
         assert_eq!(hit(690, 110), Some(Hit::Button(Button::Close)));
-        assert_eq!(hit(650, 110), Some(Hit::Button(Button::Maximize)));
+        assert_eq!(hit(660, 110), Some(Hit::Button(Button::Maximize)));
         let third = if MINIMIZE_BUTTON {
             Hit::Button(Button::Minimize)
         } else {
             Hit::TitleBar
         };
-        assert_eq!(hit(610, 110), Some(third));
+        assert_eq!(hit(640, 110), Some(third));
         assert_eq!(hit(570, 110), Some(Hit::TitleBar));
         assert_eq!(hit(50, 50), None);
         assert_eq!(hit(706, 300), None);

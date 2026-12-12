@@ -40,7 +40,11 @@ const TILE_GAP: f32 = 8.0;
 /// A picture in the Gallery's photo grid: the thumbnail box and the tile.
 const PHOTO_W: f32 = 176.0;
 const PHOTO_H: f32 = 132.0;
-const SIDEBAR_W: f32 = 210.0;
+const SIDEBAR_W: f32 = 176.0;
+/// The list view's row height, and the room before a name: the folder
+/// mark and the picture (D94).
+const LIST_ROW_H: f32 = 24.0;
+const LIST_LEAD: f32 = 34.0;
 /// Below this width the sidebar folds into a button (window-sizes.md).
 const NARROW: f32 = 620.0;
 /// The menu's width (for keeping it inside the window).
@@ -102,6 +106,10 @@ struct Nexus {
     /// Where shift-selection starts, as an index into `entries`.
     anchor: Option<usize>,
     view: View,
+    /// The person picked a view (else the Gallery shows its photo grid).
+    view_chosen: bool,
+    /// The item under the pointer in the icon view: a soft tint (D94).
+    hovered: Option<PathBuf>,
     thumbs: HashMap<PathBuf, Option<image::Handle>>,
     /// The same thumbnails cut to the photo grid's shape (Gallery).
     covers: HashMap<PathBuf, image::Handle>,
@@ -218,6 +226,8 @@ enum Message {
     Restore(PathBuf),
     EmptyTrash,
     SetView(View),
+    /// The pointer is over an item in the icon view (or left it).
+    Hover(Option<PathBuf>),
     ToggleSidebar,
     Key(Key, Modifiers),
     Resized(iced::Size),
@@ -311,7 +321,10 @@ fn boot() -> (Nexus, Task<Message>) {
         unreadable: None,
         selected: select.into_iter().collect(),
         anchor: None,
-        view: View::Icons,
+        // A list by default (D94, your choice).
+        view: View::List,
+        view_chosen: false,
+        hovered: None,
         thumbs: HashMap::new(),
         covers: HashMap::new(),
         menu: None,
@@ -726,6 +739,16 @@ impl Nexus {
         }
         if let Some(file) = clipboard::location() {
             let _ = clipboard::save(&file, &clipboard::Held { mode, paths });
+        }
+    }
+
+    /// The view on screen: the list by default (D94), but the Gallery keeps
+    /// its photo grid until the person picks a view themselves.
+    fn shown_view(&self) -> View {
+        if !self.view_chosen && self.in_gallery() {
+            View::Icons
+        } else {
+            self.view
         }
     }
 
@@ -1213,8 +1236,10 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
             h.menu = None;
             h.dialog = Some(Dialog::EmptyTrash);
         }
+        Message::Hover(p) => h.hovered = p,
         Message::SetView(v) => {
             h.view = v;
+            h.view_chosen = true;
         }
         Message::ToggleSidebar => h.sidebar_open = !h.sidebar_open,
         Message::Share(path) => {
@@ -1743,7 +1768,7 @@ fn keys(h: &mut Nexus, key: Key, mods: Modifiers) -> Task<Message> {
             if h.entries.is_empty() {
                 return Task::none();
             }
-            let cols = if h.view == View::Icons {
+            let cols = if h.shown_view() == View::Icons {
                 h.columns()
             } else {
                 1
@@ -1753,8 +1778,8 @@ fn keys(h: &mut Nexus, key: Key, mods: Modifiers) -> Task<Message> {
             // Left and right swap in right-to-left languages.
             let (left, right) = if h.rtl { (1i64, -1i64) } else { (-1, 1) };
             let step = match n {
-                Named::ArrowLeft if h.view == View::Icons => left,
-                Named::ArrowRight if h.view == View::Icons => right,
+                Named::ArrowLeft if h.shown_view() == View::Icons => left,
+                Named::ArrowRight if h.shown_view() == View::Icons => right,
                 Named::ArrowUp => -(cols as i64),
                 Named::ArrowDown => cols as i64,
                 _ => 0,
@@ -1826,7 +1851,10 @@ impl Nexus {
                         .unwrap_or_else(|| vec![0; (px * px * 4) as usize]);
                     image::Handle::from_rgba(px, px, pixels)
                 }
-                _ => symbols::handle(SYMBOLS[usize::from(which)], px, colour),
+                // Sidebar and toolbar symbols: crisp 1.8-point lines at
+                // any size (D94); drawn at twice the size for sharpness.
+                3 => symbols::handle_with_line(SYMBOLS[usize::from(which)], px, px / 2, 2.4, colour),
+                _ => symbols::handle_with_line(SYMBOLS[usize::from(which)], px, px / 2, 1.8, colour),
             })
             .clone()
     }
@@ -1834,6 +1862,15 @@ impl Nexus {
     fn symbol(&self, s: Symbol, px: u32, colour: Color) -> Element<'_, Message> {
         let which = SYMBOLS.iter().position(|x| *x == s).unwrap_or(0) as u8;
         image(self.picture(0, which, px * 2, rgb(colour)))
+            .width(px as f32)
+            .height(px as f32)
+            .into()
+    }
+
+    /// A bolder symbol (2.4-point lines): Back and Forward (D94).
+    fn bold_symbol(&self, s: Symbol, px: u32, colour: Color) -> Element<'_, Message> {
+        let which = SYMBOLS.iter().position(|x| *x == s).unwrap_or(0) as u8;
+        image(self.picture(3, which, px * 2, rgb(colour)))
             .width(px as f32)
             .height(px as f32)
             .into()
@@ -2015,8 +2052,19 @@ fn plain_button<'a>(
 
 fn sidebar(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
+    // Section names in small capitals, bold (D94).
     let heading = |t: &'static str| -> Element<'_, Message> {
-        container(text(t).size(12).color(look.text_2))
+        let bold = iced::Font {
+            weight: iced::font::Weight::Bold,
+            ..look.font
+        };
+        container(
+            text(t.to_uppercase())
+                .size(11)
+                .font(bold)
+                .color(look.text_2)
+                .wrapping(iced::widget::text::Wrapping::None),
+        )
             .padding(iced::Padding {
                 top: 14.0,
                 bottom: 4.0,
@@ -2096,7 +2144,10 @@ fn sidebar(h: &Nexus) -> Element<'_, Message> {
             look,
             row![
                 h.symbol(Symbol::Plus, 18, look.text),
-                text("Connect a drive…").size(14)
+                // On one line, even in the narrower sidebar (D94).
+                text("Connect drive")
+                    .size(14)
+                    .wrapping(iced::widget::text::Wrapping::None)
             ]
             .spacing(10)
             .align_y(Alignment::Center)
@@ -2259,8 +2310,8 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
     let nav_button = |s: Symbol, msg: Option<Message>| {
         let colour = if msg.is_some() { look.text } else { faded };
         Element::from(
-            plain_button(look, h.symbol(s, 20, colour), false)
-                .padding([8, 10])
+            plain_button(look, h.bold_symbol(s, 14, colour), false)
+                .padding([11, 13])
                 .on_press_maybe(msg),
         )
     };
@@ -2424,14 +2475,14 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
         false,
     ));
     right.push(action(
-        if h.view == View::List {
+        if h.shown_view() == View::List {
             Symbol::List
         } else {
             Symbol::Grid
         },
         "View",
         // One press switches between icons and list (your request).
-        Some(Message::SetView(if h.view == View::Icons {
+        Some(Message::SetView(if h.shown_view() == View::Icons {
             View::List
         } else {
             View::Icons
@@ -2554,6 +2605,7 @@ fn outline_line<'a>(h: &Nexus, width: Length, height: Length) -> Element<'a, Mes
 fn tile<'a>(h: &'a Nexus, e: &'a Entry) -> Element<'a, Message> {
     let look = h.look;
     let selected = h.selected.contains(&e.path);
+    let hovered = h.hovered.as_ref() == Some(&e.path);
     let name: Element<'_, Message> = match &h.renaming {
         Some((p, value, _)) if p == &e.path => text_input("", value)
             .id(RENAME_FIELD)
@@ -2579,11 +2631,21 @@ fn tile<'a>(h: &'a Nexus, e: &'a Entry) -> Element<'a, Message> {
     .width(TILE_W)
     .height(126)
     .padding(6)
+    // No box around items, only a soft tint under the pointer (D94).
     .style(move |_: &Theme| container::Style {
-        background: selected.then_some(Background::Color(Color {
-            a: 0.22,
-            ..look.accent
-        })),
+        background: if selected {
+            Some(Background::Color(Color {
+                a: 0.22,
+                ..look.accent
+            }))
+        } else if hovered {
+            Some(Background::Color(Color {
+                a: 0.07,
+                ..look.ink
+            }))
+        } else {
+            None
+        },
         border: Border {
             radius: 8.0.into(),
             color: if selected {
@@ -2599,6 +2661,8 @@ fn tile<'a>(h: &'a Nexus, e: &'a Entry) -> Element<'a, Message> {
         ..container::Style::default()
     });
     mouse_area(body)
+        .on_enter(Message::Hover(Some(e.path.clone())))
+        .on_exit(Message::Hover(None))
         .on_press(Message::Click(e.path.clone()))
         .on_double_click(Message::Activate(e.path.clone()))
         .on_right_press(Message::RightClick(Some(e.path.clone())))
@@ -2723,8 +2787,10 @@ fn list_header(h: &Nexus) -> Element<'_, Message> {
             None => container(label).width(Length::FillPortion(share)).into(),
         }
     };
+    // The disclosure mark's and the picture's room, then the columns:
+    // Name | Date Modified | Size | Kind (D94).
     let mut cells: Vec<Element<'_, Message>> = vec![
-        Space::new().width(24).into(),
+        Space::new().width(LIST_LEAD).into(),
         column("Name", Some(SortBy::Name), COL_NAME),
     ];
     if h.location == Location::Trash {
@@ -2733,10 +2799,14 @@ fn list_header(h: &Nexus) -> Element<'_, Message> {
         }
         cells.push(column("Deleted", None, COL_MODIFIED));
     } else {
-        cells.push(column("Size", Some(SortBy::Size), COL_SIZE));
         if medium {
-            cells.push(column("Modified", Some(SortBy::Modified), COL_MODIFIED));
+            cells.push(column(
+                "Date Modified",
+                Some(SortBy::Modified),
+                COL_MODIFIED,
+            ));
         }
+        cells.push(column("Size", Some(SortBy::Size), COL_SIZE));
         if wide {
             cells.push(column("Kind", Some(SortBy::Kind), COL_KIND));
         }
@@ -2749,7 +2819,9 @@ fn list_header(h: &Nexus) -> Element<'_, Message> {
             .spacing(12)
             .align_y(Alignment::Center),
     )
-    .padding([8, 10])
+    // A shaded header row, 24 points tall (D94).
+    .height(LIST_ROW_H)
+    .padding([0, 10])
     .width(Length::Fill)
     .style(move |_: &Theme| container::Style {
         background: Some(Background::Color(look.surface_2)),
@@ -2779,9 +2851,34 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
             .wrapping(iced::widget::text::Wrapping::None)
             .into(),
     };
+    // Folders show a disclosure mark before their picture (D94).
+    let mark = text(if e.is_dir { "\u{203A}" } else { "" })
+        .size(14)
+        .color(look.text_2)
+        .width(10);
+    let mut name_cell = row![name].spacing(6).align_y(Alignment::Center);
+    // A folder's colour, as a small dot after its name.
+    if let Some((r, g, b)) = e.is_dir.then(|| h.colors.get(&e.path)).flatten() {
+        name_cell = name_cell.push(
+            container(Space::new().width(8).height(8)).style(move |_: &Theme| {
+                container::Style {
+                    background: Some(Background::Color(Color::from_rgb8(r, g, b))),
+                    border: Border {
+                        radius: 4.0.into(),
+                        ..Border::default()
+                    },
+                    ..container::Style::default()
+                }
+            }),
+        );
+    }
+    let lead = row![mark, h.item_picture(e, 18)]
+        .spacing(6)
+        .align_y(Alignment::Center)
+        .width(LIST_LEAD);
     let mut cells: Vec<Element<'_, Message>> = vec![
-        h.item_picture(e, 24),
-        container(name)
+        lead.into(),
+        container(name_cell)
             .width(Length::FillPortion(COL_NAME))
             .clip(true)
             .into(),
@@ -2815,17 +2912,6 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
             );
         }
     } else {
-        cells.push(
-            text(if e.is_dir {
-                "\u{2014}".to_string()
-            } else {
-                files::human_size(e.size)
-            })
-            .size(13)
-            .color(look.text_2)
-            .width(Length::FillPortion(COL_SIZE))
-            .into(),
-        );
         if medium {
             cells.push(
                 text(when(e.modified, offset))
@@ -2836,6 +2922,17 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
                     .into(),
             );
         }
+        cells.push(
+            text(if e.is_dir {
+                "--".to_string()
+            } else {
+                files::human_size(e.size)
+            })
+            .size(13)
+            .color(look.text_2)
+            .width(Length::FillPortion(COL_SIZE))
+            .into(),
+        );
         if wide {
             cells.push(
                 text(e.kind.describe())
@@ -2855,7 +2952,9 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
             .spacing(12)
             .align_y(Alignment::Center),
     )
-    .padding([7, 10])
+    // 24-point rows (D94).
+    .height(LIST_ROW_H)
+    .padding([0, 10])
     .width(Length::Fill)
     .clip(true)
     .style(move |_: &Theme| container::Style {
@@ -2867,7 +2966,7 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
             }))
         } else if index % 2 == 1 {
             Some(Background::Color(Color {
-                a: 0.045,
+                a: 0.03,
                 ..look.ink
             }))
         } else {
@@ -2938,7 +3037,7 @@ fn content(h: &Nexus) -> Element<'_, Message> {
             .into();
     }
     let offset = meridian_shell::dates::local_offset();
-    let items: Element<'_, Message> = match h.view {
+    let items: Element<'_, Message> = match h.shown_view() {
         View::Icons => {
             let gallery = h.in_gallery();
             let tiles: Vec<Element<'_, Message>> = h
@@ -2965,11 +3064,10 @@ fn content(h: &Nexus) -> Element<'_, Message> {
                 .map(|(i, e)| list_row(h, e, offset, i))
                 .collect::<Vec<_>>(),
         )
-        .spacing(2)
         .into(),
     };
     // The list's header stays put while the rows scroll.
-    if h.view == View::List {
+    if h.shown_view() == View::List {
         return column![
             container(list_header(h)).padding(iced::Padding {
                 top: 8.0,
@@ -3319,17 +3417,17 @@ fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
             }
             col = col.push(menu_item(
                 h,
-                if h.view == View::Icons {
+                if h.shown_view() == View::Icons {
                     Symbol::List
                 } else {
                     Symbol::Grid
                 },
-                if h.view == View::Icons {
+                if h.shown_view() == View::Icons {
                     "Show as list"
                 } else {
                     "Show as icons"
                 },
-                Some(Message::SetView(if h.view == View::Icons {
+                Some(Message::SetView(if h.shown_view() == View::Icons {
                     View::List
                 } else {
                     View::Icons

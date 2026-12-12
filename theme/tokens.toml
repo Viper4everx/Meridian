@@ -733,3 +733,114 @@ docx = "#2F6FD6"
 pptx = "#E0782B"
 pdf = "#D9443B"
 image = "#8E44AD"
+
+# ----------------------------------------------- New Themes 2026 (D94)
+[themes.cosmic]         # deep-space glass, violet and cyan nebula, stars
+bar = "#090618"
+surface = "#0A071C"
+surface_2 = "#080516"
+surface_3 = "#2B2150"
+text = "#F5F3FF"
+text_2 = "#C4B5FD"
+text_3 = "#B4A6E6"
+accent = "#C084FC"
+accent_2 = "#38BDF8"
+green = "#4CC38A"
+red = "#F07067"
+amber = "#FDE68A"
+title_bar = "#140E2E"
+line = "#A78BFA"
+line_opacity = 0.20
+line_strong_opacity = 0.38
+panel_opacity = 0.72
+
+[themes.cosmic.style]
+blur = true
+top_bar = "#090618"
+top_bar_opacity = 0.62
+top_bar_line = "#C084FC"
+top_bar_line_opacity = 0.32
+pill = "#E879F9"
+pill_text = "#050212"
+pill_idle = "#221A3D"
+radius = 14
+glow = "#A855F7"
+glow_opacity = 0.24
+glow_2 = "#22D3EE"
+glow_2_opacity = 0.16
+sheen = 0.16
+pattern = "stars"
+pattern_color = "#FFFFFF"
+pattern_color_2 = "#FDE68A"
+pattern_color_3 = "#67E8F9"
+pattern_opacity = 0.40
+pattern_size = 37
+crumb = "#2B2150"
+crumb_text = "#FFFFFF"
+folder_top = "#A78BFA"
+folder_bottom = "#6D28D9"
+
+[themes.executive_pro]  # solid charcoal, executive blue, no blur
+bar = "#0D1016"
+surface = "#181C24"
+surface_2 = "#12151C"
+surface_3 = "#262D3B"
+text = "#FFFFFF"
+text_2 = "#CBD5E1"
+text_3 = "#94A3B8"
+accent = "#3B82F6"
+accent_2 = "#60A5FA"
+green = "#4CC38A"
+red = "#F07067"
+amber = "#F59E0B"
+title_bar = "#202530"
+line_opacity = 0.12
+line_strong_opacity = 0.16
+
+[themes.executive_pro.style]
+top_bar = "#0D1016"
+top_bar_opacity = 1.0
+top_bar_line = "#FFFFFF"
+top_bar_line_opacity = 0.14
+pill = "#3B82F6"
+pill_text = "#FFFFFF"
+pill_idle = "#1E2430"
+radius = 10
+sheen = 0.08
+crumb = "#262D3B"
+crumb_text = "#FFFFFF"
+folder_top = "#60A5FA"
+folder_bottom = "#3B82F6"
+
+[themes.executive_light]  # clean cool grey, executive blue, no blur
+bar = "#ECEEF2"
+surface = "#F3F4F6"
+surface_2 = "#E5E7EB"
+surface_3 = "#DCDFE6"
+text = "#111827"
+text_2 = "#374151"
+text_3 = "#4B5563"
+accent = "#2563EB"
+accent_2 = "#1E3A8A"
+green = "#16704A"
+red = "#B5322A"
+amber = "#8A5200"
+title_bar = "#E5E7EB"
+line = "#000000"
+line_opacity = 0.14
+line_strong_opacity = 0.28
+
+[themes.executive_light.style]
+top_bar = "#ECEEF2"
+top_bar_opacity = 1.0
+top_bar_text = "#111827"
+top_bar_line = "#C7CBD3"
+pill = "#2563EB"
+pill_text = "#FFFFFF"
+pill_idle = "#DCDFE6"
+radius = 10
+sheen = 0.45
+crumb = "#DCDFE6"
+crumb_text = "#111827"
+folder_top = "#93C5FD"
+folder_bottom = "#60A5FA"
