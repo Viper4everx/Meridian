@@ -2117,3 +2117,29 @@ computer is off or asleep. Your messages will arrive when it's on." (For a
 room: "Not delivered yet to Sam and Ana: their computers are off or
 asleep..."). It goes away once their computer takes the messages. Work
 chat doesn't need it: its server always takes the message.
+
+**Friend codes as QR codes, without a webcam (your choice).** In Contacts:
+- **Your friend code** has **Show QR code** (the same code as a black and
+  white QR code, readable on any theme) and **Save as a picture** (saved
+  in Pictures as "My Amana friend code.png", to send by email or any chat
+  app).
+- **Add with a friend code** has **From a QR picture…** (the Open window
+  starts in Downloads, where pictures friends send usually land) and
+  **Read QR code on screen** (Amana looks at the screen once, using the
+  same screen picture as the screenshot tool; the picture is deleted at
+  once and never saved). Either fills in the code box with "Friend code
+  found. Press Add to send them a request." Adding works as before (Add,
+  Reject, Block).
+- Your own QR code is skipped (it may be showing in Contacts at the same
+  time); a picture of only your own code says "That's your own friend
+  code."
+- Copy and paste of the text code still works.
+- Two small Rust libraries were added: `qrcode` (makes QR codes) and
+  `rqrr` (reads them), both MIT/Apache licensed, no GNOME.
+
+**Tested in the test computer:** Show QR code, Save as a picture, From a
+QR picture (Sam's picture in Downloads was found; my own saved picture
+gave "That's your own friend code"), and Read QR code on screen (Sam's QR
+in the Image Viewer was found while my own QR was also showing). Unit
+tests: a code survives being turned into a QR code and read back; my own
+code is skipped; a blank picture finds nothing.

@@ -10,10 +10,10 @@
 
 use std::time::{Duration, Instant};
 
-use meridian_shell::calc_math::{Calc, Dec, Op, TapeLine};
 use iced::keyboard::{key::Named, Key, Modifiers};
 use iced::widget::{button, column, container, scrollable, text, Column, Row, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
+use meridian_shell::calc_math::{Calc, Dec, Op, TapeLine};
 use meridian_shell::style::{over, solid, Look};
 
 /// Below this width the tape takes turns with the keys (window-sizes.md).

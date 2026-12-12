@@ -28,6 +28,8 @@
 
 use std::time::Duration;
 
+mod friend_qr;
+
 use iced::widget::{button, column, container, row, scrollable, text, text_input, Column, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
 use meridian_homenet::book::{Book, ContactState};
@@ -59,6 +61,10 @@ struct Contacts {
     adding: String,
     /// "Copied" shows after Copy.
     copied: bool,
+    /// My QR code, while shown (D96).
+    qr: Option<iced::widget::image::Handle>,
+    /// What the QR buttons last did ("Saved to Pictures", "Found...").
+    qr_note: Option<(String, bool)>,
 }
 
 #[derive(Debug, Clone)]
@@ -82,6 +88,14 @@ enum Message {
     AddFriend,
     Added(Result<(), String>),
     CopyCode,
+    /// D96: my code as a QR code (show or hide), saved as a picture.
+    ShowQr,
+    SaveQr,
+    /// D96: a friend's QR code from a picture file, or from the screen.
+    FromPicture,
+    Picked(Option<String>),
+    ReadScreen,
+    Found(Result<String, String>),
 }
 
 /// My book; work status; my friend code and Tor's state (home only).
@@ -240,6 +254,83 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
             c.copied = true;
             return iced::clipboard::write(c.code.clone());
         }
+        Message::ShowQr => {
+            c.qr = match c.qr {
+                Some(_) => None,
+                None => friend_qr::picture(&c.code, 4).map(|(side, pixels)| {
+                    iced::widget::image::Handle::from_rgba(side, side, pixels)
+                }),
+            };
+        }
+        Message::SaveQr => {
+            let home = std::env::var_os("HOME")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_default();
+            c.qr_note = Some(match friend_qr::save(&c.code, &home) {
+                Ok(_) => (
+                    "Saved in Pictures as \u{201c}My Amana friend code\u{201d}. Send it to \
+                     people any way you like."
+                        .into(),
+                    true,
+                ),
+                Err(e) => (e, false),
+            });
+        }
+        Message::FromPicture => {
+            // Pictures friends send usually land in Downloads.
+            let downloads = std::env::var_os("HOME")
+                .map(|h| std::path::PathBuf::from(h).join("Downloads"))
+                .filter(|d| d.is_dir())
+                .map(|d| d.to_string_lossy().into_owned());
+            return Task::perform(
+                async move {
+                    let mut args =
+                        vec!["--choose", "open", "--title", "Choose the QR code picture"];
+                    if let Some(d) = downloads.as_deref() {
+                        args.extend(["--folder", d]);
+                    }
+                    let out = tokio::process::Command::new("meridian-nexus")
+                        .args(args)
+                        .output()
+                        .await
+                        .ok()?;
+                    out.status.success().then(|| {
+                        String::from_utf8_lossy(&out.stdout)
+                            .lines()
+                            .next()
+                            .unwrap_or_default()
+                            .to_string()
+                    })
+                },
+                Message::Picked,
+            );
+        }
+        Message::Picked(Some(path)) if !path.is_empty() => {
+            let mine = c.code.clone();
+            return Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        friend_qr::find_in_file(std::path::Path::new(&path), &mine)
+                    })
+                    .await
+                    .unwrap_or_else(|e| Err(e.to_string()))
+                },
+                Message::Found,
+            );
+        }
+        Message::Picked(_) => {}
+        Message::ReadScreen => {
+            c.qr_note = Some(("Looking at the screen\u{2026}".into(), true));
+            return Task::perform(friend_qr::find_on_screen(c.code.clone()), Message::Found);
+        }
+        Message::Found(Ok(code)) => {
+            c.adding = meridian_homenet::friend::pretty(&code.to_ascii_lowercase());
+            c.qr_note = Some((
+                "Friend code found. Press Add to send them a request.".into(),
+                true,
+            ));
+        }
+        Message::Found(Err(e)) => c.qr_note = Some((e, false)),
         Message::Act(op, args) => {
             c.removing = None;
             let backend = c.backend;
@@ -424,21 +515,71 @@ fn friend_cards(c: &Contacts) -> Element<'_, Message> {
             text("Give it to people you want to chat with, any way you like. Only someone with your code can ask to add you.")
                 .size(12)
                 .color(look.text_2),
+            // D96: the same code as a QR code.
+            row![
+                small(
+                    look,
+                    if c.qr.is_some() { "Hide QR code" } else { "Show QR code" },
+                    Message::ShowQr,
+                    false
+                ),
+                small(look, "Save as a picture", Message::SaveQr, false),
+            ]
+            .spacing(8),
         ]
+        .push(c.qr.clone().map(|h| -> Element<'static, Message> {
+            // Black on white, so it reads on any theme.
+            container(iced::widget::image(h).width(200).height(200))
+                .padding(8)
+                .style(|_: &Theme| container::Style {
+                    background: Some(Background::Color(Color::WHITE)),
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Border::default()
+                    },
+                    ..container::Style::default()
+                })
+                .into()
+        }).unwrap_or_else(|| Space::new().height(0).into()))
         .spacing(8)
         .into()
     };
-    let add = row![
-        text_input("Paste or type their friend code", &c.adding)
-            .on_input(Message::Typed)
-            .on_submit(Message::AddFriend)
-            .padding([6, 10])
-            .size(14)
-            .width(Length::Fill),
-        small(look, "Add", Message::AddFriend, true),
+    let add = column![
+        row![
+            text_input("Paste or type their friend code", &c.adding)
+                .on_input(Message::Typed)
+                .on_submit(Message::AddFriend)
+                .padding([6, 10])
+                .size(14)
+                .width(Length::Fill),
+            small(look, "Add", Message::AddFriend, true),
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center),
+        // D96: or from their QR code, without typing.
+        row![
+            small(
+                look,
+                "From a QR picture\u{2026}",
+                Message::FromPicture,
+                false
+            ),
+            small(look, "Read QR code on screen", Message::ReadScreen, false),
+        ]
+        .spacing(8),
     ]
-    .spacing(10)
-    .align_y(Alignment::Center);
+    .push(
+        c.qr_note
+            .clone()
+            .map(|(note, good)| -> Element<'static, Message> {
+                text(note)
+                    .size(12)
+                    .color(if good { look.text_2 } else { look.red })
+                    .into()
+            })
+            .unwrap_or_else(|| Space::new().height(0).into()),
+    )
+    .spacing(8);
     column![
         column![heading("Your friend code"), card(mine)].spacing(4),
         column![heading("Add with a friend code"), card(add.into())].spacing(4),
@@ -775,6 +916,8 @@ fn main() -> iced::Result {
                     tor: String::new(),
                     adding: String::new(),
                     copied: false,
+                    qr: None,
+                    qr_note: None,
                 },
                 Task::perform(load(purpose.is_organization()), |l| {
                     Message::Loaded(Box::new(l))
