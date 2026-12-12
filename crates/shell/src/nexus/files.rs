@@ -48,6 +48,40 @@ impl Kind {
     }
 }
 
+/// What a file is, as the list's Kind column says it (D95, as in your
+/// theme pictures): "PNG Image", "Plain Text", "Markdown"...; the general
+/// kind for anything else.
+pub fn kind_label(name: &str, is_dir: bool) -> String {
+    if is_dir {
+        return "Folder".into();
+    }
+    let ext = extension(name);
+    let named = match ext.as_str() {
+        "md" | "markdown" => "Markdown",
+        "txt" | "text" => "Plain Text",
+        "png" => "PNG Image",
+        "jpg" | "jpeg" => "JPEG Image",
+        "gif" => "GIF Image",
+        "webp" => "WebP Image",
+        "svg" => "SVG Image",
+        "pdf" => "PDF Document",
+        "ods" | "xlsx" | "xls" | "csv" => "Spreadsheet",
+        "odt" | "docx" | "doc" | "rtf" => "Document",
+        "odp" | "pptx" | "ppt" => "Presentation",
+        "mp3" => "MP3 Audio",
+        "ogg" | "opus" => "Ogg Audio",
+        "flac" => "FLAC Audio",
+        "wav" => "WAV Audio",
+        "mp4" => "MP4 Video",
+        "webm" => "WebM Video",
+        "mkv" => "MKV Video",
+        "zip" => "ZIP Archive",
+        "html" | "htm" => "Web Page",
+        _ => return kind_of(name, false).describe().to_string(),
+    };
+    named.to_string()
+}
+
 /// The part of a name after the last dot, lower case ("" if none). A name
 /// starting with a dot and no other dot has none (".bashrc").
 pub fn extension(name: &str) -> String {

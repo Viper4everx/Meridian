@@ -637,7 +637,8 @@ mod tests {
         let t = Tokens::built_in();
         assert_eq!(a.theme, "grid_matte");
         assert_eq!(a.colors.surface, t.dark.surface);
-        assert_eq!(a.colors.highlight, t.dark.accent);
+        // The window outline from the Grid Matte picture (D95).
+        assert_eq!(Some(a.colors.highlight), t.dark.style.highlight);
         assert_eq!(Some(a.colors.title_bar), t.dark.title_bar);
         assert_eq!(a.panel_opacity, 1.0);
         assert_eq!(a.top_bar, TopBarStyle::Full);

@@ -85,7 +85,26 @@ folder_bottom = "#0891B2"
 #   folder_shape = standard, tech (an outline, a cut corner and a bar),
 #          block (square, outlined) or sketch (ink and a red dot), with
 #          folder_stroke (the outline) and folder_mark (the bar or dot).
+#   Nexus, from your theme pictures (D95): side_fill, side_text,
+#          side_bar, side_box = the selected place in the sidebar (its
+#          fill, text, a bar down its left, an outline); side_heading =
+#          HOME and SHARED DRIVES; list_meta, list_icon = the list's dates,
+#          sizes and kinds, and its file symbols; foot_text, foot_mono,
+#          foot_caps = the footer's colour, typewriter font, capitals.
+#   orb_fill, orb_ring, orb_icon = the window switcher button's face, ring
+#          and symbol (unless chosen in Settings).
 top_bar_line = "#232730"
+# From your theme picture (D95).
+highlight = "#2A2F3A"
+side_fill = "#1D222B"
+side_box = "#2A2F3A"
+side_heading = "#64748B"
+list_meta = "#94A3B8"
+foot_text = "#94A3B8"
+foot_mono = true
+orb_fill = "#181B22"
+orb_ring = "#2E3440"
+orb_icon = "#22D3EE"
 
 [themes.obsidian_glow]  # deep glass, cyan focal glow
 bar = "#080A10"
@@ -116,6 +135,16 @@ folder_top = "#22D3EE"
 folder_bottom = "#0891B2"
 top_bar_line = "#FFFFFF"
 top_bar_line_opacity = 0.06
+# From your theme picture (D95).
+highlight = "#20242F"
+side_fill = "#0B2230"
+side_bar = "#22D3EE"
+side_heading = "#64748B"
+list_meta = "#94A3B8"
+foot_text = "#94A3B8"
+orb_fill = "#0D121E"
+orb_ring = "#0E7490"
+orb_icon = "#22D3EE"
 
 [themes.smoked_bento]   # floating glass islands
 bar = "#0F121C"
@@ -143,6 +172,16 @@ top_bar_opacity = 0.35
 radius = 12
 folder_top = "#38BDF8"
 folder_bottom = "#0284C7"
+# From your theme picture (D95).
+highlight = "#222936"
+side_fill = "#22D3EE"
+side_text = "#05121A"
+side_heading = "#64748B"
+list_meta = "#94A3B8"
+foot_text = "#94A3B8"
+orb_fill = "#0F1320"
+orb_ring = "#3A4252"
+orb_icon = "#E2E8F0"
 
 [themes.cyberpunk]      # night-city violet, neon magenta and cyber yellow
 bar = "#0B0716"
@@ -187,6 +226,19 @@ title_fx = "fade"
 title_fx_color = "#FF2A85"
 title_fx_opacity = 0.16
 pattern_color_2 = "#FF2A85"
+# From your theme picture (D95).
+highlight = "#7A184B"
+side_fill = "#1C1430"
+side_bar = "#FF2A85"
+side_text = "#FDE047"
+side_heading = "#CBD5E1"
+list_meta = "#00F0FF"
+list_icon = "#00F0FF"
+foot_text = "#FDE047"
+foot_mono = true
+orb_fill = "#140C26"
+orb_ring = "#FF2A85"
+orb_icon = "#FDE047"
 
 [themes.riced]          # floating pill bar, light pastel blue
 bar = "#DBEAFE"
@@ -222,6 +274,19 @@ folder_top = "#7DD3FC"
 folder_bottom = "#38BDF8"
 top_bar_line = "#7DD3FC"
 top_bar_line_opacity = 0.75
+# From your theme picture (D95).
+highlight = "#6ACAF7"
+side_fill = "#B1DAF1"
+side_bar = "#0369A1"
+side_text = "#082F49"
+side_heading = "#334155"
+list_meta = "#334155"
+list_icon = "#0369A1"
+foot_text = "#0F172A"
+foot_mono = true
+orb_fill = "#D6E7F3"
+orb_ring = "#7DD3FC"
+orb_icon = "#0369A1"
 
 [themes.army_green]     # tactical: olive, amber, sharp corners
 bar = "#10140E"
@@ -267,6 +332,20 @@ folder_mark = "#EAB308"
 top_bar_line = "#4A5940"
 top_bar_line_width = 2.0
 button_boxes = "box"
+# From your theme picture (D95).
+highlight = "#4A5940"
+side_fill = "#28301D"
+side_box = "#5B6B45"
+side_bar = "#EAB308"
+side_text = "#FACC15"
+side_heading = "#A3B86C"
+list_meta = "#A3B86C"
+foot_text = "#EAB308"
+foot_mono = true
+foot_caps = true
+orb_fill = "#182015"
+orb_ring = "#5B6B45"
+orb_icon = "#EAB308"
 
 [themes.swiss_ink]      # hand-drawn sketchbook: black ink, red marker
 bar = "#F7F3E8"
@@ -312,6 +391,17 @@ pill_shape = "sketch"
 crumb = "#FEF08A"
 crumb_text = "#141414"
 button_boxes = "box"
+# From your theme picture (D95).
+side_fill = "#F3D5CC"
+side_box = "#141414"
+side_text = "#141414"
+side_heading = "#5E5E5D"
+list_meta = "#575757"
+list_icon = "#1E1E1E"
+foot_text = "#141414"
+orb_fill = "#DC2626"
+orb_ring = "#141414"
+orb_icon = "#FFFFFF"
 
 [themes.prism_glass]    # smoked crystal, cyan and violet edges
 bar = "#0A0E1C"
@@ -344,6 +434,18 @@ folder_bottom = "#6D5AE6"
 top_bar_line = "#FFFFFF"
 top_bar_line_opacity = 0.18
 button_boxes = "box"
+# From your theme picture (D95).
+highlight = "#4C5363"
+side_fill = "#213248"
+side_box = "#5A6474"
+side_bar = "#67E8F9"
+side_text = "#FFFFFF"
+side_heading = "#A5F3FC"
+list_meta = "#CAD4E0"
+foot_text = "#DDE3EB"
+orb_fill = "#2E2E45"
+orb_ring = "#8B90A0"
+orb_icon = "#FFFFFF"
 
 [themes.strawberry_ribbon]  # pastel milk-pink, cherry accents
 bar = "#FFE8F0"
@@ -380,6 +482,17 @@ folder_top = "#FBCFE8"
 folder_bottom = "#F472B6"
 top_bar_line = "#FDA4AF"
 top_bar_line_width = 1.5
+# From your theme picture (D95).
+highlight = "#FDA4AF"
+side_fill = "#E11D48"
+side_text = "#FFFFFF"
+side_heading = "#BE123C"
+list_meta = "#9F1239"
+list_icon = "#F43F5E"
+foot_text = "#9F1239"
+orb_fill = "#E11D48"
+orb_ring = "#FFFFFF"
+orb_icon = "#FFFFFF"
 
 [themes.industrial]     # machined gunmetal, safety orange
 bar = "#181A1E"
@@ -426,6 +539,20 @@ title_fx = "stripes"
 title_fx_color = "#FFFFFF"
 title_fx_opacity = 0.035
 button_boxes = "box"
+# From your theme picture (D95).
+highlight = "#3F4650"
+side_fill = "#2B3038"
+side_box = "#4B525C"
+side_bar = "#FF5C00"
+side_text = "#FFFFFF"
+side_heading = "#FF5C00"
+list_meta = "#9BA2AE"
+foot_text = "#F59E0B"
+foot_mono = true
+foot_caps = true
+orb_fill = "#252930"
+orb_ring = "#4B525C"
+orb_icon = "#FF5C00"
 
 [themes.futuristic]     # orbital HUD, holo-blue grid
 bar = "#060C18"
@@ -474,6 +601,20 @@ top_bar_line_opacity = 0.35
 title_fx = "fade"
 title_fx_color = "#38BDF8"
 title_fx_opacity = 0.16
+# From your theme picture (D95).
+highlight = "#1A5270"
+side_fill = "#091B2A"
+side_box = "#1E5A80"
+side_bar = "#38BDF8"
+side_text = "#FFFFFF"
+side_heading = "#38BDF8"
+list_meta = "#7DD3FC"
+foot_text = "#7DD3FC"
+foot_mono = true
+foot_caps = true
+orb_fill = "#07101E"
+orb_ring = "#38BDF8"
+orb_icon = "#38BDF8"
 
 [themes.paper]          # cotton stationery, red margin rule
 bar = "#F4EFE4"
@@ -509,6 +650,17 @@ folder_top = "#F4EFE4"
 folder_bottom = "#E5DECB"
 top_bar_line = "#D5CBB8"
 title_font = "Noto Serif"
+# From your theme picture (D95).
+highlight = "#CFC4B0"
+side_fill = "#EFDCD2"
+side_bar = "#B91C1C"
+side_text = "#991B1B"
+side_heading = "#78716C"
+list_meta = "#57534E"
+foot_text = "#57534E"
+orb_fill = "#FBF8F1"
+orb_ring = "#E7DFD0"
+orb_icon = "#B91C1C"
 
 [themes.nordic_frost]   # crisp snow white, slate blue
 bar = "#F4F6F9"
@@ -538,6 +690,16 @@ radius = 16
 folder_top = "#DBEAFE"
 folder_bottom = "#93B4E0"
 top_bar_line = "#E2E8F0"
+# From your theme picture (D95).
+highlight = "#CBD5E1"
+side_fill = "#E0EAF5"
+side_text = "#2E4C73"
+side_heading = "#64748B"
+list_meta = "#64748B"
+foot_text = "#4A586B"
+orb_fill = "#FFFFFF"
+orb_ring = "#E2E8F0"
+orb_icon = "#5E81AC"
 
 [themes.espresso]       # warm roasted dark, caramel amber, no blue light
 bar = "#16110E"
@@ -568,6 +730,17 @@ radius = 12
 folder_top = "#D97706"
 folder_bottom = "#92400E"
 top_bar_line = "#352922"
+# From your theme picture (D95).
+highlight = "#3B2E26"
+side_fill = "#39230D"
+side_bar = "#D97706"
+side_text = "#FBBF24"
+side_heading = "#A89078"
+list_meta = "#CAB6A2"
+foot_text = "#D97706"
+orb_fill = "#261D17"
+orb_ring = "#3B2E26"
+orb_icon = "#F59E0B"
 
 [themes.crt_terminal]   # phosphor green on black, scanlines
 bar = "#040804"
@@ -613,6 +786,18 @@ top_bar_line = "#33FF66"
 top_bar_line_width = 1.5
 vignette = true
 pattern_color_2 = "#000000"
+# From your theme picture (D95).
+highlight = "#33FF66"
+side_fill = "#33FF66"
+side_text = "#030803"
+side_heading = "#16A34A"
+list_meta = "#22C55E"
+list_icon = "#33FF66"
+foot_text = "#33FF66"
+foot_mono = true
+orb_fill = "#040804"
+orb_ring = "#33FF66"
+orb_icon = "#33FF66"
 
 [themes.mecha_cockpit]  # cockpit HUD: cyan frame, targeting gold
 bar = "#040B16"
@@ -672,6 +857,20 @@ title_fx_opacity = 0.28
 button_boxes = "slant"
 crumb = "#3B3412"
 crumb_text = "#FACC15"
+# From your theme picture (D95).
+side_fill = "#152524"
+side_box = "#EAB308"
+side_bar = "#EF4444"
+side_text = "#FACC15"
+side_heading = "#4ADE80"
+list_meta = "#7DD3FC"
+list_icon = "#38BDF8"
+foot_text = "#4ADE80"
+foot_mono = true
+foot_caps = true
+orb_fill = "#061324"
+orb_ring = "#22D3EE"
+orb_icon = "#EAB308"
 
 [wallpaper]
 center = "#62666D"      # lighter middle

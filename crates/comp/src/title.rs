@@ -52,9 +52,10 @@ impl std::fmt::Debug for TitleRenderer {
 
 /// Font size of window titles, in points.
 const TITLE_FONT: f32 = 13.0;
-/// The title bar's button symbols: 12 points with a 2-point stroke (D94).
-const ICON_STROKE: f32 = 2.0;
-const ICON_SIZE: f32 = 12.0;
+/// The title bar's button symbols: small and thin, as in your theme
+/// pictures (D95).
+const ICON_STROKE: f32 = 1.3;
+const ICON_SIZE: f32 = 9.0;
 /// Space between the window edge and the title text.
 const TITLE_PAD: f32 = 14.0;
 
@@ -83,8 +84,15 @@ impl TitleRenderer {
         } else {
             palette.text_3
         };
+        // The buttons in the softer text colour, as in your theme pictures
+        // (D95); the Send to desktop symbol in the theme's accent.
         let icon_color = if key.focused {
-            palette.text
+            palette.text_2
+        } else {
+            palette.text_3
+        };
+        let send_color = if key.focused {
+            palette.accent_2.unwrap_or(palette.text_2)
         } else {
             palette.text_3
         };
@@ -204,7 +212,7 @@ impl TitleRenderer {
                     None,
                 );
             }
-            draw_icon(&mut pixmap, button, key.maximized, area, s, icon_color);
+            draw_icon(&mut pixmap, button, key.maximized, area, s, send_color);
         }
 
         // --- title text, from the start of the bar up to the buttons, or
@@ -407,16 +415,21 @@ fn draw_icon(
         }
         Button::Maximize => rounded_rect(&mut pb, l, t, r, b, 1.5 * s),
         Button::SendTo => {
-            // A small window with an arrow leaving it to the right.
-            let wide = size * 1.3;
+            // An arrow going into a bracket on the right, as in your theme
+            // pictures (D95).
+            let wide = size * 1.35;
             let (l, r) = (cx - wide / 2.0, cx + wide / 2.0);
-            rounded_rect(&mut pb, l, t + 1.0 * s, cx + 1.0 * s, b - 1.0 * s, 1.5 * s);
-            let ay = cy;
-            pb.move_to(cx - 1.5 * s, ay);
-            pb.line_to(r, ay);
-            pb.move_to(r - 3.0 * s, ay - 3.0 * s);
-            pb.line_to(r, ay);
-            pb.line_to(r - 3.0 * s, ay + 3.0 * s);
+            let bracket = r - 3.5 * s;
+            pb.move_to(bracket, t);
+            pb.line_to(r, t);
+            pb.line_to(r, b);
+            pb.line_to(bracket, b);
+            let tip = r - 4.0 * s;
+            pb.move_to(l, cy);
+            pb.line_to(tip, cy);
+            pb.move_to(tip - 3.0 * s, cy - 3.0 * s);
+            pb.line_to(tip, cy);
+            pb.line_to(tip - 3.0 * s, cy + 3.0 * s);
         }
     }
     let Some(path) = pb.finish() else { return };

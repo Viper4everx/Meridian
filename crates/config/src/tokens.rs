@@ -175,6 +175,28 @@ pub struct ThemeStyle {
     pub folder_shape: Option<String>,
     pub folder_stroke: Option<Color>,
     pub folder_mark: Option<Color>,
+    /// The selected item in Nexus's sidebar (D95, from your theme
+    /// pictures): its fill, text, a bar down its left side, and an
+    /// outline. Unset: a soft tint, as before.
+    pub side_fill: Option<Color>,
+    pub side_text: Option<Color>,
+    pub side_bar: Option<Color>,
+    pub side_box: Option<Color>,
+    /// Section names in the sidebar (HOME, SHARED DRIVES).
+    pub side_heading: Option<Color>,
+    /// The list's dates, sizes and kinds, and its file symbols.
+    pub list_meta: Option<Color>,
+    pub list_icon: Option<Color>,
+    /// Nexus's footer: its text colour, in a typewriter font, in capitals.
+    pub foot_text: Option<Color>,
+    #[serde(default)]
+    pub foot_mono: bool,
+    #[serde(default)]
+    pub foot_caps: bool,
+    /// The window switcher button: its face, ring and symbol.
+    pub orb_fill: Option<Color>,
+    pub orb_ring: Option<Color>,
+    pub orb_icon: Option<Color>,
 }
 
 /// The wallpaper's two greys.
@@ -301,6 +323,17 @@ impl Tokens {
                     pattern_size: Some(16),
                     folder_top: Some(c(0x22, 0xD3, 0xEE)),
                     folder_bottom: Some(c(0x08, 0x91, 0xB2)),
+                    // From the Grid Matte picture (D95).
+                    highlight: Some(c(0x2A, 0x2F, 0x3A)),
+                    side_fill: Some(c(0x1D, 0x22, 0x2B)),
+                    side_box: Some(c(0x2A, 0x2F, 0x3A)),
+                    side_heading: Some(c(0x64, 0x74, 0x8B)),
+                    list_meta: Some(c(0x94, 0xA3, 0xB8)),
+                    foot_text: Some(c(0x94, 0xA3, 0xB8)),
+                    foot_mono: true,
+                    orb_fill: Some(c(0x18, 0x1B, 0x22)),
+                    orb_ring: Some(c(0x2E, 0x34, 0x40)),
+                    orb_icon: Some(c(0x22, 0xD3, 0xEE)),
                     ..ThemeStyle::default()
                 },
             },

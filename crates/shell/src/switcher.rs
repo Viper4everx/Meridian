@@ -275,7 +275,10 @@ fn save_spot(spot: Spot) {
 }
 
 /// Style and colours from the settings (defaults, IT policy, the person's).
-fn read_settings(accent: Rgb) -> (Style, Rgb, Rgb) {
+/// The list or icons style, and the button's face, symbol and ring
+/// colours: the person's choice in Settings, or else the theme's own
+/// (D95, from your theme pictures), or else the accent.
+fn read_settings(accent: Rgb, look: &Look) -> (Style, Rgb, Rgb, Rgb) {
     use meridian_config::settings::{Layers, SettingsDirs};
     let (purpose, _) =
         meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
@@ -291,12 +294,17 @@ fn read_settings(accent: Rgb) -> (Style, Rgb, Rgb) {
     } else {
         Style::List
     };
+    let chosen = layers.get("switcher", "button_color").is_some()
+        || layers.get("switcher", "border_and_icon_color").is_some();
+    if let (Some((face, ring, icon)), false) = (look.orb_colors, chosen) {
+        return (style, rgb_of(face), rgb_of(icon), rgb_of(ring));
+    }
     let (button, icon) = logic::resolve_colors(
         &text("button_color", "accent"),
         &text("border_and_icon_color", "auto"),
         accent,
     );
-    (style, button, icon)
+    (style, button, icon, icon)
 }
 
 // ------------------------------------------------------------- drawing
@@ -355,9 +363,14 @@ fn orb_path(
 }
 
 /// The button as a picture: soft shadow and glow, the face (round, or
-/// the theme's shape), a thin light rim and the layers symbol, `SURFACE`
-/// pixels square.
-fn button_picture(face: Rgb, icon: Rgb, shape: crate::style::OrbShape) -> image::Handle {
+/// the theme's shape), a thin rim and the two-windows symbol (D95, as in
+/// your theme pictures), `SURFACE` pixels square.
+fn button_picture(
+    face: Rgb,
+    icon: Rgb,
+    ring: Rgb,
+    shape: crate::style::OrbShape,
+) -> image::Handle {
     use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, PixmapPaint, Stroke, Transform};
     let size = SURFACE as u32;
     let Some(mut pixmap) = Pixmap::new(size, size) else {
@@ -386,7 +399,7 @@ fn button_picture(face: Rgb, icon: Rgb, shape: crate::style::OrbShape) -> image:
     for i in 0..10 {
         let grow = 10.0 - i as f32;
         disc(&mut pixmap, c, c + 2.5, r + grow, (0, 0, 0), 0.035);
-        disc(&mut pixmap, c, c, r + grow * 0.8, face, 0.025);
+        disc(&mut pixmap, c, c, r + grow * 0.8, ring, 0.025);
     }
     disc(&mut pixmap, c, c, r, face, 1.0);
     // The rim.
@@ -394,7 +407,7 @@ fn button_picture(face: Rgb, icon: Rgb, shape: crate::style::OrbShape) -> image:
     orb_path(&mut pb, c, c, r - 0.75, shape);
     if let Some(path) = pb.finish() {
         let mut paint = Paint::default();
-        paint.set_color_rgba8(icon.0, icon.1, icon.2, 150);
+        paint.set_color_rgba8(ring.0, ring.1, ring.2, 230);
         paint.anti_alias = true;
         let stroke = Stroke {
             width: 1.5,
@@ -402,8 +415,8 @@ fn button_picture(face: Rgb, icon: Rgb, shape: crate::style::OrbShape) -> image:
         };
         pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
     }
-    if let Some(symbol) = meridian_icons::render_pixmap(Symbol::Layers, 24, icon) {
-        let at = (c - 12.0).round() as i32;
+    if let Some(symbol) = meridian_icons::render_pixmap(Symbol::Copy, 20, icon) {
+        let at = (c - 10.0).round() as i32;
         pixmap.draw_pixmap(
             at,
             at,
@@ -585,12 +598,12 @@ fn open(m: &mut Switcher, by_keyboard: bool) -> Task<Message> {
             close(m)
         };
     }
-    let (style, button, icon) = read_settings(m.accent);
+    let (style, button, icon, ring) = read_settings(m.accent, &m.look);
     m.style = style;
     if (button, icon) != (m.button_rgb, m.icon_rgb) {
         m.button_rgb = button;
         m.icon_rgb = icon;
-        m.button_image = Some(button_picture(button, icon, m.look.orb));
+        m.button_image = Some(button_picture(button, icon, ring, m.look.orb));
     }
     m.apps = apps::load_all();
     m.tiles.borrow_mut().clear();
@@ -692,11 +705,11 @@ fn update(m: &mut Switcher, message: Message) -> Task<Message> {
         Message::Restyle => {
             m.look = Look::load();
             m.accent = rgb_of(m.look.accent);
-            let (style, button, icon) = read_settings(m.accent);
+            let (style, button, icon, ring) = read_settings(m.accent, &m.look);
             m.style = style;
             m.button_rgb = button;
             m.icon_rgb = icon;
-            m.button_image = Some(button_picture(button, icon, m.look.orb));
+            m.button_image = Some(button_picture(button, icon, ring, m.look.orb));
             m.tiles.borrow_mut().clear();
             return Task::none();
         }
@@ -1395,7 +1408,7 @@ pub fn run() -> anyhow::Result<()> {
     let look = Look::load();
     let rtl = crate::style::is_rtl();
     let accent = rgb_of(look.accent);
-    let (style, button_rgb, icon_rgb) = read_settings(accent);
+    let (style, button_rgb, icon_rgb, ring_rgb) = read_settings(accent, &look);
     let spot = load_spot();
     iced_layershell::application(
         move || {
@@ -1416,7 +1429,7 @@ pub fn run() -> anyhow::Result<()> {
                     style,
                     button_rgb,
                     icon_rgb,
-                    button_image: Some(button_picture(button_rgb, icon_rgb, look.orb)),
+                    button_image: Some(button_picture(button_rgb, icon_rgb, ring_rgb, look.orb)),
                     windows: Vec::new(),
                     counts: Vec::new(),
                     current_desktop: 1,

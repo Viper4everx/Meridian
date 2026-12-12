@@ -41,6 +41,8 @@ const TILE_GAP: f32 = 8.0;
 const PHOTO_W: f32 = 176.0;
 const PHOTO_H: f32 = 132.0;
 const SIDEBAR_W: f32 = 176.0;
+/// The search box (shown with Ctrl+F or by typing, D95).
+const SEARCH_FIELD: &str = "nexus-search";
 /// The list view's row height, and the room before a name: the folder
 /// mark and the picture (D94).
 const LIST_ROW_H: f32 = 24.0;
@@ -106,6 +108,9 @@ struct Nexus {
     /// Where shift-selection starts, as an index into `entries`.
     anchor: Option<usize>,
     view: View,
+    /// The search box is showing (D95: hidden until Ctrl+F or typing, as
+    /// in your theme pictures).
+    searching: bool,
     /// The person picked a view (else the Gallery shows its photo grid).
     view_chosen: bool,
     /// The item under the pointer in the icon view: a soft tint (D94).
@@ -323,6 +328,7 @@ fn boot() -> (Nexus, Task<Message>) {
         anchor: None,
         // A list by default (D94, your choice).
         view: View::List,
+        searching: false,
         view_chosen: false,
         hovered: None,
         thumbs: HashMap::new(),
@@ -1714,10 +1720,24 @@ fn keys(h: &mut Nexus, key: Key, mods: Modifiers) -> Task<Message> {
         h.menu = None;
         return Task::none();
     }
-    if !h.query.is_empty() && key == Key::Named(Named::Escape) {
+    if (h.searching || !h.query.is_empty()) && key == Key::Named(Named::Escape) {
+        h.searching = false;
         return update(h, Message::Search(String::new()));
     }
     let ctrl = mods.control();
+    // Ctrl+F, or simply typing, shows the search box (D95).
+    if let Key::Character(c) = key.as_ref() {
+        let typed = !ctrl && !mods.alt() && !mods.logo() && c.chars().any(|ch| !ch.is_control());
+        if (ctrl && c.eq_ignore_ascii_case("f")) || typed {
+            let start = h.searching;
+            h.searching = true;
+            let focus = iced::widget::operation::focus(SEARCH_FIELD);
+            if typed && !start {
+                return Task::batch([update(h, Message::Search(c.to_string())), focus]);
+            }
+            return focus;
+        }
+    }
     match key.as_ref() {
         Key::Character("c") if ctrl => return update(h, Message::Copy),
         Key::Character("x") if ctrl => return update(h, Message::Cut),
@@ -1876,6 +1896,19 @@ impl Nexus {
             .into()
     }
 
+    /// The list view's small picture (D95, as in your theme pictures): the
+    /// theme's folder (a folder's colour shows as a dot instead), or a
+    /// plain page symbol in the theme's colour.
+    fn list_picture(&self, e: &Entry, px: u32) -> Element<'_, Message> {
+        if e.is_dir {
+            return image(self.picture(1, 0, px * 2, rgb(self.look.folder_bottom)))
+                .width(px as f32)
+                .height(px as f32)
+                .into();
+        }
+        self.symbol(Symbol::Document, px, self.look.list_icon)
+    }
+
     /// The big picture of an entry: its thumbnail, a folder, or a page with
     /// the type written on it.
     fn item_picture(&self, e: &Entry, px: u32) -> Element<'_, Message> {
@@ -1979,14 +2012,22 @@ fn when(t: Option<SystemTime>, offset: i64) -> String {
         return String::new();
     };
     let (day, minutes) = local(secs, offset);
-    format!(
-        "{} {} {}, {:02}:{:02}",
-        day.day,
-        &MONTHS[usize::from(day.month.max(1) - 1)][..3],
-        day.year,
-        minutes / 60,
-        minutes % 60
-    )
+    let (today, _) = local(meridian_shell::dates::now_secs(), offset);
+    let time = format!("{:02}:{:02}", minutes / 60, minutes % 60);
+    // As in your theme pictures (D95): "Today at", "Yesterday at", then
+    // "Dec 7, 2026 at"; the time in 24 hours, like the clock.
+    let days_ago = meridian_shell::dates::days_from_civil(today)
+        - meridian_shell::dates::days_from_civil(day);
+    match days_ago {
+        0 => format!("Today at {time}"),
+        1 => format!("Yesterday at {time}"),
+        _ => format!(
+            "{} {}, {} at {time}",
+            &MONTHS[usize::from(day.month.max(1) - 1)][..3],
+            day.day,
+            day.year
+        ),
+    }
 }
 
 /// A folder in the path at the bottom. The current one is marked: the
@@ -2050,6 +2091,45 @@ fn plain_button<'a>(
     })
 }
 
+/// A place in the sidebar: the theme's selected look (D95) when `active`,
+/// a soft tint under the pointer.
+fn side_button<'a>(
+    look: Look,
+    content: Element<'a, Message>,
+    active: bool,
+) -> button::Button<'a, Message> {
+    button(content).style(move |_, status| {
+        let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        let fill = if active {
+            Some(look.side_fill.unwrap_or(Color {
+                a: 0.16,
+                ..look.accent
+            }))
+        } else if hover {
+            Some(Color {
+                a: 0.08,
+                ..look.ink
+            })
+        } else {
+            None
+        };
+        button::Style {
+            background: fill.map(Background::Color),
+            text_color: look.text,
+            border: Border {
+                radius: (look.radius * 0.6).clamp(0.0, 14.0).into(),
+                color: look.side_box.filter(|_| active).unwrap_or(Color::TRANSPARENT),
+                width: if active && look.side_box.is_some() {
+                    1.0
+                } else {
+                    0.0
+                },
+            },
+            ..button::Style::default()
+        }
+    })
+}
+
 fn sidebar(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
     // Section names in small capitals, bold (D94).
@@ -2062,7 +2142,7 @@ fn sidebar(h: &Nexus) -> Element<'_, Message> {
             text(t.to_uppercase())
                 .size(11)
                 .font(bold)
-                .color(look.text_2)
+                .color(look.side_heading)
                 .wrapping(iced::widget::text::Wrapping::None),
         )
             .padding(iced::Padding {
@@ -2073,18 +2153,60 @@ fn sidebar(h: &Nexus) -> Element<'_, Message> {
             })
             .into()
     };
+    // The selected place in the theme's own way (D95, from your theme
+    // pictures): a fill, a bar down its left side, an outline, its own
+    // text colour; or the soft tint of before.
     let entry =
         |sym: Symbol, label: String, to: Option<Location>, active: bool| -> Element<'_, Message> {
-            let mut b = plain_button(
-                look,
-                row![h.symbol(sym, 18, look.text), text(label).size(14)]
-                    .spacing(10)
-                    .align_y(Alignment::Center)
-                    .into(),
-                active,
-            )
-            .padding([6, 10])
-            .width(Length::Fill);
+            let ink = match look.side_text {
+                Some(c) if active => c,
+                _ => look.text,
+            };
+            let weight = if active && look.side_text.is_some() {
+                iced::font::Weight::Bold
+            } else {
+                iced::font::Weight::Normal
+            };
+            let content = row![
+                h.symbol(sym, 18, ink),
+                text(label).size(14).color(ink).font(iced::Font {
+                    weight,
+                    ..look.font
+                })
+            ]
+            .spacing(10)
+            .align_y(Alignment::Center);
+            let bar = look.side_bar.filter(|_| active);
+            let content: Element<'_, Message> = match bar {
+                Some(c) => row![
+                    container(Space::new().width(3).height(20)).style(move |_: &Theme| {
+                        container::Style {
+                            background: Some(Background::Color(c)),
+                            border: Border {
+                                radius: 2.0.into(),
+                                ..Border::default()
+                            },
+                            ..container::Style::default()
+                        }
+                    }),
+                    content
+                ]
+                .spacing(7)
+                .align_y(Alignment::Center)
+                .into(),
+                None => content.into(),
+            };
+            let mut b = side_button(look, content, active)
+                .padding([6, 10])
+                .width(Length::Fill);
+            if bar.is_some() {
+                b = b.padding(iced::Padding {
+                    top: 6.0,
+                    bottom: 6.0,
+                    left: 0.0,
+                    right: 10.0,
+                });
+            }
             if let Some(to) = to {
                 b = b.on_press(Message::Go(to));
             }
@@ -2143,9 +2265,10 @@ fn sidebar(h: &Nexus) -> Element<'_, Message> {
         plain_button(
             look,
             row![
-                h.symbol(Symbol::Plus, 18, look.text),
-                // On one line, even in the narrower sidebar (D94).
-                text("Connect drive")
+                h.symbol(Symbol::Server, 18, look.text),
+                // On one line, even in the narrower sidebar (D94); a drive
+                // symbol and "+ Connect drive", as in your theme pictures.
+                text("+ Connect drive")
                     .size(14)
                     .wrapping(iced::widget::text::Wrapping::None)
             ]
@@ -2275,8 +2398,10 @@ const TOOLBAR_H: f32 = 58.0;
 fn toolbar(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
     let compact = h.size.width < COMPACT;
-    let faded = faded(look, look.surface_2);
-    // A symbol with its name underneath; faded when it can't be used now.
+    // Buttons that can't be used now are only a little softer, as in your
+    // theme pictures (D95).
+    let faded = look.text_2;
+    // A symbol with its name underneath; softer when it can't be used now.
     let action = |s: Symbol, name: &'static str, msg: Option<Message>, active: bool| {
         let colour = if msg.is_some() { look.text } else { faded };
         let mut inner = Column::new()
@@ -2371,7 +2496,7 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
     left.push(nav);
     left.push(
         text(title_of(h))
-            .size(15)
+            .size(17)
             .font(iced::Font {
                 weight: iced::font::Weight::Bold,
                 // Paper's serif titles (D88).
@@ -2390,6 +2515,7 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
     let mut search_row = vec![
         h.symbol(Symbol::Search, 15, look.text_2),
         text_input("Search", &h.query)
+            .id(SEARCH_FIELD)
             .on_input(Message::Search)
             .size(14)
             .padding([5, 4])
@@ -2452,7 +2578,7 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
     }
     right.push(action(
         Symbol::FolderPlus,
-        "New folder",
+        "New Folder",
         in_folder.then_some(Message::NewFolder),
         false,
     ));
@@ -2516,7 +2642,12 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
     } else {
         iced::alignment::Horizontal::Right
     });
-    let mut parts: Vec<Element<'_, Message>> = vec![left.into(), search.into(), right.into()];
+    // The search box only while searching (D95).
+    let mut parts: Vec<Element<'_, Message>> = if h.searching || !h.query.is_empty() {
+        vec![left.into(), search.into(), right.into()]
+    } else {
+        vec![left.into(), right.into()]
+    };
     if h.rtl {
         parts.reverse();
     }
@@ -2753,18 +2884,37 @@ fn list_header(h: &Nexus) -> Element<'_, Message> {
         weight: iced::font::Weight::Semibold,
         ..look.font
     };
+    // Each column's name, its sort mark at the column's far end, and a
+    // thin line before the next column (D95, as in your theme pictures).
     let column = |label: &'static str, by: Option<SortBy>, share: u16| -> Element<'_, Message> {
-        let mut parts: Vec<Element<'_, Message>> =
-            vec![text(label).size(12).font(bold).color(look.text_2).into()];
+        let right = by == Some(SortBy::Size);
+        let mut parts: Vec<Element<'_, Message>> = Vec::new();
+        if right {
+            parts.push(Space::new().width(Length::Fill).into());
+        }
+        parts.push(text(label).size(12).font(bold).color(look.text_2).into());
+        if !right {
+            parts.push(Space::new().width(Length::Fill).into());
+        }
         if let Some(b) = by {
             if h.sort.0 == b {
                 parts.push(
-                    text(if h.sort.1 { "\u{25B2}" } else { "\u{25BC}" })
-                        .size(8)
+                    text(if h.sort.1 { "\u{02C4}" } else { "\u{02C5}" })
+                        .size(11)
                         .color(look.text_2)
                         .into(),
                 );
             }
+        }
+        if by != Some(SortBy::Kind) && label != "Deleted" {
+            parts.push(
+                container(Space::new().width(1).height(14))
+                    .style(move |_: &Theme| container::Style {
+                        background: Some(Background::Color(look.line)),
+                        ..container::Style::default()
+                    })
+                    .into(),
+            );
         }
         if h.rtl {
             parts.reverse();
@@ -2856,8 +3006,11 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
         .size(14)
         .color(look.text_2)
         .width(10);
-    let mut name_cell = row![name].spacing(6).align_y(Alignment::Center);
-    // A folder's colour, as a small dot after its name.
+    // The name, then a folder's colour as a dot at the end of the column
+    // (D95, as in your theme pictures).
+    let mut name_cell = row![container(name).width(Length::Fill).clip(true)]
+        .spacing(6)
+        .align_y(Alignment::Center);
     if let Some((r, g, b)) = e.is_dir.then(|| h.colors.get(&e.path)).flatten() {
         name_cell = name_cell.push(
             container(Space::new().width(8).height(8)).style(move |_: &Theme| {
@@ -2872,7 +3025,7 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
             }),
         );
     }
-    let lead = row![mark, h.item_picture(e, 18)]
+    let lead = row![mark, h.list_picture(e, 16)]
         .spacing(6)
         .align_y(Alignment::Center)
         .width(LIST_LEAD);
@@ -2916,12 +3069,13 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
             cells.push(
                 text(when(e.modified, offset))
                     .size(13)
-                    .color(look.text_2)
+                    .color(look.list_meta)
                     .wrapping(iced::widget::text::Wrapping::None)
                     .width(Length::FillPortion(COL_MODIFIED))
                     .into(),
             );
         }
+        // Sizes line up on the right (D95).
         cells.push(
             text(if e.is_dir {
                 "--".to_string()
@@ -2929,15 +3083,17 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
                 files::human_size(e.size)
             })
             .size(13)
-            .color(look.text_2)
+            .color(look.list_meta)
+            .wrapping(iced::widget::text::Wrapping::None)
+            .align_x(iced::alignment::Horizontal::Right)
             .width(Length::FillPortion(COL_SIZE))
             .into(),
         );
         if wide {
             cells.push(
-                text(e.kind.describe())
+                text(files::kind_label(&e.name, e.is_dir))
                     .size(13)
-                    .color(look.text_2)
+                    .color(look.list_meta)
                     .wrapping(iced::widget::text::Wrapping::None)
                     .width(Length::FillPortion(COL_KIND))
                     .into(),
@@ -3099,6 +3255,20 @@ fn content(h: &Nexus) -> Element<'_, Message> {
 
 fn footer(h: &Nexus) -> Element<'_, Message> {
     let look = h.look;
+    // The theme's footer (D95, from your theme pictures): its colour, a
+    // typewriter font, capitals.
+    let font = if look.foot_mono {
+        iced::Font::MONOSPACE
+    } else {
+        look.font
+    };
+    let words = move |t: String| -> String {
+        if look.foot_caps {
+            t.to_uppercase()
+        } else {
+            t
+        }
+    };
     let mut items: Vec<Element<'_, Message>> = Vec::new();
     if let Location::Folder(p) = &h.location {
         let crumbs = files::breadcrumbs(p, &h.home);
@@ -3119,11 +3289,19 @@ fn footer(h: &Nexus) -> Element<'_, Message> {
                         Symbol::Chevron
                     },
                     12,
-                    look.text_2,
+                    look.foot_text,
                 ));
             }
+            // The current folder in the theme's crumb colours; the others
+            // in the footer's.
+            let label = text(words(name)).size(13).font(font);
+            let label = if i == last {
+                label
+            } else {
+                label.color(look.foot_text)
+            };
             items.push(
-                crumb_button(look, text(name).size(13).into(), i == last)
+                crumb_button(look, label.into(), i == last)
                     .padding([3, 8])
                     .on_press(Message::Go(Location::Folder(path)))
                     .into(),
@@ -3147,6 +3325,21 @@ fn footer(h: &Nexus) -> Element<'_, Message> {
     // On organization computers only (blueprint).
     if h.organization {
         items.push(text("Managed by IT").size(12).color(look.text_2).into());
+    }
+    // How many items are here (D95, as in your theme pictures).
+    if !matches!(h.location, Location::Cloud(_)) {
+        let n = h.entries.len();
+        items.push(
+            text(words(if n == 1 {
+                "1 item".to_string()
+            } else {
+                format!("{n} items")
+            }))
+            .size(12)
+            .font(font)
+            .color(look.foot_text)
+            .into(),
+        );
     }
     if h.rtl {
         items.reverse();

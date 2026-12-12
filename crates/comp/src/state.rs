@@ -1261,6 +1261,8 @@ pub fn themed_tokens(user: bool) -> Tokens {
     p.text_2 = mix(c.title_text, c.title_bar, 0.12);
     p.text_3 = mix(c.title_text, c.title_bar, 0.45);
     p.accent = c.highlight;
+    // The accent itself: the Send to desktop symbol (D95).
+    p.accent_2 = Some(c.accent);
     p.red = c.red;
     p.line = Some(c.line);
     p.line_strong_opacity = c.line_strong_opacity;
