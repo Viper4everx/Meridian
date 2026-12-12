@@ -1369,7 +1369,7 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
             crate::apps::PATH,
             crate::apps::AppsService::new(audit.clone()),
         )?
-        .serve_at(crate::disk::PATH, crate::disk::DiskService)?
+        .serve_at(crate::disk::PATH, crate::disk::DiskService::default())?
         .serve_at(
             crate::drivers::PATH,
             crate::drivers::DriversService::new(audit.clone()),

@@ -248,7 +248,32 @@ fn write_private(path: &str, text: &str) -> std::io::Result<()> {
     f.write_all(text.as_bytes())
 }
 
-pub struct DiskService;
+#[derive(Default)]
+pub struct DiskService {
+    /// Who was last shown a recovery key, and when: that person may then
+    /// say "I've written it down" without the administrator password
+    /// again (it only deletes the computer's copy).
+    shown_to: std::sync::Mutex<Option<(u32, std::time::Instant)>>,
+}
+
+/// How long after seeing the key "I've written it down" needs no password.
+const SHOWN_FOR: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+impl DiskService {
+    fn note_shown(&self, uid: u32) {
+        if let Ok(mut s) = self.shown_to.lock() {
+            *s = Some((uid, std::time::Instant::now()));
+        }
+    }
+
+    fn recently_shown(&self, uid: u32) -> bool {
+        self.shown_to
+            .lock()
+            .ok()
+            .and_then(|s| *s)
+            .is_some_and(|(who, when)| who == uid && when.elapsed() < SHOWN_FOR)
+    }
+}
 
 #[zbus::interface(name = "org.meridian.Disk1")]
 impl DiskService {
@@ -306,6 +331,7 @@ impl DiskService {
         let key = std::fs::read_to_string(RECOVERY_KEY_FILE)
             .map_err(|_| failed("There is no recovery key to show."))?;
         info!(user = %caller.user, "disk recovery key shown");
+        self.note_shown(caller.uid);
         Ok(key.trim().to_string())
     }
 
@@ -316,7 +342,10 @@ impl DiskService {
         #[zbus(header)] header: Header<'_>,
     ) -> zbus::fdo::Result<()> {
         let caller = identify(conn, &header).await?;
-        authorize(conn, &caller, ACTION_DISK).await?;
+        // The person who just saw it: no second password.
+        if !self.recently_shown(caller.uid) {
+            authorize(conn, &caller, ACTION_DISK).await?;
+        }
         let _ = std::fs::remove_file(RECOVERY_KEY_FILE);
         info!(user = %caller.user, "disk recovery key written down");
         Ok(())
@@ -402,6 +431,7 @@ impl DiskService {
         // A key the installer made, not yet written down, is now replaced.
         let _ = std::fs::remove_file(RECOVERY_KEY_FILE);
         info!(user = %caller.user, "new disk recovery key");
+        self.note_shown(caller.uid);
         Ok(key)
     }
 
@@ -519,6 +549,15 @@ mod tests {
         assert_eq!(slot_type(list, 2).as_deref(), Some("password"));
         assert_eq!(slot_type(list, 1).as_deref(), Some("tpm2"));
         assert_eq!(slot_type(list, 5), None);
+    }
+
+    #[test]
+    fn only_the_person_who_saw_the_key_skips_the_password() {
+        let service = DiskService::default();
+        assert!(!service.recently_shown(1000));
+        service.note_shown(1000);
+        assert!(service.recently_shown(1000));
+        assert!(!service.recently_shown(1001));
     }
 
     #[test]

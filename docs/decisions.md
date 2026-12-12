@@ -1932,3 +1932,21 @@ files were lost for good. Your choice: the installer makes the key.
   without one, and Settings offers "Make a recovery key".
 - The installer step is a small Python job (the installer, Calamares,
   runs its steps in Python or shell; there is no Rust option there).
+- **Only one password prompt:** after seeing the key, "I've written it
+  down" doesn't ask for the administrator password again (for the same
+  person, within 30 minutes; it only deletes the computer's copy). The
+  password window now says "Changing how the disk unlocks, or seeing its
+  recovery key, needs the administrator password."
+- **Tested** in the test machine: a real install with encryption. The
+  installer's log said "recovery key added", and the disk had a second
+  key slot. The key file was readable only by the system. At sign-in the
+  card "Write down your recovery key" came up. Settings showed the key
+  after the administrator password; "I've written it down" deleted the
+  copy. "Make a new recovery key" (disk password) showed a new key and
+  removed the old one's slot, leaving only the disk password's slot. After a restart,
+  typing the new key at the start-up prompt unlocked the disk. Not yet
+  tried in the test machine: the single-password change above (checked
+  by a test), and a computer with the security chip.
+- **Small thing noticed:** the start-up prompt says "Enter your disk
+  passphrase". The recovery key works there too, but the prompt doesn't
+  say so.

@@ -137,8 +137,8 @@
   </action>
 
   <action id="org.meridian.disk.manage">
-    <description>Set up disk unlocking</description>
-    <message>Setting up how the disk unlocks needs the administrator password.</message>
+    <description>Set up disk unlocking and the recovery key</description>
+    <message>Changing how the disk unlocks, or seeing its recovery key, needs the administrator password.</message>
     <defaults>
       <!-- Milestone 16, D51: the security chip and a PIN. -->
       <allow_any>no</allow_any>
