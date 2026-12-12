@@ -823,6 +823,9 @@ impl Meridian {
 
     pub fn restyle(&mut self) {
         self.tokens = themed_tokens(true);
+        // The plain background is made again in the new colours (a theme's
+        // own desktop, D95).
+        self.wallpapers.clear();
         self.wallpaper
             .choose(meridian_config::appearance::Appearance::load(true).wallpaper);
         for m in &mut self.windows {

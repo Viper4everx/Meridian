@@ -2001,3 +2001,47 @@ every theme.
     the icon view (no boxes, a soft tint under the pointer).
   - The drawer: grey edge; the line above its search box now matches it
     too (it was still the accent).
+
+## D95. The 16 themes follow your pictures (2026-12-12)
+
+You said the themes didn't look like the pictures you sent. They didn't:
+I had worked from the colour values, not compared the pictures. This
+time every theme was photographed in the test machine with the same
+folders and files as the pictures and compared side by side, three times.
+
+- **Every theme:**
+  - The window's edge, and the lines inside Nexus, are each theme's own
+    subtle colour (read from the pictures), not the bright accent.
+  - Title bar buttons small and thin, in a softer colour; the Send to
+    desktop symbol is an arrow into a bracket, in the accent.
+  - Nexus: no search box until you press Ctrl+F or start typing (Escape
+    hides it); "New Folder"; buttons that can't be used now only a
+    little softer; a bigger folder name; the View button shows the view
+    it switches to.
+  - Nexus's list: thin lines between the column names, the sort mark at
+    the column's end, sizes lined up on the right, dates as "Today at",
+    "Yesterday at" or "Dec 7, 2026 at" (24-hour time, like the clock),
+    kinds such as "PNG Image", "Plain Text", "Markdown", plain page
+    symbols, folders in the theme's colour with a folder's colour as a
+    dot at the end of its name (the icon view still shows coloured
+    folders).
+  - Nexus's footer: "8 items" on the right; the current folder in each
+    theme's own chip.
+  - Sidebar: "+ Connect drive" with a drive symbol.
+  - The window switcher button: two-windows symbol, in each theme's own
+    face, ring and symbol colours (unless chosen in Settings).
+- **Per theme** (from the pictures): the selected place in the sidebar
+  (a fill, a bar down its left side, an outline, its own text colour),
+  the section names' colour, the colour of dates, sizes and kinds, and
+  the footer's colour, typewriter font and capitals.
+- **Swiss Ink** now uses Kalam, a handwriting font like the picture's
+  (free, Open Font License; added to Amana with its licence file).
+- **Paper's** list names and column names are in italic serif.
+- **Desktops:** Strawberry Ribbon (pink), Swiss Ink (cream) and Paper
+  (dark brown) have their own background, while the wallpaper setting is
+  "auto", the new default; every other theme keeps the Tide picture. A
+  wallpaper chosen in Appearance Studio still wins.
+- **Fixed on the way:** a plain-colour background kept its old colour
+  after a theme change.
+- **Not matched yet** (small): Swiss Ink's desktop dots, the exact sort
+  arrow, and the 12-hour times in the pictures (the clock uses 24 hours).
