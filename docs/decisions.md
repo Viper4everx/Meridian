@@ -2043,5 +2043,14 @@ folders and files as the pictures and compared side by side, three times.
   wallpaper chosen in Appearance Studio still wins.
 - **Fixed on the way:** a plain-colour background kept its old colour
   after a theme change.
+- **After your second look** (the title bars, and the lines stopping):
+  - Title bars: the buttons are spread out (28 points each) with a gap
+    from the window's edge; in the boxed themes each button is its own
+    small box with room between; the line under the title bar is one
+    pixel; Army Green, Industrial, Futuristic and Mecha Cockpit have
+    spaced-out capitals in a typewriter font (Mecha Cockpit and
+    Strawberry Ribbon bold).
+  - Nexus's list runs edge to edge, and its shaded rows go on to the
+    bottom of the window, as in the pictures.
 - **Not matched yet** (small): Swiss Ink's desktop dots, the exact sort
   arrow, and the 12-hour times in the pictures (the clock uses 24 hours).
