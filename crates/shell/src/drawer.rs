@@ -464,7 +464,7 @@ fn view(d: &Drawer, _window: iced::window::Id) -> Element<'_, Message> {
         .height(1)
         .width(Length::Fill)
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.accent)),
+            background: Some(Background::Color(crate::style::strong_line(look))),
             ..container::Style::default()
         });
 

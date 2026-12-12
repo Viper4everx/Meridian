@@ -752,7 +752,9 @@ title_bar = "#140E2E"
 line = "#A78BFA"
 line_opacity = 0.20
 line_strong_opacity = 0.38
-panel_opacity = 0.72
+# The document's 0.72 let text behind menus and the drawer show through
+# (they have no blur); a little more solid keeps them readable.
+panel_opacity = 0.84
 
 [themes.cosmic.style]
 blur = true

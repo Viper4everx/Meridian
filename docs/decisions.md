@@ -1988,3 +1988,16 @@ every theme.
   - Already as asked: the toolbar's labelled New folder, Rename, Delete
     and View buttons, the bold folder name, and Trash at the bottom.
   - Kept (not in your choices): the search box in the toolbar.
+- **Tested** in the test machine, all three themes switched live from the
+  settings service:
+  - **Cosmic:** starfield in Nexus, violet glow and border, pink pill,
+    violet switcher orb. The drawer and panels were too see-through to
+    read (text behind showed through: unlike windows, they have no blur),
+    so Cosmic's menus and panels are a little more solid (0.84 instead
+    of the document's 0.72).
+  - **Executive Pro and Executive Light:** solid, readable everywhere
+    looked (Nexus, the drawer, the top bar).
+  - Nexus: the list view (columns, 24-point rows, "--", the › mark) and
+    the icon view (no boxes, a soft tint under the pointer).
+  - The drawer: grey edge; the line above its search box now matches it
+    too (it was still the accent).
