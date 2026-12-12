@@ -382,13 +382,13 @@ mod tests {
         };
         let at = |x| hit_test(FRAME, rtl, Point::new(x, 110));
         assert_eq!(at(110), Some(Hit::Button(Button::Close)));
-        assert_eq!(at(150), Some(Hit::Button(Button::Maximize)));
+        assert_eq!(at(135), Some(Hit::Button(Button::Maximize)));
         let third = if MINIMIZE_BUTTON {
             Hit::Button(Button::Minimize)
         } else {
             Hit::TitleBar
         };
-        assert_eq!(at(190), Some(third));
+        assert_eq!(at(160), Some(third));
         assert_eq!(at(230), Some(Hit::TitleBar));
         assert_eq!(at(690), Some(Hit::TitleBar));
     }
