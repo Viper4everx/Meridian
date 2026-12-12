@@ -2143,3 +2143,22 @@ gave "That's your own friend code"), and Read QR code on screen (Sam's QR
 in the Image Viewer was found while my own QR was also showing). Unit
 tests: a code survives being turned into a QR code and read back; my own
 code is skipped; a blank picture finds nothing.
+
+**Only the QR code (your answer, later the same day).** The text friend
+code is hidden; the QR code is the only way it is shown or added. In
+Contacts:
+- **Your QR code:** always shown (no Show button), with "Send this picture
+  to people you want to chat with, any way you like", and **Save as a
+  picture** (now "My Amana QR code.png" in Pictures).
+- **Add a friend:** **From a QR picture…** and **Read QR code on screen**.
+  Once a code is found, "Found your friend's QR code. Press Add to ask to
+  add them." and an **Add** button appear; Add says "Request sent."
+- **Removed:** the code text, its **Copy** button, and the "Paste or type
+  their friend code" box. (Underneath, the QR code still holds the same
+  friend code; nothing changed in how people connect.)
+- Messages' empty list now says "anywhere with their QR code".
+- **Not added:** a 20-letter invite code (it would need the friend's
+  computer to be on and a temporary Tor address; you decided against it)
+  and a "Copy picture" button (only suggested).
+- **Tested in the test computer:** the new layout, From a QR picture
+  (Sam's picture in Downloads), Add, and "Request sent."

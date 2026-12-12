@@ -1410,7 +1410,7 @@ impl Chat {
         if home.is_some_and(|h| !h.others()) {
             col = col.push(
                 container(
-                    text("Nobody to chat with yet. Add people in Contacts: at home, or anywhere with their friend code.")
+                    text("Nobody to chat with yet. Add people in Contacts: at home, or anywhere with their QR code.")
                         .size(12)
                         .color(look.text_2),
                 )

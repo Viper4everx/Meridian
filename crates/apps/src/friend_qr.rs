@@ -68,10 +68,10 @@ pub fn picture(code: &str, scale: usize) -> Option<(u32, Vec<u8>)> {
 
 /// Saves my QR code in Pictures; answers where.
 pub fn save(code: &str, home: &Path) -> Result<PathBuf, String> {
-    let (side, pixels) = picture(code, SAVED_SCALE).ok_or("Your friend code isn't ready yet.")?;
+    let (side, pixels) = picture(code, SAVED_SCALE).ok_or("Your QR code isn't ready yet.")?;
     let folder = home.join("Pictures");
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    let path = folder.join("My Amana friend code.png");
+    let path = folder.join("My Amana QR code.png");
     image::save_buffer(&path, &pixels, side, side, image::ExtendedColorType::Rgba8)
         .map_err(|e| format!("The picture could not be saved: {e}"))?;
     Ok(path)
@@ -105,7 +105,7 @@ pub fn find(width: u32, height: u32, rgba: &[u8], mine: &str) -> Option<String> 
 fn not_found(width: u32, height: u32, rgba: &[u8], mine: &str, nothing: &str) -> String {
     match find(width, height, rgba, "") {
         Some(own) if !mine.is_empty() && qr_text(&own) == qr_text(mine) => {
-            "That\u{2019}s your own friend code. Use the QR code your friend sent you.".into()
+            "That\u{2019}s your own QR code. Use the one your friend sent you.".into()
         }
         _ => nothing.into(),
     }
@@ -123,7 +123,7 @@ pub fn find_in_file(path: &Path, mine: &str) -> Result<String, String> {
             h,
             pixels,
             mine,
-            "No friend code QR code was found in that picture.",
+            "No Amana QR code was found in that picture.",
         )
     })
 }
@@ -158,7 +158,7 @@ pub async fn find_on_screen(mine: String) -> Result<String, String> {
                 height,
                 &pixels,
                 &mine,
-                "No friend code QR code was found on the screen. Open the picture so \
+                "No Amana QR code was found on the screen. Open the picture so \
                  it\u{2019}s clearly visible, then try again.",
             )
         })
