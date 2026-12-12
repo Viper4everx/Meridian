@@ -50,6 +50,8 @@ pub struct Look {
     pub crumb_box: Option<Color>,
     /// A font for titles only (Paper's serif, D88).
     pub title_font: Option<iced::Font>,
+    /// The toolbar heading isn't bold ("regular" in the theme, D95).
+    pub heading_regular: bool,
     /// Window titles in capitals (the theme's choice, D88).
     pub caps: bool,
     /// The window switcher button's shape (D88).
@@ -226,6 +228,7 @@ impl Look {
             crumb: s.crumb.map(color),
             crumb_text: s.crumb_text.map(color),
             crumb_box: s.crumb_box.map(color),
+            heading_regular: s.heading_weight.as_deref() == Some("regular"),
             title_font: s
                 .title_font
                 .as_deref()

@@ -2499,7 +2499,11 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
         text(title_of(h))
             .size(17)
             .font(iced::Font {
-                weight: iced::font::Weight::Bold,
+                weight: if look.heading_regular {
+                    iced::font::Weight::Normal
+                } else {
+                    iced::font::Weight::Bold
+                },
                 // Paper's serif titles (D88).
                 ..look.title_font.unwrap_or(iced::Font::DEFAULT)
             })

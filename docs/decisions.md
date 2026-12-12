@@ -2054,3 +2054,10 @@ folders and files as the pictures and compared side by side, three times.
     bottom of the window, as in the pictures.
 - **Not matched yet** (small): Swiss Ink's desktop dots, the exact sort
   arrow, and the 12-hour times in the pictures (the clock uses 24 hours).
+
+**Executive Pro and Executive Light (later in D95).** You sent two more pictures. I measured
+their colours and set them in `theme/tokens.toml`: title bar, toolbar, sidebar, list, footer,
+the blue selected item with its left bar, the breadcrumb chip, the rounded-square switcher
+button and the desktop colour. A new theme setting, `heading_weight = "regular"`, makes the
+big folder name in the toolbar not bold (Executive Light and Swiss Ink, as in the pictures).
+Tested in the VM side by side with the pictures; clippy and tests pass.

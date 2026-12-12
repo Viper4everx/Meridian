@@ -380,6 +380,7 @@ line_opacity = 0.45
 line_strong_opacity = 0.90
 
 [themes.swiss_ink.style]
+heading_weight = "regular"
 highlight = "#141414"
 corners = "sketch"
 ink_shadow = true
@@ -1033,9 +1034,9 @@ folder_top = "#A78BFA"
 folder_bottom = "#6D28D9"
 
 [themes.executive_pro]  # solid charcoal, executive blue, no blur
-bar = "#0D1016"
-surface = "#181C24"
-surface_2 = "#12151C"
+bar = "#0C0F15"
+surface = "#1B1F29"
+surface_2 = "#14171E"
 surface_3 = "#262D3B"
 text = "#FFFFFF"
 text_2 = "#CBD5E1"
@@ -1045,29 +1046,44 @@ accent_2 = "#60A5FA"
 green = "#4CC38A"
 red = "#F07067"
 amber = "#F59E0B"
-title_bar = "#202530"
+title_bar = "#1C222B"
 line_opacity = 0.12
 line_strong_opacity = 0.16
 
 [themes.executive_pro.style]
-top_bar = "#0D1016"
+top_bar = "#0C0F15"
 top_bar_opacity = 1.0
 top_bar_line = "#FFFFFF"
 top_bar_line_opacity = 0.14
 pill = "#3B82F6"
 pill_text = "#FFFFFF"
-pill_idle = "#1E2430"
+pill_idle = "#1A1F29"
 radius = 10
 sheen = 0.08
-crumb = "#262D3B"
+crumb = "#232A37"
 crumb_text = "#FFFFFF"
 folder_top = "#60A5FA"
 folder_bottom = "#3B82F6"
+# From your Executive picture (D95).
+highlight = "#40454B"
+side_fill = "#1D3052"
+side_bar = "#60A5FA"
+side_text = "#FFFFFF"
+side_heading = "#94A3B8"
+list_meta = "#CBD5E1"
+foot_text = "#E2E8F0"
+crumb_box = "#4B505B"
+orb = "rounded_square"
+orb_fill = "#1E2430"
+orb_ring = "#565B64"
+orb_icon = "#FFFFFF"
+desktop = "#0B0E14"
+desktop_edge = "#05070A"
 
 [themes.executive_light]  # clean cool grey, executive blue, no blur
-bar = "#ECEEF2"
-surface = "#F3F4F6"
-surface_2 = "#E5E7EB"
+bar = "#E3E5EB"
+surface = "#F1F3F6"
+surface_2 = "#E6E9ED"
 surface_3 = "#DCDFE6"
 text = "#111827"
 text_2 = "#374151"
@@ -1077,13 +1093,14 @@ accent_2 = "#1E3A8A"
 green = "#16704A"
 red = "#B5322A"
 amber = "#8A5200"
-title_bar = "#E5E7EB"
+title_bar = "#E7E8ED"
 line = "#000000"
 line_opacity = 0.14
 line_strong_opacity = 0.28
 
 [themes.executive_light.style]
-top_bar = "#ECEEF2"
+heading_weight = "regular"
+top_bar = "#E3E5EB"
 top_bar_opacity = 1.0
 top_bar_text = "#111827"
 top_bar_line = "#C7CBD3"
@@ -1092,7 +1109,23 @@ pill_text = "#FFFFFF"
 pill_idle = "#DCDFE6"
 radius = 10
 sheen = 0.45
-crumb = "#DCDFE6"
+crumb = "#DEE1E7"
 crumb_text = "#111827"
 folder_top = "#93C5FD"
 folder_bottom = "#60A5FA"
+# From your Executive picture (D95).
+highlight = "#B7BCC7"
+side_fill = "#C8D3ED"
+side_bar = "#2563EB"
+side_text = "#1E3A8A"
+side_heading = "#4B5563"
+list_meta = "#475569"
+foot_text = "#374151"
+crumb_box = "#B5BAC5"
+orb = "rounded_square"
+orb_fill = "#E4E7EC"
+orb_ring = "#B6BCC6"
+orb_icon = "#2563EB"
+title_weight = "bold"
+desktop = "#B8BDC7"
+desktop_edge = "#ABB0BB"

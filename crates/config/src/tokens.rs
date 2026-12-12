@@ -204,6 +204,9 @@ pub struct ThemeStyle {
     /// "semibold"), as in your theme pictures (D95).
     pub title_spacing: Option<f64>,
     pub title_weight: Option<String>,
+    /// "regular": the big folder name in the app toolbar isn't bold
+    /// (Swiss Ink, Executive Light pictures, D95).
+    pub heading_weight: Option<String>,
     /// The desktop's own colours (centre, edges) while the wallpaper is
     /// "auto" (D95).
     pub desktop: Option<Color>,
