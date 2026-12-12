@@ -21,6 +21,9 @@ pub struct Dec {
     units: i128,
 }
 
+// These return None on overflow (and div on zero), so they are plain
+// methods rather than the + - × ÷ operators.
+#[allow(clippy::should_implement_trait)]
 impl Dec {
     pub const ZERO: Dec = Dec { units: 0 };
 
@@ -422,6 +425,62 @@ impl Calc {
     }
 }
 
+/// A sum typed into Search ("12*8", "200 + 10%", "1,250 / 4"), worked out
+/// the same way as the Calculator: left to right, percent like
+/// accountants expect (D96). Returns the sum as the Calculator shows it
+/// ("12 × 8") and the answer ("96", or "Error" for dividing by zero).
+/// Anything that isn't a sum (letters, a lone number, "1+") gives None, so
+/// Search goes on finding apps and files.
+pub fn sum(typed: &str) -> Option<(String, String)> {
+    let mut calc = Calc::default();
+    let mut ops = 0;
+    // A number must come before each operation and at the end.
+    let mut number_before = false;
+    let mut last_was_op = false;
+    for c in typed.trim().chars() {
+        match c {
+            '0'..='9' => {
+                calc.digit(c as u8 - b'0');
+                number_before = true;
+                last_was_op = false;
+            }
+            '.' => calc.point(),
+            // Thousands separators: "1,250" is 1250.
+            ',' if number_before && !last_was_op => {}
+            '%' if number_before && !last_was_op => calc.percent(),
+            '+' | '-' | '\u{2212}' | '*' | 'x' | 'X' | '\u{d7}' | '/' | '\u{f7}' => {
+                if !number_before || last_was_op {
+                    return None;
+                }
+                calc.operation(match c {
+                    '+' => Op::Add,
+                    '-' | '\u{2212}' => Op::Sub,
+                    '*' | 'x' | 'X' | '\u{d7}' => Op::Mul,
+                    _ => Op::Div,
+                });
+                ops += 1;
+                last_was_op = true;
+            }
+            ' ' => {}
+            _ => return None,
+        }
+    }
+    if ops == 0 || !number_before || last_was_op {
+        return None;
+    }
+    let line = calc.equals();
+    let answer = if calc.is_error() {
+        "Error".to_string()
+    } else {
+        line.as_ref().map(|l| l.result.display())?
+    };
+    let shown = match line {
+        Some(l) => l.expression,
+        None => calc.expression().trim_end_matches(" =").to_string(),
+    };
+    Some((shown, answer))
+}
+
 /// "1234.5" while typing → "1,234.5"; keeps a trailing point or zeros.
 fn entry_display(entry: &str, percent: bool) -> String {
     let (neg, body) = match entry.strip_prefix('-') {
@@ -571,4 +630,26 @@ mod tests {
         c.equals();
         assert!(c.is_error());
     }
+
+    #[test]
+    fn sums_typed_in_search() {
+        let answer = |t: &str| sum(t).map(|(_, a)| a);
+        assert_eq!(answer("12*8").as_deref(), Some("96"));
+        assert_eq!(answer("12 x 8").as_deref(), Some("96"));
+        assert_eq!(answer("200 + 10%").as_deref(), Some("220"));
+        assert_eq!(answer("1,250 / 4").as_deref(), Some("312.5"));
+        assert_eq!(answer("0.1+0.2").as_deref(), Some("0.3"));
+        assert_eq!(answer("5/0").as_deref(), Some("Error"));
+        // Left to right, as on the Calculator (D42).
+        assert_eq!(answer("2+3*4").as_deref(), Some("20"));
+        assert_eq!(sum("12*8").map(|(s, _)| s).as_deref(), Some("12 \u{d7} 8"));
+    }
+
+    #[test]
+    fn not_a_sum_is_left_to_search() {
+        for t in ["", "firefox", "12", "1+", "+5", "2++3", "x5", "tax 2025", "3 boxes"] {
+            assert_eq!(sum(t), None, "{t}");
+        }
+    }
+
 }

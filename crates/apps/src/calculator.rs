@@ -5,13 +5,12 @@
 //! support, with the on-screen key lighting up as it is typed; Copy puts the
 //! result on the clipboard (and so in the clipboard history).
 //!
-//! The arithmetic is in `calc_math.rs`, with its tests.
-
-mod calc_math;
+//! The arithmetic is in meridian-shell's `calc_math.rs` (Search uses it
+//! too), with its tests.
 
 use std::time::{Duration, Instant};
 
-use calc_math::{Calc, Dec, Op, TapeLine};
+use meridian_shell::calc_math::{Calc, Dec, Op, TapeLine};
 use iced::keyboard::{key::Named, Key, Modifiers};
 use iced::widget::{button, column, container, scrollable, text, Column, Row, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};

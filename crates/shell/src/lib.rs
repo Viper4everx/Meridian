@@ -4,6 +4,7 @@
 pub mod app_themes;
 pub mod apps;
 pub mod bar_style;
+pub mod calc_math;
 pub mod calendar_store;
 pub mod categories;
 pub mod chat;

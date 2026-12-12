@@ -5,6 +5,9 @@
 //! name. Enter opens the top result. People and settings join in Milestones
 //! 11 and 14.
 //!
+//! A sum ("12*8", "200 + 10%") shows its answer as the first result,
+//! worked out like the Calculator; Enter or a click copies it (D96).
+//!
 //! It is shown by the panels helper (panels.rs, D92), which keeps running
 //! between uses. Asking for it while it is open closes it instead, so the
 //! shortcut works like a switch (the same as Super for the drawer).
@@ -51,6 +54,8 @@ pub enum Hit {
     File(usize),
     /// A Settings page (Milestone 14), index into `settings_pages::PAGES`.
     Setting(usize),
+    /// The answer to a typed sum (D96).
+    Answer,
 }
 
 /// At most this many Settings pages among the results.
@@ -186,6 +191,8 @@ pub(crate) struct Search {
     /// Nexus's folder (blueprint: the purple gradient).
     folder_icon: Option<image::Handle>,
     query: String,
+    /// The typed sum and its answer, when the query is a sum.
+    answer: Option<(String, String)>,
     hits: Vec<Hit>,
     selected: usize,
 }
@@ -206,7 +213,12 @@ pub(crate) enum Message {
 
 impl Search {
     fn refresh(&mut self) {
+        self.answer = meridian_shell::calc_math::sum(&self.query);
         self.hits = rank(&self.query, &self.apps, &self.files);
+        if self.answer.is_some() {
+            self.hits.insert(0, Hit::Answer);
+            self.hits.truncate(MAX_RESULTS);
+        }
         self.selected = self.selected.min(self.hits.len().saturating_sub(1));
     }
 
@@ -228,6 +240,16 @@ impl Search {
                 "--page".to_string(),
                 PAGES[*i].id.to_string(),
             ],
+            Some(Hit::Answer) => {
+                // Copy the answer (not "Error"), then close.
+                return match &self.answer {
+                    Some((_, a)) if a != "Error" => {
+                        iced::clipboard::write(a.replace(',', ""))
+                            .chain(Task::done(Message::Close))
+                    }
+                    _ => Task::none(),
+                };
+            }
             None => return Task::none(),
         };
         if argv.is_empty() {
@@ -449,6 +471,28 @@ fn result_row(s: &Search, p: usize, hit: Hit) -> Element<'_, Message> {
             };
             (icon, PAGES[i].title.to_string(), "Settings".to_string())
         }
+        Hit::Answer => {
+            let (sum, answer) = s.answer.clone().unwrap_or_default();
+            // The Calculator's own tile.
+            let icon = match s
+                .apps
+                .iter()
+                .position(|a| a.id == "meridian-calculator.desktop")
+                .and_then(|i| s.tiles.get(&i))
+            {
+                Some(h) => image(h.clone())
+                    .width(ICON_PX as f32)
+                    .height(ICON_PX as f32)
+                    .into(),
+                None => Space::new().width(ICON_PX as f32).into(),
+            };
+            let detail = if answer == "Error" {
+                String::new()
+            } else {
+                "Enter to copy".to_string()
+            };
+            (icon, format!("{sum} = {answer}"), detail)
+        }
     };
     // The 2 px accent bar on the highlighted row's leading edge, as in the
     // drawer.
@@ -581,6 +625,7 @@ pub(crate) fn open(kept: &mut Option<Kept>) -> (Search, Task<Message>) {
                 )
             }),
             query: String::new(),
+            answer: None,
             hits: Vec::new(),
             selected: 0,
         },

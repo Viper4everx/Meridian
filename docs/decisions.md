@@ -2061,3 +2061,15 @@ the blue selected item with its left bar, the breadcrumb chip, the rounded-squar
 button and the desktop colour. A new theme setting, `heading_weight = "regular"`, makes the
 big folder name in the toolbar not bold (Executive Light and Swiss Ink, as in the pictures).
 Tested in the VM side by side with the pictures; clippy and tests pass.
+
+## D96. Calculator in Search, auditors in Settings, every monitor, friend codes (2026-12-12)
+
+**Calculator in Search.** Typing a sum in Search ("12*8", "200 + 10%",
+"1,250 / 4") shows the answer as the first result, with the Calculator's
+icon: "12 × 8 = 96". Enter or a click copies the answer and closes Search.
+It uses the Calculator's own arithmetic (moved from the Calculator app to
+`meridian-shell`'s `calc_math.rs` so both share it), so the answers match:
+exact decimals, percent like accountants expect, and left to right like a
+desk calculator (D42: 2 + 3 × 4 = 20). Dividing by zero shows "Error",
+which isn't copied. Anything that isn't a sum (a word, a lone number,
+"1+") is searched as before. You can type `*` or `x` for ×, and `/` for ÷.
