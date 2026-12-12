@@ -1947,6 +1947,5 @@ files were lost for good. Your choice: the installer makes the key.
   typing the new key at the start-up prompt unlocked the disk. Not yet
   tried in the test machine: the single-password change above (checked
   by a test), and a computer with the security chip.
-- **Small thing noticed:** the start-up prompt says "Enter your disk
-  passphrase". The recovery key works there too, but the prompt doesn't
-  say so.
+- **The start-up prompt** now says "Enter your disk password or
+  recovery key" (your choice), so people know the key goes there.

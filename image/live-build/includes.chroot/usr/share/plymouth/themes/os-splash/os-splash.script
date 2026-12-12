@@ -42,7 +42,7 @@ fun friendly(text) {
     start = text.SubString(0, 32);
     if (start == "Please enter passphrase for disk" ||
         start == "Please enter passphrase for disk ")
-        return "Enter your disk passphrase";
+        return "Enter your disk password or recovery key";
     return text;
 }
 
