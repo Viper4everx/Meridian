@@ -2978,13 +2978,24 @@ fn list_header(h: &Nexus) -> Element<'_, Message> {
     .width(Length::Fill)
     .style(move |_: &Theme| container::Style {
         background: Some(Background::Color(look.surface_2)),
-        border: Border {
-            radius: 6.0.into(),
-            ..Border::default()
-        },
         ..container::Style::default()
     })
     .into()
+}
+
+/// An empty row below the last item, shaded like the rows (D95).
+fn filler_row<'a>(look: Look, index: usize) -> Element<'a, Message> {
+    container(Space::new())
+        .height(LIST_ROW_H)
+        .width(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: (index % 2 == 1).then_some(Background::Color(Color {
+                a: 0.03,
+                ..look.ink
+            })),
+            ..container::Style::default()
+        })
+        .into()
 }
 
 fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Element<'a, Message> {
@@ -3132,10 +3143,6 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
         } else {
             None
         },
-        border: Border {
-            radius: 6.0.into(),
-            ..Border::default()
-        },
         ..container::Style::default()
     });
     mouse_area(body)
@@ -3217,31 +3224,36 @@ fn content(h: &Nexus) -> Element<'_, Message> {
                 .vertical_spacing(TILE_GAP)
                 .into()
         }
-        View::List => Column::with_children(
-            h.entries
-                .iter()
-                .enumerate()
-                .map(|(i, e)| list_row(h, e, offset, i))
-                .collect::<Vec<_>>(),
-        )
-        .into(),
+        // Built below, with rows to the bottom of the window.
+        View::List => Space::new().into(),
     };
-    // The list's header stays put while the rows scroll.
+    // The list's header stays put while the rows scroll. The list runs
+    // edge to edge, and its shaded rows go on to the bottom of the window
+    // (D95, as in your theme pictures).
     if h.shown_view() == View::List {
+        let count = h.entries.len();
+        let rows = iced::widget::responsive(move |size| {
+            let mut col = Column::with_children(
+                h.entries
+                    .iter()
+                    .enumerate()
+                    .map(|(i, e)| list_row(h, e, offset, i))
+                    .collect::<Vec<_>>(),
+            );
+            let room = (size.height / LIST_ROW_H).floor() as usize;
+            for i in count..room {
+                col = col.push(filler_row(h.look, i));
+            }
+            scrollable(col.width(Length::Fill))
+                .height(Length::Fill)
+                .width(Length::Fill)
+                .into()
+        });
         return column![
-            container(list_header(h)).padding(iced::Padding {
-                top: 8.0,
-                bottom: 2.0,
-                left: 16.0,
-                right: 16.0,
-            }),
-            mouse_area(
-                scrollable(container(items).padding([4, 16]).width(Length::Fill))
-                    .height(Length::Fill)
-                    .width(Length::Fill),
-            )
-            .on_press(Message::BackgroundClick)
-            .on_right_press(Message::RightClick(None)),
+            list_header(h),
+            mouse_area(rows)
+                .on_press(Message::BackgroundClick)
+                .on_right_press(Message::RightClick(None)),
         ]
         .into();
     }

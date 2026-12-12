@@ -359,6 +359,7 @@ orb_icon = "#EAB308"
 crumb = "#1E261A"
 crumb_text = "#E7EDE1"
 crumb_box = "#5B6B45"
+title_spacing = 0.14
 
 [themes.swiss_ink]      # hand-drawn sketchbook: black ink, red marker
 bar = "#F7F3E8"
@@ -517,6 +518,7 @@ crumb_text = "#9F1239"
 crumb_box = "#FDA4AF"
 desktop = "#FAC7DC"
 desktop_edge = "#F7B8CF"
+title_weight = "bold"
 
 [themes.industrial]     # machined gunmetal, safety orange
 bar = "#181A1E"
@@ -580,6 +582,8 @@ orb_icon = "#FF5C00"
 crumb = "#2B3038"
 crumb_text = "#FFFFFF"
 crumb_box = "#4B525C"
+title_spacing = 0.14
+title_font = "DejaVu Sans Mono"
 
 [themes.futuristic]     # orbital HUD, holo-blue grid
 bar = "#060C18"
@@ -645,6 +649,8 @@ orb_icon = "#38BDF8"
 crumb = "#0D273A"
 crumb_text = "#E9F3F9"
 crumb_box = "#1E5A80"
+title_spacing = 0.10
+title_font = "DejaVu Sans Mono"
 
 [themes.paper]          # cotton stationery, red margin rule
 bar = "#F4EFE4"
@@ -914,6 +920,8 @@ orb_fill = "#061324"
 orb_ring = "#22D3EE"
 orb_icon = "#EAB308"
 crumb_box = "#EAB308"
+title_spacing = 0.14
+title_weight = "bold"
 
 [wallpaper]
 center = "#62666D"      # lighter middle

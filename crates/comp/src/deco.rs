@@ -17,9 +17,11 @@ pub const RESIZE_MARGIN: i32 = 6;
 pub const CORNER: i32 = 14;
 /// Room around a frame for its shadow and focus ring.
 pub const SHADOW: i32 = 24;
-/// Width of each title bar button (minimize, maximize, close): 24 points,
-/// square with the title bar's height (D94; it was 40).
-pub const BUTTON_W: i32 = 24;
+/// Width of each title bar button (minimize, maximize, close), and the
+/// room between the last one and the window's edge: spread out as in your
+/// theme pictures (D95).
+pub const BUTTON_W: i32 = 28;
+pub const BUTTON_END: i32 = 10;
 
 /// The minimize button was hidden until the floating window switcher
 /// existed (Milestone 7), which brings minimized windows back.
@@ -172,9 +174,9 @@ pub fn hit_test(frame: Rect, style: FrameStyle, p: Point) -> Option<Hit> {
         // Buttons sit at the end of the title bar: the right end, or the
         // left end in right-to-left languages.
         let from_end = if style.rtl {
-            p.x - frame.x - style.border() - style.button_inset
+            p.x - frame.x - style.border() - style.button_inset - BUTTON_END
         } else {
-            frame.right() - style.border() - style.button_inset - p.x
+            frame.right() - style.border() - style.button_inset - BUTTON_END - p.x
         };
         if from_end < 0 {
             // In the corner, before the first button.
@@ -267,11 +269,11 @@ mod tests {
             Some(Hit::TitleBar)
         );
         assert_eq!(
-            hit_test(FRAME, cut, Point::new(right - 30, 110)),
+            hit_test(FRAME, cut, Point::new(right - 45, 110)),
             Some(Hit::Button(Button::Close))
         );
         assert_eq!(
-            hit_test(FRAME, cut, Point::new(right - 22 - 30, 110)),
+            hit_test(FRAME, cut, Point::new(right - 22 - 10 - 28 - 14, 110)),
             Some(Hit::Button(Button::Maximize))
         );
     }
@@ -286,7 +288,7 @@ mod tests {
         let at = |x: i32| hit_test(FRAME, style, Point::new(x, 110));
         // Where Close would be: Minimize; further in: just the title bar;
         // Send to desktop in the middle, like every window (your request).
-        assert_eq!(at(690), Some(Hit::Button(Button::Minimize)));
+        assert_eq!(at(675), Some(Hit::Button(Button::Minimize)));
         assert_eq!(at(650), Some(Hit::TitleBar));
         assert_eq!(at(610), Some(Hit::TitleBar));
         assert_eq!(at(400), Some(Hit::Button(Button::SendTo)));
@@ -320,14 +322,15 @@ mod tests {
     fn regions() {
         assert_eq!(hit(400, 300), Some(Hit::Client));
         assert_eq!(hit(300, 110), Some(Hit::TitleBar));
-        assert_eq!(hit(690, 110), Some(Hit::Button(Button::Close)));
-        assert_eq!(hit(660, 110), Some(Hit::Button(Button::Maximize)));
+        assert_eq!(hit(690, 110), Some(Hit::TitleBar));
+        assert_eq!(hit(675, 110), Some(Hit::Button(Button::Close)));
+        assert_eq!(hit(650, 110), Some(Hit::Button(Button::Maximize)));
         let third = if MINIMIZE_BUTTON {
             Hit::Button(Button::Minimize)
         } else {
             Hit::TitleBar
         };
-        assert_eq!(hit(640, 110), Some(third));
+        assert_eq!(hit(620, 110), Some(third));
         assert_eq!(hit(570, 110), Some(Hit::TitleBar));
         assert_eq!(hit(50, 50), None);
         assert_eq!(hit(706, 300), None);
@@ -381,14 +384,14 @@ mod tests {
             ..NORMAL
         };
         let at = |x| hit_test(FRAME, rtl, Point::new(x, 110));
-        assert_eq!(at(110), Some(Hit::Button(Button::Close)));
-        assert_eq!(at(135), Some(Hit::Button(Button::Maximize)));
+        assert_eq!(at(125), Some(Hit::Button(Button::Close)));
+        assert_eq!(at(150), Some(Hit::Button(Button::Maximize)));
         let third = if MINIMIZE_BUTTON {
             Hit::Button(Button::Minimize)
         } else {
             Hit::TitleBar
         };
-        assert_eq!(at(160), Some(third));
+        assert_eq!(at(180), Some(third));
         assert_eq!(at(230), Some(Hit::TitleBar));
         assert_eq!(at(690), Some(Hit::TitleBar));
     }

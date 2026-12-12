@@ -14,7 +14,7 @@ use cosmic_text::{
 };
 use tiny_skia::{LineCap, LineJoin, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
 
-use crate::deco::{button_count, Button, BORDER, BUTTON_W, MINIMIZE_BUTTON, TITLE_H};
+use crate::deco::{button_count, Button, BORDER, BUTTON_END, BUTTON_W, MINIMIZE_BUTTON, TITLE_H};
 use meridian_config::{Color, Tokens};
 
 /// Everything that decides what a title bar looks like. If none of this
@@ -107,7 +107,10 @@ impl TitleRenderer {
         };
         let bar_w = key.width as f32;
         for (i, button) in order.iter().enumerate() {
-            let offset = border as f32 + key.inset as f32 + (i as f32) * BUTTON_W as f32;
+            let offset = border as f32
+                + key.inset as f32
+                + BUTTON_END as f32
+                + (i as f32) * BUTTON_W as f32;
             let x = if key.rtl {
                 offset
             } else {
@@ -135,7 +138,8 @@ impl TitleRenderer {
                 let line = palette
                     .line
                     .unwrap_or(meridian_config::Color::new(255, 255, 255));
-                let size = 24.0 * s;
+                // Each its own small box, with room between (D95).
+                let size = 21.0 * s;
                 let (cx, cy) = (area.x() + area.width() / 2.0, area.y() + area.height() / 2.0);
                 let lean = size * slant / 2.0;
                 let mut pb = PathBuilder::new();
@@ -184,8 +188,8 @@ impl TitleRenderer {
                     palette.line_strong_opacity as f32,
                 )
             };
-            // Two pixels, so it reads as a clear edge.
-            let line = (2.0 * s).round();
+            // One pixel, as in your theme pictures (D95).
+            let line = s.round().max(1.0);
             let left = border as f32 * s;
             if let Some(area) = Rect::from_xywh(left, h as f32 - line, w as f32 - 2.0 * left, line)
             {
@@ -220,7 +224,7 @@ impl TitleRenderer {
         let buttons = if key.minimize_only { 1 } else { button_count() };
         // Clear of the theme's corners (D88, your request).
         let pad = TITLE_PAD + key.inset as f32;
-        let to_buttons = bar_w - pad * 2.0 - (buttons * BUTTON_W) as f32;
+        let to_buttons = bar_w - pad * 2.0 - (buttons * BUTTON_W + BUTTON_END) as f32;
         let to_middle = (bar_w - BUTTON_W as f32) / 2.0 - pad * 1.5;
         let text_w = if key.send_to {
             to_buttons.min(to_middle)
@@ -240,13 +244,20 @@ impl TitleRenderer {
                 Some(name) => Family::Name(name),
                 None => Family::SansSerif,
             };
+            // The theme's letter spacing and weight (D95: Army Green,
+            // Industrial and Mecha Cockpit spaced out, Mecha Cockpit and
+            // Strawberry Ribbon bold).
+            let style = &tokens.dark.style;
+            let weight = match style.title_weight.as_deref() {
+                Some("bold") => Weight::BOLD,
+                Some("semibold") => Weight::SEMIBOLD,
+                _ if key.focused => Weight::MEDIUM,
+                _ => Weight::NORMAL,
+            };
             let attrs = Attrs::new()
                 .family(family)
-                .weight(if key.focused {
-                    Weight::MEDIUM
-                } else {
-                    Weight::NORMAL
-                });
+                .weight(weight)
+                .letter_spacing(style.title_spacing.unwrap_or(0.0) as f32);
             let shown = fit_text(&mut self.fonts, metrics, &attrs, &key.title, text_w * s);
             let mut buffer = Buffer::new(&mut self.fonts, metrics);
             buffer.set_wrap(&mut self.fonts, Wrap::None);

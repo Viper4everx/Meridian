@@ -200,6 +200,10 @@ pub struct ThemeStyle {
     pub foot_mono: bool,
     #[serde(default)]
     pub foot_caps: bool,
+    /// Window titles' letter spacing (in ems) and weight ("bold",
+    /// "semibold"), as in your theme pictures (D95).
+    pub title_spacing: Option<f64>,
+    pub title_weight: Option<String>,
     /// The desktop's own colours (centre, edges) while the wallpaper is
     /// "auto" (D95).
     pub desktop: Option<Color>,
