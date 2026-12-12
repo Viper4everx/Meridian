@@ -2073,3 +2073,12 @@ exact decimals, percent like accountants expect, and left to right like a
 desk calculator (D42: 2 + 3 × 4 = 20). Dividing by zero shows "Error",
 which isn't copied. Anything that isn't a sum (a word, a lone number,
 "1+") is searched as before. You can type `*` or `x` for ×, and `/` for ÷.
+
+**Auditors in Settings.** On organization computers, Settings → Account
+has a new "Audit log readers" card under "Work or school". It lists
+everyone on the computer with "Can read the audit log" or "Can't read the
+audit log" and an **Allow** or **Stop** button. Pressing it asks for the
+administrator password (the same rule as `meridianctl auditor add/remove`,
+which still works) and is recorded in the log. It takes effect from that
+person's next sign-in. Personal computers don't show it: there, nobody
+reads an audit log (D32).

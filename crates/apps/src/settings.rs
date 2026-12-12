@@ -310,6 +310,8 @@ enum Message {
     Address(String),
     Connect,
     Disconnect,
+    /// Let an account read the audit log, or stop it (D96).
+    SetAuditor(String, bool),
     ForgetWifi(String),
     VpnUp(String),
     VpnDown(String),
@@ -831,6 +833,22 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
             return Task::perform(
                 async move { system_unit(AUDIT, "ConnectOrganization", (address,)).await },
                 |r| Message::Done(r, "Connected. This is now an organization computer."),
+            );
+        }
+        Message::SetAuditor(user, on) => {
+            a.busy = true;
+            return Task::perform(
+                async move { system_unit(AUDIT, "SetAuditor", (user, on)).await },
+                move |r| {
+                    Message::Done(
+                        r,
+                        if on {
+                            "Saved. They can read the audit log from their next sign-in."
+                        } else {
+                            "Saved. They can no longer read the audit log."
+                        },
+                    )
+                },
             );
         }
         Message::Disconnect => {
@@ -1365,6 +1383,53 @@ fn fingerprint_line(a: &App) -> El<'_> {
 }
 
 /// Settings → Account → People on this computer (D74).
+/// Who may read the audit log (D32), chosen here with the administrator
+/// password (D96): each person on this computer, with Allow or Stop.
+fn auditor_section(a: &App) -> Vec<El<'_>> {
+    let look = a.look;
+    let ready = !a.busy;
+    let acc = &a.account;
+    let mut rows: Vec<El<'_>> = vec![note_text(
+        look,
+        if acc.auditors.is_empty() {
+            "Nobody can read the audit log yet. Choose who can; the administrator \
+             password is needed, and each change is recorded in the log."
+        } else {
+            "The people below marked \u{201c}Can read the audit log\u{201d} can open \
+             the Audit Log app with their own password. Each change is recorded."
+        },
+    )];
+    // Everyone on this computer, then any auditor who isn't listed there.
+    let mut people: Vec<(&str, &str)> = acc
+        .people
+        .iter()
+        .map(|(user, name, _)| (user.as_str(), name.as_str()))
+        .collect();
+    for user in &acc.auditors {
+        if !people.iter().any(|(u, _)| u == user) {
+            people.push((user, user));
+        }
+    }
+    for (user, name) in people {
+        let auditor = acc.auditors.iter().any(|u| u == user);
+        rows.push(line(
+            a,
+            name,
+            Some(if auditor {
+                "Can read the audit log".into()
+            } else {
+                "Can\u{2019}t read the audit log".into()
+            }),
+            small_button(
+                look,
+                if auditor { "Stop" } else { "Allow" },
+                ready.then_some(Message::SetAuditor(user.to_string(), !auditor)),
+            ),
+        ));
+    }
+    vec![heading(look, "Audit log readers"), card(look, rows)]
+}
+
 fn people_section(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let ready = !a.busy;
@@ -1515,7 +1580,7 @@ fn account_page(a: &App) -> Vec<El<'_>> {
     out.extend(people_section(a));
     out.push(heading(look, "Work or school"));
     if a.organization() {
-        let mut rows = vec![line(
+        let rows = vec![line(
             a,
             "Connected to an organization",
             Some(if acc.organization_address.is_empty() {
@@ -1525,17 +1590,8 @@ fn account_page(a: &App) -> Vec<El<'_>> {
             }),
             small_button(look, "Disconnect", ready.then_some(Message::Disconnect)),
         )];
-        rows.push(line(
-            a,
-            "Auditors",
-            Some(if acc.auditors.is_empty() {
-                "Nobody can read the audit log yet. IT chooses who can.".into()
-            } else {
-                format!("Can read the audit log: {}", acc.auditors.join(", "))
-            }),
-            Space::new().into(),
-        ));
         out.push(card(look, rows));
+        out.extend(auditor_section(a));
     } else {
         out.push(card(
             look,
