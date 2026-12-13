@@ -12,7 +12,7 @@ path = "src/shortcuts.rs"
 
 [[bin]]
 name = "meridian-appearance"
-path = "src/appearance.rs"
+path = "src/appearance/main.rs"
 
 [[bin]]
 name = "meridian-terminal"

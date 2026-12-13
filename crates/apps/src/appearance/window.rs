@@ -1,0 +1,159 @@
+//! The window around the sections: the sidebar, the page, and the
+//! "Administrator access needed" screen.
+
+use super::*;
+use iced::widget::column;
+
+/// What one page shows (D83).
+pub(super) fn page_body(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    match a.page {
+        Page::Theme => {
+            let mut themes = Row::new().spacing(8);
+            for (key, name) in THEMES {
+                themes = themes.push(theme_card(a, key, name));
+            }
+            card(look, themes.wrap().into())
+        }
+        Page::Wallpaper => wallpaper_section(a),
+        Page::Colors => {
+            let switcher_editing = a
+                .editing
+                .as_ref()
+                .is_some_and(|e| section_of(e.key) == "switcher");
+            let mut col = Column::new().push(colors_section(a));
+            if a.editing.is_some() && !switcher_editing {
+                col = col.push(Space::new().height(10)).push(wheel_editor(a));
+            }
+            col = col
+                .push(heading(look, "Window switcher"))
+                .push(switcher_section(a));
+            if switcher_editing {
+                col = col.push(Space::new().height(10)).push(wheel_editor(a));
+            }
+            col.into()
+        }
+        Page::TopBar => bar_section(a),
+        Page::FontAndTransparency => column![
+            fonts_section(a),
+            heading(look, "Transparency"),
+            transparency_section(a),
+            heading(look, "Blur"),
+            blur_section(a),
+        ]
+        .into(),
+        Page::Icons => packs_section(a),
+    }
+}
+
+/// The side list of pages, like Settings' (D83).
+pub(super) fn side_list(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let mut col = Column::new().spacing(2);
+    for page in Page::ALL {
+        let chosen = page == a.page;
+        let mut items: Vec<Element<'_, Message>> = vec![
+            image(symbols::handle(
+                page.symbol(),
+                16,
+                meridian_shell::style::rgb(if chosen { look.on_accent } else { look.text_2 }),
+            ))
+            .width(16)
+            .height(16)
+            .into(),
+            text(page.title()).size(14).into(),
+        ];
+        if a.rtl {
+            items.reverse();
+        }
+        col = col.push(
+            button(
+                Row::with_children(items)
+                    .spacing(10)
+                    .align_y(Alignment::Center),
+            )
+                .width(Length::Fill)
+                .padding([7, 10])
+                .style(move |_, status| {
+                    let hover =
+                        matches!(status, button::Status::Hovered | button::Status::Pressed);
+                    button::Style {
+                        background: if chosen {
+                            Some(Background::Color(look.accent))
+                        } else if hover {
+                            Some(Background::Color(look.surface_2))
+                        } else {
+                            None
+                        },
+                        text_color: if chosen { look.on_accent } else { look.text },
+                        border: Border {
+                            radius: 6.0.into(),
+                            ..Border::default()
+                        },
+                        ..button::Style::default()
+                    }
+                })
+                .on_press(Message::Page(page)),
+        );
+    }
+    container(col)
+        .width(SIDEBAR_W)
+        .height(Length::Fill)
+        .padding(12)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+pub(super) fn locked_view(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let (title, body, unlock) = match &a.access {
+        Access::Hidden => (
+            "Appearance Studio is turned off",
+            "Your organization has turned appearance changes off on this computer.".to_string(),
+            false,
+        ),
+        Access::Locked(why) => (
+            "Administrator access needed",
+            why.clone().unwrap_or_else(|| {
+                "Your organization requires the administrator password to change the \
+                 appearance. Changes are recorded."
+                    .into()
+            }),
+            true,
+        ),
+        _ => ("Checking…", String::new(), false),
+    };
+    let mut col = column![
+        text(title).size(20).font(bold()).color(look.text),
+        text(body).size(14).color(look.text_2),
+    ]
+    .spacing(10)
+    .max_width(460)
+    .align_x(Alignment::Center);
+    if unlock {
+        col = col.push(
+            button(text("Unlock").size(14))
+                .padding(iced::Padding::from([8, 18]))
+                .style(look.primary())
+                .on_press(Message::Unlock),
+        );
+    }
+    container(col).center(Length::Fill).into()
+}
+
+/// The line between the side list and the page, in the window outline's
+/// colour (your request, as in Nexus).
+pub(super) fn divider<'a>(a: &App) -> Element<'a, Message> {
+    let colour = meridian_shell::style::outline(a.look, a.focused);
+    container(Space::new())
+        .width(2)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(colour)),
+            ..container::Style::default()
+        })
+        .into()
+}
