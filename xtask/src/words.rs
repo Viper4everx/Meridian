@@ -24,8 +24,10 @@ fn walk(dir: &Path, found: &mut BTreeSet<String>) -> Result<()> {
             let code = fs::read_to_string(&path)?;
             // Only files that use Amana's words (other code has its own
             // little `t(...)` helpers, in tests for example).
-            if code.contains("words::{") || code.contains("words::t") {
-                found.extend(words_in(&code));
+            if code.contains("words::{") || code.contains("words::t") || code.contains("words::word") {
+                // Not the tests at the bottom (they use made-up words).
+                let code = code.split("#[cfg(test)]").next().unwrap_or_default();
+                found.extend(words_in(code));
             }
         }
     }
