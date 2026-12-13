@@ -642,7 +642,7 @@ fn clipboard_list(m: &Menu) -> Element<'_, Message> {
             };
             let content: Element<'_, Message> = column![
                 text(one_line(clip, CLIP_CHARS)).size(13).color(look.text),
-                text(format!("from {source}")).size(11).color(look.text_2),
+                text(tf("from {source}", &[("source", &source)])).size(11).color(look.text_2),
             ]
             .spacing(2)
             .align_x(align)

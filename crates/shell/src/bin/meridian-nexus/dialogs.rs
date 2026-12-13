@@ -113,7 +113,7 @@ pub(super) fn dialog_view<'a>(h: &'a Nexus, d: &'a Dialog) -> Element<'a, Messag
                     if n == 1 {
                         t("1 item").into()
                     } else {
-                        format!("{n} items")
+                        tf("{n} items", &[("n", &n)])
                     },
                 ));
             }

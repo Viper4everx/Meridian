@@ -11,7 +11,7 @@ use iced::widget::{button, container, image, mouse_area, text, Column, Row, Spac
 use iced::{
     Alignment, Background, Border, Color, ContentFit, Element, Length, Subscription, Task, Theme,
 };
-use meridian_config::words::t;
+use meridian_config::words::{t, tf};
 use meridian_shell::nexus::files;
 use meridian_shell::style::{self, Look};
 use meridian_shell::symbols::{self, Symbol};
@@ -365,8 +365,11 @@ fn view(v: &Viewer) -> Element<'_, Message> {
         .unwrap_or_default();
     let count = v.pictures.len();
     let detail = match &v.info {
-        Ok((w, h)) => format!("{} of {count} · {w} × {h}", v.at + 1),
-        Err(_) if count > 0 => format!("{} of {count}", v.at + 1),
+        Ok((w, h)) => format!(
+            "{} · {w} × {h}",
+            tf("{n} of {count}", &[("n", &(v.at + 1)), ("count", &count)])
+        ),
+        Err(_) if count > 0 => tf("{n} of {count}", &[("n", &(v.at + 1)), ("count", &count)]),
         Err(_) => String::new(),
     };
     let (prev_sym, next_sym) = if v.rtl {
@@ -458,7 +461,7 @@ fn main() -> iced::Result {
         .title(|v: &Viewer| {
             v.current()
                 .and_then(|p| p.file_name())
-                .map(|n| format!("{} — Image Viewer", n.to_string_lossy()))
+                .map(|n| format!("{} — {}", n.to_string_lossy(), t("Image Viewer")))
                 .unwrap_or_else(|| t("Image Viewer").into())
         })
         .theme(|v: &Viewer| v.look.theme())

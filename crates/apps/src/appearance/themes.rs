@@ -2,7 +2,7 @@
 
 use super::*;
 use iced::widget::column;
-use meridian_config::words::t;
+use meridian_config::words::{t, tf};
 
 /// A theme card: a little window in the theme's colours.
 pub(super) fn theme_card<'a>(a: &App, key: &'static str, name: &'static str) -> Element<'a, Message> {
@@ -117,7 +117,12 @@ pub(super) fn wheel_editor(a: &App) -> Element<'_, Message> {
     let readable = if e.key == "text_color" {
         let surface = a.appearance.colors.surface;
         let ratio = meridian_config::Color::new(r, g, b).contrast(surface);
-        (ratio < 4.5).then(|| format!("Hard to read on this theme (contrast {ratio:.1}:1)"))
+        (ratio < 4.5).then(|| {
+            tf(
+                "Hard to read on this theme (contrast {ratio}:1)",
+                &[("ratio", &format!("{ratio:.1}"))],
+            )
+        })
     } else {
         None
     };

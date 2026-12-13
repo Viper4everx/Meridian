@@ -394,7 +394,7 @@ pub fn cycle_label(title: &str, index: u32, count: u32) -> String {
     } else {
         title
     };
-    format!("{title}, {index} of {count}")
+    tf("{title}, {index} of {count}", &[("title", &title), ("index", &index), ("count", &count)])
 }
 
 /// "Desktop 2 · 1 window" / "· 3 windows" for the Move to desktop submenu.

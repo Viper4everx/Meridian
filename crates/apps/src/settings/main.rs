@@ -525,7 +525,7 @@ fn main() -> iced::Result {
         update,
         view,
     )
-    .title(|_: &App| "Settings".to_string())
+    .title(|_: &App| meridian_config::words::t("Settings").to_string())
     .theme(|a: &App| a.look.theme())
     .style(|_: &App, t: &Theme| iced::theme::Style {
         background_color: Color::TRANSPARENT,

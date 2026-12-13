@@ -426,7 +426,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                             &[("name", &name)],
                         ),
                         "Remove" => tf("{name} was removed.", &[("name", &name)]),
-                        _ => format!("{name} updated."),
+                        _ => tf("{name} updated.", &[("name", &name)]),
                     },
                     true,
                 ),
@@ -968,9 +968,9 @@ fn app_page<'a>(a: &'a App, d: &'a AppDetails) -> El<'a> {
         details = details.push(detail(
             t("Also needs"),
             match size {
-                Some(b) => format!(
-                    "{name}, {} (downloaded once, shared with other apps)",
-                    meridian_appcenter::text::size(*b)
+                Some(b) => tf(
+                    "{name}, {size} (downloaded once, shared with other apps)",
+                    &[("name", &name), ("size", &meridian_appcenter::text::size(*b))]
                 ),
                 None => tf(
                     "{name} (downloaded once, shared with other apps)",
@@ -1047,7 +1047,7 @@ fn updates_view(a: &App) -> El<'_> {
     } else if list.len() == 1 {
         t("1 update").to_string()
     } else {
-        format!("{} updates", list.len())
+        tf("{n} updates", &[("n", &list.len())])
     };
     let mut head = row![text(title).size(16).font(bold()).color(look.text)]
         .spacing(12)

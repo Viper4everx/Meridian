@@ -193,7 +193,7 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
     let current_home = places::home_folder_of(&h.location, &h.folders);
     let mut col = Column::new().spacing(2).push(heading(t("Home"))).push(entry(
         Symbol::Star,
-        "Starred".into(),
+        t("Starred").into(),
         Some(Location::Starred),
         h.location == Location::Starred,
     ));
@@ -246,7 +246,7 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
                 h.symbol(Symbol::Server, 18, look.text),
                 // On one line, even in the narrower sidebar (D94); a drive
                 // symbol and "+ Connect drive", as in your theme pictures.
-                text("+ Connect drive")
+                text(t("+ Connect drive"))
                     .size(14)
                     .wrapping(iced::widget::text::Wrapping::None)
             ]
@@ -300,7 +300,7 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
     }
     col = col.push(Space::new().height(Length::Fill)).push(entry(
         Symbol::Trash,
-        "Trash".into(),
+        t("Trash").into(),
         Some(Location::Trash),
         h.location == Location::Trash,
     ));

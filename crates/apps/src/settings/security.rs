@@ -293,14 +293,14 @@ pub(super) fn security_page(a: &App) -> Vec<El<'_>> {
                 Outcome::Declined => t("Declined").to_string(),
                 Outcome::DeclinedAutomatically => t("Not answered").to_string(),
                 Outcome::Completed => {
-                    let mut t = tf("Viewed {v1}", &[("v1", &(meridian_remote::duration(s.viewed)))]);
+                    let mut line = tf("Viewed {v1}", &[("v1", &(meridian_remote::duration(s.viewed)))]);
                     if s.controlled > 0 {
-                        t.push_str(&format!(
-                            ", controlled {}",
-                            meridian_remote::duration(s.controlled)
+                        line.push_str(&tf(
+                            ", controlled {time}",
+                            &[("time", &meridian_remote::duration(s.controlled))],
                         ));
                     }
-                    t
+                    line
                 }
             };
             rows.push(line(

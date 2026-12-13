@@ -59,7 +59,7 @@ pub(super) fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Me
             text(sh.name.clone()).size(16).color(look.text),
             row![
                 label_chip(look, sh.info.label),
-                text(format!("{} department", sh.info.department))
+                text(tf("{name} department", &[("name", &sh.info.department)]))
                     .size(12)
                     .color(look.text_2)
             ]

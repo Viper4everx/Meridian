@@ -364,7 +364,7 @@ pub(super) fn footer(h: &Nexus) -> Element<'_, Message> {
             text(if n == 1 {
                 t("1 selected").to_string()
             } else {
-                format!("{n} selected")
+                tf("{n} selected", &[("n", &n)])
             })
             .size(12)
             .color(look.text_2)
@@ -382,7 +382,7 @@ pub(super) fn footer(h: &Nexus) -> Element<'_, Message> {
             text(words(if n == 1 {
                 t("1 item").to_string()
             } else {
-                format!("{n} items")
+                tf("{n} items", &[("n", &n)])
             }))
             .size(12)
             .font(font)

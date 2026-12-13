@@ -37,7 +37,7 @@ fn walk(dir: &Path, found: &mut BTreeSet<String>) -> Result<()> {
 /// The English texts of the `t("...")` and `tf("...")` calls in `code`.
 pub fn words_in(code: &str) -> Vec<String> {
     let mut found = Vec::new();
-    for start in ["t(\"", "tf(\"", "word(\""] {
+    for start in ["t(", "tf(", "word("] {
         let mut rest = code;
         while let Some(i) = rest.find(start) {
             // Only a call of its own: not `split("`, `print(\"`...
@@ -46,7 +46,11 @@ pub fn words_in(code: &str) -> Vec<String> {
             if before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
                 continue;
             }
-            if let Some(text) = string_body(rest) {
+            // The text may start on the next line (long sentences).
+            let Some(after_quote) = rest.trim_start().strip_prefix('"') else {
+                continue;
+            };
+            if let Some(text) = string_body(after_quote) {
                 found.push(text);
             }
         }
@@ -183,5 +187,6 @@ mod tests {
         assert_eq!(words_in(code), ["Save", "Say \"hi\"", "Delete {name}?"]);
         let code = "t(\"Open \\u{201c}x\\u{201d} now \\\n         please\")";
         assert_eq!(words_in(code), ["Open \u{201c}x\u{201d} now please"]);
+        assert_eq!(words_in("t(\n    \"Long\",\n)"), ["Long"]);
     }
 }

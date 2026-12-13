@@ -60,8 +60,8 @@ pub fn duration_text(secs: i64) -> String {
     let minutes = secs / 60;
     match minutes {
         m if m < 1 => t("Less than a minute").into(),
-        m if m < 60 => format!("{m} min"),
-        m if m % 60 == 0 => format!("{} h", m / 60),
+        m if m < 60 => tf("{n} min", &[("n", &m)]),
+        m if m % 60 == 0 => tf("{n} h", &[("n", &(m / 60))]),
         m => tf("{v1} h {v2} min", &[("v1", &(m / 60)), ("v2", &(m % 60))]),
     }
 }
@@ -75,7 +75,9 @@ pub fn summary(d: Details) -> String {
             tf("Charging, full in {v1}", &[("v1", &(duration_text(d.time_to_full)))])
         }
         CHARGING => t("Charging").into(),
-        _ if d.time_to_empty > 0 => format!("{} left", duration_text(d.time_to_empty)),
+        _ if d.time_to_empty > 0 => {
+            tf("{time} left", &[("time", &duration_text(d.time_to_empty))])
+        }
         _ => t("On battery").into(),
     }
 }

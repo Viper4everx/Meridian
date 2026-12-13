@@ -2,7 +2,7 @@
 //! buttons.
 
 use super::*;
-use meridian_config::words::t;
+use meridian_config::words::{t, tf};
 
 pub(super) fn bold() -> Font {
     Font {
@@ -144,9 +144,9 @@ pub(super) fn minutes<'a>(
             let allowed = limit.is_none_or(|l| *m <= l);
             (
                 if *m >= 60 {
-                    format!("{} h", m / 60)
+                    tf("{n} h", &[("n", &(m / 60))])
                 } else {
-                    format!("{m} min")
+                    tf("{n} min", &[("n", &m)])
                 },
                 now == *m,
                 allowed.then(|| Message::Set(section, key, m.to_string())),

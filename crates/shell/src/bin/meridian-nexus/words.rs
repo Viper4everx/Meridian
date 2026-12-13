@@ -32,17 +32,20 @@ pub(super) fn day_and_time(
     minute: u32,
     offset: i64,
 ) -> String {
-    use meridian_shell::dates::{days_from_civil, local, MONTHS};
+    use meridian_shell::dates::{days_from_civil, local};
     let (today, _) = local(meridian_shell::dates::now_secs(), offset);
     let time = meridian_config::clock::time(hour, minute);
     match days_from_civil(today) - days_from_civil(day) {
         0 => tf("Today at {time}", &[("time", &time)]),
         1 => tf("Yesterday at {time}", &[("time", &time)]),
-        _ => format!(
-            "{} {}, {} at {time}",
-            &MONTHS[usize::from(day.month.clamp(1, 12) - 1)][..3],
-            day.day,
-            day.year
+        _ => tf(
+            "{month} {day}, {year} at {time}",
+            &[
+                ("month", &meridian_shell::dates::short_month(day.month)),
+                ("day", &day.day),
+                ("year", &day.year),
+                ("time", &time),
+            ],
         ),
     }
 }

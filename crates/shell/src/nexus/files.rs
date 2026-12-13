@@ -7,7 +7,7 @@ use std::cmp::Ordering;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-use meridian_config::words::t;
+use meridian_config::words::{t, tf};
 
 /// What a file is, for its icon and type label.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -274,7 +274,7 @@ pub fn human_size(bytes: u64) -> String {
         return if bytes == 1 {
             t("1 byte").into()
         } else {
-            format!("{bytes} bytes")
+            tf("{bytes} bytes", &[("bytes", &bytes)])
         };
     }
     let mut value = bytes as f64 / 1000.0;
