@@ -2361,3 +2361,13 @@ corners and font:**
 - **Steps:** (1) move the English out and add one language to prove it;
   (2) the other languages a few at a time; (3) check each on screen,
   Arabic and Hindi especially.
+- **Step 1 done (2026-12-13):** `meridian_config::words` (`t`, `tf`), the
+  language files in `system/lang/` (installed to
+  `/usr/share/meridian/lang/`), `cargo xtask words` (what each language
+  lacks), and how-to notes in `docs/architecture/translations.md`. The
+  Calculator uses it for all 48 of its words; `de.toml` is a first German
+  draft. Seen in the test computer: the Calculator in German (Rechner,
+  Wissenschaftlich, Finanzen, Kredit oder Hypothek...).
+- **Noticed:** numbers are still written the English way ("250,000",
+  "1.5"); German writes "250.000" and "1,5". Number formats are a
+  separate step from words.
