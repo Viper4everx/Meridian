@@ -2,13 +2,13 @@
 
 Everything below is saved on GitHub (branch `main`).
 
-**Newest ISO (the only one kept):** `out/build17/amana-20261213-milestone-19-amd64.iso`,
-SHA-256 `e41be622bbfff092201d7b3b3c9d95ad007ddecafe9ac212e01df20fcd0019f7`.
-Download page: GitHub release `test-20261213-build17`. It boots with
+**Newest ISO (the only one kept):** `out/build18/amana-20261213-milestone-19-amd64.iso`,
+SHA-256 `82bd33c09448dd31b7d4b9885ed8c04320315a96b1ad5386531aa5bb7fadb8a2`.
+Download page: GitHub release `test-20261213-build18`. It boots with
 Secure Boot and has everything below. Older ISO folders were deleted at
 your request.
 
-## Done since the last notes (D76–D99, details in `decisions.md`)
+## Done since the last notes (D76–D100, details in `decisions.md`)
 - **Nexus, Messages, Audit Log, Appearance Studio (D76–D87):** online
   services only once connected; Do not disturb belongs to Messages, with
   sounds; handing over the first-Admin role; a quieter Audit Log; a font
