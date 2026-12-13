@@ -1,0 +1,26 @@
+# Glues the test ISO pieces back together and puts the one file on the
+# Releases page, so it can be downloaded with a click. Lives only on the
+# iso-test branch.
+name: Test ISO download page
+on:
+  push:
+    branches: [iso-test]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Glue the pieces and check the fingerprint
+        run: |
+          cat parts/iso.part* > amana-20261213-milestone-19-amd64.iso
+          echo "e41be622bbfff092201d7b3b3c9d95ad007ddecafe9ac212e01df20fcd0019f7  amana-20261213-milestone-19-amd64.iso" | sha256sum -c -
+      - name: Make the download page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create test-20261213-build17 amana-20261213-milestone-19-amd64.iso \
+            --repo "$GITHUB_REPOSITORY" --target iso-test --prerelease \
+            --title "Test ISO 2026-12-13 (new Calculator, 12-hour clock, Trash)" \
+            --notes "Amana test version with the new Calculator (Standard, Scientific, Finance; new look in every theme, D97), the 12-hour clock by default everywhere (D98) and the Trash's Restore button (D99), plus everything in build16. SHA-256 e41be622bbfff092201d7b3b3c9d95ad007ddecafe9ac212e01df20fcd0019f7. Steps for the USB stick: docs/usb.md on main."
