@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use meridian_config::drives;
 use serde::{Deserialize, Serialize};
+use meridian_config::words::tf;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Saved {
@@ -114,7 +115,7 @@ pub async fn set_password(
         (Some(p), Ok(keyring)) => {
             keyring
                 .create_item(
-                    &format!("Network drive {address}"),
+                    &tf("Network drive {address}", &[("address", &address)]),
                     &attributes(address),
                     p,
                     true,

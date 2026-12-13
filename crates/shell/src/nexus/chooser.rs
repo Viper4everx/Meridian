@@ -6,6 +6,7 @@
 //! directly.
 
 use std::path::{Path, PathBuf};
+use meridian_config::words::t;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mode {
@@ -47,9 +48,9 @@ pub fn parse(args: &[String]) -> Option<Request> {
     };
     let title = title.filter(|t| !t.trim().is_empty()).unwrap_or_else(|| {
         match &mode {
-            Mode::Open { folders: true, .. } => "Choose a folder",
-            Mode::Open { .. } => "Open",
-            Mode::Save { .. } => "Save",
+            Mode::Open { folders: true, .. } => t("Choose a folder"),
+            Mode::Open { .. } => t("Open"),
+            Mode::Save { .. } => t("Save"),
         }
         .to_string()
     });

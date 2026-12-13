@@ -175,7 +175,7 @@ enum Message {
 
 fn view(m: &App) -> Element<'_, Message> {
     let look = m.look;
-    let search = text_input("Search shortcuts…", &m.query)
+    let search = text_input(t("Search shortcuts…"), &m.query)
         .on_input(Message::Query)
         .size(14)
         .padding(10);
@@ -198,7 +198,7 @@ fn view(m: &App) -> Element<'_, Message> {
         .spacing(10);
     if m.reset_note.is_some() {
         foot = foot.push(
-            text("All shortcuts are back to their defaults")
+            text(t("All shortcuts are back to their defaults"))
                 .size(12)
                 .color(look.accent),
         );

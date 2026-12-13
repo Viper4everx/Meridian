@@ -10,6 +10,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use percent_encoding::{percent_decode_str, utf8_percent_encode, AsciiSet, CONTROLS};
+use meridian_config::words::word;
 
 /// Characters escaped in the remembered path (the standard uses URL
 /// escaping; "/" stays as it is).
@@ -89,7 +90,7 @@ impl Trash {
         let original = std::path::absolute(path)?;
         let base = original
             .file_name()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no name"))?
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, word("no name")))?
             .to_string_lossy()
             .into_owned();
         // Claim a name by creating its info file first (the standard's way
@@ -164,11 +165,11 @@ impl Trash {
             .list()
             .into_iter()
             .find(|t| t.name == name)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "not in the Trash"))?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, word("not in the Trash")))?;
         let parent = item
             .original
             .parent()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no folder"))?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, word("no folder")))?;
         std::fs::create_dir_all(parent)?;
         let original_name = item
             .original
@@ -184,7 +185,7 @@ impl Trash {
     /// Deletes one item permanently.
     pub fn erase(&self, name: &str) -> io::Result<()> {
         if name.contains('/') || name == ".." || name == "." || name.is_empty() {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "bad name"));
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, word("bad name")));
         }
         let path = self.files().join(name);
         match std::fs::symlink_metadata(&path) {

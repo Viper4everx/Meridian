@@ -30,6 +30,7 @@ use crate::apps::App;
 use crate::search;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
+use meridian_config::words::{t, tf};
 
 const WIDTH: f32 = 580.0;
 const HEIGHT: f32 = 380.0;
@@ -388,7 +389,7 @@ fn view(d: &Drawer, _window: iced::window::Id) -> Element<'_, Message> {
     if lines.is_empty() {
         list = list.push(
             container(
-                text(format!("No apps match \u{201c}{}\u{201d}", d.query.trim()))
+                text(tf("No apps match \u{201c}{v1}\u{201d}", &[("v1", &(d.query.trim()))]))
                     .size(14)
                     .color(look.text_2),
             )
@@ -405,7 +406,7 @@ fn view(d: &Drawer, _window: iced::window::Id) -> Element<'_, Message> {
     ))
     .width(18)
     .height(18);
-    let input = text_input("Search apps", &d.query)
+    let input = text_input(t("Search apps"), &d.query)
         .id(SEARCH_ID)
         .on_input(Message::Query)
         .on_submit(Message::Submit)
@@ -516,7 +517,7 @@ fn view(d: &Drawer, _window: iced::window::Id) -> Element<'_, Message> {
     let mut layers = stack![centred];
     if let Some((app, at)) = d.menu {
         let mut items = column![container(
-            text("Open on desktop")
+            text(t("Open on desktop"))
                 .size(12)
                 .font(bold)
                 .color(look.text_2)
@@ -525,7 +526,7 @@ fn view(d: &Drawer, _window: iced::window::Id) -> Element<'_, Message> {
         .width(180);
         for desktop in 1..=d.desktops {
             items = items.push(
-                button(text(format!("Desktop {desktop}")).size(13))
+                button(text(tf("Desktop {desktop}", &[("desktop", &desktop)])).size(13))
                     .width(Length::Fill)
                     .padding(iced::Padding::from([6, 12]))
                     .style(move |_, status| button::Style {

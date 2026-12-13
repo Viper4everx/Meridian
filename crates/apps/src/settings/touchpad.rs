@@ -6,12 +6,12 @@ use meridian_config::words::t;
 pub(super) fn touchpad_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let speed: El<'_> = row![
-        text("Slow").size(12).color(look.text_2),
+        text(t("Slow")).size(12).color(look.text_2),
         iced::widget::slider(-100.0..=100.0, a.speed, Message::Speed)
             .step(5.0_f32)
             .on_release(Message::SpeedDone)
             .width(220),
-        text("Fast").size(12).color(look.text_2),
+        text(t("Fast")).size(12).color(look.text_2),
     ]
     .spacing(8)
     .align_y(Alignment::Center)

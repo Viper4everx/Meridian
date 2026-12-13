@@ -27,6 +27,7 @@ use zbus::zvariant::{OwnedValue, Value};
 
 use crate::style::Palette;
 use crate::users;
+use meridian_config::words::{t, tf};
 
 /// polkit's helper on Debian.
 const HELPER: &str = "/usr/lib/polkit-1/polkit-agent-helper-1";
@@ -63,11 +64,11 @@ async fn run_helper(login: &str, cookie: &str, password: &str) -> std::io::Resul
     let mut stdin = child
         .stdin
         .take()
-        .ok_or_else(|| std::io::Error::other("helper has no input"))?;
+        .ok_or_else(|| std::io::Error::other(t("helper has no input")))?;
     let stdout = child
         .stdout
         .take()
-        .ok_or_else(|| std::io::Error::other("helper has no output"))?;
+        .ok_or_else(|| std::io::Error::other(t("helper has no output")))?;
     // The cookie goes first, on its own line (never on the command line,
     // where other programs could read it).
     stdin.write_all(format!("{cookie}\n").as_bytes()).await?;
@@ -132,8 +133,8 @@ pub fn dialog(args: &[String]) -> anyhow::Result<()> {
     let login = value("--user");
     let message = value("--message");
     let title = match value("--title") {
-        t if t.is_empty() => "Administrator password needed".to_string(),
-        t => t,
+        given if given.is_empty() => t("Administrator password needed").to_string(),
+        given => given,
     };
     let mut cookie = String::new();
     std::io::stdin().read_line(&mut cookie)?;
@@ -277,16 +278,16 @@ fn update(
         Message::Checked(Ok(Outcome::Failure)) => {
             state.busy = false;
             state.error = Some(if std::mem::take(&mut state.by_finger) {
-                "Fingerprint not recognised. Try again, or type the password.".into()
+                t("Fingerprint not recognised. Try again, or type the password.").into()
             } else {
-                "Incorrect Password, Try Again".into()
+                t("Incorrect Password, Try Again").into()
             });
             crate::style::focus_password()
         }
         Message::Checked(Err(why)) => {
             state.busy = false;
             state.by_finger = false;
-            state.error = Some(format!("The password could not be checked: {why}"));
+            state.error = Some(tf("The password could not be checked: {why}", &[("why", &why)]));
             Task::none()
         }
         Message::Cancel => iced::exit(),
@@ -296,7 +297,7 @@ fn update(
 
 fn view(state: &Dialog) -> Element<'_, Message> {
     let p = state.palette;
-    let mut password = text_input("Password", &state.password)
+    let mut password = text_input(t("Password"), &state.password)
         .id(crate::style::PASSWORD_FIELD)
         .secure(true)
         .padding(12)
@@ -309,7 +310,7 @@ fn view(state: &Dialog) -> Element<'_, Message> {
     }
     let buttons = row![
         button(
-            text("Cancel")
+            text(t("Cancel"))
                 .size(15)
                 .width(Length::Fill)
                 .align_x(Alignment::Center)
@@ -320,11 +321,11 @@ fn view(state: &Dialog) -> Element<'_, Message> {
         .on_press(Message::Cancel),
         button(
             text(if state.busy && state.by_finger {
-                "Touch the reader"
+                t("Touch the reader")
             } else if state.busy {
-                "Checking…"
+                t("Checking…")
             } else {
-                "Allow"
+                t("Allow")
             })
             .size(15)
             .width(Length::Fill)
@@ -341,7 +342,7 @@ fn view(state: &Dialog) -> Element<'_, Message> {
         text(&state.title).size(20).color(p.text),
         text(&state.message).size(14).color(p.text_2),
         Space::new().height(6),
-        text(format!("Password for {}", state.name))
+        text(tf("Password for {v1}", &[("v1", &state.name)]))
             .size(14)
             .color(p.text_3),
         password,
@@ -351,7 +352,7 @@ fn view(state: &Dialog) -> Element<'_, Message> {
     if state.reader && !state.busy {
         card = card.push(
             button(
-                text("Use fingerprint")
+                text(t("Use fingerprint"))
                     .size(14)
                     .width(Length::Fill)
                     .align_x(Alignment::Center),
@@ -439,9 +440,9 @@ fn login_for_uid(uid: u32) -> Option<String> {
 /// password (decision D32), everything else for an administrator's.
 pub fn title_for(action_id: &str) -> &'static str {
     if action_id == "org.meridian.audit.read" {
-        "Auditor password needed"
+        t("Auditor password needed")
     } else {
-        "Administrator password needed"
+        t("Administrator password needed")
     }
 }
 
@@ -495,7 +496,7 @@ impl Agent {
         let me = rustix_uid();
         let Some(login) = choose_identity(&uids, me).and_then(login_for_uid) else {
             warn!(?identities, "nobody here can give this password");
-            return Err(zbus::fdo::Error::Failed("no administrator account".into()));
+            return Err(zbus::fdo::Error::Failed(t("no administrator account").into()));
         };
 
         let exe = std::env::current_exe().map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;

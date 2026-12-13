@@ -2,7 +2,7 @@
 
 use super::*;
 use iced::widget::column;
-use meridian_config::words::{tf};
+use meridian_config::words::{t, tf};
 
 /// The name shown for a font family: the built-in fonts' own names
 /// ("Inter", not "Inter Variable").
@@ -81,7 +81,7 @@ pub(super) fn fonts_section(a: &App) -> Element<'_, Message> {
         look,
         column![
             row![
-                text("Used everywhere in Meridian and in other apps")
+                text(t("Used everywhere in Meridian and in other apps"))
                     .size(14)
                     .color(look.text)
                     .width(Length::Fill),
@@ -89,11 +89,11 @@ pub(super) fn fonts_section(a: &App) -> Element<'_, Message> {
             ]
             .spacing(12)
             .align_y(Alignment::Center),
-            text("Aa  The quick brown fox jumps over the lazy dog")
+            text(t("Aa  The quick brown fox jumps over the lazy dog"))
                 .size(20)
                 .font(family)
                 .color(look.text),
-            text("Fonts you add to the computer appear in this list too.")
+            text(t("Fonts you add to the computer appear in this list too."))
                 .size(12)
                 .color(look.text_2),
         ]

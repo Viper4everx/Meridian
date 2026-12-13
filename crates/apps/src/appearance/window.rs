@@ -3,7 +3,7 @@
 
 use super::*;
 use iced::widget::column;
-use meridian_config::words::{t};
+use meridian_config::words::t;
 
 /// What one page shows (D83).
 pub(super) fn page_body(a: &App) -> Element<'_, Message> {
@@ -136,7 +136,7 @@ pub(super) fn locked_view(a: &App) -> Element<'_, Message> {
     .align_x(Alignment::Center);
     if unlock {
         col = col.push(
-            button(text("Unlock").size(14))
+            button(text(t("Unlock")).size(14))
                 .padding(iced::Padding::from([8, 18]))
                 .style(look.primary())
                 .on_press(Message::Unlock),

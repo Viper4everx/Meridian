@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
+use meridian_config::words::t;
 
 const BUS: &str = "org.freedesktop.UDisks2";
 const FS: &str = "org.freedesktop.UDisks2.Filesystem";
@@ -82,7 +83,7 @@ pub fn choose(raw: Vec<Raw>) -> Vec<Device> {
             } else if !made.is_empty() {
                 made
             } else {
-                "Storage device".to_string()
+                t("Storage device").to_string()
             };
             Device {
                 object: r.object,
@@ -185,7 +186,7 @@ pub async fn list() -> Vec<Device> {
                 hint_ignore: bool_of(block, "HintIgnore")
                     || bool_of(block, "HintSystem") && !bool_of(drive, "Removable"),
                 label: str_of(block, "IdLabel"),
-                bytes: u64_of(block, "Size"),
+                bytes: u64_of(block, t("Size")),
                 mount_points: paths_of(fs, "MountPoints"),
                 removable: bool_of(drive, "Removable") || bool_of(drive, "MediaRemovable"),
                 bus: str_of(drive, "ConnectionBus"),
@@ -235,7 +236,7 @@ pub async fn eject(device: &Device) -> Result<(), String> {
             &(&none,),
         )
         .await
-        .map_err(|_| "Something on it is still open. Close it and try again.".to_string())?;
+        .map_err(|_| t("Something on it is still open. Close it and try again.").to_string())?;
     }
     if !device.drive.is_empty() && device.drive != "/" {
         // Not every device can be switched off; it is safe once closed.

@@ -16,6 +16,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::apps::App;
+use meridian_config::words::{t, tf};
 
 /// Largest picture accepted.
 pub const MAX_BYTES: u64 = 1024 * 1024;
@@ -37,11 +38,11 @@ pub enum Skipped {
 impl Skipped {
     pub fn reason(&self) -> String {
         match self {
-            Skipped::NotAPicture => "not a PNG or SVG picture".into(),
-            Skipped::TooBig => "larger than 1 MB".into(),
-            Skipped::NoSuchApp => "no app has this name".into(),
-            Skipped::Unsafe(what) => format!("refused for safety: {what}"),
-            Skipped::Unreadable => "the picture could not be read".into(),
+            Skipped::NotAPicture => t("not a PNG or SVG picture").into(),
+            Skipped::TooBig => t("larger than 1 MB").into(),
+            Skipped::NoSuchApp => t("no app has this name").into(),
+            Skipped::Unsafe(what) => tf("refused for safety: {what}", &[("what", &what)]),
+            Skipped::Unreadable => t("the picture could not be read").into(),
         }
     }
 }
@@ -78,16 +79,16 @@ pub fn svg_danger(text: &str) -> Option<&'static str> {
     let lower = text.to_lowercase();
     let squeezed: String = lower.chars().filter(|c| !c.is_whitespace()).collect();
     if squeezed.contains("<script") {
-        return Some("it contains a script");
+        return Some(t("it contains a script"));
     }
     if squeezed.contains("javascript:") {
-        return Some("it contains a script address");
+        return Some(t("it contains a script address"));
     }
     if squeezed.contains("<foreignobject") || squeezed.contains("<iframe") {
-        return Some("it embeds web content");
+        return Some(t("it embeds web content"));
     }
     if squeezed.contains("<!entity") || squeezed.contains("<!doctype") {
-        return Some("it defines entities");
+        return Some(t("it defines entities"));
     }
     // Event handlers like onload= or onclick=: an attribute name starting
     // with "on", after a space, then "=" (spaces allowed around it).
@@ -99,19 +100,19 @@ pub fn svg_danger(text: &str) -> Option<&'static str> {
         let rest = &lower[at + 2..];
         let name_len = rest.bytes().take_while(u8::is_ascii_alphabetic).count();
         if after_space && name_len > 0 && rest[name_len..].trim_start().starts_with('=') {
-            return Some("it contains event handlers");
+            return Some(t("it contains event handlers"));
         }
     }
     // Links: only links inside the file itself (#id) are allowed.
     for marker in ["href=\"", "href='"] {
         for (i, _) in squeezed.match_indices(marker) {
             if !squeezed[i + marker.len()..].starts_with('#') {
-                return Some("it links to other files or addresses");
+                return Some(t("it links to other files or addresses"));
             }
         }
     }
     if squeezed.contains("url(") && !squeezed.contains("url(#") {
-        return Some("it links to other files or addresses");
+        return Some(t("it links to other files or addresses"));
     }
     None
 }
@@ -219,10 +220,10 @@ pub struct Report {
 /// Makes pack `name` from the pictures in `folder`.
 pub fn import(folder: &Path, name: &str, apps: &[App]) -> Result<Report, String> {
     if !meridian_config::appearance::valid_pack_name(name) {
-        return Err("Give the pack a name: letters, digits, spaces, - and _".into());
+        return Err(t("Give the pack a name: letters, digits, spaces, - and _").into());
     }
-    let root = packs_dir().ok_or("no home folder")?;
-    let entries = std::fs::read_dir(folder).map_err(|e| format!("cannot open the folder: {e}"))?;
+    let root = packs_dir().ok_or(t("no home folder"))?;
+    let entries = std::fs::read_dir(folder).map_err(|e| tf("cannot open the folder: {e}", &[("e", &e)]))?;
     let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
     files.sort();
     let mut report = Report::default();
@@ -248,7 +249,7 @@ pub fn import(folder: &Path, name: &str, apps: &[App]) -> Result<Report, String>
                 if pictures.iter().any(|(k, _)| k == &app.tile_key) {
                     report.skipped.push((
                         file,
-                        format!("another picture is already used for {}", app.name),
+                        tf("another picture is already used for {v1}", &[("v1", &app.name)]),
                     ));
                     continue;
                 }
@@ -259,7 +260,7 @@ pub fn import(folder: &Path, name: &str, apps: &[App]) -> Result<Report, String>
         }
     }
     if pictures.is_empty() {
-        return Err("No picture matched an app, so no pack was made.".into());
+        return Err(t("No picture matched an app, so no pack was made.").into());
     }
     let dir = root.join(name.trim());
     let _ = std::fs::remove_dir_all(&dir);
@@ -273,7 +274,7 @@ pub fn import(folder: &Path, name: &str, apps: &[App]) -> Result<Report, String>
 /// Removes an uploaded pack.
 pub fn delete(name: &str) -> Result<(), String> {
     if !meridian_config::appearance::valid_pack_name(name) {
-        return Err("not a pack name".into());
+        return Err(t("not a pack name").into());
     }
     let dir = packs_dir().ok_or("no home folder")?.join(name);
     std::fs::remove_dir_all(dir).map_err(|e| e.to_string())

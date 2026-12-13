@@ -27,6 +27,7 @@ use crate::search;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
 use meridian_shell::settings_pages::PAGES;
+use meridian_config::words::{t, tf};
 
 const WIDTH: f32 = 560.0;
 const ROW_H: f32 = 40.0;
@@ -94,7 +95,7 @@ pub fn rank(query: &str, apps: &[App], files: &[PathBuf]) -> Vec<Hit> {
         .enumerate()
         .filter_map(|(i, page)| {
             let s = search::best_score(query, page.names());
-            (s > 0).then_some((s + APP_BONUS / 2, Hit::Setting(i), page.title))
+            (s > 0).then_some((s + APP_BONUS / 2, Hit::Setting(i), page.title()))
         })
         .collect();
     setting_hits.sort_by(|a, b| b.0.cmp(&a.0).then(a.2.cmp(b.2)));
@@ -320,7 +321,7 @@ pub(crate) fn view(s: &Search) -> Element<'_, Message> {
     ))
     .width(18)
     .height(18);
-    let input = text_input("Search apps and files", &s.query)
+    let input = text_input(t("Search apps and files"), &s.query)
         .id(SEARCH_ID)
         .on_input(Message::Query)
         .on_submit(Message::Submit)
@@ -368,10 +369,7 @@ pub(crate) fn view(s: &Search) -> Element<'_, Message> {
         if s.hits.is_empty() {
             list = list.push(
                 container(
-                    text(format!(
-                        "Nothing matches \u{201c}{}\u{201d}",
-                        s.query.trim()
-                    ))
+                    text(tf("Nothing matches \u{201c}{v1}\u{201d}", &[("v1", &(s.query.trim()))]))
                     .size(14)
                     .color(look.text_2),
                 )
@@ -436,7 +434,7 @@ fn result_row(s: &Search, p: usize, hit: Hit) -> Element<'_, Message> {
                     .into(),
                 None => Space::new().width(ICON_PX as f32).into(),
             };
-            (icon, app.name.clone(), "App".to_string())
+            (icon, app.name.clone(), t("App").to_string())
         }
         Hit::File(i) => {
             let path = &s.files[i];
@@ -471,7 +469,7 @@ fn result_row(s: &Search, p: usize, hit: Hit) -> Element<'_, Message> {
                     .into(),
                 None => Space::new().width(ICON_PX as f32).into(),
             };
-            (icon, PAGES[i].title.to_string(), "Settings".to_string())
+            (icon, PAGES[i].title().to_string(), t("Settings").to_string())
         }
         Hit::Answer => {
             let (sum, answer) = s.answer.clone().unwrap_or_default();
@@ -491,7 +489,7 @@ fn result_row(s: &Search, p: usize, hit: Hit) -> Element<'_, Message> {
             let detail = if answer == "Error" {
                 String::new()
             } else {
-                "Enter to copy".to_string()
+                t("Enter to copy").to_string()
             };
             (icon, format!("{sum} = {answer}"), detail)
         }

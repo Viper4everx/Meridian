@@ -2,7 +2,7 @@
 
 use super::*;
 use iced::widget::column;
-use meridian_config::words::{t};
+use meridian_config::words::t;
 
 /// A small drawing of a top bar design: `design` is full, floating or
 /// islands, `shape` the islands' shape, `edges` the glowing outline colours
@@ -181,8 +181,8 @@ pub(super) fn bar_section(a: &App) -> Element<'_, Message> {
         let mut row_edge = Row::new().spacing(10).align_y(Alignment::Center);
         row_edge = row_edge.push(
             column![
-                text("Glowing outline").size(14).color(look.text),
-                text("Islands get coloured edges in the theme's accent colours.")
+                text(t("Glowing outline")).size(14).color(look.text),
+                text(t("Islands get coloured edges in the theme's accent colours."))
                     .size(12)
                     .color(look.text_2),
             ]
@@ -218,7 +218,7 @@ pub(super) fn blur_section(a: &App) -> Element<'_, Message> {
     let mut row_blur = Row::new().spacing(10).align_y(Alignment::Center);
     row_blur = row_blur.push(
         column![
-            text("Blur").size(14).color(look.text),
+            text(t("Blur")).size(14).color(look.text),
             text(note).size(12).color(look.text_2),
         ]
         .spacing(2)
@@ -252,11 +252,11 @@ pub(super) fn bar_transparency(a: &App) -> Element<'_, Message> {
         .on_release(Message::BarTransparencyDone)
         .into()
     } else {
-        text("Managed").size(12).color(look.text_2).into()
+        text(t("Managed")).size(12).color(look.text_2).into()
     };
     column![
             row![
-                text("Top bar transparency")
+                text(t("Top bar transparency"))
                     .size(14)
                     .color(look.text)
                     .width(Length::Fill),

@@ -59,8 +59,8 @@ pub(super) fn switcher_section(a: &App) -> Element<'_, Message> {
     }
     col = col.push(
         text(
-            "Automatic picks dark or white icons to suit the button. The style (Icons or \
-             List) is in Settings → Keyboard.",
+            t("Automatic picks dark or white icons to suit the button. The style (Icons or \
+             List) is in Settings → Keyboard."),
         )
         .size(12)
         .color(look.text_2),
@@ -82,14 +82,14 @@ pub(super) fn transparency_section(a: &App) -> Element<'_, Message> {
         .on_release(Message::TransparencyDone)
         .into()
     } else {
-        text("Managed").size(12).color(look.text_2).into()
+        text(t("Managed")).size(12).color(look.text_2).into()
     };
     let auto = a.value("transparency") == "auto";
     card(
         look,
         column![
             row![
-                text("Window transparency")
+                text(t("Window transparency"))
                     .size(14)
                     .color(look.text)
                     .width(Length::Fill),
@@ -110,7 +110,7 @@ pub(super) fn transparency_section(a: &App) -> Element<'_, Message> {
             .align_y(Alignment::Center),
             slider,
             slider_legend(look, can, appearance::MAX_TRANSPARENCY),
-            text("Menus, panels and Meridian's own windows. Other apps stay solid.")
+            text(t("Menus, panels and Meridian's own windows. Other apps stay solid."))
                 .size(12)
                 .color(look.text_2),
             Space::new().height(6),

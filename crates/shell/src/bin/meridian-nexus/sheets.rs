@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{t, tf};
 
 pub(super) fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Message> {
     let look = h.look;
@@ -69,21 +70,21 @@ pub(super) fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Me
     );
     let mut col = Column::new()
         .spacing(12)
-        .push(text("Share in Messages").size(18).color(look.text))
+        .push(text(t("Share in Messages")).size(18).color(look.text))
         .push(head);
 
     if let Some(to) = &sh.sent {
         col = col
             .push(
                 text(if to.is_empty() {
-                    "Nothing was sent.".to_string()
+                    t("Nothing was sent.").to_string()
                 } else {
-                    format!("Sent to {to}. It is in the conversation as a card that opens the original, not a copy.")
+                    tf("Sent to {to}. It is in the conversation as a card that opens the original, not a copy.", &[("to", &to)])
                 })
                 .size(14)
                 .color(look.text_2),
             )
-            .push(container(small_button("Done", Some(Message::ShareClose), true)).align_right(Length::Fill));
+            .push(container(small_button(t("Done"), Some(Message::ShareClose), true)).align_right(Length::Fill));
         return sheet_frame(look, col.into());
     }
     if sh.info.label == Label::Restricted {
@@ -94,14 +95,14 @@ pub(super) fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Me
                     .color(look.text_2),
             )
             .push(
-                container(small_button("Close", Some(Message::ShareClose), true))
+                container(small_button(t("Close"), Some(Message::ShareClose), true))
                     .align_right(Length::Fill),
             );
         return sheet_frame(look, col.into());
     }
 
     col = col.push(
-        text_input("Search people and conversations", &sh.query)
+        text_input(t("Search people and conversations"), &sh.query)
             .on_input(Message::ShareQuery)
             .padding(9)
             .size(14),
@@ -130,13 +131,13 @@ pub(super) fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Me
             if *exception {
                 if sh.asked.contains(&c.id) {
                     info = info.push(
-                        text("Exception asked of the file's owner")
+                        text(t("Exception asked of the file's owner"))
                             .size(12)
                             .color(look.text_2),
                     );
                 } else {
                     info = info.push(
-                        button(text("Ask for exception").size(12).color(look.accent))
+                        button(text(t("Ask for exception")).size(12).color(look.accent))
                             .padding(0)
                             .style(|_, _| button::Style::default())
                             .on_press(Message::ShareAsk(c.id.clone())),
@@ -214,9 +215,9 @@ pub(super) fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Me
     let mut list = Column::new().spacing(2);
     if sh.query.trim().is_empty() {
         if let Some(c) = dir.conversation(&dir.current) {
-            list = list.push(heading("Current conversation")).push(row_for(c));
+            list = list.push(heading(t("Current conversation"))).push(row_for(c));
         }
-        list = list.push(heading("Recent"));
+        list = list.push(heading(t("Recent")));
         for id in dir.recent.iter().filter(|id| **id != dir.current) {
             if let Some(c) = dir.conversation(id) {
                 list = list.push(row_for(c));
@@ -225,7 +226,7 @@ pub(super) fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Me
     } else {
         let found = dir.search(&sh.query);
         if found.is_empty() {
-            list = list.push(text("No one found.").size(13).color(look.text_2));
+            list = list.push(text(t("No one found.")).size(13).color(look.text_2));
         }
         for c in found {
             list = list.push(row_for(c));
@@ -243,9 +244,9 @@ pub(super) fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Me
         .push(
             container(
                 row![
-                    small_button("Cancel", Some(Message::ShareClose), false),
+                    small_button(t("Cancel"), Some(Message::ShareClose), false),
                     small_button(
-                        if count > 1 { "Send to all" } else { "Send" },
+                        if count > 1 { t("Send to all") } else { t("Send") },
                         (count > 0).then_some(Message::ShareSend),
                         true
                     ),
@@ -271,7 +272,7 @@ pub(super) fn connect_view<'a>(h: &'a Nexus, f: &'a ConnectForm) -> Element<'a, 
     )
     .padding(9)
     .size(14);
-    let mut user = text_input("Leave empty for a guest share", &f.user)
+    let mut user = text_input(t("Leave empty for a guest share"), &f.user)
         .padding(9)
         .size(14);
     let mut password = text_input("", &f.password).secure(true).padding(9).size(14);
@@ -300,7 +301,7 @@ pub(super) fn connect_view<'a>(h: &'a Nexus, f: &'a ConnectForm) -> Element<'a, 
                     },
                     ..container::Style::default()
                 }),
-            text("Remember the password (kept where only you can read it)").size(13)
+            text(t("Remember the password (kept where only you can read it)")).size(13)
         ]
         .spacing(8)
         .align_y(Alignment::Center),
@@ -313,20 +314,20 @@ pub(super) fn connect_view<'a>(h: &'a Nexus, f: &'a ConnectForm) -> Element<'a, 
     .on_press(Message::ConnectRemember);
     let mut col = Column::new()
         .spacing(12)
-        .push(text("Connect a drive").size(18).color(look.text))
+        .push(text(t("Connect a drive")).size(18).color(look.text))
         .push(
-            text("A network drive (NAS) shared the Windows way (SMB) or with NFS.")
+            text(t("A network drive (NAS) shared the Windows way (SMB) or with NFS."))
                 .size(13)
                 .color(look.text_2),
         )
-        .push(field("Address", address.into()))
-        .push(field("User name", user.into()))
-        .push(field("Password", password.into()))
+        .push(field(t("Address"), address.into()))
+        .push(field(t("User name"), user.into()))
+        .push(field(t("Password"), password.into()))
         .push(remember);
     if let Some(p) = &f.problem {
         col = col.push(text(p.clone()).size(13).color(look.red));
     }
-    let go = button(text(if f.busy { "Connecting…" } else { "Connect" }).size(14))
+    let go = button(text(if f.busy { t("Connecting…") } else { t("Connect") }).size(14))
         .padding([8, 16])
         .style(move |_, status| button::Style {
             background: Some(Background::Color(Color {
@@ -345,7 +346,7 @@ pub(super) fn connect_view<'a>(h: &'a Nexus, f: &'a ConnectForm) -> Element<'a, 
             ..button::Style::default()
         })
         .on_press_maybe((!f.busy && !f.address.trim().is_empty()).then_some(Message::ConnectGo));
-    let cancel = plain_button(look, text("Cancel").size(14).into(), false)
+    let cancel = plain_button(look, text(t("Cancel")).size(14).into(), false)
         .padding([8, 16])
         .on_press(Message::Cancel);
     col = col.push(container(row![cancel, go].spacing(8)).align_right(Length::Fill));
@@ -413,7 +414,7 @@ pub(super) fn chooser_bar<'a>(h: &'a Nexus, r: &'a chooser::Request) -> Element<
             .on_press_maybe(msg)
             .into()
     };
-    let cancel: Element<'a, Message> = plain_button(look, text("Cancel").size(14).into(), false)
+    let cancel: Element<'a, Message> = plain_button(look, text(t("Cancel")).size(14).into(), false)
         .padding([8, 16])
         .on_press(Message::ChooseCancel)
         .into();
@@ -427,9 +428,9 @@ pub(super) fn chooser_bar<'a>(h: &'a Nexus, r: &'a chooser::Request) -> Element<
             };
             items.push(
                 text(if *folders {
-                    "Choose a folder, or open one and choose it."
+                    t("Choose a folder, or open one and choose it.")
                 } else {
-                    "Choose a file, then Open (or double-click it)."
+                    t("Choose a file, then Open (or double-click it).")
                 })
                 .size(13)
                 .color(look.text_2)
@@ -438,14 +439,14 @@ pub(super) fn chooser_bar<'a>(h: &'a Nexus, r: &'a chooser::Request) -> Element<
             );
             items.push(cancel);
             items.push(primary(
-                if *folders { "Choose" } else { "Open" },
+                if *folders { t("Choose") } else { t("Open") },
                 ready.then_some(Message::ChooseDone),
             ));
         }
         chooser::Mode::Save { .. } => {
-            items.push(text("Name").size(13).color(look.text_2).into());
+            items.push(text(t("Name")).size(13).color(look.text_2).into());
             items.push(
-                text_input("File name", &h.save_name)
+                text_input(t("File name"), &h.save_name)
                     .on_input(Message::SaveName)
                     .on_submit(Message::ChooseDone)
                     .padding(8)
@@ -455,7 +456,7 @@ pub(super) fn chooser_bar<'a>(h: &'a Nexus, r: &'a chooser::Request) -> Element<
             );
             items.push(cancel);
             let ready = h.current_dir().is_some() && !h.save_name.trim().is_empty();
-            items.push(primary("Save", ready.then_some(Message::ChooseDone)));
+            items.push(primary(t("Save"), ready.then_some(Message::ChooseDone)));
         }
     }
     if h.rtl {

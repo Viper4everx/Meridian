@@ -16,6 +16,7 @@
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
+use meridian_config::words::t;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Category {
@@ -36,7 +37,7 @@ impl Categories {
     pub fn add(&mut self, name: &str, people: &[String]) -> Result<String, &'static str> {
         let name = name.trim();
         if name.is_empty() {
-            return Err("Give the category a name.");
+            return Err(t("Give the category a name."));
         }
         self.next += 1;
         let id = format!("c{}", self.next);
@@ -52,13 +53,13 @@ impl Categories {
     pub fn change(&mut self, id: &str, name: &str, people: &[String]) -> Result<(), &'static str> {
         let name = name.trim();
         if name.is_empty() {
-            return Err("Give the category a name.");
+            return Err(t("Give the category a name."));
         }
         let c = self
             .list
             .iter_mut()
             .find(|c| c.id == id)
-            .ok_or("That category is gone.")?;
+            .ok_or(t("That category is gone."))?;
         c.name = name.to_string();
         c.people = people.to_vec();
         Ok(())

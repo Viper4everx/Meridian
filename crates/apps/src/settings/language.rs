@@ -34,14 +34,14 @@ pub(super) fn language_page(a: &App) -> Vec<El<'_>> {
             look,
             vec![
                 column![
-                    text("Language").size(14).color(look.text),
+                    text(t("Language")).size(14).color(look.text),
                     note_text(look, t("Right-to-left languages turn the desktop around. Changes apply right away; apps already open switch when you open them again.")),
                     locale_choices(a, &lang.language, Message::LanguagePick),
                 ]
                 .spacing(6)
                 .into(),
                 column![
-                    text("Formats").size(14).color(look.text),
+                    text(t("Formats")).size(14).color(look.text),
                     note_text(look, t("Dates, numbers, money and measurements.")),
                     locale_choices(a, formats, Message::FormatsPick),
                 ]
@@ -73,7 +73,7 @@ pub(super) fn layouts_block(a: &App) -> El<'_> {
         })
         .collect();
     column![
-        text("In use").size(14).color(look.text),
+        text(t("In use")).size(14).color(look.text),
         note_text(look, t("Changes apply right away.")),
         if in_use.is_empty() {
             note_text(look, "us")
@@ -108,7 +108,7 @@ pub(super) fn keyboard_page(a: &App) -> Vec<El<'_>> {
                     a,
                     t("Shown"),
                     Some(t("The switcher is always on.").into()),
-                    text("Always on").size(13).color(look.text_2).into(),
+                    text(t("Always on")).size(13).color(look.text_2).into(),
                 ),
                 setting_line(
                     a,

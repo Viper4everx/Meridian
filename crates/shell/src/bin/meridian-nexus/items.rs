@@ -3,6 +3,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{t, tf};
 
 /// How round floating islands are (Smoked Bento, D88).
 pub(super) const ISLAND_RADIUS: f32 = 12.0;
@@ -201,9 +202,7 @@ pub(super) fn content(h: &Nexus) -> Element<'_, Message> {
             column![
                 h.symbol(Symbol::Cloud, 48, look.text_2),
                 text(name).size(22).color(look.text),
-                text(format!(
-                    "{name} connects once accounts come to Settings.\nUntil then, your files there can be opened in Brave."
-                ))
+                text(tf("{name} connects once accounts come to Settings.\nUntil then, your files there can be opened in Brave.", &[("name", &name)]))
                 .size(14)
                 .color(look.text_2)
                 .align_x(iced::alignment::Horizontal::Center),
@@ -221,17 +220,14 @@ pub(super) fn content(h: &Nexus) -> Element<'_, Message> {
     }
     if h.entries.is_empty() {
         let note = if !h.query.trim().is_empty() && !h.listed.is_empty() {
-            format!(
-                "Nothing here has \u{201c}{}\u{201d} in its name.",
-                h.query.trim()
-            )
+            tf("Nothing here has \u{201c}{v1}\u{201d} in its name.", &[("v1", &(h.query.trim()))])
         } else {
             match h.location {
-                Location::Trash => "The Trash is empty.",
+                Location::Trash => t("The Trash is empty."),
                 Location::Starred => {
-                    "Nothing is starred yet.\nRight-click a file or folder and choose Add to Starred."
+                    t("Nothing is starred yet.\nRight-click a file or folder and choose Add to Starred.")
                 }
-                _ => "This folder is empty.",
+                _ => t("This folder is empty."),
             }
             .to_string()
         };
@@ -366,7 +362,7 @@ pub(super) fn footer(h: &Nexus) -> Element<'_, Message> {
         let n = h.selected.len();
         items.push(
             text(if n == 1 {
-                "1 selected".to_string()
+                t("1 selected").to_string()
             } else {
                 format!("{n} selected")
             })
@@ -377,14 +373,14 @@ pub(super) fn footer(h: &Nexus) -> Element<'_, Message> {
     }
     // On organization computers only (blueprint).
     if h.organization {
-        items.push(text("Managed by IT").size(12).color(look.text_2).into());
+        items.push(text(t("Managed by IT")).size(12).color(look.text_2).into());
     }
     // How many items are here (D95, as in your theme pictures).
     if !matches!(h.location, Location::Cloud(_)) {
         let n = h.entries.len();
         items.push(
             text(words(if n == 1 {
-                "1 item".to_string()
+                t("1 item").to_string()
             } else {
                 format!("{n} items")
             }))

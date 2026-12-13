@@ -3,6 +3,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::t;
 
 /// The leaning Back/Forward frame picture, made once per colour pair.
 pub(super) fn slant_frame(fill: (u8, u8, u8), edge: (u8, u8, u8)) -> image::Handle {
@@ -125,7 +126,7 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
     if h.size.width < NARROW {
         left.push(action(
             Symbol::List,
-            "Places",
+            t("Places"),
             Some(Message::ToggleSidebar),
             h.sidebar_open,
         ));
@@ -155,7 +156,7 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
     let search_w = (h.size.width * 0.28).clamp(120.0, 260.0);
     let mut search_row = vec![
         h.symbol(Symbol::Search, 15, look.text_2),
-        text_input("Search", &h.query)
+        text_input(t("Search"), &h.query)
             .id(SEARCH_FIELD)
             .on_input(Message::Search)
             .size(14)
@@ -207,13 +208,13 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
                 // With icons, like the other buttons (your request, D99).
                 right.push(action(
                     Symbol::Eject,
-                    "Disconnect",
+                    t("Disconnect"),
                     Some(Message::DisconnectDrive(at.clone())),
                     false,
                 ));
                 right.push(action(
                     Symbol::Close,
-                    "Forget",
+                    t("Forget"),
                     Some(Message::ForgetDrive(at)),
                     false,
                 ));
@@ -222,7 +223,7 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
         // With an icon, like the other buttons (your request, D99).
         Location::Trash => right.push(action(
             Symbol::Trash,
-            "Empty Trash",
+            t("Empty Trash"),
             (!h.entries.is_empty()).then_some(Message::EmptyTrash),
             false,
         )),
@@ -235,20 +236,20 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
     if in_trash {
         right.push(action(
             Symbol::Restore,
-            "Restore",
+            t("Restore"),
             (!h.selected.is_empty()).then_some(Message::RestoreSelected),
             false,
         ));
     } else {
         right.push(action(
             Symbol::FolderPlus,
-            "New Folder",
+            t("New Folder"),
             in_folder.then_some(Message::NewFolder),
             false,
         ));
         right.push(action(
             Symbol::Pencil,
-            "Rename",
+            t("Rename"),
             match h.selected.iter().next() {
                 Some(p)
                     if (in_folder || h.location == Location::Starred) && h.selected.len() == 1 =>
@@ -261,7 +262,7 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
         ));
         right.push(action(
             Symbol::Trash,
-            "Delete",
+            t("Delete"),
             (!h.selected.is_empty() && !matches!(h.location, Location::Cloud(_)))
                 .then_some(Message::Delete),
             false,
@@ -274,7 +275,7 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
         } else {
             Symbol::List
         },
-        "View",
+        t("View"),
         // One press switches between icons and list (your request).
         Some(Message::SetView(if h.shown_view() == View::Icons {
             View::List

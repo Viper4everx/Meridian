@@ -484,7 +484,7 @@ fn table(a: &App) -> Element<'_, Message> {
     }
     if shown == 0 {
         list = list.push(
-            container(text("No records match").size(14).color(look.text_2))
+            container(text(t("No records match")).size(14).color(look.text_2))
                 .padding(24)
                 .width(Length::Fill)
                 .align_x(Alignment::Center),
@@ -521,7 +521,7 @@ fn notice<'a>(look: Look, title: &'a str, body: String, retry: bool) -> Element<
     .max_width(460);
     if retry {
         col = col.push(
-            button(text("Unlock").size(14))
+            button(text(t("Unlock")).size(14))
                 .padding(iced::Padding::from([8, 18]))
                 .style(look.primary())
                 .on_press(Message::Unlock),
@@ -549,18 +549,18 @@ fn view(a: &App) -> Element<'_, Message> {
         Stage::Locked(why) => notice(look, t("Audit log locked"), why.clone(), true),
         Stage::Open => {
             let mut top = vec![
-                text("Audit Log")
+                text(t("Audit Log"))
                     .size(20)
                     .font(bold())
                     .color(look.text)
                     .into(),
                 Space::new().width(Length::Fill).into(),
-                button(text("Verify integrity").size(13))
+                button(text(t("Verify integrity")).size(13))
                     .padding(iced::Padding::from([7, 14]))
                     .style(look.secondary())
                     .on_press(Message::Verify)
                     .into(),
-                button(text("Export").size(13))
+                button(text(t("Export")).size(13))
                     .padding(iced::Padding::from([7, 14]))
                     .style(look.primary())
                     .on_press(Message::Export)
@@ -581,7 +581,7 @@ fn view(a: &App) -> Element<'_, Message> {
                     look.red
                 }));
             }
-            let search = text_input("Search the log…", &a.query)
+            let search = text_input(t("Search the log…"), &a.query)
                 .on_input(Message::Query)
                 .size(14)
                 .padding(9);

@@ -22,6 +22,7 @@ use iced::{Element, Subscription, Task, Theme};
 use meridian_messages::mock::MockSource;
 use meridian_shell::chat::{self, Chat, Mode, Outcome};
 use meridian_shell::style::Look;
+use meridian_config::words::t;
 
 struct Window {
     chat: Chat,
@@ -151,7 +152,7 @@ fn main() -> iced::Result {
         update,
         view,
     )
-    .title(|_: &Window| "Messages".to_string())
+    .title(|_: &Window| t("Messages").to_string())
     .theme(|w: &Window| w.chat.look.theme())
     .style(|w: &Window, _t: &Theme| iced::theme::Style {
         background_color: w.chat.look.surface,

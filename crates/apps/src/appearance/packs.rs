@@ -32,7 +32,7 @@ pub(super) fn packs_section(a: &App) -> Element<'_, Message> {
             strip.width(Length::Fill).into(),
         ];
         if in_use {
-            parts.push(text("In use").size(12).color(look.accent).into());
+            parts.push(text(t("In use")).size(12).color(look.accent).into());
         } else {
             parts.push(small_button(
                 look,
@@ -61,7 +61,7 @@ pub(super) fn packs_section(a: &App) -> Element<'_, Message> {
     list = list.push(
         container(
             column![
-                text("Upload your own")
+                text(t("Upload your own"))
                     .size(14)
                     .font(bold())
                     .color(look.text),
@@ -73,15 +73,15 @@ pub(super) fn packs_section(a: &App) -> Element<'_, Message> {
                 .size(12)
                 .color(look.text_2),
                 row![
-                    text_input("Folder", &a.pack_folder)
+                    text_input(t("Folder"), &a.pack_folder)
                         .on_input(Message::PackFolder)
                         .size(13),
                     small_button(look, t("Choose…"), can.then_some(Message::Browse(false))),
-                    text_input("Pack name", &a.pack_name)
+                    text_input(t("Pack name"), &a.pack_name)
                         .on_input(Message::PackName)
                         .size(13)
                         .width(180),
-                    button(text("Make pack").size(13))
+                    button(text(t("Make pack")).size(13))
                         .padding(iced::Padding::from([6, 12]))
                         .style(look.primary())
                         .on_press_maybe(ready.then_some(Message::MakePack)),
@@ -132,8 +132,8 @@ pub(super) fn packs_section(a: &App) -> Element<'_, Message> {
     let mut row_own = Row::new().spacing(10).align_y(Alignment::Center);
     row_own = row_own.push(
         column![
-            text("Apps from Flathub").size(14).color(look.text),
-            text("Show them with Amana's icons, or with the icons they come with.")
+            text(t("Apps from Flathub")).size(14).color(look.text),
+            text(t("Show them with Amana's icons, or with the icons they come with."))
                 .size(12)
                 .color(look.text_2),
         ]

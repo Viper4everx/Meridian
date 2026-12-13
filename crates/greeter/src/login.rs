@@ -18,6 +18,7 @@ use iced_layershell::to_layer_message;
 
 use crate::style::Palette;
 use crate::users::{self, User};
+use meridian_config::words::t;
 
 /// The program greetd starts after a successful sign-in.
 const SESSION: &str = "meridian-session";
@@ -36,9 +37,9 @@ pub enum SignInError {
 impl std::fmt::Display for SignInError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            SignInError::WrongPassword => f.write_str("Incorrect Password, Try Again"),
+            SignInError::WrongPassword => f.write_str(t("Incorrect Password, Try Again")),
             SignInError::FingerNotRecognised => {
-                f.write_str("Fingerprint not recognised. Try again, or type your password.")
+                f.write_str(t("Fingerprint not recognised. Try again, or type your password."))
             }
             SignInError::Other(why) => write!(f, "Could not sign in: {why}"),
         }
@@ -99,7 +100,7 @@ pub fn sign_in<S: std::io::Read + std::io::Write>(
 
 fn sign_in_with_greetd(login: String, password: String) -> Result<(), SignInError> {
     let path = std::env::var("GREETD_SOCK")
-        .map_err(|_| SignInError::Other("not started by greetd".into()))?;
+        .map_err(|_| SignInError::Other(t("not started by greetd").into()))?;
     let mut stream = UnixStream::connect(path).map_err(|e| SignInError::Other(e.to_string()))?;
     sign_in(&mut stream, &login, &password)
 }
@@ -331,14 +332,14 @@ fn view(state: &Login) -> Element<'_, Message> {
     const LOGO_H: f32 = 170.0;
 
     let account = pick_list(state.users.clone(), state.selected.clone(), Message::Choose)
-        .placeholder("Choose an account")
+        .placeholder(t("Choose an account"))
         .width(Length::Fill)
         .padding([13, 16])
         .text_size(16)
         .style(p.account())
         .menu_style(p.account_menu());
 
-    let mut password = text_input("Password", &state.password)
+    let mut password = text_input(t("Password"), &state.password)
         .id(crate::style::PASSWORD_FIELD)
         .secure(true)
         .padding([13, 16])
@@ -379,13 +380,13 @@ fn view(state: &Login) -> Element<'_, Message> {
             .style(p.note())
             .into(),
         None if state.busy && state.by_finger => {
-            container(text("Touch the fingerprint reader").size(14))
+            container(text(t("Touch the fingerprint reader")).size(14))
                 .padding([6, 12])
                 .style(p.note())
                 .into()
         }
         None if state.reader && !state.busy && state.selected.is_some() => {
-            button(text("Use fingerprint").size(14))
+            button(text(t("Use fingerprint")).size(14))
                 .padding([6, 12])
                 .style(p.quiet())
                 .on_press(Message::UseFingerprint)
@@ -409,13 +410,13 @@ fn view(state: &Login) -> Element<'_, Message> {
         power_circle(
             p,
             meridian_icons::Symbol::Restart,
-            "Restart",
+            t("Restart"),
             Message::Restart
         ),
         power_circle(
             p,
             meridian_icons::Symbol::Power,
-            "Shut down",
+            t("Shut down"),
             Message::ShutDown
         ),
     ]

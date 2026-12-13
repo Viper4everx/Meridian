@@ -7,6 +7,7 @@ use std::cmp::Ordering;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+use meridian_config::words::t;
 
 /// What a file is, for its icon and type label.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -33,17 +34,17 @@ impl Kind {
     /// The kind's name in Properties ("PDF document").
     pub fn describe(self) -> &'static str {
         match self {
-            Kind::Folder => "Folder",
-            Kind::Image => "Picture",
-            Kind::Pdf => "PDF document",
-            Kind::Document => "Document",
-            Kind::Spreadsheet => "Spreadsheet",
-            Kind::Presentation => "Presentation",
-            Kind::Text => "Text",
-            Kind::Audio => "Sound",
-            Kind::Video => "Video",
-            Kind::Archive => "Archive",
-            Kind::Other => "File",
+            Kind::Folder => t("Folder"),
+            Kind::Image => t("Picture"),
+            Kind::Pdf => t("PDF document"),
+            Kind::Document => t("Document"),
+            Kind::Spreadsheet => t("Spreadsheet"),
+            Kind::Presentation => t("Presentation"),
+            Kind::Text => t("Text"),
+            Kind::Audio => t("Sound"),
+            Kind::Video => t("Video"),
+            Kind::Archive => t("Archive"),
+            Kind::Other => t("File"),
         }
     }
 }
@@ -53,30 +54,30 @@ impl Kind {
 /// kind for anything else.
 pub fn kind_label(name: &str, is_dir: bool) -> String {
     if is_dir {
-        return "Folder".into();
+        return t("Folder").into();
     }
     let ext = extension(name);
     let named = match ext.as_str() {
-        "md" | "markdown" => "Markdown",
-        "txt" | "text" => "Plain Text",
-        "png" => "PNG Image",
-        "jpg" | "jpeg" => "JPEG Image",
-        "gif" => "GIF Image",
+        "md" | "markdown" => t("Markdown"),
+        "txt" | "text" => t("Plain Text"),
+        "png" => t("PNG Image"),
+        "jpg" | "jpeg" => t("JPEG Image"),
+        "gif" => t("GIF Image"),
         "webp" => "WebP Image",
-        "svg" => "SVG Image",
-        "pdf" => "PDF Document",
-        "ods" | "xlsx" | "xls" | "csv" => "Spreadsheet",
-        "odt" | "docx" | "doc" | "rtf" => "Document",
-        "odp" | "pptx" | "ppt" => "Presentation",
-        "mp3" => "MP3 Audio",
-        "ogg" | "opus" => "Ogg Audio",
-        "flac" => "FLAC Audio",
-        "wav" => "WAV Audio",
-        "mp4" => "MP4 Video",
+        "svg" => t("SVG Image"),
+        "pdf" => t("PDF Document"),
+        "ods" | "xlsx" | "xls" | "csv" => t("Spreadsheet"),
+        "odt" | "docx" | "doc" | "rtf" => t("Document"),
+        "odp" | "pptx" | "ppt" => t("Presentation"),
+        "mp3" => t("MP3 Audio"),
+        "ogg" | "opus" => t("Ogg Audio"),
+        "flac" => t("FLAC Audio"),
+        "wav" => t("WAV Audio"),
+        "mp4" => t("MP4 Video"),
         "webm" => "WebM Video",
-        "mkv" => "MKV Video",
-        "zip" => "ZIP Archive",
-        "html" | "htm" => "Web Page",
+        "mkv" => t("MKV Video"),
+        "zip" => t("ZIP Archive"),
+        "html" | "htm" => t("Web Page"),
         _ => return kind_of(name, false).describe().to_string(),
     };
     named.to_string()
@@ -271,7 +272,7 @@ pub fn human_size(bytes: u64) -> String {
     const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
     if bytes < 1000 {
         return if bytes == 1 {
-            "1 byte".into()
+            t("1 byte").into()
         } else {
             format!("{bytes} bytes")
         };
@@ -292,16 +293,16 @@ pub fn human_size(bytes: u64) -> String {
 /// Whether `name` can be a file or folder name; the reason if not.
 pub fn check_name(name: &str) -> Result<(), &'static str> {
     if name.trim().is_empty() {
-        return Err("A name can't be empty.");
+        return Err(t("A name can't be empty."));
     }
     if name == "." || name == ".." {
-        return Err("That name is reserved.");
+        return Err(t("That name is reserved."));
     }
     if name.contains('/') || name.contains('\0') {
         return Err("A name can't contain \"/\".");
     }
     if name.len() > 255 {
-        return Err("That name is too long.");
+        return Err(t("That name is too long."));
     }
     Ok(())
 }
@@ -345,12 +346,12 @@ pub fn copy_into(src: &Path, dest_dir: &Path) -> io::Result<PathBuf> {
     if is_within(dest_dir, src) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "a folder can't be copied into itself",
+            t("a folder can't be copied into itself"),
         ));
     }
     let name = src
         .file_name()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no name"))?;
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, t("no name")))?;
     let target = free_name(dest_dir, &name.to_string_lossy());
     copy_tree(src, &target)?;
     Ok(target)
@@ -381,12 +382,12 @@ pub fn move_into(src: &Path, dest_dir: &Path) -> io::Result<PathBuf> {
     if is_within(dest_dir, src) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "a folder can't be moved into itself",
+            t("a folder can't be moved into itself"),
         ));
     }
     let name = src
         .file_name()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no name"))?;
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, t("no name")))?;
     let target = free_name(dest_dir, &name.to_string_lossy());
     match std::fs::rename(src, &target) {
         Ok(()) => Ok(target),
@@ -409,7 +410,7 @@ pub fn rename(path: &Path, new_name: &str) -> io::Result<PathBuf> {
     check_name(new_name).map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?;
     let target = path
         .parent()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder"))?
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, t("no folder")))?
         .join(new_name);
     if target == path {
         return Ok(target);
@@ -417,7 +418,7 @@ pub fn rename(path: &Path, new_name: &str) -> io::Result<PathBuf> {
     if std::fs::symlink_metadata(&target).is_ok() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
-            "something with that name is already there",
+            t("something with that name is already there"),
         ));
     }
     std::fs::rename(path, &target)?;
@@ -430,7 +431,7 @@ pub fn breadcrumbs(path: &Path, home: &Path) -> Vec<(String, PathBuf)> {
     let mut crumbs = Vec::new();
     let (start, rest) = match path.strip_prefix(home) {
         Ok(rest) => {
-            crumbs.push(("Home".to_string(), home.to_path_buf()));
+            crumbs.push((t("Home").to_string(), home.to_path_buf()));
             (home.to_path_buf(), rest)
         }
         Err(_) => {

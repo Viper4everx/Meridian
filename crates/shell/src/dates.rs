@@ -2,6 +2,8 @@
 //! calendar and how old a notification is. Plain arithmetic on days, tested
 //! below. The local time zone comes from `date +%z` (see `local_offset`).
 
+use meridian_config::words::{t, tf, word};
+
 /// A calendar day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Day {
@@ -11,22 +13,52 @@ pub struct Day {
 }
 
 pub const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
+    word("January"),
+    word("February"),
+    word("March"),
+    word("April"),
+    word("May"),
+    word("June"),
+    word("July"),
+    word("August"),
+    word("September"),
+    word("October"),
+    word("November"),
+    word("December"),
 ];
 
+/// The months' short names ("Jan"), as their own words: a translation
+/// can't be made by cutting the long name.
+pub const SHORT_MONTHS: [&str; 12] = [
+    word("Jan"),
+    word("Feb"),
+    word("Mar"),
+    word("Apr"),
+    word("May"),
+    word("Jun"),
+    word("Jul"),
+    word("Aug"),
+    word("Sep"),
+    word("Oct"),
+    word("Nov"),
+    word("Dec"),
+];
+
+/// A month's short name in the person's language (1 = "Jan").
+pub fn short_month(month: u8) -> &'static str {
+    t(SHORT_MONTHS[usize::from(month.clamp(1, 12) - 1)])
+}
+
 /// Monday first (ISO 8601, as most of the world).
-pub const WEEKDAYS: [&str; 7] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+pub const WEEKDAYS: [&str; 7] = [
+    word("Mo"),
+    word("Tu"),
+    word("We"),
+    word("Th"),
+    word("Fr"),
+    word("Sa"),
+    word("Su"),
+];
 
 pub fn is_leap(year: i32) -> bool {
     (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
@@ -120,10 +152,10 @@ pub fn ago(then: u64, now: u64, offset: i64) -> String {
 pub fn ago_with(then: u64, now: u64, offset: i64, h24: bool) -> String {
     let diff = now.saturating_sub(then);
     if diff < 60 {
-        return "Now".into();
+        return t("Now").into();
     }
     if diff < 3600 {
-        return format!("{} min ago", diff / 60);
+        return tf("{v1} min ago", &[("v1", &(diff / 60))]);
     }
     let (day, minutes) = local(then, offset);
     let (today, _) = local(now, offset);
@@ -131,8 +163,8 @@ pub fn ago_with(then: u64, now: u64, offset: i64, h24: bool) -> String {
     let gap = days_from_civil(today) - days_from_civil(day);
     match gap {
         0 => hm,
-        1 => format!("Yesterday {hm}"),
-        _ => format!("{} {}", day.day, &MONTHS[usize::from(day.month - 1)][..3]),
+        1 => tf("Yesterday {hm}", &[("hm", &hm)]),
+        _ => format!("{} {}", day.day, short_month(day.month)),
     }
 }
 

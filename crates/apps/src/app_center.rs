@@ -511,7 +511,7 @@ fn icon<'a>(a: &'a App, url: Option<&String>, px: f32) -> El<'a> {
 }
 
 fn verified_badge(look: Look) -> El<'static> {
-    text("\u{2713} Verified").size(11).color(look.green).into()
+    text(t("\u{2713} Verified")).size(11).color(look.green).into()
 }
 
 fn app_card<'a>(a: &'a App, app: &'a AppSummary) -> El<'a> {
@@ -589,7 +589,7 @@ fn primary_button<'a>(look: Look, label: &'a str, press: Option<Message>) -> El<
 }
 
 fn loading(look: Look) -> El<'static> {
-    text("Loading…").size(14).color(look.text_2).into()
+    text(t("Loading…")).size(14).color(look.text_2).into()
 }
 
 /// The running job, as a bar with words.
@@ -699,7 +699,7 @@ fn top_bar(a: &App) -> El<'_> {
     ]
     .spacing(4)
     .wrap();
-    let search = text_input("Search Flathub", &a.query)
+    let search = text_input(t("Search Flathub"), &a.query)
         .on_input(Message::Query)
         .on_submit(Message::Search)
         .padding(8)
@@ -739,7 +739,7 @@ fn discover(a: &App) -> El<'_> {
         col = col.push(heading(look, t(title)));
         col = col.push(match a.discover.get(title) {
             Some(apps) => grid(a, apps),
-            None if a.offline => text("Not available while Flathub can't be reached.")
+            None if a.offline => text(t("Not available while Flathub can't be reached."))
                 .size(13)
                 .color(look.text_2)
                 .into(),
@@ -943,7 +943,7 @@ fn app_page<'a>(a: &'a App, d: &'a AppDetails) -> El<'a> {
         );
     }
     if d.permissions.is_empty() {
-        perms = perms.push(text("Not known.").size(14).color(look.text_2));
+        perms = perms.push(text(t("Not known.")).size(14).color(look.text_2));
     }
     col = col.push(perms);
     col = col.push(heading(look, t("Details")));
@@ -1002,7 +1002,7 @@ fn installed_view(a: &App) -> El<'_> {
     if a.installed.is_empty() {
         return col
             .push(
-                text("No apps from Flathub yet. Find some on Discover.")
+                text(t("No apps from Flathub yet. Find some on Discover."))
                     .size(14)
                     .color(look.text_2),
             )
@@ -1038,7 +1038,7 @@ fn updates_view(a: &App) -> El<'_> {
     let Some(list) = &a.updates else {
         return column![
             heading(look, t("Updates")),
-            text("Checking for updates…").size(14).color(look.text_2)
+            text(t("Checking for updates…")).size(14).color(look.text_2)
         ]
         .into();
     };
@@ -1110,7 +1110,7 @@ fn view(a: &App) -> El<'_> {
         .align_y(Alignment::Center);
         if !good && a.offline {
             line = line.push(
-                button(text("Try again").size(13).wrapping(text::Wrapping::None))
+                button(text(t("Try again")).size(13).wrapping(text::Wrapping::None))
                     .padding([6, 14])
                     .style(look.secondary())
                     .on_press(Message::Retry),

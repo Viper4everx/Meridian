@@ -1,6 +1,7 @@
 //! The list view: its header and rows.
 
 use super::*;
+use meridian_config::words::t;
 
 /// Column widths of the list view (shares of the row), the header and the
 /// rows alike: Name, Size, Modified, Kind; in the Trash: Name, From, Deleted.
@@ -81,24 +82,24 @@ pub(super) fn list_header(h: &Nexus) -> Element<'_, Message> {
     // Name | Date Modified | Size | Kind (D94).
     let mut cells: Vec<Element<'_, Message>> = vec![
         Space::new().width(LIST_LEAD).into(),
-        column("Name", Some(SortBy::Name), COL_NAME),
+        column(t("Name"), Some(SortBy::Name), COL_NAME),
     ];
     if h.location == Location::Trash {
         if medium {
-            cells.push(column("From", None, COL_FROM));
+            cells.push(column(t("From"), None, COL_FROM));
         }
-        cells.push(column("Deleted", None, COL_MODIFIED));
+        cells.push(column(t("Deleted"), None, COL_MODIFIED));
     } else {
         if medium {
             cells.push(column(
-                "Date Modified",
+                t("Date Modified"),
                 Some(SortBy::Modified),
                 COL_MODIFIED,
             ));
         }
-        cells.push(column("Size", Some(SortBy::Size), COL_SIZE));
+        cells.push(column(t("Size"), Some(SortBy::Size), COL_SIZE));
         if wide {
-            cells.push(column("Kind", Some(SortBy::Kind), COL_KIND));
+            cells.push(column(t("Kind"), Some(SortBy::Kind), COL_KIND));
         }
     }
     if h.rtl {

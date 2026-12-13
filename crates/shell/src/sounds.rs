@@ -5,15 +5,16 @@
 //! is needed. They play through PipeWire's `pw-play`.
 
 use std::path::PathBuf;
+use meridian_config::words::word;
 
 const RATE: u32 = 44_100;
 
 /// The sounds to choose from: setting value and name shown.
 pub const SOUNDS: [(&str, &str); 4] = [
-    ("chime", "Chime"),
-    ("bell", "Bell"),
-    ("pop", "Pop"),
-    ("rising", "Rising"),
+    ("chime", word("Chime")),
+    ("bell", word("Bell")),
+    ("pop", word("Pop")),
+    ("rising", word("Rising")),
 ];
 
 /// One sound's recipe: notes (frequency, start in seconds), how long it

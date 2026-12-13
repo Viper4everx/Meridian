@@ -26,7 +26,7 @@ pub(super) fn system_section(m: &App) -> Option<Element<'_, Message>> {
         )];
         if locked {
             rest.push(
-                container(text("Managed").size(12).color(look.text_2))
+                container(text(t("Managed")).size(12).color(look.text_2))
                     .width(70)
                     .into(),
             );
@@ -160,7 +160,7 @@ pub(super) fn it_section(m: &App) -> Option<Element<'_, Message>> {
                 container(text(keys).size(13).color(look.text_2))
                     .width(CHIP_W)
                     .into(),
-                container(text("Managed").size(12).color(look.text_2))
+                container(text(t("Managed")).size(12).color(look.text_2))
                     .width(70)
                     .into(),
             ],

@@ -1,6 +1,7 @@
 //! What each message does (a click, a key, a finished job).
 
 use super::*;
+use meridian_config::words::{t, tf};
 
 pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
     match message {
@@ -271,10 +272,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                         let result = if problems.is_empty() {
                             Ok(())
                         } else {
-                            Err(format!(
-                                "Some items could not be pasted.\n{}",
-                                problems.join("\n")
-                            ))
+                            Err(tf("Some items could not be pasted.\n{v1}", &[("v1", &(problems.join("\n")))]))
                         };
                         (result, events)
                     })
@@ -326,7 +324,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                     }
                     Err(e) => {
                         h.dialog =
-                            Some(Dialog::Problem(format!("Could not rename: {}", reason(&e))))
+                            Some(Dialog::Problem(tf("Could not rename: {v1}", &[("v1", &(reason(&e)))])))
                     }
                 }
                 return load(h.location.clone());
@@ -335,7 +333,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         Message::NewFolder => {
             h.menu = None;
             if let Some(dir) = h.current_dir() {
-                let target = files::free_name(dir, "New folder");
+                let target = files::free_name(dir, t("New folder"));
                 match std::fs::create_dir(&target) {
                     Ok(()) => {
                         let name = target
@@ -355,10 +353,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                         ]);
                     }
                     Err(e) => {
-                        h.dialog = Some(Dialog::Problem(format!(
-                            "Could not make a folder: {}",
-                            reason(&e)
-                        )))
+                        h.dialog = Some(Dialog::Problem(tf("Could not make a folder: {v1}", &[("v1", &(reason(&e)))])))
                     }
                 }
             }
@@ -413,7 +408,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                     async {
                         tokio::task::spawn_blocking(|| {
                             Trash::home()
-                                .ok_or_else(|| "No Trash".to_string())?
+                                .ok_or_else(|| t("No Trash").to_string())?
                                 .empty()
                                 .map(|_| ())
                                 .map_err(|e| reason(&e))
@@ -446,10 +441,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
             let name = h.trashed.get(&path).map(|t| t.name.clone());
             if let (Some(trash), Some(name)) = (Trash::home(), name) {
                 if let Err(e) = trash.restore(&name) {
-                    h.dialog = Some(Dialog::Problem(format!(
-                        "Could not put it back: {}",
-                        reason(&e)
-                    )));
+                    h.dialog = Some(Dialog::Problem(tf("Could not put it back: {v1}", &[("v1", &(reason(&e)))])));
                 }
             }
             return load(h.location.clone());
@@ -467,7 +459,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                     .filter_map(|n| trash.restore(n).err().map(|e| reason(&e)))
                     .collect();
                 if let Some(why) = failed.first() {
-                    h.dialog = Some(Dialog::Problem(format!("Could not put it back: {why}")));
+                    h.dialog = Some(Dialog::Problem(tf("Could not put it back: {why}", &[("why", &why)])));
                 }
             }
             h.selected.clear();
@@ -594,7 +586,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                     sent: now,
                 };
                 if let Err(e) = meridian_shell::nexus::share::send(&store, &card) {
-                    h.dialog = Some(Dialog::Problem(format!("Could not share: {e}")));
+                    h.dialog = Some(Dialog::Problem(tf("Could not share: {e}", &[("e", &e)])));
                     return Task::none();
                 }
                 names.push(c.name.clone());
@@ -602,7 +594,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                     path: shown(&sh.path),
                     recipient: c.name.clone(),
                     label: sh.info.label.name().to_string(),
-                    access: grant.map(|g| g.name()).unwrap_or("Has access").to_string(),
+                    access: grant.map(|g| g.name()).unwrap_or(t("Has access")).to_string(),
                 });
             }
             sh.sent = Some(names.join(", "));
@@ -773,7 +765,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
             };
             if h.usb_rule == Rule::Block {
                 h.dialog = Some(Dialog::Problem(
-                    "IT has blocked storage devices on this computer.".into(),
+                    t("IT has blocked storage devices on this computer.").into(),
                 ));
                 return Task::none();
             }
@@ -793,7 +785,7 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
                     Task::perform(devices::list(), Message::Devices),
                 ]);
             }
-            Err(why) => h.dialog = Some(Dialog::Problem(format!("Could not open it: {why}"))),
+            Err(why) => h.dialog = Some(Dialog::Problem(tf("Could not open it: {why}", &[("why", &why)]))),
         },
         Message::Eject(i) => {
             let Some(d) = h.devices.get(i).cloned() else {

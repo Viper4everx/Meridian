@@ -110,7 +110,7 @@ pub(super) fn home_network_section(a: &App) -> Vec<El<'_>> {
                 ),
             ),
             column![
-                text("Start a home network").size(14).color(look.text),
+                text(t("Start a home network")).size(14).color(look.text),
                 row![
                     input(
                         look,
@@ -131,7 +131,7 @@ pub(super) fn home_network_section(a: &App) -> Vec<El<'_>> {
             .spacing(6)
             .into(),
             column![
-                text("Join the home network").size(14).color(look.text),
+                text(t("Join the home network")).size(14).color(look.text),
                 note_text(
                     look,
                     t(
@@ -185,7 +185,7 @@ pub(super) fn home_network_section(a: &App) -> Vec<El<'_>> {
             match &status.code {
                 Some(code) => rows.push(
                     column![
-                        text("Type this code on the other computer")
+                        text(t("Type this code on the other computer"))
                             .size(14)
                             .color(look.text),
                         text(code.clone()).size(32).color(look.text),

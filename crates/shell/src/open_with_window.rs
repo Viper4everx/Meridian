@@ -15,6 +15,7 @@ use iced_layershell::to_layer_message;
 
 use crate::panel;
 use meridian_shell::style::{over, solid, Look};
+use meridian_config::words::t;
 
 /// What the window was asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -171,7 +172,7 @@ fn view(p: &Pick) -> Element<'_, Message> {
         ..look.font
     };
     let r = &p.request;
-    let mut card = column![text("Open with").size(18).font(bold).color(look.text)].spacing(12);
+    let mut card = column![text(t("Open with")).size(18).font(bold).color(look.text)].spacing(12);
     if let Some(file) = &r.file {
         card = card.push(text(file).size(14).color(look.text_2));
     }
@@ -182,16 +183,16 @@ fn view(p: &Pick) -> Element<'_, Message> {
     card = card.push(scrollable(list).height(Length::Shrink));
     card = card.push(
         checkbox(p.always)
-            .label("Always use this app for this kind of file")
+            .label(t("Always use this app for this kind of file"))
             .size(16)
             .text_size(13)
             .on_toggle(Message::Always),
     );
     let mut buttons = vec![
-        action(look, "Cancel", Some(Message::Cancel), false),
+        action(look, t("Cancel"), Some(Message::Cancel), false),
         action(
             look,
-            "Open",
+            t("Open"),
             p.selected.as_ref().map(|_| Message::Open),
             true,
         ),

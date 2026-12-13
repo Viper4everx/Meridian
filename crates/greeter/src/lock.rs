@@ -10,6 +10,7 @@ use iced_sessionlock::to_session_message;
 
 use crate::style::Palette;
 use crate::users::{self, User};
+use meridian_config::words::t;
 
 /// The PAM service used to check the password (/etc/pam.d/meridian-lock).
 const PAM_SERVICE: &str = "meridian-lock";
@@ -23,7 +24,7 @@ pub fn check_password(login: &str, password: &str) -> Result<(), String> {
         Context::new(PAM_SERVICE, Some(login), conversation).map_err(|e| e.to_string())?;
     context
         .authenticate(Flag::NONE)
-        .map_err(|_| "Incorrect Password, Try Again".to_owned())?;
+        .map_err(|_| t("Incorrect Password, Try Again").to_owned())?;
     context.acct_mgmt(Flag::NONE).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -160,7 +161,7 @@ fn update(state: &mut Lock, message: Message) -> Task<Message> {
             state.busy = false;
             let by_finger = std::mem::take(&mut state.by_finger);
             state.error = Some(if by_finger {
-                "Fingerprint not recognised. Try again, or type your password.".into()
+                t("Fingerprint not recognised. Try again, or type your password.").into()
             } else {
                 why
             });
@@ -178,7 +179,7 @@ fn update(state: &mut Lock, message: Message) -> Task<Message> {
 
 fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
     let p = state.palette;
-    let mut password = text_input("Password", &state.password)
+    let mut password = text_input(t("Password"), &state.password)
         .id(crate::style::PASSWORD_FIELD)
         .secure(true)
         .padding(12)
@@ -191,11 +192,11 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
     }
     let unlock = button(
         text(if state.busy && state.by_finger {
-            "Touch the fingerprint reader"
+            t("Touch the fingerprint reader")
         } else if state.busy {
-            "Checking…"
+            t("Checking…")
         } else {
-            "Unlock"
+            t("Unlock")
         })
         .size(16)
         .width(Length::Fill)
@@ -208,7 +209,7 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
 
     let mut card = column![
         text(&state.user.name).size(20).color(p.text),
-        text("This computer is locked.").size(14).color(p.text_2),
+        text(t("This computer is locked.")).size(14).color(p.text_2),
         Space::new().height(8),
         password,
         unlock,
@@ -217,7 +218,7 @@ fn view(state: &Lock, _window: iced::window::Id) -> Element<'_, Message> {
     if state.reader && !state.busy {
         card = card.push(
             button(
-                text("Use fingerprint")
+                text(t("Use fingerprint"))
                     .size(14)
                     .width(Length::Fill)
                     .align_x(Alignment::Center),

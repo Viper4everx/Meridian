@@ -37,7 +37,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, 
 use meridian_homenet::book::{Book, ContactState};
 use meridian_shell::home_source::{self, Backend, WorkStatus};
 use meridian_shell::style::Look;
-use meridian_config::words::{t};
+use meridian_config::words::t;
 
 struct Contacts {
     look: Look,
@@ -520,8 +520,8 @@ fn friend_cards(c: &Contacts) -> Element<'_, Message> {
                     ..container::Style::default()
                 }),
             text(
-                "Send this picture to people you want to chat with, any way you like. \
-                 Only someone with it can ask to add you."
+                t("Send this picture to people you want to chat with, any way you like. \
+                 Only someone with it can ask to add you.")
             )
             .size(12)
             .color(look.text_2),
@@ -534,7 +534,7 @@ fn friend_cards(c: &Contacts) -> Element<'_, Message> {
     // A friend's QR code, from a picture or from the screen; once found,
     // Add sends the request.
     let mut add = column![
-        text("Open the QR code picture your friend sent you.")
+        text(t("Open the QR code picture your friend sent you."))
             .size(12)
             .color(look.text_2),
         row![
@@ -772,7 +772,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
     page = page.push(
         row![
             Space::new().width(Length::Fill),
-            text_input("Search", &c.search)
+            text_input(t("Search"), &c.search)
                 .on_input(Message::Search)
                 .padding([6, 10])
                 .size(14)
@@ -791,7 +791,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
     if let Some(st) = st {
         if st.is_first_admin() {
             page = page.push(
-                text("You're your organization's first Admin.")
+                text(t("You're your organization's first Admin."))
                     .size(13)
                     .color(look.text_2),
             );
@@ -799,7 +799,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             let me = st.me.clone().unwrap_or_default();
             page = page.push(
                 row![
-                    text("You're an Admin in your organization.")
+                    text(t("You're an Admin in your organization."))
                         .size(13)
                         .color(look.text_2)
                         .width(Length::Fill),
@@ -809,7 +809,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             );
         } else if st.role.is_none() {
             page = page.push(
-                text("Your organization has no Admin yet. Ask IT.")
+                text(t("Your organization has no Admin yet. Ask IT."))
                     .size(13)
                     .color(look.text_2),
             );

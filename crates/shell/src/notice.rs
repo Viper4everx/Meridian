@@ -8,6 +8,7 @@ use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
 use iced_layershell::to_layer_message;
 
 use crate::style::Look;
+use meridian_config::words::{t, tf};
 
 const WIDTH: u32 = 380;
 const HEIGHT: u32 = 164;
@@ -57,24 +58,21 @@ fn view(notice: &Notice) -> Element<'_, Message> {
         ..Font::DEFAULT
     };
     let content = column![
-        text(format!("You are trying {}", notice.os))
+        text(tf("You are trying {v1}", &[("v1", &notice.os)]))
             .size(16)
             .font(bold)
             .color(look.text),
-        text(format!(
-            "Nothing you do is saved to this computer. Install {} to keep your files and settings.",
-            notice.os
-        ))
+        text(tf("Nothing you do is saved to this computer. Install {v1} to keep your files and settings.", &[("v1", &notice.os)]))
         .size(13)
         .color(look.text_2),
         Space::new().height(Length::Fill),
         row![
             Space::new().width(Length::Fill),
-            button(text("Close").size(13))
+            button(text(t("Close")).size(13))
                 .padding(iced::Padding::from([7, 16]))
                 .style(look.secondary())
                 .on_press(Message::Close),
-            button(text("Install").size(13).font(bold))
+            button(text(t("Install")).size(13).font(bold))
                 .padding(iced::Padding::from([7, 16]))
                 .style(look.primary())
                 .on_press(Message::Install),

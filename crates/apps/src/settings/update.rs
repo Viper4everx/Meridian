@@ -1,7 +1,7 @@
 //! What each message does (a click, a choice, a finished job).
 
 use super::*;
-use meridian_config::words::{t};
+use meridian_config::words::t;
 
 pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
     match message {

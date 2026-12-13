@@ -2,7 +2,7 @@
 //! cards.
 
 use super::*;
-use meridian_config::words::{t};
+use meridian_config::words::t;
 
 pub(super) fn bold() -> Font {
     Font {

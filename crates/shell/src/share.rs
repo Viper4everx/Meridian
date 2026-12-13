@@ -13,6 +13,7 @@ use iced_layershell::to_layer_message;
 
 use crate::panel;
 use meridian_shell::style::{over, solid, Look};
+use meridian_config::words::t;
 
 const CARD_W: f32 = 480.0;
 const BUS_NAME: &str = "org.meridian.Compositor";
@@ -171,7 +172,7 @@ fn action<'a>(
 
 fn source_row(look: Look, source: &Source, index: usize, chosen: bool) -> Element<'_, Message> {
     let (title, detail) = match source {
-        Source::Screen(name, w, h) => ("Entire screen".to_string(), format!("{name} · {w} × {h}")),
+        Source::Screen(name, w, h) => (t("Entire screen").to_string(), format!("{name} · {w} × {h}")),
         Source::Window(_, title, app) => (
             if title.trim().is_empty() {
                 app.clone()
@@ -228,7 +229,7 @@ fn view(s: &Share) -> Element<'_, Message> {
     let who = s
         .app
         .clone()
-        .map_or("An app".to_string(), |a| a.to_string());
+        .map_or(t("An app").to_string(), |a| a.to_string());
     let mut list = Column::new().spacing(6);
     for (i, source) in s.sources.iter().enumerate() {
         list = list.push(source_row(look, source, i, s.selected == Some(i)));
@@ -236,7 +237,7 @@ fn view(s: &Share) -> Element<'_, Message> {
     let body: Element<'_, Message> = if !s.loaded {
         Space::new().height(40).into()
     } else if s.sources.is_empty() {
-        text("There is nothing to share right now.")
+        text(t("There is nothing to share right now."))
             .size(14)
             .color(look.text_2)
             .into()
@@ -244,10 +245,10 @@ fn view(s: &Share) -> Element<'_, Message> {
         scrollable(list).height(Length::Shrink).into()
     };
     let mut buttons = vec![
-        action(look, "Cancel", Some(Message::Cancel), false),
+        action(look, t("Cancel"), Some(Message::Cancel), false),
         action(
             look,
-            "Share",
+            t("Share"),
             s.selected.is_some().then_some(Message::Share),
             true,
         ),
@@ -261,7 +262,7 @@ fn view(s: &Share) -> Element<'_, Message> {
         bar.reverse();
     }
     let card = column![
-        text("Share your screen")
+        text(t("Share your screen"))
             .size(18)
             .font(bold)
             .color(look.text),

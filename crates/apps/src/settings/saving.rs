@@ -1,7 +1,7 @@
 //! Saving a setting, and running a helper program.
 
 use super::*;
-use meridian_config::words::{t};
+use meridian_config::words::t;
 
 impl App {
     pub(super) fn reload_layers(&mut self) {

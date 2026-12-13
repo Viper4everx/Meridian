@@ -6,6 +6,7 @@
 use meridian_wm::{shortcuts::valid_target, Opens};
 
 use crate::apps;
+use meridian_config::words::{t, tf};
 
 /// The program and arguments to start, or why not.
 pub fn argv_for(kind: Opens, target: &str, catalogue: &[apps::App]) -> Result<Vec<String>, String> {
@@ -16,7 +17,7 @@ pub fn argv_for(kind: Opens, target: &str, catalogue: &[apps::App]) -> Result<Ve
             .find(|a| a.id == target)
             .map(|a| a.exec.clone())
             .filter(|exec| !exec.is_empty())
-            .ok_or_else(|| format!("no app {target} is installed")),
+            .ok_or_else(|| tf("no app {target} is installed", &[("target", &target)])),
         // The file's usual app (from its type), as chosen on this computer.
         Opens::File => Ok(vec!["xdg-open".into(), target]),
         // Web pages open in Brave, Meridian's browser.
@@ -24,7 +25,7 @@ pub fn argv_for(kind: Opens, target: &str, catalogue: &[apps::App]) -> Result<Ve
             let brave = catalogue
                 .iter()
                 .find(|a| a.name == "Brave")
-                .ok_or("Brave is not installed")?;
+                .ok_or(t("Brave is not installed"))?;
             let mut argv = brave.exec.clone();
             argv.push(target);
             Ok(argv)

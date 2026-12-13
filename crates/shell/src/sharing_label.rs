@@ -14,6 +14,7 @@ use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
 use iced_layershell::to_layer_message;
 
 use crate::style::Look;
+use meridian_config::words::{t, tf};
 
 const WIDTH: u32 = 420;
 const HEIGHT: u32 = 48;
@@ -34,13 +35,13 @@ enum Message {
 /// The words on the label.
 pub fn line(app: Option<&str>, what: &str) -> String {
     let thing = if what == "window" {
-        "a window"
+        t("a window")
     } else {
-        "your screen"
+        t("your screen")
     };
     match app {
-        Some(app) => format!("Sharing {thing} with {app}"),
-        None => format!("Sharing {thing}"),
+        Some(app) => tf("Sharing {thing} with {app}", &[("thing", &thing), ("app", &app)]),
+        None => tf("Sharing {thing}", &[("thing", &thing)]),
     }
 }
 
@@ -74,7 +75,7 @@ fn view(label: &Label) -> Element<'_, Message> {
             .font(bold)
             .color(look.text),
         Space::new().width(Length::Fill),
-        button(text("Stop").size(13).font(bold))
+        button(text(t("Stop")).size(13).font(bold))
             .padding(iced::Padding::from([5, 14]))
             .style(look.primary())
             .on_press(Message::Stop),

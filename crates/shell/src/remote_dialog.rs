@@ -24,6 +24,7 @@ use meridian_remote::{duration, By, Outcome, Phase, Status};
 use crate::panel;
 use meridian_shell::remote_help;
 use meridian_shell::style::{over, solid, Look};
+use meridian_config::words::{t, tf};
 
 const CARD_W: f32 = 460.0;
 
@@ -88,7 +89,7 @@ fn bold(look: Look) -> iced::Font {
 
 /// The green "Verified IT staff" badge (green: healthy status, blueprint).
 fn verified<'a>(look: Look) -> Element<'a, Message> {
-    container(text("Verified IT staff").size(12).color(look.green))
+    container(text(t("Verified IT staff")).size(12).color(look.green))
         .padding([2, 9])
         .style(move |_: &Theme| container::Style {
             background: Some(Background::Color(over(
@@ -164,23 +165,20 @@ fn question<'a>(d: &'a Dialog, s: &'a Status) -> Element<'a, Message> {
     };
     let control = s.phase == Phase::AskingToControl;
     let title = if control {
-        format!("{} asks to control your mouse and keyboard", r.staff)
+        tf("{v1} asks to control your mouse and keyboard", &[("v1", &r.staff)])
     } else {
-        format!(
-            "{} from your IT department wants to see your screen",
-            r.staff
-        )
+        tf("{v1} from your IT department wants to see your screen", &[("v1", &r.staff)])
     };
     let explain = if control {
-        "If you allow it, they can move the pointer, click and type on this \
+        t("If you allow it, they can move the pointer, click and type on this \
          computer as if they were you, while you watch; your own mouse and \
          keyboard keep working. You can hide your screen or end the session \
-         at any time from the button at the top of the screen."
+         at any time from the button at the top of the screen.")
     } else {
-        "If you allow it, they will see everything on your screen while the \
+        t("If you allow it, they will see everything on your screen while the \
          session lasts. They can't use your mouse or keyboard unless you allow \
          that separately. You can hide your screen or end the session at any \
-         time."
+         time.")
     };
     let left = s.answer_left.unwrap_or(0);
     let mut col = Column::new()
@@ -199,7 +197,7 @@ fn question<'a>(d: &'a Dialog, s: &'a Status) -> Element<'a, Message> {
         .push(
             container(
                 column![
-                    text("Problem").size(12).color(look.text_2),
+                    text(t("Problem")).size(12).color(look.text_2),
                     text(r.problem.clone()).size(14).color(look.text)
                 ]
                 .spacing(3),
@@ -218,9 +216,9 @@ fn question<'a>(d: &'a Dialog, s: &'a Status) -> Element<'a, Message> {
         .push(text(explain).size(14).color(look.text_2))
         .push(
             text(if left == 1 {
-                "Declines automatically in 1 second".to_string()
+                t("Declines automatically in 1 second").to_string()
             } else {
-                format!("Declines automatically in {left} seconds")
+                tf("Declines automatically in {left} seconds", &[("left", &left)])
             })
             .size(12)
             .color(look.text_2),
@@ -231,13 +229,13 @@ fn question<'a>(d: &'a Dialog, s: &'a Status) -> Element<'a, Message> {
     col.push(buttons(
         d,
         vec![
-            action(look, "Decline", Message::Answer("decline"), false),
+            action(look, t("Decline"), Message::Answer("decline"), false),
             action(
                 look,
                 if control {
-                    "Allow control"
+                    t("Allow control")
                 } else {
-                    "Allow viewing"
+                    t("Allow viewing")
                 },
                 Message::Answer("allow"),
                 true,
@@ -252,40 +250,37 @@ fn summary<'a>(d: &'a Dialog, s: &'a meridian_remote::Summary) -> Element<'a, Me
     let r = &s.request;
     let (title, lines): (String, Vec<String>) = match s.outcome {
         Outcome::Completed => (
-            "Remote help has ended".into(),
+            t("Remote help has ended").into(),
             vec![
-                format!("{} ({}) · ticket {}", r.staff, r.team, r.ticket),
-                format!("Viewed your screen for {}", duration(s.viewed)),
+                tf("{v1} ({v2}) · ticket {v3}", &[("v1", &r.staff), ("v2", &r.team), ("v3", &r.ticket)]),
+                tf("Viewed your screen for {v1}", &[("v1", &(duration(s.viewed)))]),
                 if s.controlled > 0 {
-                    format!(
-                        "Controlled your mouse and keyboard for {}",
-                        duration(s.controlled)
-                    )
+                    tf("Controlled your mouse and keyboard for {v1}", &[("v1", &(duration(s.controlled)))])
                 } else {
-                    "Never controlled your mouse or keyboard".into()
+                    t("Never controlled your mouse or keyboard").into()
                 },
                 match s.ended_by {
-                    Some(By::It) => "Ended by IT".into(),
-                    _ => "Ended by you".into(),
+                    Some(By::It) => t("Ended by IT").into(),
+                    _ => t("Ended by you").into(),
                 },
             ],
         ),
         Outcome::Declined => (
-            "Remote help was declined".into(),
+            t("Remote help was declined").into(),
             vec![
-                format!("{} ({}) · ticket {}", r.staff, r.team, r.ticket),
+                tf("{v1} ({v2}) · ticket {v3}", &[("v1", &r.staff), ("v2", &r.team), ("v3", &r.ticket)]),
                 if s.ended_by == Some(By::It) {
-                    "IT withdrew the request.".into()
+                    t("IT withdrew the request.").into()
                 } else {
-                    "Your screen was not shared.".into()
+                    t("Your screen was not shared.").into()
                 },
             ],
         ),
         Outcome::DeclinedAutomatically => (
-            "Remote help was declined automatically".into(),
+            t("Remote help was declined automatically").into(),
             vec![
-                format!("{} ({}) · ticket {}", r.staff, r.team, r.ticket),
-                "Nobody answered within 60 seconds, so your screen was not shared.".into(),
+                tf("{v1} ({v2}) · ticket {v3}", &[("v1", &r.staff), ("v2", &r.team), ("v3", &r.ticket)]),
+                t("Nobody answered within 60 seconds, so your screen was not shared.").into(),
             ],
         ),
     };
@@ -296,14 +291,14 @@ fn summary<'a>(d: &'a Dialog, s: &'a meridian_remote::Summary) -> Element<'a, Me
         col = col.push(text(l).size(14).color(look.text_2));
     }
     col.push(
-        text("This session is listed in Settings → Security.")
+        text(t("This session is listed in Settings → Security."))
             .size(12)
             .color(look.text_2),
     )
     .push(Space::new().height(4))
     .push(buttons(
         d,
-        vec![action(look, "Close", Message::CloseSummary, true)],
+        vec![action(look, t("Close"), Message::CloseSummary, true)],
     ))
     .into()
 }

@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{t, tf};
 
 /// Text and symbols for things that can't be used now, blended into the
 /// background (symbol pictures are drawn in a solid colour).
@@ -79,29 +80,29 @@ pub(super) fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message
     let in_trash = h.location == Location::Trash;
     let mut col = Column::new().spacing(2);
     match (&m.target, in_trash) {
-        (Some(t), true) => {
+        (Some(target), true) => {
             col = col
                 .push(menu_item(
                     h,
                     Symbol::Restore,
-                    "Restore",
-                    Some(Message::Restore(t.clone())),
+                    t("Restore"),
+                    Some(Message::Restore(target.clone())),
                 ))
                 .push(menu_item(
                     h,
                     Symbol::TrashForever,
-                    "Delete Forever",
+                    t("Delete Forever"),
                     Some(Message::Delete),
                 ))
                 .push(divider(look))
                 .push(menu_item(
                     h,
                     Symbol::Info,
-                    "Properties",
-                    Some(Message::Properties(t.clone())),
+                    t("Properties"),
+                    Some(Message::Properties(target.clone())),
                 ));
         }
-        (Some(t), false) => {
+        (Some(target), false) => {
             // The icon row: Cut, Copy, Paste, Rename, Delete (blueprint).
             let held = clipboard::location()
                 .and_then(|f| clipboard::load(&f))
@@ -125,18 +126,18 @@ pub(super) fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message
                         Symbol::Paste,
                         (held && h.current_dir().is_some()).then_some(Message::Paste)
                     ),
-                    icon(Symbol::Pencil, Some(Message::StartRename(t.clone()))),
+                    icon(Symbol::Pencil, Some(Message::StartRename(target.clone()))),
                     icon(Symbol::Trash, Some(Message::Delete)),
                 ]
                 .spacing(4),
             );
             col = col.push(divider(look));
-            if !t.is_dir() {
+            if !target.is_dir() {
                 col = col.push(menu_item(
                     h,
                     Symbol::Apps,
-                    "Open with…",
-                    Some(Message::OpenWith(t.clone())),
+                    t("Open with…"),
+                    Some(Message::OpenWith(target.clone())),
                 ));
             }
             let chevron = if h.rtl {
@@ -149,7 +150,7 @@ pub(super) fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message
                     look,
                     row![
                         h.symbol(Symbol::Screen, 16, look.text),
-                        text("Open on desktop").size(14).width(Length::Fill),
+                        text(t("Open on desktop")).size(14).width(Length::Fill),
                         h.symbol(chevron, 14, look.text_2)
                     ]
                     .spacing(10)
@@ -165,16 +166,16 @@ pub(super) fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message
                 for (i, count) in h.window_counts.iter().enumerate() {
                     let d = (i + 1) as u8;
                     let label = match count {
-                        0 => format!("Desktop {d} · empty"),
-                        1 => format!("Desktop {d} · 1 window"),
-                        n => format!("Desktop {d} · {n} windows"),
+                        0 => tf("Desktop {d} · empty", &[("d", &d)]),
+                        1 => tf("Desktop {d} · 1 window", &[("d", &d)]),
+                        n => tf("Desktop {d} · {n} windows", &[("d", &d), ("n", &n)]),
                     };
                     col = col.push(
                         container(
                             plain_button(look, text(label).size(13).into(), false)
                                 .padding([5, 10])
                                 .width(Length::Fill)
-                                .on_press(Message::OpenOnDesktop(t.clone(), d)),
+                                .on_press(Message::OpenOnDesktop(target.clone(), d)),
                         )
                         .padding(iced::Padding {
                             left: 22.0,
@@ -183,42 +184,42 @@ pub(super) fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message
                     );
                 }
             }
-            let starred = h.starred.contains(t);
+            let starred = h.starred.contains(target);
             col = col.push(menu_item(
                 h,
                 Symbol::Star,
                 if starred {
-                    "Remove from Starred"
+                    t("Remove from Starred")
                 } else {
-                    "Add to Starred"
+                    t("Add to Starred")
                 },
                 Some(Message::Star(!starred)),
             ));
-            if t.is_dir() {
-                col = col.push(folder_colors(h, t));
+            if target.is_dir() {
+                col = col.push(folder_colors(h, target));
             }
             // Organization computers (they have a directory); files only.
-            let shareable = h.directory.is_some() && !t.is_dir();
+            let shareable = h.directory.is_some() && !target.is_dir();
             col = col
                 .push(menu_item(
                     h,
                     Symbol::Share,
-                    "Share in Messages",
-                    shareable.then(|| Message::Share(t.clone())),
+                    t("Share in Messages"),
+                    shareable.then(|| Message::Share(target.clone())),
                 ))
                 .push(divider(look))
                 .push(menu_item(
                     h,
                     Symbol::Info,
-                    "Properties",
-                    Some(Message::Properties(t.clone())),
+                    t("Properties"),
+                    Some(Message::Properties(target.clone())),
                 ));
         }
         (None, true) => {
             col = col.push(menu_item(
                 h,
                 Symbol::Trash,
-                "Empty Trash",
+                t("Empty Trash"),
                 (!h.entries.is_empty()).then_some(Message::EmptyTrash),
             ));
         }
@@ -233,13 +234,13 @@ pub(super) fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message
                     .push(menu_item(
                         h,
                         Symbol::Plus,
-                        "New folder",
+                        t("New folder"),
                         Some(Message::NewFolder),
                     ))
                     .push(menu_item(
                         h,
                         Symbol::Paste,
-                        "Paste",
+                        t("Paste"),
                         held.then_some(Message::Paste),
                     ))
                     .push(divider(look));
@@ -252,9 +253,9 @@ pub(super) fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message
                     Symbol::Grid
                 },
                 if h.shown_view() == View::Icons {
-                    "Show as list"
+                    t("Show as list")
                 } else {
-                    "Show as icons"
+                    t("Show as icons")
                 },
                 Some(Message::SetView(if h.shown_view() == View::Icons {
                     View::List
@@ -301,14 +302,14 @@ pub(super) fn folder_colors<'a>(h: &'a Nexus, folder: &Path) -> Element<'a, Mess
     };
     let mut swatches = vec![swatch(rgb(look.folder_bottom), None)];
     for (name, rgb) in colors::PALETTE {
-        swatches.push(swatch(rgb, Some(name)));
+        swatches.push(swatch(rgb, Some(t(name))));
     }
     if h.rtl {
         swatches.reverse();
     }
     let mut title = vec![
         h.symbol(Symbol::Folder, 16, look.text),
-        text("Folder color").size(14).into(),
+        text(t("Folder color")).size(14).into(),
     ];
     if h.rtl {
         title.reverse();

@@ -114,7 +114,7 @@ impl Page {
     }
 
     fn title(self) -> &'static str {
-        self.info().title
+        self.info().title()
     }
 
     /// The name used by `--page` and by Search.
@@ -147,7 +147,7 @@ impl Page {
         let q = query.trim().to_lowercase();
         q.is_empty()
             || self.title().to_lowercase().contains(&q)
-            || self.info().words.split(' ').any(|w| w.starts_with(&q))
+            || self.info().names().any(|w| w.to_lowercase().starts_with(&q))
     }
 }
 

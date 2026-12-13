@@ -178,7 +178,7 @@ pub(super) fn people_section(a: &App) -> Vec<El<'_>> {
                 ready && !p.name.trim().is_empty() && !p.user.is_empty() && !p.password.is_empty();
             rows.push(
                 column![
-                    text("Add a person").size(14).color(look.text),
+                    text(t("Add a person")).size(14).color(look.text),
                     input(look, t("Their name"), &p.name, Message::PersonName),
                     input(
                         look,
@@ -248,7 +248,7 @@ pub(super) fn account_page(a: &App) -> Vec<El<'_>> {
                     text(acc.user.clone()).size(14).color(look.text_2).into(),
                 ),
                 column![
-                    text("Your name").size(14).color(look.text),
+                    text(t("Your name")).size(14).color(look.text),
                     row![
                         input(look, t("Your name"), &a.name_edit, Message::NameEdit)
                             .on_submit(Message::SaveName),
@@ -264,7 +264,7 @@ pub(super) fn account_page(a: &App) -> Vec<El<'_>> {
                 .spacing(6)
                 .into(),
                 column![
-                    text("Change password").size(14).color(look.text),
+                    text(t("Change password")).size(14).color(look.text),
                     note_text(
                         look,
                         t("At least 8 characters. You will be asked for your current password.")
@@ -309,7 +309,7 @@ pub(super) fn account_page(a: &App) -> Vec<El<'_>> {
         out.push(card(
             look,
             vec![column![
-                text("Connect to an organization").size(14).color(look.text),
+                text(t("Connect to an organization")).size(14).color(look.text),
                 note_text(
                     look,
                     t(

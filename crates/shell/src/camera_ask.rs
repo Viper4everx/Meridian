@@ -10,6 +10,7 @@ use iced_layershell::to_layer_message;
 
 use crate::panel;
 use meridian_shell::style::{over, solid, Look};
+use meridian_config::words::{t, tf};
 
 struct Ask {
     look: Look,
@@ -74,10 +75,10 @@ fn view(a: &Ask) -> Element<'_, Message> {
         weight: iced::font::Weight::Bold,
         ..look.font
     };
-    let who = a.app.clone().unwrap_or_else(|| "An app".to_string());
+    let who = a.app.clone().unwrap_or_else(|| t("An app").to_string());
     let mut buttons = vec![
-        action(look, "Don't allow", Message::Deny, false),
-        action(look, "Allow", Message::Allow, true),
+        action(look, t("Don't allow"), Message::Deny, false),
+        action(look, t("Allow"), Message::Allow, true),
     ];
     if a.rtl {
         buttons.reverse();
@@ -88,13 +89,13 @@ fn view(a: &Ask) -> Element<'_, Message> {
         bar.reverse();
     }
     let card = column![
-        text(format!("Allow {who} to use the camera?"))
+        text(tf("Allow {who} to use the camera?", &[("who", &who)]))
             .size(18)
             .font(bold)
             .color(look.text),
         text(
-            "If you allow it, the app can turn on the camera whenever it is \
-             open. Your answer is remembered for this app."
+            t("If you allow it, the app can turn on the camera whenever it is \
+             open. Your answer is remembered for this app.")
         )
         .size(14)
         .color(look.text_2),

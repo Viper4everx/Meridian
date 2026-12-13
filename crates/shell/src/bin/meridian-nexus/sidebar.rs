@@ -2,6 +2,7 @@
 //! buttons.
 
 use super::*;
+use meridian_config::words::t;
 
 /// A folder in the path at the bottom. The current one is marked: the
 /// theme's own way (Swiss Ink's yellow highlighter with an ink edge, D88)
@@ -190,7 +191,7 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
             b.into()
         };
     let current_home = places::home_folder_of(&h.location, &h.folders);
-    let mut col = Column::new().spacing(2).push(heading("Home")).push(entry(
+    let mut col = Column::new().spacing(2).push(heading(t("Home"))).push(entry(
         Symbol::Star,
         "Starred".into(),
         Some(Location::Starred),
@@ -210,7 +211,7 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
             current_home == Some(i),
         ));
     }
-    col = col.push(heading("Shared Drives"));
+    col = col.push(heading(t("Shared Drives")));
     // Online services (Google Drive, Box, Dropbox) are left out until the
     // person connects them (your request); signing in to them comes in a
     // later update, so none show yet.
@@ -260,7 +261,7 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
     );
     // Nothing at all while nothing is plugged in (decision D36).
     if !h.devices.is_empty() {
-        col = col.push(heading("Storage Devices"));
+        col = col.push(heading(t("Storage Devices")));
     }
     for (i, d) in h.devices.iter().enumerate() {
         let blocked = h.usb_rule == Rule::Block;
@@ -273,8 +274,8 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
             look.text
         };
         let note = match h.usb_rule {
-            Rule::Block => Some("Blocked by IT"),
-            Rule::ReadOnly => Some("Read-only (IT)"),
+            Rule::Block => Some(t("Blocked by IT")),
+            Rule::ReadOnly => Some(t("Read-only (IT)")),
             Rule::Allow => None,
         };
         let mut label = Column::new().push(text(d.title()).size(14).color(colour));
@@ -316,8 +317,8 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
 
 pub(super) fn title_of(h: &Nexus) -> String {
     match &h.location {
-        Location::Trash => "Trash".into(),
-        Location::Starred => "Starred".into(),
+        Location::Trash => t("Trash").into(),
+        Location::Starred => t("Starred").into(),
         Location::Cloud(id) => places::CLOUD_SERVICES
             .iter()
             .find(|(k, _)| k == id)
@@ -327,7 +328,7 @@ pub(super) fn title_of(h: &Nexus) -> String {
             if let Some((label, _)) = h.folders.iter().find(|(_, f)| f == p) {
                 (*label).to_string()
             } else if p == &h.home {
-                "Home".into()
+                t("Home").into()
             } else {
                 p.file_name()
                     .map(|n| n.to_string_lossy().into_owned())

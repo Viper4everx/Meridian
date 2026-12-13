@@ -14,6 +14,7 @@ use crate::dates::{self, Day};
 use crate::panel;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
+use meridian_config::words::{t, tf};
 
 const NOTES_W: f32 = 330.0;
 const CAL_W: f32 = 252.0;
@@ -250,9 +251,9 @@ fn note_view<'a>(c: &'a Clock, n: &'a NoteRow) -> Element<'a, Message> {
 fn notes_column(c: &Clock) -> Element<'_, Message> {
     let look = c.look;
     let header = row![
-        panel::heading(look, "Notifications"),
+        panel::heading(look, t("Notifications")),
         Space::new().width(Length::Fill),
-        small_button(look, text("Clear all").size(12).into(), Message::ClearAll),
+        small_button(look, text(t("Clear all")).size(12).into(), Message::ClearAll),
     ]
     .align_y(Alignment::Center);
     let mut list = Column::new().spacing(6);
@@ -283,7 +284,7 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
         weight: iced::font::Weight::Bold,
         ..iced::Font::DEFAULT
     };
-    let title = format!("{} {year}", dates::MONTHS[usize::from(month - 1)]);
+    let title = format!("{} {year}", t(dates::MONTHS[usize::from(month - 1)]));
     let (back, forward) = if c.rtl {
         (Symbol::Chevron, Symbol::ChevronLeft)
     } else {
@@ -305,7 +306,7 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
     };
     let mut names: Vec<Element<'_, Message>> = dates::WEEKDAYS
         .iter()
-        .map(|w| cell(text(*w).size(11).color(look.text_2).into()))
+        .map(|w| cell(text(t(w)).size(11).color(look.text_2).into()))
         .collect();
     if c.rtl {
         names.reverse();
@@ -378,7 +379,7 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
     let picked = meridian_shell::calendar_store::on(&c.events, c.selected);
     let mut list = Column::new().spacing(4);
     if picked.is_empty() {
-        list = list.push(text("Nothing planned.").size(12).color(look.text_2));
+        list = list.push(text(t("Nothing planned.")).size(12).color(look.text_2));
     }
     for e in picked.iter().take(4) {
         list = list.push(
@@ -404,7 +405,7 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
     }
     if picked.len() > 4 {
         list = list.push(
-            text(format!("{} more in Calendar", picked.len() - 4))
+            text(tf("{v1} more in Calendar", &[("v1", &(picked.len() - 4))]))
                 .size(11)
                 .color(look.text_2),
         );
@@ -435,7 +436,7 @@ pub(crate) fn view(c: &Clock) -> Element<'_, Message> {
             ))
             .width(14)
             .height(14),
-            text("Calendar").size(12).color(look.text)
+            text(t("Calendar")).size(12).color(look.text)
         ]
         .spacing(6)
         .align_y(Alignment::Center)

@@ -18,6 +18,7 @@ use zeroize::Zeroize;
 
 use crate::panel;
 use meridian_shell::style::{over, solid, Look};
+use meridian_config::words::t;
 
 const FIELD: &str = "keyring-password";
 const AGAIN: &str = "keyring-password-again";
@@ -54,14 +55,14 @@ pub fn request(args: &[String]) -> Request {
         confirm_only: has("--confirm"),
     };
     if title == "Unlock Keyring" || title.is_empty() && !r.new_password && !r.confirm_only {
-        r.title = "Unlock your saved passwords".into();
-        r.description = "An app wants to use a password saved in your keyring. \
-                         Type your sign-in password to unlock it."
+        r.title = t("Unlock your saved passwords").into();
+        r.description = t("An app wants to use a password saved in your keyring. \
+                         Type your sign-in password to unlock it.")
             .into();
-        r.continue_label = "Unlock".into();
+        r.continue_label = t("Unlock").into();
     }
     if r.warning.as_deref() == Some("The unlock password was incorrect") {
-        r.warning = Some("Incorrect Password, Try Again".into());
+        r.warning = Some(t("Incorrect Password, Try Again").into());
     }
     r
 }
@@ -90,10 +91,10 @@ pub fn check(request: &Request, password: &str, again: &str) -> Option<&'static 
         return None;
     }
     if password.is_empty() {
-        return Some("Type a password first.");
+        return Some(t("Type a password first."));
     }
     if request.new_password && password != again {
-        return Some("The two passwords are different.");
+        return Some(t("The two passwords are different."));
     }
     None
 }
@@ -207,16 +208,16 @@ fn view(a: &Ask) -> Element<'_, Message> {
     }
     if !r.confirm_only {
         let hint = if r.new_password {
-            "New password"
+            t("New password")
         } else {
-            "Password"
+            t("Password")
         };
         card = card.push(field(look, FIELD, hint, &a.password, Message::Password));
         if r.new_password {
             card = card.push(field(
                 look,
                 AGAIN,
-                "The same password again",
+                t("The same password again"),
                 &a.again,
                 Message::Again,
             ));
@@ -226,7 +227,7 @@ fn view(a: &Ask) -> Element<'_, Message> {
         card = card.push(text(warning).size(13).color(look.red));
     }
     let mut buttons = vec![
-        action(look, "Cancel", Message::Cancel, false),
+        action(look, t("Cancel"), Message::Cancel, false),
         action(look, &r.continue_label, Message::Submit, true),
     ];
     if a.rtl {

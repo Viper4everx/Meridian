@@ -47,7 +47,7 @@ pub(super) fn wallpaper_section(a: &App) -> Element<'_, Message> {
             .on_input(Message::OwnPicture)
             .size(13),
         small_button(look, t("Choose…"), can.then_some(Message::Browse(true))),
-        button(text("Use my own picture").size(13))
+        button(text(t("Use my own picture")).size(13))
             .padding(iced::Padding::from([6, 12]))
             .style(look.primary())
             .on_press_maybe(
@@ -59,7 +59,7 @@ pub(super) fn wallpaper_section(a: &App) -> Element<'_, Message> {
     let mut col = column![row_.wrap(), own].spacing(12);
     if a.managed("wallpaper") {
         col = col.push(
-            text("Managed by your organization")
+            text(t("Managed by your organization"))
                 .size(12)
                 .color(look.text_2),
         );

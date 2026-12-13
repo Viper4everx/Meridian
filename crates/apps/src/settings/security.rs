@@ -95,7 +95,7 @@ pub(super) fn recovery_rows(a: &App) -> El<'_> {
     if let Some(key) = &a.recovery_key {
         let mono = iced::Font::MONOSPACE;
         return column![
-            text("Your recovery key").size(14).color(look.text),
+            text(t("Your recovery key")).size(14).color(look.text),
             note_text(
                 look,
                 t("Write it down exactly, or print it, and keep it somewhere safe, away from \
@@ -119,7 +119,7 @@ pub(super) fn recovery_rows(a: &App) -> El<'_> {
     }
     if a.security.recovery == "waiting" {
         return column![
-            text("Write down your recovery key").size(14).color(look.text),
+            text(t("Write down your recovery key")).size(14).color(look.text),
             note_text(
                 look,
                 t("A recovery key was made when Amana was installed. You will be asked for \
@@ -165,7 +165,7 @@ pub(super) fn security_page(a: &App) -> Vec<El<'_>> {
     let org = a.organization();
     let on = || note_text(look, t("On"));
     let firewall_control: El<'_> = match a.security.firewall {
-        None => text("Unknown").size(12).color(look.text_2).into(),
+        None => text(t("Unknown")).size(12).color(look.text_2).into(),
         // Organization computers: always on (D50).
         Some(_) if org => managed_badge(look),
         Some(on) => segments(

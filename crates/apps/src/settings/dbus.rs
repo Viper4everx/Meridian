@@ -1,7 +1,7 @@
 //! Talking to Amana's services over D-Bus, and loading what a page shows.
 
 use super::*;
-use meridian_config::words::{t};
+use meridian_config::words::t;
 
 pub(super) fn detail(e: zbus::Error) -> String {
     match e {

@@ -25,6 +25,7 @@ use meridian_messages::{
 use crate::dates;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
+use meridian_config::words::{t, tf};
 
 /// The drop-down panel (Channels and Direct messages) or the expanded
 /// window (Announcements too).
@@ -222,11 +223,11 @@ pub fn time_label(sent_ms: u64, now_ms: u64, offset: i64) -> String {
     let days = dates::days_from_civil(today) - dates::days_from_civil(day);
     match days {
         0 => meridian_config::clock::time(mins / 60, mins % 60),
-        1 => "Yesterday".into(),
+        1 => t("Yesterday").into(),
         _ => format!(
             "{} {}",
             day.day,
-            &dates::MONTHS[usize::from(day.month.saturating_sub(1)).min(11)][..3]
+            dates::short_month(day.month)
         ),
     }
 }
@@ -719,11 +720,11 @@ impl Chat {
                         password.clear();
                     }
                     self.problem = Some(if e.contains("password") {
-                        "Incorrect Password, Try Again".to_string()
+                        t("Incorrect Password, Try Again").to_string()
                     } else if e.contains("Ask IT") {
-                        "Your organization's chat server signs in another way. Ask IT.".to_string()
+                        t("Your organization's chat server signs in another way. Ask IT.").to_string()
                     } else {
-                        "Couldn't reach the chat server. Try again in a moment.".to_string()
+                        t("Couldn't reach the chat server. Try again in a moment.").to_string()
                     });
                 }
             },
@@ -766,9 +767,9 @@ impl Chat {
                         *busy = false;
                     }
                     self.problem = Some(if e.contains("not right") {
-                        "That recovery key is not right. Check it and try again.".to_string()
+                        t("That recovery key is not right. Check it and try again.").to_string()
                     } else {
-                        "Couldn't reach the chat server. Try again in a moment.".to_string()
+                        t("Couldn't reach the chat server. Try again in a moment.").to_string()
                     });
                 }
             },
@@ -801,14 +802,14 @@ impl Chat {
 
     fn save_categories(&mut self) {
         if let Err(e) = self.categories.save(self.is_work()) {
-            self.problem = Some(format!("Couldn't save the categories: {e}"));
+            self.problem = Some(tf("Couldn't save the categories: {e}", &[("e", &e)]));
         }
     }
 
     /// A category's heading, with Edit (D75).
     fn category_heading<'a>(&'a self, c: &'a crate::categories::Category) -> Element<'a, Msg> {
         let look = self.look;
-        let edit = button(text("Edit").size(12).color(look.text_2))
+        let edit = button(text(t("Edit")).size(12).color(look.text_2))
             .padding([2, 8])
             .style(move |_, status| button::Style {
                 background: (status == button::Status::Hovered).then_some(Background::Color(
@@ -852,7 +853,7 @@ impl Chat {
             return Column::new().into();
         };
         let mut form = Column::new().spacing(6).push(
-            text_input("Category name, like Family", &f.name)
+            text_input(t("Category name, like Family"), &f.name)
                 .on_input(Msg::CategoryName)
                 .on_submit(Msg::CategorySave)
                 .padding([6, 10])
@@ -861,12 +862,12 @@ impl Chat {
         let contacts = h.contacts();
         if contacts.is_empty() {
             form = form.push(
-                text("Add contacts first to put them in it.")
+                text(t("Add contacts first to put them in it."))
                     .size(12)
                     .color(look.text_2),
             );
         } else {
-            form = form.push(text("People in it:").size(12).color(look.text_2));
+            form = form.push(text(t("People in it:")).size(12).color(look.text_2));
             for (id, who) in contacts {
                 let on = f.picked.contains(&id);
                 form = form.push(
@@ -880,10 +881,10 @@ impl Chat {
         }
         let mut buttons = Vec::new();
         if f.editing.is_some() {
-            buttons.push(home_button(look, "Delete", Msg::CategoryDelete, false));
+            buttons.push(home_button(look, t("Delete"), Msg::CategoryDelete, false));
         }
-        buttons.push(home_button(look, "Cancel", Msg::CategoryCancel, false));
-        buttons.push(home_button(look, "Save", Msg::CategorySave, true));
+        buttons.push(home_button(look, t("Cancel"), Msg::CategoryCancel, false));
+        buttons.push(home_button(look, t("Save"), Msg::CategorySave, true));
         form = form.push(Row::with_children(buttons).spacing(6));
         container(form)
             .padding(8)
@@ -913,7 +914,7 @@ impl Chat {
         let look = self.look;
         let mut col = Column::new().spacing(4);
         col = col.push(
-            text_input("Search contacts", &self.search)
+            text_input(t("Search contacts"), &self.search)
                 .on_input(Msg::Search)
                 .padding([6, 10])
                 .size(13),
@@ -921,15 +922,15 @@ impl Chat {
         if self.needs_key {
             col = col.push(home_card(
                 look,
-                "Earlier messages are locked on this computer.".to_string(),
-                vec![("Enter recovery key", Msg::KeyOpen, true)],
+                t("Earlier messages are locked on this computer.").to_string(),
+                vec![(t("Enter recovery key"), Msg::KeyOpen, true)],
             ));
         }
         let requests = h.requests();
         let invitations = h.invitations();
         if !requests.is_empty() || !invitations.is_empty() {
             col = col.push(
-                container(text("Requests").size(12).color(look.text_2)).padding(iced::Padding {
+                container(text(t("Requests")).size(12).color(look.text_2)).padding(iced::Padding {
                     top: 10.0,
                     bottom: 2.0,
                     left: 2.0,
@@ -940,21 +941,21 @@ impl Chat {
         for (id, name) in requests {
             col = col.push(home_card(
                 look,
-                format!("{name} wants to add you as a contact"),
+                tf("{name} wants to add you as a contact", &[("name", &name)]),
                 vec![
-                    ("Add", Msg::HomeAnswer(id.clone(), "add"), true),
-                    ("Reject", Msg::HomeAnswer(id.clone(), "reject"), false),
-                    ("Block", Msg::HomeAnswer(id, "block"), false),
+                    (t("Add"), Msg::HomeAnswer(id.clone(), "add"), true),
+                    (t("Reject"), Msg::HomeAnswer(id.clone(), "reject"), false),
+                    (t("Block"), Msg::HomeAnswer(id, "block"), false),
                 ],
             ));
         }
         for (room, name, from) in invitations {
             col = col.push(home_card(
                 look,
-                format!("{from} invited you to the room {name}"),
+                tf("{from} invited you to the room {name}", &[("from", &from), ("name", &name)]),
                 vec![
-                    ("Join", Msg::HomeInvitation(room.clone(), true), true),
-                    ("Decline", Msg::HomeInvitation(room, false), false),
+                    (t("Join"), Msg::HomeInvitation(room.clone(), true), true),
+                    (t("Decline"), Msg::HomeInvitation(room, false), false),
                 ],
             ));
         }
@@ -969,7 +970,7 @@ impl Chat {
             return Column::new().into();
         };
         let mut form = Column::new().spacing(6).push(
-            text_input("Room name", name)
+            text_input(t("Room name"), name)
                 .on_input(Msg::NewRoomName)
                 .on_submit(Msg::NewRoomCreate)
                 .padding([6, 10])
@@ -978,12 +979,12 @@ impl Chat {
         let contacts = h.contacts();
         if contacts.is_empty() {
             form = form.push(
-                text("Add contacts first to invite them.")
+                text(t("Add contacts first to invite them."))
                     .size(12)
                     .color(look.text_2),
             );
         } else {
-            form = form.push(text("Invite:").size(12).color(look.text_2));
+            form = form.push(text(t("Invite:")).size(12).color(look.text_2));
             for (id, who) in contacts {
                 let on = picked.contains(&id);
                 form = form.push(
@@ -997,8 +998,8 @@ impl Chat {
         }
         form = form.push(
             row![
-                home_button(look, "Cancel", Msg::NewRoomCancel, false),
-                home_button(look, "Create", Msg::NewRoomCreate, true),
+                home_button(look, t("Cancel"), Msg::NewRoomCancel, false),
+                home_button(look, t("Create"), Msg::NewRoomCreate, true),
             ]
             .spacing(6),
         );
@@ -1055,20 +1056,17 @@ impl Chat {
         let look = self.look;
         let mut col = column![
             self.picture(Symbol::Messages, 40, look.text_2),
-            text("Sign in to work chat").size(18).color(look.text),
-            text(format!(
-                "Use your work account. Your organization's chat server: {}",
-                f.server
-            ))
+            text(t("Sign in to work chat")).size(18).color(look.text),
+            text(tf("Use your work account. Your organization's chat server: {v1}", &[("v1", &f.server)]))
             .size(13)
             .color(look.text_2)
             .align_x(iced::alignment::Horizontal::Center),
-            text_input("Work account", &f.account)
+            text_input(t("Work account"), &f.account)
                 .on_input(Msg::WorkAccount)
                 .on_submit(Msg::WorkSignIn)
                 .padding([8, 10])
                 .size(14),
-            text_input("Password", &f.password)
+            text_input(t("Password"), &f.password)
                 .id(WORK_PASSWORD)
                 .on_input(Msg::WorkPassword)
                 .on_submit(Msg::WorkSignIn)
@@ -1084,7 +1082,7 @@ impl Chat {
         }
         col = col.push(home_button(
             look,
-            if f.busy { "Signing in…" } else { "Sign in" },
+            if f.busy { t("Signing in…") } else { t("Sign in") },
             Msg::WorkSignIn,
             true,
         ));
@@ -1103,12 +1101,12 @@ impl Chat {
         match page {
             KeyPage::Show(k) => {
                 col = col
-                    .push(text("Your recovery key").size(18).color(look.text))
+                    .push(text(t("Your recovery key")).size(18).color(look.text))
                     .push(
                         text(
-                            "Write this key down and keep it somewhere safe. You need it \
+                            t("Write this key down and keep it somewhere safe. You need it \
                              to read your earlier work messages on a new computer. \
-                             Nobody else can unlock them for you, not even IT.",
+                             Nobody else can unlock them for you, not even IT."),
                         )
                         .size(13)
                         .color(look.text_2)
@@ -1135,23 +1133,23 @@ impl Chat {
                             ..container::Style::default()
                         }),
                     )
-                    .push(home_button(look, "I've saved it", Msg::KeySaved, true));
+                    .push(home_button(look, t("I've saved it"), Msg::KeySaved, true));
             }
             KeyPage::Ask { key, busy } => {
                 col = col
-                    .push(text("Unlock earlier messages").size(18).color(look.text))
+                    .push(text(t("Unlock earlier messages")).size(18).color(look.text))
                     .push(
                         text(
-                            "This is a new computer. To read the work messages you got \
+                            t("This is a new computer. To read the work messages you got \
                              before, type the recovery key you wrote down when you first \
-                             signed in.",
+                             signed in."),
                         )
                         .size(13)
                         .color(look.text_2)
                         .align_x(center),
                     )
                     .push(
-                        text_input("Recovery key", key)
+                        text_input(t("Recovery key"), key)
                             .on_input(Msg::KeyText)
                             .on_submit(Msg::KeyUnlock)
                             .padding([8, 10])
@@ -1162,10 +1160,10 @@ impl Chat {
                 }
                 col = col.push(
                     row![
-                        home_button(look, "Not now", Msg::KeyLater, false),
+                        home_button(look, t("Not now"), Msg::KeyLater, false),
                         home_button(
                             look,
-                            if *busy { "Unlocking…" } else { "Unlock" },
+                            if *busy { t("Unlocking…") } else { t("Unlock") },
                             Msg::KeyUnlock,
                             true
                         ),
@@ -1173,7 +1171,7 @@ impl Chat {
                     .spacing(8),
                 );
                 col = col.push(
-                    button(text("Lost your recovery key?").size(12).color(look.text_2))
+                    button(text(t("Lost your recovery key?")).size(12).color(look.text_2))
                         .style(|_, _| button::Style::default())
                         .padding([2, 4])
                         .on_press(Msg::KeyLost),
@@ -1181,20 +1179,20 @@ impl Chat {
             }
             KeyPage::Lost { password, busy } => {
                 col = col
-                    .push(text("Make a new recovery key").size(18).color(look.text))
+                    .push(text(t("Make a new recovery key")).size(18).color(look.text))
                     .push(
                         text(
-                            "If you can't find your recovery key, you can make a new one. \
+                            t("If you can't find your recovery key, you can make a new one. \
                              Your earlier work messages will then stay locked on this \
                              computer and on any new computer, for good. New messages \
-                             are kept safe with the new key.",
+                             are kept safe with the new key."),
                         )
                         .size(13)
                         .color(look.text_2)
                         .align_x(center),
                     )
                     .push(
-                        text_input("Work password", password)
+                        text_input(t("Work password"), password)
                             .on_input(Msg::KeyPassword)
                             .on_submit(Msg::KeyMakeNew)
                             .secure(true)
@@ -1206,13 +1204,13 @@ impl Chat {
                 }
                 col = col.push(
                     row![
-                        home_button(look, "Back", Msg::KeyOpen, false),
+                        home_button(look, t("Back"), Msg::KeyOpen, false),
                         home_button(
                             look,
                             if *busy {
-                                "Making a new key…"
+                                t("Making a new key…")
                             } else {
-                                "Make a new key"
+                                t("Make a new key")
                             },
                             Msg::KeyMakeNew,
                             true
@@ -1237,11 +1235,11 @@ impl Chat {
             return container(
                 column![
                     self.picture(Symbol::Messages, 40, look.text_2),
-                    text("Messages").size(18).color(look.text),
+                    text(t("Messages")).size(18).color(look.text),
                     text(
-                        "This computer isn't in a home network yet. Set one up in \
+                        t("This computer isn't in a home network yet. Set one up in \
                          Settings → Network & Bluetooth → Home network, then chat \
-                         with your contacts on the other computers at home."
+                         with your contacts on the other computers at home.")
                     )
                     .size(14)
                     .color(look.text_2)
@@ -1300,8 +1298,8 @@ impl Chat {
                 .on_press(msg)
         };
         let mut items = vec![
-            item("New room", Msg::NewRoomOpen).into(),
-            item("New category", Msg::CategoryOpen(None)).into(),
+            item(t("New room"), Msg::NewRoomOpen).into(),
+            item(t("New category"), Msg::CategoryOpen(None)).into(),
         ];
         if self.rtl {
             items.reverse();
@@ -1350,9 +1348,9 @@ impl Chat {
             }
         }
         let headings = if home.is_some() {
-            ["Announcements", "Rooms", "Contacts"]
+            [t("Announcements"), t("Rooms"), t("Contacts")]
         } else {
-            ["Announcements", "Channels", "Direct messages"]
+            [t("Announcements"), t("Channels"), t("Direct messages")]
         };
         let wanted = self.search.trim().to_lowercase();
         for (i, heading) in headings.iter().enumerate() {
@@ -1410,7 +1408,7 @@ impl Chat {
         if home.is_some_and(|h| !h.others()) {
             col = col.push(
                 container(
-                    text("Nobody to chat with yet. Add people in Contacts: at home, or anywhere with their QR code.")
+                    text(t("Nobody to chat with yet. Add people in Contacts: at home, or anywhere with their QR code."))
                         .size(12)
                         .color(look.text_2),
                 )
@@ -1420,7 +1418,7 @@ impl Chat {
         if home.is_some() && !wanted.is_empty() {
             col = col.push(
                 container(
-                    text("Only your contacts are searched. Add people in Contacts.")
+                    text(t("Only your contacts are searched. Add people in Contacts."))
                         .size(12)
                         .color(look.text_2),
                 )
@@ -1672,7 +1670,7 @@ impl Chat {
             ConversationKind::Shared => c
                 .shared_with
                 .as_ref()
-                .map(|with| shared_badge(format!("Shared with {with}"))),
+                .map(|with| shared_badge(tf("Shared with {with}", &[("with", &with)]))),
             _ => None,
         };
         // Wide: all on one line. Narrower: the detail goes under the name,
@@ -1698,7 +1696,7 @@ impl Chat {
             .spacing(4)
             .align_y(Alignment::Center);
         if self.width >= 680.0 {
-            encrypted = encrypted.push(text("Encrypted").size(12).color(look.text_2));
+            encrypted = encrypted.push(text(t("Encrypted")).size(12).color(look.text_2));
         }
         parts.push(encrypted.into());
         if self.mode == Mode::Compact {
@@ -1725,7 +1723,7 @@ impl Chat {
             look,
             row![
                 self.picture(Symbol::Screen, 15, look.text),
-                text("Expand").size(13).color(look.text)
+                text(t("Expand")).size(13).color(look.text)
             ]
             .spacing(6)
             .align_y(Alignment::Center)
@@ -1739,7 +1737,7 @@ impl Chat {
     fn conversation_view<'a>(&'a self, s: &'a dyn MessageSource, narrow: bool) -> Element<'a, Msg> {
         let look = self.look;
         let Some(c) = s.conversation(&self.selected) else {
-            let empty = container(text("Choose a conversation.").size(14).color(look.text_2))
+            let empty = container(text(t("Choose a conversation.")).size(14).color(look.text_2))
                 .center(Length::Fill);
             if self.mode != Mode::Compact {
                 return empty.into();
@@ -1769,7 +1767,7 @@ impl Chat {
         if messages.is_empty() {
             list = list.push(
                 container(
-                    text("No messages yet. Say hello!")
+                    text(t("No messages yet. Say hello!"))
                         .size(14)
                         .color(look.text_2),
                 )
@@ -1921,7 +1919,7 @@ impl Chat {
                 .center_x(Length::Fill)
                 .into();
         }
-        let input = text_input(&format!("Message {}", c.name), &self.draft)
+        let input = text_input(&tf("Message {v1}", &[("v1", &c.name)]), &self.draft)
             .id(COMPOSER)
             .on_input(Msg::Draft)
             .on_submit(Msg::Send)
@@ -1942,7 +1940,7 @@ impl Chat {
                     ..look.accent
                 },
             });
-        let send = button(text("Send").size(13))
+        let send = button(text(t("Send")).size(13))
             .padding([8, 14])
             .style(move |_, status| button::Style {
                 background: Some(Background::Color(if status == button::Status::Disabled {
@@ -2041,9 +2039,9 @@ fn home_button<'a>(look: Look, label: &'a str, msg: Msg, main: bool) -> Element<
 fn work_problem(e: &str) -> String {
     let lower = e.to_lowercase();
     if lower.contains("forbidden") || lower.contains("invalid") || lower.contains("password") {
-        "Incorrect Password, Try Again".to_string()
+        t("Incorrect Password, Try Again").to_string()
     } else if lower.contains("connect") || lower.contains("dns") || lower.contains("timed out") {
-        "Can't reach your organization's chat server. Check the network and try again.".to_string()
+        t("Can't reach your organization's chat server. Check the network and try again.").to_string()
     } else {
         e.to_string()
     }

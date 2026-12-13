@@ -11,6 +11,7 @@ use meridian_remote::{Phase, Status};
 use crate::panel;
 use meridian_shell::remote_help::{self, clock};
 use meridian_shell::style::{over, solid, Look};
+use meridian_config::words::{t, tf};
 
 const WIDTH: f32 = 340.0;
 
@@ -133,7 +134,7 @@ fn content(p: &RemotePanel) -> Element<'_, Message> {
     };
     let state_colour = Color::from_rgb8(ind.rgb.0, ind.rgb.1, ind.rgb.2);
     let mut top = vec![
-        text("Remote help")
+        text(t("Remote help"))
             .size(15)
             .font(bold(look))
             .color(look.text)
@@ -169,7 +170,7 @@ fn content(p: &RemotePanel) -> Element<'_, Message> {
                 ]
                 .spacing(6)
                 .align_y(Alignment::Center),
-                text(format!("Verified IT staff · ticket {}", r.ticket))
+                text(tf("Verified IT staff · ticket {v1}", &[("v1", &r.ticket)]))
                     .size(12)
                     .color(look.green),
                 text(r.problem.clone()).size(13).color(look.text_2),
@@ -178,32 +179,32 @@ fn content(p: &RemotePanel) -> Element<'_, Message> {
         );
     }
     col = col
-        .push(text("What they can do now").size(12).color(look.text_2))
-        .push(can(look, s.phase.sees(), "See your screen"))
-        .push(can(look, s.phase.controls(), "Use your mouse and keyboard"))
+        .push(text(t("What they can do now")).size(12).color(look.text_2))
+        .push(can(look, s.phase.sees(), t("See your screen")))
+        .push(can(look, s.phase.controls(), t("Use your mouse and keyboard")))
         .push(
-            text(format!("Connected for {}", clock(s.elapsed)))
+            text(tf("Connected for {v1}", &[("v1", &(clock(s.elapsed)))]))
                 .size(13)
                 .color(look.text_2),
         );
     col = col.push(if s.phase == Phase::Paused {
         wide_button(
             look,
-            "Resume: show my screen",
+            t("Resume: show my screen"),
             Message::Answer("resume"),
             None,
         )
     } else {
         wide_button(
             look,
-            "Pause: hide my screen",
+            t("Pause: hide my screen"),
             Message::Answer("pause"),
             None,
         )
     });
     col = col.push(wide_button(
         look,
-        "End session",
+        t("End session"),
         Message::Answer("end"),
         Some(look.red),
     ));

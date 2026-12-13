@@ -13,6 +13,7 @@ use crate::panel;
 use crate::status::sound::{self, Device, Devices};
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
+use meridian_config::words::t;
 
 pub(crate) struct Sound {
     look: Look,
@@ -268,7 +269,7 @@ pub(crate) fn volume_row(s: &Sound) -> Element<'_, Message> {
             .align_y(Alignment::Center)
             .into()
         }
-        None => text("No sound output").size(13).color(look.text_2).into(),
+        None => text(t("No sound output")).size(13).color(look.text_2).into(),
     }
 }
 
@@ -310,7 +311,7 @@ pub(crate) fn details(s: &Sound) -> Element<'_, Message> {
     let look = s.look;
     let mut col = Column::new().spacing(10).push(volume_row(s));
     if !s.devices.outputs.is_empty() {
-        col = col.push(panel::heading(look, "Output"));
+        col = col.push(panel::heading(look, t("Output")));
         let mut list = Column::new().spacing(2);
         for d in &s.devices.outputs {
             list = list.push(device_row(look, d, Message::UseOutput(d.id)));
@@ -325,14 +326,14 @@ pub(crate) fn details(s: &Sound) -> Element<'_, Message> {
     ));
     match mic_row(s, true) {
         Some(mic) => {
-            col = col.push(mic).push(panel::heading(look, "Input"));
+            col = col.push(mic).push(panel::heading(look, t("Input")));
             let mut list = Column::new().spacing(2);
             for d in &s.devices.inputs {
                 list = list.push(device_row(look, d, Message::UseInput(d.id)));
             }
             col = col.push(list);
         }
-        None => col = col.push(text("No microphone").size(13).color(look.text_2)),
+        None => col = col.push(text(t("No microphone")).size(13).color(look.text_2)),
     }
     col.into()
 }

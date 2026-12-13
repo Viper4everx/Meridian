@@ -1,6 +1,7 @@
 //! Battery, from UPower over D-Bus, checked every 30 s.
 
 use std::time::Duration;
+use meridian_config::words::{t, tf, word};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BatteryState {
@@ -58,24 +59,24 @@ pub struct Details {
 pub fn duration_text(secs: i64) -> String {
     let minutes = secs / 60;
     match minutes {
-        m if m < 1 => "Less than a minute".into(),
+        m if m < 1 => t("Less than a minute").into(),
         m if m < 60 => format!("{m} min"),
         m if m % 60 == 0 => format!("{} h", m / 60),
-        m => format!("{} h {} min", m / 60, m % 60),
+        m => tf("{v1} h {v2} min", &[("v1", &(m / 60)), ("v2", &(m % 60))]),
     }
 }
 
 /// The line under the percentage.
 pub fn summary(d: Details) -> String {
     match d.state {
-        FULLY_CHARGED => "Fully charged".into(),
-        PENDING_CHARGE => "Plugged in, not charging".into(),
+        FULLY_CHARGED => t("Fully charged").into(),
+        PENDING_CHARGE => t("Plugged in, not charging").into(),
         CHARGING if d.time_to_full > 0 => {
-            format!("Charging, full in {}", duration_text(d.time_to_full))
+            tf("Charging, full in {v1}", &[("v1", &(duration_text(d.time_to_full)))])
         }
-        CHARGING => "Charging".into(),
+        CHARGING => t("Charging").into(),
         _ if d.time_to_empty > 0 => format!("{} left", duration_text(d.time_to_empty)),
-        _ => "On battery".into(),
+        _ => t("On battery").into(),
     }
 }
 
@@ -145,7 +146,7 @@ pub fn unplugged_at(history: &[(u32, f64, u32)]) -> Option<u32> {
 /// "1 h 20 min", "40 min", "Under 1 min": short enough for a tile.
 pub fn short_duration(secs: i64) -> String {
     if secs < 60 {
-        "Under 1 min".into()
+        t("Under 1 min").into()
     } else {
         duration_text(secs)
     }
@@ -217,9 +218,9 @@ const PPD_PATH: &str = "/org/freedesktop/UPower/PowerProfiles";
 
 /// The order and names the panel uses.
 pub const MODE_NAMES: [(&str, &str); 3] = [
-    ("power-saver", "Power Saver"),
-    ("balanced", "Balanced"),
-    ("performance", "Performance"),
+    ("power-saver", word("Power Saver")),
+    ("balanced", word("Balanced")),
+    ("performance", word("Performance")),
 ];
 
 /// Keeps the modes the panel knows, in the panel's order.

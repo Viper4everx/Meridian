@@ -3,6 +3,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{t, tf};
 
 pub(super) fn dialog_view<'a>(h: &'a Nexus, d: &'a Dialog) -> Element<'a, Message> {
     let look = h.look;
@@ -46,57 +47,54 @@ pub(super) fn dialog_view<'a>(h: &'a Nexus, d: &'a Dialog) -> Element<'a, Messag
                         .unwrap_or_default()
                 )
             } else {
-                format!("these {} items", paths.len())
+                tf("these {v1} items", &[("v1", &(paths.len()))])
             };
             (
-                format!("Delete {what} forever?"),
+                tf("Delete {what} forever?", &[("what", &what)]),
                 text(if h.location == Location::Trash {
-                    "They can't be restored."
+                    t("They can'trashed be restored.")
                 } else {
-                    "They're on a drive that has no Trash, so they can't be restored."
+                    t("They're on a drive that has no Trash, so they can'trashed be restored.")
                 })
                 .size(14)
                 .color(look.text_2)
                 .into(),
                 vec![
-                    action("Cancel", Message::Cancel, false),
-                    action("Delete Forever", Message::Confirm, true),
+                    action(t("Cancel"), Message::Cancel, false),
+                    action(t("Delete Forever"), Message::Confirm, true),
                 ],
             )
         }
         Dialog::EmptyTrash => (
-            "Empty the Trash?".into(),
-            text("Everything in it is deleted forever.")
+            t("Empty the Trash?").into(),
+            text(t("Everything in it is deleted forever."))
                 .size(14)
                 .color(look.text_2)
                 .into(),
             vec![
-                action("Cancel", Message::Cancel, false),
-                action("Empty Trash", Message::Confirm, true),
+                action(t("Cancel"), Message::Cancel, false),
+                action(t("Empty Trash"), Message::Confirm, true),
             ],
         ),
         Dialog::Replace(path) => (
-            format!(
-                "Replace \"{}\"?",
-                path.file_name()
+            tf("Replace \"{v1}\"?", &[("v1", &(path.file_name()
                     .map(|n| n.to_string_lossy())
-                    .unwrap_or_default()
-            ),
-            text("A file with that name is already in this folder. Saving replaces it.")
+                    .unwrap_or_default()))]),
+            text(t("A file with that name is already in this folder. Saving replaces it."))
                 .size(14)
                 .color(look.text_2)
                 .into(),
             vec![
-                action("Cancel", Message::Cancel, false),
-                action("Replace", Message::Confirm, true),
+                action(t("Cancel"), Message::Cancel, false),
+                action(t("Replace"), Message::Confirm, true),
             ],
         ),
         Dialog::Problem(why) => (
-            "Something went wrong".into(),
+            t("Something went wrong").into(),
             text(why.clone()).size(14).color(look.text_2).into(),
             vec![action("OK", Message::Cancel, true)],
         ),
-        Dialog::Properties(e, t) => {
+        Dialog::Properties(e, trashed) => {
             let line = |k: &'static str, v: String| -> Element<'a, Message> {
                 row![
                     text(k).size(13).color(look.text_2).width(110),
@@ -106,45 +104,45 @@ pub(super) fn dialog_view<'a>(h: &'a Nexus, d: &'a Dialog) -> Element<'a, Messag
                 .into()
             };
             let mut col = Column::new().spacing(6);
-            col = col.push(line("Kind", e.kind.describe().to_string()));
+            col = col.push(line(t("Kind"), e.kind.describe().to_string()));
             if !e.is_dir {
-                col = col.push(line("Size", files::human_size(e.size)));
+                col = col.push(line(t("Size"), files::human_size(e.size)));
             } else if let Ok(n) = std::fs::read_dir(&e.path).map(|d| d.count()) {
                 col = col.push(line(
-                    "Contains",
+                    t("Contains"),
                     if n == 1 {
-                        "1 item".into()
+                        t("1 item").into()
                     } else {
                         format!("{n} items")
                     },
                 ));
             }
-            match t {
-                Some(t) => {
+            match trashed {
+                Some(trashed) => {
                     col = col
                         .push(line(
-                            "Was in",
-                            t.original
+                            t("Was in"),
+                            trashed.original
                                 .parent()
                                 .map(|p| p.to_string_lossy().into_owned())
                                 .unwrap_or_default(),
                         ))
                         .push(line(
-                            "Deleted",
-                            deleted_when(&t.deleted, meridian_shell::dates::local_offset()),
+                            t("Deleted"),
+                            deleted_when(&trashed.deleted, meridian_shell::dates::local_offset()),
                         ));
                 }
                 None => {
                     col = col
                         .push(line(
-                            "Where",
+                            t("Where"),
                             e.path
                                 .parent()
                                 .map(|p| p.to_string_lossy().into_owned())
                                 .unwrap_or_default(),
                         ))
                         .push(line(
-                            "Modified",
+                            t("Modified"),
                             when(e.modified, meridian_shell::dates::local_offset()),
                         ));
                 }
@@ -152,7 +150,7 @@ pub(super) fn dialog_view<'a>(h: &'a Nexus, d: &'a Dialog) -> Element<'a, Messag
             (
                 e.name.clone(),
                 col.into(),
-                vec![action("Close", Message::Cancel, true)],
+                vec![action(t("Close"), Message::Cancel, true)],
             )
         }
     };

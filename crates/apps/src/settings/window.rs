@@ -7,7 +7,7 @@ pub(super) fn sidebar(a: &App, full: bool) -> El<'_> {
     let look = a.look;
     let mut col = Column::new().spacing(2).push(
         container(
-            text_input("Search settings", &a.query)
+            text_input(t("Search settings"), &a.query)
                 .on_input(Message::Query)
                 .padding(8)
                 .size(14),

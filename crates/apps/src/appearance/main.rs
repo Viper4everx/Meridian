@@ -279,7 +279,7 @@ fn view(a: &App) -> Element<'_, Message> {
             }
             if a.access == Access::ViewOnly {
                 page = page.push(
-                    text("Your organization's admin chooses the look. You choose your own wallpaper.")
+                    text(t("Your organization's admin chooses the look. You choose your own wallpaper."))
                         .size(14)
                         .color(look.text_2),
                 );

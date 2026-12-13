@@ -1,6 +1,7 @@
 //! Words for names and dates: shortened names, "Today at 4:15 PM".
 
 use super::*;
+use meridian_config::words::tf;
 
 pub(super) fn shorten(name: &str, max: usize) -> String {
     if name.chars().count() <= max {
@@ -35,8 +36,8 @@ pub(super) fn day_and_time(
     let (today, _) = local(meridian_shell::dates::now_secs(), offset);
     let time = meridian_config::clock::time(hour, minute);
     match days_from_civil(today) - days_from_civil(day) {
-        0 => format!("Today at {time}"),
-        1 => format!("Yesterday at {time}"),
+        0 => tf("Today at {time}", &[("time", &time)]),
+        1 => tf("Yesterday at {time}", &[("time", &time)]),
         _ => format!(
             "{} {}, {} at {time}",
             &MONTHS[usize::from(day.month.clamp(1, 12) - 1)][..3],

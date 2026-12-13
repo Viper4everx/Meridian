@@ -87,7 +87,7 @@ pub(super) fn nvidia_rows(a: &App) -> Option<Vec<El<'_>>> {
             if !code.is_empty() {
                 rows.push(
                     column![
-                        text("One more step at the next restart")
+                        text(t("One more step at the next restart"))
                             .size(14)
                             .color(look.text),
                         note_text(
@@ -122,7 +122,7 @@ pub(super) fn nvidia_rows(a: &App) -> Option<Vec<El<'_>>> {
                     // for the disk password once. Said kindly, in advance.
                     rows.push(
                         column![
-                            text("Then, one time only: your disk password")
+                            text(t("Then, one time only: your disk password"))
                                 .size(14)
                                 .color(look.text),
                             note_text(

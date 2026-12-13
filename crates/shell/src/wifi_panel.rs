@@ -15,6 +15,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, 
 use crate::status::radios::{self, Airplane, BtDevice, Network, Radios};
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
+use meridian_config::words::t;
 
 const PASSWORD_ID: &str = "wifi-password";
 
@@ -86,14 +87,14 @@ impl WifiPanel {
     pub(crate) fn wifi(&self) -> TileState {
         let s = &self.s;
         let state = if !s.wifi_present {
-            "Not Available".to_string()
+            t("Not Available").to_string()
         } else if !s.wifi_on {
-            "Off".into()
+            t("Off").into()
         } else {
             s.networks
                 .iter()
                 .find(|n| n.connected)
-                .map_or_else(|| "On".into(), |n| n.ssid.clone())
+                .map_or_else(|| t("On").into(), |n| n.ssid.clone())
         };
         TileState {
             on: s.wifi_on && s.wifi_present,
@@ -105,14 +106,14 @@ impl WifiPanel {
     pub(crate) fn bluetooth(&self) -> TileState {
         let s = &self.s;
         let state = if !s.bt_present {
-            "Not Available".to_string()
+            t("Not Available").to_string()
         } else if s.bt_on {
             s.devices
                 .iter()
                 .find(|d| d.connected)
-                .map_or_else(|| "On".into(), |d| d.name.clone())
+                .map_or_else(|| t("On").into(), |d| d.name.clone())
         } else {
-            "Off".into()
+            t("Off").into()
         };
         TileState {
             on: s.bt_on,
@@ -126,7 +127,7 @@ impl WifiPanel {
         TileState {
             on,
             present: true,
-            state: if on { "On".into() } else { "Off".into() },
+            state: if on { t("On").into() } else { t("Off").into() },
         }
     }
 }
@@ -153,7 +154,7 @@ async fn load() -> Snapshot {
         .await
         .is_ok_and(|t| t.trim() == "enabled");
     let networks = if wifi_present && wifi_on {
-        let known = run("nmcli", &["-t", "-f", "NAME,TYPE", "connection", "show"])
+        let known = run("nmcli", &["-t", "-f", t("NAME,TYPE"), "connection", "show"])
             .await
             .map(|t| radios::parse_known(&t))
             .unwrap_or_default();
@@ -162,7 +163,7 @@ async fn load() -> Snapshot {
             &[
                 "-t",
                 "-f",
-                "IN-USE,SSID,SIGNAL,SECURITY",
+                t("IN-USE,SSID,SIGNAL,SECURITY"),
                 "device",
                 "wifi",
                 "list",
@@ -180,10 +181,10 @@ async fn load() -> Snapshot {
         .unwrap_or((false, false));
     let mut devices = Vec::new();
     if bt_on {
-        let paired = run("bluetoothctl", &["devices", "Paired"])
+        let paired = run("bluetoothctl", &["devices", t("Paired")])
             .await
             .unwrap_or_default();
-        let connected = run("bluetoothctl", &["devices", "Connected"])
+        let connected = run("bluetoothctl", &["devices", t("Connected")])
             .await
             .unwrap_or_default();
         let all = run("bluetoothctl", &["devices"]).await.unwrap_or_default();
@@ -260,7 +261,7 @@ async fn connect_with_password(
     .await?;
     let dir = std::env::var_os("XDG_RUNTIME_DIR")
         .map(std::path::PathBuf::from)
-        .ok_or("no private folder")?;
+        .ok_or(t("no private folder"))?;
     let path = dir.join(format!("meridian-wifi-{}", std::process::id()));
     {
         use std::io::Write;
@@ -363,7 +364,7 @@ pub(crate) fn update(p: &mut WifiPanel, message: Message) -> Task<Message> {
             }
             if net.secured && !net.known {
                 if radios::key_mgmt(&net.security).is_none() {
-                    p.problem = Some("Networks with a user name are not supported yet".into());
+                    p.problem = Some(t("Networks with a user name are not supported yet").into());
                     return Task::none();
                 }
                 p.asking = Some((ssid, String::new()));
@@ -459,9 +460,9 @@ pub(crate) fn update(p: &mut WifiPanel, message: Message) -> Task<Message> {
             if let Err(why) = result {
                 tracing::warn!("wifi panel: {why}");
                 p.problem = Some(if why == "password" {
-                    "Could not connect. Check the password and try again.".into()
+                    t("Could not connect. Check the password and try again.").into()
                 } else {
-                    "That did not work. Try again.".into()
+                    t("That did not work. Try again.").into()
                 });
             }
             return Task::perform(load(), Message::Loaded);
@@ -540,9 +541,9 @@ pub(crate) fn scan_button(p: &WifiPanel) -> Element<'_, Message> {
     small(
         p.look,
         if p.scanning {
-            "Searching…"
+            t("Searching…")
         } else {
-            "Search again"
+            t("Search again")
         },
         Message::Scan,
     )
@@ -554,17 +555,17 @@ pub(crate) fn networks(p: &WifiPanel) -> Element<'_, Message> {
     let look = p.look;
     let s = &p.s;
     if !s.wifi_present {
-        return text("No Wi-Fi on this computer")
+        return text(t("No Wi-Fi on this computer"))
             .size(13)
             .color(look.text_2)
             .into();
     }
     if !s.wifi_on {
-        return text("Wi-Fi is off").size(13).color(look.text_2).into();
+        return text(t("Wi-Fi is off")).size(13).color(look.text_2).into();
     }
     let mut list = Column::new().spacing(2);
     if s.networks.is_empty() {
-        list = list.push(text("No networks found").size(13).color(look.text_2));
+        list = list.push(text(t("No networks found")).size(13).color(look.text_2));
     }
     for n in &s.networks {
         let mut parts = row![
@@ -581,9 +582,9 @@ pub(crate) fn networks(p: &WifiPanel) -> Element<'_, Message> {
         .spacing(8)
         .align_y(Alignment::Center);
         if p.busy.as_deref() == Some(n.ssid.as_str()) {
-            parts = parts.push(text("Connecting…").size(11).color(look.text_2));
+            parts = parts.push(text(t("Connecting…")).size(11).color(look.text_2));
         } else if n.connected {
-            parts = parts.push(text("Connected").size(11).color(look.accent));
+            parts = parts.push(text(t("Connected")).size(11).color(look.accent));
         }
         if n.secured {
             parts = parts.push(
@@ -607,7 +608,7 @@ pub(crate) fn networks(p: &WifiPanel) -> Element<'_, Message> {
                 list = list.push(
                     container(
                         column![
-                            text_input("Password", pw)
+                            text_input(t("Password"), pw)
                                 .id(PASSWORD_ID)
                                 .secure(true)
                                 .on_input(Message::Password)
@@ -616,8 +617,8 @@ pub(crate) fn networks(p: &WifiPanel) -> Element<'_, Message> {
                                 .padding(8),
                             row![
                                 Space::new().width(Length::Fill),
-                                small(look, "Cancel", Message::CancelPassword),
-                                small(look, "Connect", Message::Connect)
+                                small(look, t("Cancel"), Message::CancelPassword),
+                                small(look, t("Connect"), Message::Connect)
                             ]
                             .spacing(6),
                         ]
@@ -637,13 +638,13 @@ pub(crate) fn devices(p: &WifiPanel) -> Element<'_, Message> {
     let look = p.look;
     let s = &p.s;
     if !s.bt_present {
-        return text("No Bluetooth on this computer")
+        return text(t("No Bluetooth on this computer"))
             .size(13)
             .color(look.text_2)
             .into();
     }
     if !s.bt_on {
-        return text("Bluetooth is off").size(13).color(look.text_2).into();
+        return text(t("Bluetooth is off")).size(13).color(look.text_2).into();
     }
     let mut list = Column::new().spacing(2);
     let shown: Vec<&BtDevice> = s
@@ -656,17 +657,17 @@ pub(crate) fn devices(p: &WifiPanel) -> Element<'_, Message> {
         })
         .collect();
     if shown.is_empty() {
-        list = list.push(text("No devices yet").size(13).color(look.text_2));
+        list = list.push(text(t("No devices yet")).size(13).color(look.text_2));
     }
     for d in shown {
         let state = if p.busy.as_deref() == Some(d.address.as_str()) {
-            "Connecting…"
+            t("Connecting…")
         } else if d.connected {
-            "Connected"
+            t("Connected")
         } else if d.paired {
             ""
         } else {
-            "Nearby"
+            t("Nearby")
         };
         let parts = row![
             text(d.name.clone()).size(13),

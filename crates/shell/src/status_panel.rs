@@ -19,6 +19,7 @@ use crate::sound_panel::{self, Sound};
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
 use crate::wifi_panel::{self, TileState, WifiPanel};
+use meridian_config::words::t;
 
 const W: f32 = 360.0;
 
@@ -37,11 +38,11 @@ impl Page {
     fn title(self) -> &'static str {
         match self {
             Page::Main => "",
-            Page::Wifi => "Wi-Fi",
-            Page::Bluetooth => "Bluetooth",
-            Page::Sound => "Sound",
-            Page::Battery => "Battery",
-            Page::PowerMode => "Power Mode",
+            Page::Wifi => t("Wi-Fi"),
+            Page::Bluetooth => t("Bluetooth"),
+            Page::Sound => t("Sound"),
+            Page::Battery => t("Battery"),
+            Page::PowerMode => t("Power Mode"),
         }
     }
 }
@@ -227,7 +228,7 @@ fn main_page(p: &StatusPanel) -> Element<'_, Message> {
             tile(
                 look,
                 Symbol::Wifi(3),
-                "Wi-Fi",
+                t("Wi-Fi"),
                 p.wifi.wifi(),
                 Message::Wifi(wifi_panel::Message::WifiTile),
                 Some(Message::Show(Page::Wifi))
@@ -235,7 +236,7 @@ fn main_page(p: &StatusPanel) -> Element<'_, Message> {
             tile(
                 look,
                 Symbol::Bluetooth,
-                "Bluetooth",
+                t("Bluetooth"),
                 p.wifi.bluetooth(),
                 Message::Wifi(wifi_panel::Message::BtTile),
                 Some(Message::Show(Page::Bluetooth))
@@ -243,7 +244,7 @@ fn main_page(p: &StatusPanel) -> Element<'_, Message> {
             tile(
                 look,
                 Symbol::Airplane,
-                "Airplane Mode",
+                t("Airplane Mode"),
                 p.wifi.airplane(),
                 Message::Wifi(wifi_panel::Message::AirplaneTile),
                 None
@@ -260,7 +261,7 @@ fn main_page(p: &StatusPanel) -> Element<'_, Message> {
         col = col.push(tile(
             look,
             Symbol::Gauge,
-            "Power Mode",
+            t("Power Mode"),
             TileState {
                 on: false,
                 present: true,

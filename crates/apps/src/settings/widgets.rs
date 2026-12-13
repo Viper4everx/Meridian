@@ -2,7 +2,7 @@
 //! buttons.
 
 use super::*;
-use meridian_config::words::{t};
+use meridian_config::words::t;
 
 pub(super) fn bold() -> Font {
     Font {
@@ -47,7 +47,7 @@ pub(super) fn managed_badge(look: Look) -> El<'static> {
         ))
         .width(14)
         .height(14),
-        text("Managed").size(12).color(look.text_2)
+        text(t("Managed")).size(12).color(look.text_2)
     ]
     .spacing(4)
     .align_y(Alignment::Center)

@@ -24,6 +24,7 @@ use iced_layershell::to_layer_message;
 use crate::desktops::{self, MenuState};
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
+use meridian_config::words::{t, tf, word};
 
 const MENU_W: f32 = 230.0;
 const SUB_W: f32 = 320.0;
@@ -58,9 +59,9 @@ enum Item {
 }
 
 const EDITS: [(&str, Symbol, &str); 3] = [
-    ("cut", Symbol::Cut, "Cut"),
-    ("copy", Symbol::Copy, "Copy"),
-    ("paste", Symbol::Paste, "Paste"),
+    ("cut", Symbol::Cut, word("Cut")),
+    ("copy", Symbol::Copy, word("Copy")),
+    ("paste", Symbol::Paste, word("Paste")),
 ];
 
 /// One line for the menu: line breaks become spaces, long text ends in "…".
@@ -174,13 +175,13 @@ impl Menu {
     fn label(&self, item: Item) -> String {
         let shown = self.state.as_ref().is_some_and(|s| s.desktop_shown);
         match item {
-            Item::Nexus => "Nexus".into(),
+            Item::Nexus => t("Nexus").into(),
             Item::Edit => String::new(),
-            Item::ShowDesktop if shown => "Show windows".into(),
-            Item::ShowDesktop => "Show desktop".into(),
-            Item::Arrange => "Arrange windows".into(),
-            Item::Clipboard => "Clipboard".into(),
-            Item::Desktop(d) => format!("Desktop {d}"),
+            Item::ShowDesktop if shown => t("Show windows").into(),
+            Item::ShowDesktop => t("Show desktop").into(),
+            Item::Arrange => t("Arrange windows").into(),
+            Item::Clipboard => t("Clipboard").into(),
+            Item::Desktop(d) => tf("Desktop {d}", &[("d", &d)]),
         }
     }
 
@@ -502,7 +503,7 @@ fn main_menu(m: &Menu) -> Element<'_, Message> {
     let look = m.look;
     let mut list = Column::new();
     if let Mode::Send { .. } = m.mode {
-        list = list.push(title(look, m.rtl, "Send to desktop"));
+        list = list.push(title(look, m.rtl, t("Send to desktop")));
     }
     for (i, item) in m.items().into_iter().enumerate() {
         let on = i == m.highlighted;
@@ -613,12 +614,12 @@ fn clipboard_list(m: &Menu) -> Element<'_, Message> {
     let look = m.look;
     let mut list = Column::new();
     if m.mode == Mode::Clipboard {
-        list = list.push(title(look, m.rtl, "Clipboard"));
+        list = list.push(title(look, m.rtl, t("Clipboard")));
     }
     if m.confirmed {
         list = list.push(
             container(
-                text("Copied again, ready to paste")
+                text(t("Copied again, ready to paste"))
                     .size(13)
                     .color(look.text),
             )
@@ -627,7 +628,7 @@ fn clipboard_list(m: &Menu) -> Element<'_, Message> {
         );
     } else if m.clips().is_empty() {
         list = list.push(
-            container(text("Nothing copied yet").size(13).color(look.text_2))
+            container(text(t("Nothing copied yet")).size(13).color(look.text_2))
                 .padding(14)
                 .width(Length::Fill),
         );

@@ -2,6 +2,7 @@
 //! the button.
 
 use super::*;
+use meridian_config::words::{t, tf};
 
 pub(super) fn panel<'a>(look: Look, content: Element<'a, Message>, width: f32) -> Element<'a, Message> {
     container(content)
@@ -92,7 +93,7 @@ pub(super) fn title_line<'a>(look: Look, rtl: bool, label: String) -> Element<'a
 
 pub(super) fn nothing_line<'a>(look: Look) -> Element<'a, Message> {
     container(
-        text("Nothing open on this desktop")
+        text(t("Nothing open on this desktop"))
             .size(13)
             .color(look.text_2),
     )
@@ -106,7 +107,7 @@ pub(super) fn list_panel(m: &Switcher) -> Element<'_, Message> {
     let mut list = Column::new().push(title_line(
         look,
         m.rtl,
-        format!("Open on desktop {}", m.current_desktop.max(1)),
+        tf("Open on desktop {v1}", &[("v1", &(m.current_desktop.max(1)))]),
     ));
     if m.nothing || m.windows.is_empty() {
         list = list.push(nothing_line(look));
@@ -165,10 +166,10 @@ pub(super) fn window_menu(m: &Switcher) -> Element<'_, Message> {
     for (i, item) in m.menu_items().into_iter().enumerate() {
         let on = m.nav.level != Level::List && m.nav.menu_row == i;
         let (symbol, label) = match item {
-            MenuItem::Maximize if maximized => (Symbol::Screen, "Restore size"),
-            MenuItem::Maximize => (Symbol::Screen, "Maximize"),
-            MenuItem::Close => (Symbol::Close, "Close window"),
-            MenuItem::MoveTo => (Symbol::Arrange, "Move to desktop"),
+            MenuItem::Maximize if maximized => (Symbol::Screen, t("Restore size")),
+            MenuItem::Maximize => (Symbol::Screen, t("Maximize")),
+            MenuItem::Close => (Symbol::Close, t("Close window")),
+            MenuItem::MoveTo => (Symbol::Arrange, t("Move to desktop")),
         };
         let icon = m.symbol(symbol, true);
         let words: Element<'_, Message> = text(label).size(13).into();
@@ -269,7 +270,7 @@ pub(super) fn icons_view(m: &Switcher, center: Pt) -> Vec<Element<'_, Message>> 
     let look = m.look;
     let mut out = Vec::new();
     if m.nothing || m.windows.is_empty() {
-        let label = "Nothing open on this desktop";
+        let label = t("Nothing open on this desktop");
         let w = Switcher::label_width(label);
         let x = if center.x > m.screen.w / 2.0 {
             center.x - BUTTON / 2.0 - 10.0 - w
@@ -325,7 +326,7 @@ pub(super) fn icons_view(m: &Switcher, center: Pt) -> Vec<Element<'_, Message>> 
     if let (Some(w), Some(at)) = (m.windows.get(m.nav.row), spots.get(m.nav.row)) {
         let label = one_line(&w.1, 44);
         let label = if w.4 {
-            format!("{label} (minimized)")
+            tf("{label} (minimized)", &[("label", &label)])
         } else {
             label
         };

@@ -2,7 +2,7 @@
 
 use super::*;
 use iced::widget::column;
-use meridian_config::words::{t};
+use meridian_config::words::t;
 
 /// A theme card: a little window in the theme's colours.
 pub(super) fn theme_card<'a>(a: &App, key: &'static str, name: &'static str) -> Element<'a, Message> {
@@ -37,7 +37,7 @@ pub(super) fn theme_card<'a>(a: &App, key: &'static str, name: &'static str) -> 
         container(
             column![
                 text("Aa").size(13).font(bold()).color(iced(colors.text)),
-                text("Text").size(9).color(iced(colors.text_2)),
+                text(t("Text")).size(9).color(iced(colors.text_2)),
                 swatch(iced(colors.accent), 30.0, 8.0),
             ]
             .spacing(3)
@@ -123,12 +123,12 @@ pub(super) fn wheel_editor(a: &App) -> Element<'_, Message> {
     };
     let mut side = column![
         text(title).size(14).font(bold()).color(look.text),
-        text("Click or drag on the wheel to choose; the slider sets the brightness.")
+        text(t("Click or drag on the wheel to choose; the slider sets the brightness."))
             .size(12)
             .color(look.text_2),
         swatch(Color::from_rgb8(r, g, b), 120.0, 36.0),
         row![
-            text("Brightness").size(12).color(look.text_2),
+            text(t("Brightness")).size(12).color(look.text_2),
             slider(0.05..=1.0, e.v, Message::Brightness)
                 .step(0.01_f32)
                 .width(160),
@@ -146,7 +146,7 @@ pub(super) fn wheel_editor(a: &App) -> Element<'_, Message> {
     }
     side = side.push(
         row![
-            button(text("Use this color").size(13))
+            button(text(t("Use this color")).size(13))
                 .padding(iced::Padding::from([6, 12]))
                 .style(look.primary())
                 .on_press(Message::UseColor),
@@ -207,7 +207,7 @@ pub(super) fn colors_section(a: &App) -> Element<'_, Message> {
     }
     if appearance::text_contrast(&a.appearance.colors) < 4.5 {
         col = col.push(
-            text("The text color is hard to read on this theme.")
+            text(t("The text color is hard to read on this theme."))
                 .size(12)
                 .color(look.amber),
         );

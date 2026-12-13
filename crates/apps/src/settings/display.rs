@@ -67,7 +67,7 @@ pub(super) fn display_page(a: &App) -> Vec<El<'_>> {
                     look,
                     t("Theme, colours and wallpaper are in Appearance Studio. ")
                 ),
-                button(text("Open Appearance Studio").size(12))
+                button(text(t("Open Appearance Studio")).size(12))
                     .padding(0)
                     .style(move |_, _| button::Style {
                         text_color: look.accent,
@@ -93,7 +93,7 @@ pub(super) fn power_page(a: &App) -> Vec<El<'_>> {
             let name = battery::MODE_NAMES
                 .iter()
                 .find(|(id, _)| id == m)
-                .map_or(m.as_str(), |(_, n)| n);
+                .map_or(m.as_str(), |(_, n)| t(n));
             (
                 name.to_string(),
                 a.modes.active == *m,

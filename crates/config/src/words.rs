@@ -43,7 +43,7 @@ pub const fn word(english: &'static str) -> &'static str {
 
 /// Like [`t`], then fills in each `{mark}` with its value (any text or
 /// number).
-pub fn tf(english: &'static str, values: &[(&str, &dyn std::fmt::Display)]) -> String {
+pub fn tf(english: &'static str, values: &[(&str, &(dyn std::fmt::Display + Sync))]) -> String {
     let values: Vec<(&str, String)> = values.iter().map(|(m, v)| (*m, v.to_string())).collect();
     let values: Vec<(&str, &str)> = values.iter().map(|(m, v)| (*m, v.as_str())).collect();
     fill(t(english), &values)

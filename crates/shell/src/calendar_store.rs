@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::dates::Day;
+use meridian_config::words::t;
 
 /// A time of day, hours and minutes (24-hour).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -83,7 +84,7 @@ impl Event {
         match (self.start, self.end) {
             (Some(s), Some(e)) => format!("{} – {}", s.text(), e.text()),
             (Some(s), None) => s.text(),
-            _ => "All day".into(),
+            _ => t("All day").into(),
         }
     }
 }

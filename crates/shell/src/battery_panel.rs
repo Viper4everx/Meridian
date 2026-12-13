@@ -20,6 +20,7 @@ use crate::status::battery::{self, Details, Modes, Stats};
 use crate::status::busy;
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
+use meridian_config::words::{t, word};
 
 /// The corners of every tile in the panel.
 const TILE_RADIUS: f32 = 8.0;
@@ -40,11 +41,11 @@ pub(crate) enum Power {
 impl Power {
     fn label(self) -> &'static str {
         match self {
-            Power::Settings => "Settings",
-            Power::Lock => "Lock",
-            Power::SignOut => "Sign out",
-            Power::Restart => "Restart",
-            Power::ShutDown => "Shut down",
+            Power::Settings => t("Settings"),
+            Power::Lock => t("Lock"),
+            Power::SignOut => t("Sign out"),
+            Power::Restart => t("Restart"),
+            Power::ShutDown => t("Shut down"),
         }
     }
 }
@@ -274,16 +275,16 @@ fn stats_grid<'a>(look: Look, s: Stats) -> Element<'a, Message> {
     let watts = s.watts.map_or_else(dash, |w| format!("{w:.1} W"));
     let on_battery = s
         .on_battery
-        .map_or_else(|| "Plugged in".to_string(), battery::short_duration);
+        .map_or_else(|| t("Plugged in").to_string(), battery::short_duration);
     column![
         row![
-            stat_tile(look, health, "Battery health"),
-            stat_tile(look, cycles, "Charge cycles"),
+            stat_tile(look, health, t("Battery health")),
+            stat_tile(look, cycles, t("Charge cycles")),
         ]
         .spacing(8),
         row![
-            stat_tile(look, watts, "Power use now"),
-            stat_tile(look, on_battery, "On battery"),
+            stat_tile(look, watts, t("Power use now")),
+            stat_tile(look, on_battery, t("On battery")),
         ]
         .spacing(8),
     ]
@@ -394,9 +395,9 @@ pub(crate) fn charge(p: &BatteryPanel) -> Option<Element<'_, Message>> {
 /// The power modes in the status panel, top to bottom, with the names
 /// the panel shows (your request, D86).
 const PANEL_MODES: [(&str, &str); 3] = [
-    ("performance", "Performance"),
-    ("balanced", "Balanced"),
-    ("power-saver", "Power Saver"),
+    ("performance", word("Performance")),
+    ("balanced", word("Balanced")),
+    ("power-saver", word("Power Saver")),
 ];
 
 /// The chosen power mode's name ("Balanced"). `None` when the computer
@@ -409,7 +410,7 @@ pub(crate) fn active_mode(p: &BatteryPanel) -> Option<&'static str> {
         PANEL_MODES
             .iter()
             .find(|(id, _)| *id == p.modes.active)
-            .map_or("Balanced", |(_, name)| name),
+            .map_or(t("Balanced"), |(_, name)| t(name)),
     )
 }
 
@@ -490,7 +491,7 @@ pub(crate) fn busy(p: &BatteryPanel) -> Option<Element<'_, Message>> {
         );
     }
     Some(
-        column![panel::heading(look, "Using the most power"), list]
+        column![panel::heading(look, t("Using the most power")), list]
             .spacing(8)
             .into(),
     )

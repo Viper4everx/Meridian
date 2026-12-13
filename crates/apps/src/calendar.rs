@@ -256,7 +256,7 @@ fn month_view(c: &Calendar) -> Element<'_, Message> {
             .color(look.text)
             .into(),
         Space::new().width(Length::Fill).into(),
-        plain(look, text("Today").size(13).into(), Message::Today),
+        plain(look, text(t("Today")).size(13).into(), Message::Today),
         plain(look, symbol(look, back, 16), Message::Month(-1)),
         plain(look, symbol(look, forward, 16), Message::Month(1)),
     ];
@@ -424,7 +424,7 @@ fn day_panel(c: &Calendar) -> Element<'_, Message> {
     );
     let events = store::on(&c.events, d);
     if events.is_empty() && c.form.is_none() {
-        col = col.push(text("Nothing planned.").size(14).color(look.text_2));
+        col = col.push(text(t("Nothing planned.")).size(14).color(look.text_2));
     }
     let mut list = Column::new().spacing(6);
     for e in events {
@@ -491,12 +491,12 @@ fn day_panel(c: &Calendar) -> Element<'_, Message> {
                 form = form.push(
                     row![
                         column![
-                            text("Starts").size(12).color(look.text_2),
+                            text(t("Starts")).size(12).color(look.text_2),
                             field(look, from, &f.start, Message::Start)
                         ]
                         .spacing(3),
                         column![
-                            text("Ends").size(12).color(look.text_2),
+                            text(t("Ends")).size(12).color(look.text_2),
                             field(look, to, &f.end, Message::End)
                         ]
                         .spacing(3),
@@ -510,7 +510,7 @@ fn day_panel(c: &Calendar) -> Element<'_, Message> {
             }
             let mut buttons = vec![
                 Space::new().width(Length::Fill).into(),
-                plain(look, text("Cancel").size(14).into(), Message::CancelForm),
+                plain(look, text(t("Cancel")).size(14).into(), Message::CancelForm),
                 primary(look, t("Save"), Message::Save),
             ];
             if c.rtl {

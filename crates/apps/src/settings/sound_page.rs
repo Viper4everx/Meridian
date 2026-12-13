@@ -12,7 +12,7 @@ pub(super) fn sound_page(a: &App) -> Vec<El<'_>> {
             look,
             vec![
                 column![
-                    text("Output").size(14).color(look.text),
+                    text(t("Output")).size(14).color(look.text),
                     device_list(
                         a,
                         &a.devices.outputs,
@@ -23,7 +23,7 @@ pub(super) fn sound_page(a: &App) -> Vec<El<'_>> {
                 .spacing(6)
                 .into(),
                 column![
-                    text("Input").size(14).color(look.text),
+                    text(t("Input")).size(14).color(look.text),
                     device_list(
                         a,
                         &a.devices.inputs,
@@ -93,7 +93,7 @@ pub(super) fn sound_choices(a: &App) -> El<'_> {
         .iter()
         .map(|(key, name)| {
             (
-                (*name).to_string(),
+                t(name).to_string(),
                 now == *key,
                 Some(Message::Set("messages", "sound", quoted(key))),
             )

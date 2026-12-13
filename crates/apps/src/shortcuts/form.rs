@@ -96,7 +96,7 @@ pub(super) fn form_view<'a>(m: &'a App, form: &'a Form) -> Element<'a, Message> 
     .spacing(8)
     .align_y(Alignment::Center);
     // Which one.
-    let filter_box = text_input("Filter…", &form.filter)
+    let filter_box = text_input(t("Filter…"), &form.filter)
         .on_input(Message::FormFilter)
         .size(13)
         .padding(6);
@@ -138,7 +138,7 @@ pub(super) fn form_view<'a>(m: &'a App, form: &'a Form) -> Element<'a, Message> 
             if shown.is_empty() {
                 list = list.push(
                     container(
-                        text("No files in Documents, Downloads, Pictures, Music or Videos")
+                        text(t("No files in Documents, Downloads, Pictures, Music or Videos"))
                             .size(13)
                             .color(look.text_2),
                     )
@@ -167,7 +167,7 @@ pub(super) fn form_view<'a>(m: &'a App, form: &'a Form) -> Element<'a, Message> 
                 if form.web.trim().is_empty() || web_address(&form.web).is_some() {
                     Space::new().height(0).into()
                 } else {
-                    text("Type a web address, like example.org")
+                    text(t("Type a web address, like example.org"))
                         .size(12)
                         .color(look.text_2)
                         .into()
@@ -207,7 +207,7 @@ pub(super) fn form_view<'a>(m: &'a App, form: &'a Form) -> Element<'a, Message> 
         auto_name(form.opens, &t, app_name.as_deref())
     });
     let mut col = column![
-        text("Add a shortcut").size(15).font(bold()),
+        text(t("Add a shortcut")).size(15).font(bold()),
         opens,
         which,
         keys,

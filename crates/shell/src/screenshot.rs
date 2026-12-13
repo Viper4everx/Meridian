@@ -21,6 +21,7 @@ use iced::{
 };
 
 use crate::style::Look;
+use meridian_config::words::t;
 
 const BUS_NAME: &str = "org.meridian.Compositor";
 const PATH: &str = "/org/meridian/Desktops";
@@ -303,7 +304,7 @@ fn update(s: &mut Shot, message: Message) -> Task<Message> {
                     w,
                     h,
                 },
-                "full screen",
+                t("full screen"),
             );
         }
         Message::Moved(p) => s.pointer = p,
@@ -447,11 +448,11 @@ fn view(s: &Shot) -> Element<'_, Message> {
         row![
             tool("Area", s.mode == Mode::Area, Message::SetMode(Mode::Area)),
             tool(
-                "Window",
+                t("Window"),
                 s.mode == Mode::Window,
                 Message::SetMode(Mode::Window)
             ),
-            tool("Full screen", false, Message::FullScreen),
+            tool(t("Full screen"), false, Message::FullScreen),
             divider,
             close,
         ]

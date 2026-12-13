@@ -2,6 +2,7 @@
 //! the audit record, and deleting.
 
 use super::*;
+use meridian_config::words::{t, tf};
 
 /// Reads a location in the background.
 pub(super) fn load(location: Location) -> Task<Message> {
@@ -46,8 +47,8 @@ pub(super) fn load(location: Location) -> Task<Message> {
 /// A problem in words for people.
 pub(super) fn reason(e: &std::io::Error) -> String {
     match e.kind() {
-        std::io::ErrorKind::PermissionDenied => "You don't have permission to open this.".into(),
-        std::io::ErrorKind::NotFound => "This isn't there any more.".into(),
+        std::io::ErrorKind::PermissionDenied => t("You don't have permission to open this.").into(),
+        std::io::ErrorKind::NotFound => t("This isn't there any more.").into(),
         _ => {
             let s = e.to_string();
             // Strip the " (os error N)" ending.
@@ -138,10 +139,10 @@ pub(super) fn open_file(path: PathBuf, desktop: u8) -> Task<Message> {
 /// it, or `None` when cancelled.
 pub(super) fn open_with(path: PathBuf) -> Result<Option<(PathBuf, Vec<String>, String)>, String> {
     use meridian_shell::open_with as ow;
-    let mime = ow::mime_of(&path).ok_or("Amana doesn't know what kind of file this is.")?;
+    let mime = ow::mime_of(&path).ok_or(t("Amana doesn't know what kind of file this is."))?;
     let choices = ow::apps_for(&mime);
     if choices.is_empty() {
-        return Err("No app on this computer opens this kind of file.".into());
+        return Err(t("No app on this computer opens this kind of file.").into());
     }
     let usual = ow::saved_choice(&mime).or_else(|| {
         std::process::Command::new("xdg-mime")
@@ -210,7 +211,7 @@ pub(super) async fn usual_app(path: &Path) -> String {
         None => None,
     };
     app.map_or_else(
-        || "its usual app".into(),
+        || t("its usual app").into(),
         |a| a.trim_end_matches(".desktop").to_string(),
     )
 }
@@ -242,7 +243,7 @@ pub(super) fn delete(paths: Vec<PathBuf>, permanent: bool, at: Location) -> Task
     Task::perform(
         async move {
             tokio::task::spawn_blocking(move || {
-                let trash = Trash::home().ok_or_else(|| "No Trash".to_string())?;
+                let trash = Trash::home().ok_or_else(|| t("No Trash").to_string())?;
                 let now = trash::now_local();
                 let mut elsewhere = Vec::new();
                 let mut events = Vec::new();
@@ -265,7 +266,7 @@ pub(super) fn delete(paths: Vec<PathBuf>, permanent: bool, at: Location) -> Task
                             other => other.map(|_| ()),
                         }
                     };
-                    result.map_err(|e| format!("Could not delete: {}", reason(&e)))?;
+                    result.map_err(|e| tf("Could not delete: {v1}", &[("v1", &(reason(&e)))]))?;
                     if !elsewhere.contains(p) {
                         // In the Trash, the original place is what matters.
                         let original = match &at {

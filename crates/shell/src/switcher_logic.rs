@@ -1,6 +1,8 @@
 //! The floating window switcher's rules, without any drawing (blueprint 4.7,
 //! docs/architecture/milestone-7.md). Everything here is tested below.
 
+use meridian_config::words::{t, tf};
+
 /// The button's diameter.
 pub const BUTTON: f32 = 52.0;
 /// The surface around the button: the button plus room for its glow.
@@ -388,7 +390,7 @@ impl Nav {
 pub fn cycle_label(title: &str, index: u32, count: u32) -> String {
     let title = crate::desktop_menu::one_line(title, 40);
     let title = if title.is_empty() {
-        "Window".to_string()
+        t("Window").to_string()
     } else {
         title
     };
@@ -398,9 +400,9 @@ pub fn cycle_label(title: &str, index: u32, count: u32) -> String {
 /// "Desktop 2 · 1 window" / "· 3 windows" for the Move to desktop submenu.
 pub fn desktop_label(desktop: u8, windows: u8) -> String {
     match windows {
-        0 => format!("Desktop {desktop}"),
-        1 => format!("Desktop {desktop} · 1 window"),
-        n => format!("Desktop {desktop} · {n} windows"),
+        0 => tf("Desktop {desktop}", &[("desktop", &desktop)]),
+        1 => tf("Desktop {desktop} · 1 window", &[("desktop", &desktop)]),
+        n => tf("Desktop {desktop} · {n} windows", &[("desktop", &desktop), ("n", &n)]),
     }
 }
 

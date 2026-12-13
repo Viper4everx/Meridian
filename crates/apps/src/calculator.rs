@@ -938,7 +938,7 @@ fn tape(c: &Calculator) -> Element<'_, Message> {
             );
     }
     let mut head = vec![
-        text("History")
+        text(t("History"))
             .size(14)
             .font(medium(look))
             .color(look.text)
