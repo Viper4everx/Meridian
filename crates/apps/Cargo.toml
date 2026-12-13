@@ -40,7 +40,7 @@ path = "src/calendar.rs"
 
 [[bin]]
 name = "meridian-settings"
-path = "src/settings.rs"
+path = "src/settings/main.rs"
 
 [[bin]]
 name = "meridian-app-center"

@@ -87,7 +87,7 @@ with VM tests (QEMU can emulate a security chip with swtpm).
 | PAM rules | `system/pam.d/meridian-auth` (sign-in, lock screen), `meridian-admin-auth` (polkit), `greetd`, `meridian-lock`, `polkit-1` | Marker → fingerprint reader (pam_fprintd, 3 tries, 30 s); anything else → the password check, no waiting. |
 | PAM helper | `meridian-daemon pam-fingerprint [--admin]` (run by `pam_exec`) | Says "fingerprint" only for the marker, and never for administrator prompts on organization computers. |
 | Buttons | sign-in screen, lock screen, administrator prompt (`crates/greeter`) | "Use fingerprint" when a reader is present (and, for administrator prompts, not on organization computers). |
-| Setup | Settings → Account → Fingerprint (`crates/apps/src/fprint.rs`) | Add fingerprint (step by step: touch, lift, touch again), Add another, Remove all. |
+| Setup | Settings → Account → Fingerprint (`crates/apps/src/settings/fprint.rs`) | Add fingerprint (step by step: touch, lift, touch again), Add another, Remove all. |
 | Image | packages `fprintd`, `libpam-fprintd`; hook `9020-fingerprint-pam` | Debian's own fingerprint step in every password check is switched off, so typed passwords in the terminal (`sudo`) never wait for a finger. |
 
 **Not built:** the fingerprint step in a **first-start setup**: Amana has no
