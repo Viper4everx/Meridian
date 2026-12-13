@@ -71,6 +71,10 @@ pub enum Symbol {
     /// arrow), Shared Drives (a cloud, a network drive), Storage Devices
     /// (a USB plug), Eject, Back, Up and Add.
     Trash,
+    /// Nexus's Trash (D99): Restore (an arrow turning back) and Delete
+    /// Forever (a bin with an ✕).
+    Restore,
+    TrashForever,
     Pencil,
     Share,
     Info,
@@ -143,6 +147,8 @@ impl Symbol {
             Symbol::ChevronLeft,
             Symbol::Close,
             Symbol::Trash,
+            Symbol::Restore,
+            Symbol::TrashForever,
             Symbol::Pencil,
             Symbol::Share,
             Symbol::Info,
@@ -686,6 +692,40 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.line_to(10.5, 17.0);
                 pb.move_to(13.8, 10.0);
                 pb.line_to(13.5, 17.0);
+            },
+            1.0,
+        ),
+        Symbol::Restore => c.stroke_path(
+            |pb| {
+                // Most of a circle, turning back to the left, with its
+                // arrowhead at the top left: "put it back".
+                arc(pb, 12.5, 13.0, 7.0, 200.0, 495.0);
+                pb.move_to(5.9, 10.6);
+                pb.line_to(5.2, 6.4);
+                pb.move_to(5.9, 10.6);
+                pb.line_to(10.0, 9.6);
+            },
+            1.0,
+        ),
+        Symbol::TrashForever => c.stroke_path(
+            |pb| {
+                // The bin, with an ✕ inside instead of its lines.
+                pb.move_to(4.0, 6.5);
+                pb.line_to(20.0, 6.5);
+                pb.move_to(9.5, 6.5);
+                pb.line_to(9.5, 4.5);
+                pb.line_to(14.5, 4.5);
+                pb.line_to(14.5, 6.5);
+                pb.move_to(6.0, 6.5);
+                pb.line_to(7.0, 19.0);
+                pb.cubic_to(7.1, 19.8, 7.7, 20.5, 8.5, 20.5);
+                pb.line_to(15.5, 20.5);
+                pb.cubic_to(16.3, 20.5, 16.9, 19.8, 17.0, 19.0);
+                pb.line_to(18.0, 6.5);
+                pb.move_to(9.8, 10.5);
+                pb.line_to(14.2, 16.0);
+                pb.move_to(14.2, 10.5);
+                pb.line_to(9.8, 16.0);
             },
             1.0,
         ),

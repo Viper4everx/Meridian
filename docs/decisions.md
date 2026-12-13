@@ -2284,3 +2284,8 @@ corners and font:**
 - **Tested in the test computer:** two items in the Trash; Restore put
   "Old notes.txt" back in Documents; Delete Forever asked, then removed
   "New folder"; the Trash was empty.
+- **Icons, not plain text (your request):** **Empty Trash** now has an
+  icon too (the bin), like the other buttons. Two new icons make the
+  others easy to tell apart: **Restore** is an arrow turning back, and
+  **Delete Forever** is a bin with an ✕. The right-click menu uses the
+  same icons. Checked in the test computer.

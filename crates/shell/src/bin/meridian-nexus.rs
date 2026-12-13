@@ -1989,7 +1989,7 @@ impl Nexus {
 }
 
 /// Every symbol Nexus uses, so pictures can be remembered by number.
-const SYMBOLS: [Symbol; 28] = [
+const SYMBOLS: [Symbol; 30] = [
     Symbol::Folder,
     Symbol::Apps,
     Symbol::Document,
@@ -2018,6 +2018,9 @@ const SYMBOLS: [Symbol; 28] = [
     Symbol::FolderPlus,
     Symbol::Search,
     Symbol::Star,
+    // The Trash's Restore and Delete Forever (D99).
+    Symbol::Restore,
+    Symbol::TrashForever,
 ];
 
 fn shorten(name: &str, max: usize) -> String {
@@ -2627,9 +2630,12 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
                 right.push(word_button("Forget", Some(Message::ForgetDrive(at))));
             }
         }
-        Location::Trash => right.push(word_button(
+        // With an icon, like the other buttons (your request, D99).
+        Location::Trash => right.push(action(
+            Symbol::Trash,
             "Empty Trash",
             (!h.entries.is_empty()).then_some(Message::EmptyTrash),
+            false,
         )),
         Location::Starred | Location::Cloud(_) => {}
     }
@@ -2638,13 +2644,13 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
     let in_trash = h.location == Location::Trash;
     if in_trash {
         right.push(action(
-            Symbol::Back,
+            Symbol::Restore,
             "Restore",
             (!h.selected.is_empty()).then_some(Message::RestoreSelected),
             false,
         ));
         right.push(action(
-            Symbol::Trash,
+            Symbol::TrashForever,
             "Delete Forever",
             (!h.selected.is_empty()).then_some(Message::Delete),
             false,
@@ -3540,13 +3546,13 @@ fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
             col = col
                 .push(menu_item(
                     h,
-                    Symbol::Back,
+                    Symbol::Restore,
                     "Restore",
                     Some(Message::Restore(t.clone())),
                 ))
                 .push(menu_item(
                     h,
-                    Symbol::Trash,
+                    Symbol::TrashForever,
                     "Delete Forever",
                     Some(Message::Delete),
                 ))
