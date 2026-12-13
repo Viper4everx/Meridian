@@ -3,6 +3,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::t;
 
 pub(super) fn system_section(m: &App) -> Option<Element<'_, Message>> {
     let look = m.look;
@@ -10,7 +11,7 @@ pub(super) fn system_section(m: &App) -> Option<Element<'_, Message>> {
     let mut any = false;
     for c in CATALOGUE.iter().filter(|c| c.changeable && c.shown()) {
         let keys = m.keys_text(c.id);
-        if !m.matches(&[c.name, &keys]) {
+        if !m.matches(&[t(c.name), &keys]) {
             continue;
         }
         any = true;
@@ -33,19 +34,19 @@ pub(super) fn system_section(m: &App) -> Option<Element<'_, Message>> {
             rest.push(
                 container(small_button(
                     look,
-                    "Reset",
+                    t("Reset"),
                     (!m.is_default(c.id)).then_some(Message::ResetOne(c.id)),
                 ))
                 .width(70)
                 .into(),
             );
         }
-        col = col.push(line(text(c.name).size(14).into(), rest));
+        col = col.push(line(text(t(c.name)).size(14).into(), rest));
         if let Some(n) = note_line(look, m.notes.get(&target).map(|(n, _)| n)) {
             col = col.push(n);
         }
     }
-    any.then(|| column![heading(look, "Your shortcuts"), card(look, col.into())].into())
+    any.then(|| column![heading(look, t("Your shortcuts")), card(look, col.into())].into())
 }
 
 pub(super) fn custom_section(m: &App) -> Element<'_, Message> {
@@ -73,7 +74,7 @@ pub(super) fn custom_section(m: &App) -> Element<'_, Message> {
             name_row.into(),
             vec![
                 chip(look, keys, recording, Some(Message::Record(target.clone()))),
-                container(small_button(look, "Delete", Some(Message::Delete(i))))
+                container(small_button(look, t("Delete"), Some(Message::Delete(i))))
                     .width(70)
                     .into(),
             ],
@@ -106,7 +107,7 @@ pub(super) fn custom_section(m: &App) -> Element<'_, Message> {
                 .on_press(Message::AddShortcut),
         );
     }
-    let mut out = column![heading(look, "Custom shortcuts")];
+    let mut out = column![heading(look, t("Custom shortcuts"))];
     // No empty box while the form is open and nothing is saved yet.
     if has_rows || m.form.is_none() {
         out = out.push(card(look, col.into()));
@@ -122,18 +123,18 @@ pub(super) fn fixed_section(m: &App) -> Option<Element<'_, Message>> {
     let mut col = Column::new();
     let mut any = false;
     for c in CATALOGUE.iter().filter(|c| !c.changeable && c.shown()) {
-        if !m.matches(&[c.name, c.default]) {
+        if !m.matches(&[t(c.name), c.default]) {
             continue;
         }
         any = true;
         col = col.push(line(
-            text(c.name).size(14).into(),
+            text(t(c.name)).size(14).into(),
             vec![container(text(c.default).size(13).color(look.text_2))
                 .width(CHIP_W + 80.0)
                 .into()],
         ));
     }
-    any.then(|| column![heading(look, "Fixed"), card(look, col.into())].into())
+    any.then(|| column![heading(look, t("Fixed")), card(look, col.into())].into())
 }
 
 pub(super) fn it_section(m: &App) -> Option<Element<'_, Message>> {
@@ -165,7 +166,7 @@ pub(super) fn it_section(m: &App) -> Option<Element<'_, Message>> {
             ],
         ));
     }
-    any.then(|| column![heading(look, "Set by IT"), card(look, col.into())].into())
+    any.then(|| column![heading(look, t("Set by IT")), card(look, col.into())].into())
 }
 
 pub(super) fn reference_section(m: &App) -> Option<Element<'_, Message>> {
@@ -173,16 +174,16 @@ pub(super) fn reference_section(m: &App) -> Option<Element<'_, Message>> {
     let mut col = Column::new();
     let mut any = false;
     for (what, keys) in IN_EVERY_APP {
-        if !m.matches(&[what, keys]) {
+        if !m.matches(&[t(what), t(keys)]) {
             continue;
         }
         any = true;
         col = col.push(line(
-            text(*what).size(14).into(),
-            vec![container(text(*keys).size(13).color(look.text_2))
+            text(t(what)).size(14).into(),
+            vec![container(text(t(keys)).size(13).color(look.text_2))
                 .width(CHIP_W + 80.0)
                 .into()],
         ));
     }
-    any.then(|| column![heading(look, "In every app"), card(look, col.into())].into())
+    any.then(|| column![heading(look, t("In every app")), card(look, col.into())].into())
 }

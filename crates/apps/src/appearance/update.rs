@@ -1,6 +1,7 @@
 //! What each message does, and saving a choice.
 
 use super::*;
+use meridian_config::words::t;
 
 impl App {
     /// The window switcher's button and border colours now.
@@ -112,7 +113,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.access = Access::Locked(Some(if e.contains("turned") {
                 e
             } else {
-                "The administrator password was not given.".into()
+                t("The administrator password was not given.").into()
             }));
         }
         Message::Lock => {
@@ -337,12 +338,12 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
         Message::Browse(picture) => {
             let mut args = vec!["--choose".to_string(), "open".to_string()];
             if picture {
-                args.extend(["--title".into(), "Choose a picture".into()]);
+                args.extend(["--title".into(), t("Choose a picture").into()]);
             } else {
                 args.extend([
                     "--folders".into(),
                     "--title".into(),
-                    "Choose the folder of icons".into(),
+                    t("Choose the folder of icons").into(),
                 ]);
             }
             return Task::perform(
@@ -389,11 +390,11 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
 pub(super) fn check_picture(path: &str) -> Result<(), String> {
     use meridian_config::appearance::Wallpaper;
     if !matches!(Wallpaper::parse(path), Wallpaper::Own(_)) {
-        return Err("Give the full path of a PNG or JPEG picture.".into());
+        return Err(t("Give the full path of a PNG or JPEG picture.").into());
     }
     ::image::image_dimensions(path)
         .map(|_| ())
-        .map_err(|_| "That picture could not be read.".to_string())
+        .map_err(|_| t("That picture could not be read.").to_string())
 }
 
 /// A small preview of a picture file, as an image the window can show.

@@ -16,6 +16,7 @@
 
 use std::path::{Path, PathBuf};
 
+use meridian_config::words::{t, tf};
 use meridian_homenet::friend::FriendCode;
 
 /// White squares around the code, as the QR standard asks.
@@ -68,12 +69,12 @@ pub fn picture(code: &str, scale: usize) -> Option<(u32, Vec<u8>)> {
 
 /// Saves my QR code in Pictures; answers where.
 pub fn save(code: &str, home: &Path) -> Result<PathBuf, String> {
-    let (side, pixels) = picture(code, SAVED_SCALE).ok_or("Your QR code isn't ready yet.")?;
+    let (side, pixels) = picture(code, SAVED_SCALE).ok_or(t("Your QR code isn't ready yet."))?;
     let folder = home.join("Pictures");
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let path = folder.join("My Amana QR code.png");
     image::save_buffer(&path, &pixels, side, side, image::ExtendedColorType::Rgba8)
-        .map_err(|e| format!("The picture could not be saved: {e}"))?;
+        .map_err(|e| tf("The picture could not be saved: {e}", &[("e", &e)]))?;
     Ok(path)
 }
 
@@ -105,7 +106,7 @@ pub fn find(width: u32, height: u32, rgba: &[u8], mine: &str) -> Option<String> 
 fn not_found(width: u32, height: u32, rgba: &[u8], mine: &str, nothing: &str) -> String {
     match find(width, height, rgba, "") {
         Some(own) if !mine.is_empty() && qr_text(&own) == qr_text(mine) => {
-            "That\u{2019}s your own QR code. Use the one your friend sent you.".into()
+            t("That\u{2019}s your own QR code. Use the one your friend sent you.").into()
         }
         _ => nothing.into(),
     }
@@ -114,7 +115,7 @@ fn not_found(width: u32, height: u32, rgba: &[u8], mine: &str, nothing: &str) ->
 /// Finds a friend code in a picture file.
 pub fn find_in_file(path: &Path, mine: &str) -> Result<String, String> {
     let picture = image::open(path)
-        .map_err(|_| "That file isn't a picture Amana can open.".to_string())?
+        .map_err(|_| t("That file isn't a picture Amana can open.").to_string())?
         .to_rgba8();
     let (w, h, pixels) = (picture.width(), picture.height(), picture.as_raw());
     find(w, h, pixels, mine).ok_or_else(|| {
@@ -123,21 +124,21 @@ pub fn find_in_file(path: &Path, mine: &str) -> Result<String, String> {
             h,
             pixels,
             mine,
-            "No Amana QR code was found in that picture.",
+            t("No Amana QR code was found in that picture."),
         )
     })
 }
 
 /// Looks at the screen once and finds a friend code there.
 pub async fn find_on_screen(mine: String) -> Result<String, String> {
-    let fail = |_| "Amana couldn't look at the screen.".to_string();
+    let fail = |_| t("Amana couldn't look at the screen.").to_string();
     let conn = zbus::Connection::session().await.map_err(fail)?;
     let reply = conn
         .call_method(
             Some("org.meridian.Compositor"),
             "/org/meridian/Desktops",
             Some("org.meridian.Desktops1"),
-            "Capture",
+            t("Capture"),
             &(),
         )
         .await
@@ -146,8 +147,9 @@ pub async fn find_on_screen(mine: String) -> Result<String, String> {
     let (file, width, height, _, _): Answer = reply
         .body()
         .deserialize()
-        .map_err(|_| "Amana couldn't look at the screen.".to_string())?;
-    let pixels = std::fs::read(&file).map_err(|_| "Amana couldn't look at the screen.".to_string());
+        .map_err(|_| t("Amana couldn't look at the screen.").to_string())?;
+    let pixels =
+        std::fs::read(&file).map_err(|_| t("Amana couldn't look at the screen.").to_string());
     // Kept only in memory: the screen picture is removed at once.
     let _ = std::fs::remove_file(&file);
     let pixels = pixels?;
@@ -158,13 +160,15 @@ pub async fn find_on_screen(mine: String) -> Result<String, String> {
                 height,
                 &pixels,
                 &mine,
-                "No Amana QR code was found on the screen. Open the picture so \
+                t(
+                    "No Amana QR code was found on the screen. Open the picture so \
                  it\u{2019}s clearly visible, then try again.",
+                ),
             )
         })
     })
     .await
-    .unwrap_or_else(|_| Err("Amana couldn't look at the screen.".to_string()))
+    .unwrap_or_else(|_| Err(t("Amana couldn't look at the screen.").to_string()))
 }
 
 #[cfg(test)]

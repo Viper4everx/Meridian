@@ -4,6 +4,7 @@
 //! first (through Meridian's password prompt).
 
 use futures_util::StreamExt;
+use meridian_config::words::{t, tf};
 use zbus::zvariant::OwnedObjectPath;
 
 const FPRINT: &str = "net.reactivated.Fprint";
@@ -30,16 +31,18 @@ pub fn step_for(result: &str, done: bool, touches: u32) -> Step {
     match (result, done) {
         ("enroll-completed", _) => Step::Done,
         ("enroll-stage-passed", _) => Step::Touch(touches + 1),
-        ("enroll-retry-scan", false) => Step::Retry("Touch the reader again.".into()),
-        ("enroll-swipe-too-short", false) => Step::Retry("Swipe a little slower.".into()),
+        ("enroll-retry-scan", false) => Step::Retry(t("Touch the reader again.").into()),
+        ("enroll-swipe-too-short", false) => Step::Retry(t("Swipe a little slower.").into()),
         ("enroll-finger-not-centered", false) => {
-            Step::Retry("Put your finger in the middle of the reader.".into())
+            Step::Retry(t("Put your finger in the middle of the reader.").into())
         }
-        ("enroll-remove-and-retry", false) => Step::Retry("Lift your finger and try again.".into()),
-        ("enroll-duplicate", _) => Step::Failed("This finger is already added.".into()),
-        ("enroll-data-full", _) => Step::Failed("The reader is full.".into()),
-        ("enroll-disconnected", _) => Step::Failed("The reader was disconnected.".into()),
-        (_, _) => Step::Failed("The fingerprint could not be added. Please try again.".into()),
+        ("enroll-remove-and-retry", false) => {
+            Step::Retry(t("Lift your finger and try again.").into())
+        }
+        ("enroll-duplicate", _) => Step::Failed(t("This finger is already added.").into()),
+        ("enroll-data-full", _) => Step::Failed(t("The reader is full.").into()),
+        ("enroll-disconnected", _) => Step::Failed(t("The reader was disconnected.").into()),
+        (_, _) => Step::Failed(t("The fingerprint could not be added. Please try again.").into()),
     }
 }
 
@@ -93,7 +96,8 @@ pub async fn remove_all(user: String) -> Result<(), String> {
 pub fn enroll(user: String) -> impl futures_util::Stream<Item = Step> {
     iced::stream::channel(8, async move |mut out| {
         use futures_util::SinkExt;
-        let fail = |e: zbus::Error| Step::Failed(format!("The reader could not be used: {e}"));
+        let fail =
+            |e: zbus::Error| Step::Failed(tf("The reader could not be used: {e}", &[("e", &e)]));
         let result: Result<(), Step> = async {
             let conn = zbus::Connection::system().await.map_err(fail)?;
             let dev = device(&conn).await.map_err(fail)?;

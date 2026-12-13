@@ -1,6 +1,7 @@
 //! The Desktops page.
 
 use super::*;
+use meridian_config::words::t;
 
 pub(super) fn desktops_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
@@ -15,7 +16,7 @@ pub(super) fn desktops_page(a: &App) -> Vec<El<'_>> {
         })
         .collect();
     vec![
-        heading(look, "Desktops"),
+        heading(look, t("Desktops")),
         card(
             look,
             vec![
@@ -23,16 +24,16 @@ pub(super) fn desktops_page(a: &App) -> Vec<El<'_>> {
                     a,
                     "desktops",
                     "count",
-                    "Number of desktops",
-                    Some("Windows on a removed desktop move to the last one.".into()),
+                    t("Number of desktops"),
+                    Some(t("Windows on a removed desktop move to the last one.").into()),
                     segments(look, counts),
                 ),
                 setting_line(
                     a,
                     "desktops",
                     "snapping",
-                    "Snapping",
-                    Some("Drag a window to a screen edge to fill that half.".into()),
+                    t("Snapping"),
+                    Some(t("Drag a window to a screen edge to fill that half.").into()),
                     switch(look, a.flag("desktops", "snapping"), "desktops", "snapping"),
                 ),
             ],

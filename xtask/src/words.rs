@@ -35,7 +35,7 @@ fn walk(dir: &Path, found: &mut BTreeSet<String>) -> Result<()> {
 /// The English texts of the `t("...")` and `tf("...")` calls in `code`.
 pub fn words_in(code: &str) -> Vec<String> {
     let mut found = Vec::new();
-    for start in ["t(\"", "tf(\""] {
+    for start in ["t(\"", "tf(\"", "word(\""] {
         let mut rest = code;
         while let Some(i) = rest.find(start) {
             // Only a call of its own: not `split("`, `print(\"`...
@@ -62,6 +62,25 @@ fn string_body(rest: &str) -> Option<String> {
             '\\' => match chars.next()? {
                 'n' => out.push('\n'),
                 't' => out.push('\t'),
+                // A line break inside the text: skip it and the next
+                // line's indent, as Rust does.
+                '\n' => {
+                    let rest: String = chars.clone().collect();
+                    let skipped = rest.len() - rest.trim_start().len();
+                    for _ in 0..rest[..skipped].chars().count() {
+                        chars.next();
+                    }
+                }
+                // \u{201c}: a character by its number.
+                'u' => {
+                    let rest: String = chars.clone().collect();
+                    let end = rest.find('}')?;
+                    let code = u32::from_str_radix(rest.get(1..end)?, 16).ok()?;
+                    out.push(char::from_u32(code)?);
+                    for _ in 0..=end {
+                        chars.next();
+                    }
+                }
                 other => out.push(other),
             },
             c => out.push(c),
@@ -111,5 +130,7 @@ mod tests {
     fn finds_calls_and_skips_lookalikes() {
         let code = r#"text(t("Save")); tf("Delete {name}?", &[]); split("x"); t("Say \"hi\"")"#;
         assert_eq!(words_in(code), ["Save", "Say \"hi\"", "Delete {name}?"]);
+        let code = "t(\"Open \\u{201c}x\\u{201d} now \\\n         please\")";
+        assert_eq!(words_in(code), ["Open \u{201c}x\u{201d} now please"]);
     }
 }

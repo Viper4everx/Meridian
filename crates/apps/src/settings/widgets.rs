@@ -2,6 +2,7 @@
 //! buttons.
 
 use super::*;
+use meridian_config::words::{t};
 
 pub(super) fn bold() -> Font {
     Font {
@@ -114,12 +115,12 @@ pub(super) fn switch<'a>(look: Look, on: bool, section: &'static str, key: &'sta
         look,
         vec![
             (
-                "On".into(),
+                t("On").into(),
                 on,
                 Some(Message::Set(section, key, "true".into())),
             ),
             (
-                "Off".into(),
+                t("Off").into(),
                 !on,
                 Some(Message::Set(section, key, "false".into())),
             ),
@@ -154,7 +155,7 @@ pub(super) fn minutes<'a>(
         .collect();
     if never && limit.is_none() {
         items.push((
-            "Never".into(),
+            t("Never").into(),
             now == 0,
             Some(Message::Set(section, key, "0".into())),
         ));

@@ -14,6 +14,7 @@ use iced::widget::{
     button, checkbox, column, container, row, scrollable, text, text_input, Column, Row, Space,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
+use meridian_config::words::{t, tf, word};
 use meridian_shell::calendar_store::{self as store, Event};
 use meridian_shell::dates::{self, Day, MONTHS};
 use meridian_shell::style::{over, solid, Look};
@@ -25,7 +26,15 @@ const PANEL_W: f32 = 300.0;
 const TITLE_FIELD: &str = "calendar-title";
 
 /// Full weekday names, Monday first (the grid's header).
-const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS: [&str; 7] = [
+    word("Mon"),
+    word("Tue"),
+    word("Wed"),
+    word("Thu"),
+    word("Fri"),
+    word("Sat"),
+    word("Sun"),
+];
 
 #[derive(Default)]
 struct Form {
@@ -134,7 +143,7 @@ fn update(c: &mut Calendar, message: Message) -> Task<Message> {
                         c.form = None;
                         c.reload();
                     }
-                    Err(e) => f.problem = Some(format!("Could not save: {e}")),
+                    Err(e) => f.problem = Some(tf("Could not save: {e}", &[("e", &e)])),
                 },
                 Err(why) => f.problem = Some(why.to_string()),
             }
@@ -241,7 +250,7 @@ fn month_view(c: &Calendar) -> Element<'_, Message> {
         (Symbol::ChevronLeft, Symbol::Chevron)
     };
     let mut head = vec![
-        text(format!("{} {year}", MONTHS[usize::from(month - 1)]))
+        text(format!("{} {year}", t(MONTHS[usize::from(month - 1)])))
             .size(22)
             .font(bold)
             .color(look.text)
@@ -258,7 +267,7 @@ fn month_view(c: &Calendar) -> Element<'_, Message> {
     let mut names: Vec<Element<'_, Message>> = WEEKDAYS
         .iter()
         .map(|w| {
-            container(text(*w).size(12).color(look.text_2))
+            container(text(t(w)).size(12).color(look.text_2))
                 .center_x(Length::Fill)
                 .into()
         })
@@ -398,7 +407,7 @@ fn field<'a>(
 fn day_panel(c: &Calendar) -> Element<'_, Message> {
     let look = c.look;
     let d = c.selected;
-    let weekday = WEEKDAYS[usize::from(dates::weekday(d))];
+    let weekday = t(WEEKDAYS[usize::from(dates::weekday(d))]);
     let bold = iced::Font {
         weight: iced::font::Weight::Bold,
         ..look.font
@@ -407,7 +416,7 @@ fn day_panel(c: &Calendar) -> Element<'_, Message> {
         text(format!(
             "{weekday} {} {}",
             d.day,
-            MONTHS[usize::from(d.month - 1)]
+            t(MONTHS[usize::from(d.month - 1)])
         ))
         .size(17)
         .font(bold)
@@ -460,14 +469,14 @@ fn day_panel(c: &Calendar) -> Element<'_, Message> {
     }
     col = col.push(scrollable(list).height(Length::Shrink));
     match &c.form {
-        None => col = col.push(primary(look, "Add event", Message::OpenForm)),
+        None => col = col.push(primary(look, t("Add event"), Message::OpenForm)),
         Some(f) => {
             let mut form = Column::new()
                 .spacing(8)
-                .push(field(look, "Title", &f.title, Message::Title).id(TITLE_FIELD))
+                .push(field(look, t("Title"), &f.title, Message::Title).id(TITLE_FIELD))
                 .push(
                     checkbox(f.all_day)
-                        .label("All day")
+                        .label(t("All day"))
                         .on_toggle(Message::AllDay)
                         .size(16)
                         .text_size(14),
@@ -495,14 +504,14 @@ fn day_panel(c: &Calendar) -> Element<'_, Message> {
                     .spacing(8),
                 );
             }
-            form = form.push(field(look, "Note (optional)", &f.note, Message::Note));
+            form = form.push(field(look, t("Note (optional)"), &f.note, Message::Note));
             if let Some(p) = &f.problem {
                 form = form.push(text(p.clone()).size(12).color(look.red));
             }
             let mut buttons = vec![
                 Space::new().width(Length::Fill).into(),
                 plain(look, text("Cancel").size(14).into(), Message::CancelForm),
-                primary(look, "Save", Message::Save),
+                primary(look, t("Save"), Message::Save),
             ];
             if c.rtl {
                 buttons.reverse();
@@ -624,7 +633,7 @@ fn main() -> iced::Result {
         update,
         view,
     )
-    .title(|_: &Calendar| "Calendar".to_string())
+    .title(|_: &Calendar| t("Calendar").to_string())
     .theme(|c: &Calendar| c.look.theme())
     .style(|c: &Calendar, _t: &Theme| iced::theme::Style {
         background_color: c.look.surface,

@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::t;
 
 pub(super) fn wallpaper_section(a: &App) -> Element<'_, Message> {
     use meridian_config::appearance::{Wallpaper, WALLPAPERS};
@@ -45,7 +46,7 @@ pub(super) fn wallpaper_section(a: &App) -> Element<'_, Message> {
         text_input("/home/you/Pictures/photo.jpg", &a.own_picture)
             .on_input(Message::OwnPicture)
             .size(13),
-        small_button(look, "Choose…", can.then_some(Message::Browse(true))),
+        small_button(look, t("Choose…"), can.then_some(Message::Browse(true))),
         button(text("Use my own picture").size(13))
             .padding(iced::Padding::from([6, 12]))
             .style(look.primary())

@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::t;
 
 /// The window switcher's colours (moved here from Settings → Keyboard,
 /// D42): full colour pickers, each with Reset.
@@ -19,18 +20,18 @@ pub(super) fn switcher_section(a: &App) -> Element<'_, Message> {
         let auto = raw.is_empty() || raw.eq_ignore_ascii_case(auto_word);
         let managed = a.managed(key);
         let state = if managed {
-            "Managed".to_string()
+            t("Managed").to_string()
         } else if auto && key == "button_color" {
-            "Accent color".to_string()
+            t("Accent color").to_string()
         } else if auto {
-            "Automatic".to_string()
+            t("Automatic").to_string()
         } else {
             hex(current)
         };
         let can = a.can_change() && !managed;
         let c = Color::from_rgb8(current.0, current.1, current.2);
         let mut parts: Vec<Element<'_, Message>> = vec![
-            text(label)
+            text(t(label))
                 .size(14)
                 .color(look.text)
                 .width(Length::Fill)
@@ -41,7 +42,11 @@ pub(super) fn switcher_section(a: &App) -> Element<'_, Message> {
                 .style(|_, _| button::Style::default())
                 .on_press_maybe(can.then_some(Message::Edit(key)))
                 .into(),
-            small_button(look, "Reset", (can && !auto).then_some(Message::Reset(key))),
+            small_button(
+                look,
+                t("Reset"),
+                (can && !auto).then_some(Message::Reset(key)),
+            ),
         ];
         if a.rtl {
             parts.reverse();
@@ -97,7 +102,7 @@ pub(super) fn transparency_section(a: &App) -> Element<'_, Message> {
                 .color(look.text_2),
                 small_button(
                     look,
-                    "Use the theme's own",
+                    t("Use the theme's own"),
                     (can && !auto).then_some(Message::Reset("transparency"))
                 ),
             ]
@@ -132,7 +137,7 @@ pub(super) fn slider_legend<'a>(look: Look, shown: bool, max: u8) -> Element<'a,
             .align_x(at)
     };
     row![
-        mark("0% Solid".to_string(), Horizontal::Left),
+        mark(t("0% Solid").to_string(), Horizontal::Left),
         mark(format!("{}%", max / 2), Horizontal::Center),
         mark(format!("{max}% See-through"), Horizontal::Right),
     ]

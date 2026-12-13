@@ -1,6 +1,7 @@
 //! The Touchpad page.
 
 use super::*;
+use meridian_config::words::t;
 
 pub(super) fn touchpad_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
@@ -24,7 +25,7 @@ pub(super) fn touchpad_page(a: &App) -> Vec<El<'_>> {
         )
     };
     vec![
-        heading(look, "Touchpad"),
+        heading(look, t("Touchpad")),
         card(
             look,
             vec![
@@ -32,8 +33,8 @@ pub(super) fn touchpad_page(a: &App) -> Vec<El<'_>> {
                     a,
                     "touchpad",
                     "tap_to_click",
-                    "Tap to click",
-                    Some("Tap the touchpad instead of pressing it.".into()),
+                    t("Tap to click"),
+                    Some(t("Tap the touchpad instead of pressing it.").into()),
                     switch(
                         look,
                         a.flag("touchpad", "tap_to_click"),
@@ -45,8 +46,8 @@ pub(super) fn touchpad_page(a: &App) -> Vec<El<'_>> {
                     a,
                     "touchpad",
                     "natural_scrolling",
-                    "Natural scrolling",
-                    Some("Content moves with your fingers, like on a phone.".into()),
+                    t("Natural scrolling"),
+                    Some(t("Content moves with your fingers, like on a phone.").into()),
                     switch(
                         look,
                         a.flag("touchpad", "natural_scrolling"),
@@ -58,19 +59,19 @@ pub(super) fn touchpad_page(a: &App) -> Vec<El<'_>> {
                     a,
                     "touchpad",
                     "pointer_speed",
-                    "Pointer speed",
-                    Some("For the touchpad and mice.".into()),
+                    t("Pointer speed"),
+                    Some(t("For the touchpad and mice.").into()),
                     speed,
                 ),
             ],
         ),
-        heading(look, "Three-finger gestures"),
+        heading(look, t("Three-finger gestures")),
         card(
             look,
             vec![
-                gesture("Swipe left or right", "Next or previous desktop"),
-                gesture("Swipe up", "Arrange windows into tiles"),
-                gesture("Swipe down", "Minimize all windows"),
+                gesture(t("Swipe left or right"), t("Next or previous desktop")),
+                gesture(t("Swipe up"), t("Arrange windows into tiles")),
+                gesture(t("Swipe down"), t("Minimize all windows")),
             ],
         ),
     ]

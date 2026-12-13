@@ -2,6 +2,7 @@
 //! cards.
 
 use super::*;
+use meridian_config::words::{t};
 
 pub(super) fn bold() -> Font {
     Font {
@@ -18,7 +19,7 @@ pub(super) fn heading<'a>(look: Look, label: &'a str) -> Element<'a, Message> {
 
 pub(super) fn note_line<'a>(look: Look, note: Option<&Note>) -> Option<Element<'a, Message>> {
     let (words, color) = match note? {
-        Note::Saved => ("Saved".to_string(), look.accent),
+        Note::Saved => (t("Saved").to_string(), look.accent),
         Note::Refused(why) => (why.clone(), Color::from_rgb8(0xF0, 0x8A, 0x8A)),
     };
     Some(
@@ -36,7 +37,7 @@ pub(super) fn chip<'a>(
     press: Option<Message>,
 ) -> Element<'a, Message> {
     let label = if recording {
-        "Press keys…".to_string()
+        t("Press keys…").to_string()
     } else {
         label
     };

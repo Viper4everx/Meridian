@@ -1,6 +1,7 @@
 //! Talking to Amana's services over D-Bus, and loading what a page shows.
 
 use super::*;
+use meridian_config::words::{t};
 
 pub(super) fn detail(e: zbus::Error) -> String {
     match e {
@@ -117,15 +118,15 @@ pub(super) async fn load(page: Page) -> Option<Loaded> {
     Some(match page {
         Page::Account => {
             let user = settings_sys::user_name();
-            let organization_address = match call(true, AUDIT, "Organization", ()).await {
+            let organization_address = match call(true, AUDIT, t("Organization"), ()).await {
                 Ok(r) => r.body().deserialize().unwrap_or_default(),
                 Err(_) => String::new(),
             };
-            let auditors = match call(true, AUDIT, "Auditors", ()).await {
+            let auditors = match call(true, AUDIT, t("Auditors"), ()).await {
                 Ok(r) => r.body().deserialize().unwrap_or_default(),
                 Err(_) => Vec::new(),
             };
-            let people = match call(true, AUDIT, "People", ()).await {
+            let people = match call(true, AUDIT, t("People"), ()).await {
                 Ok(r) => r.body().deserialize().unwrap_or_default(),
                 Err(_) => Vec::new(),
             };
@@ -157,7 +158,7 @@ pub(super) async fn load(page: Page) -> Option<Loaded> {
                 Ok(r) => r.body().deserialize().unwrap_or_default(),
                 Err(_) => Vec::new(),
             };
-            let remote: Vec<String> = match call(true, REMOTE, "History", ()).await {
+            let remote: Vec<String> = match call(true, REMOTE, t("History"), ()).await {
                 Ok(r) => r.body().deserialize().unwrap_or_default(),
                 Err(_) => Vec::new(),
             };

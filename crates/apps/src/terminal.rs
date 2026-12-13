@@ -13,6 +13,7 @@
 use std::os::unix::process::CommandExt;
 
 use meridian_audit::client::{AUDIT_INTERFACE, AUDIT_PATH, BUS_NAME};
+use meridian_config::words::{t, tf};
 
 const BASHRC: &str = "/usr/share/meridian/terminal.bashrc";
 
@@ -57,7 +58,10 @@ fn ask() -> Answer {
                     meridian_config::PURPOSE_FILE,
                 ));
                 if purpose.is_organization() {
-                    Answer::Refused(format!("the security service did not answer ({err})"))
+                    Answer::Refused(tf(
+                        "the security service did not answer ({err})",
+                        &[("err", &err)],
+                    ))
                 } else {
                     Answer::Open
                 }
@@ -69,11 +73,11 @@ fn ask() -> Answer {
 /// Says why Terminal did not open, as a notification.
 fn tell(why: &str) {
     let body = if why.contains("turned this app off") {
-        "Your organization has turned Terminal off on this computer.".to_string()
+        t("Your organization has turned Terminal off on this computer.").to_string()
     } else if why.contains("password") || why.contains("not allowed") {
-        "Terminal needs the administrator password on this computer.".to_string()
+        t("Terminal needs the administrator password on this computer.").to_string()
     } else {
-        format!("Terminal could not open: {why}")
+        tf("Terminal could not open: {why}", &[("why", &why)])
     };
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -97,7 +101,7 @@ fn tell(why: &str) {
                     "meridian",
                     0u32,
                     "",
-                    "Terminal did not open",
+                    t("Terminal did not open"),
                     body.as_str(),
                     Vec::<&str>::new(),
                     hints,

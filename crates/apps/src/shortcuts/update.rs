@@ -1,6 +1,7 @@
 //! What each message does.
 
 use super::*;
+use meridian_config::words::tf;
 
 impl App {
     pub(super) fn reload(&mut self) {
@@ -307,7 +308,10 @@ pub(super) fn update(m: &mut App, message: Message) -> Task<Message> {
             m.reload();
             match result {
                 Ok(()) => m.note(target, Note::Saved),
-                Err(why) => m.note(target, Note::Refused(format!("Not saved: {why}"))),
+                Err(why) => m.note(
+                    target,
+                    Note::Refused(tf("Not saved: {why}", &[("why", &why)])),
+                ),
             }
             Task::none()
         }

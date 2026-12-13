@@ -2,15 +2,16 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{t, tf};
 
 pub(super) fn packs_section(a: &App) -> Element<'_, Message> {
     let look = a.look;
     let can = a.can_change() && !a.managed("icon_pack");
     let mut list = Column::new().spacing(8);
     let mut packs: Vec<(String, String, bool)> = vec![
-        ("standard".into(), "Standard tiles".into(), false),
-        ("outline".into(), "Outline".into(), false),
-        ("monochrome".into(), "Monochrome".into(), false),
+        ("standard".into(), t("Standard tiles").into(), false),
+        ("outline".into(), t("Outline").into(), false),
+        ("monochrome".into(), t("Monochrome").into(), false),
     ];
     for name in icon_packs::list() {
         packs.push((format!("custom:{name}"), name, true));
@@ -35,14 +36,14 @@ pub(super) fn packs_section(a: &App) -> Element<'_, Message> {
         } else {
             parts.push(small_button(
                 look,
-                "Use",
+                t("Use"),
                 can.then(|| Message::Set("icon_pack", key.clone())),
             ));
         }
         if custom {
             parts.push(small_button(
                 look,
-                "Delete",
+                t("Delete"),
                 can.then(|| Message::DeletePack(name.clone())),
             ));
         }
@@ -75,7 +76,7 @@ pub(super) fn packs_section(a: &App) -> Element<'_, Message> {
                     text_input("Folder", &a.pack_folder)
                         .on_input(Message::PackFolder)
                         .size(13),
-                    small_button(look, "Choose…", can.then_some(Message::Browse(false))),
+                    small_button(look, t("Choose…"), can.then_some(Message::Browse(false))),
                     text_input("Pack name", &a.pack_name)
                         .on_input(Message::PackName)
                         .size(13)
@@ -96,10 +97,12 @@ pub(super) fn packs_section(a: &App) -> Element<'_, Message> {
         Some(Ok(report)) => {
             let mut r = Column::new().spacing(2);
             r = r.push(
-                text(format!(
-                    "{} matched, {} skipped",
-                    report.matched.len(),
-                    report.skipped.len()
+                text(tf(
+                    "{v1} matched, {v2} skipped",
+                    &[
+                        ("v1", &(report.matched.len())),
+                        ("v2", &(report.skipped.len())),
+                    ],
                 ))
                 .size(13)
                 .color(look.green),
@@ -137,7 +140,7 @@ pub(super) fn packs_section(a: &App) -> Element<'_, Message> {
         .spacing(2)
         .width(Length::Fill),
     );
-    for (key, name) in [("amana", "Amana icons"), ("own", "Default Icons")] {
+    for (key, name) in [("amana", t("Amana icons")), ("own", t("Default Icons"))] {
         row_own = row_own.push(choice(
             look,
             text(name).size(13).color(look.text).into(),

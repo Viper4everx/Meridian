@@ -4,6 +4,7 @@
 //! the programs they read from are Debian's own (nmcli, bluetoothctl,
 //! timedatectl, localectl).
 
+use meridian_config::words::{t, tf, word};
 use meridian_shell::dates;
 
 /// Runs a program and returns what it printed, or its complaint.
@@ -89,7 +90,7 @@ async fn graphics() -> (String, String) {
                 Some(DAEMON),
                 DRIVERS_PATH,
                 Some(DRIVERS_IFACE),
-                "Graphics",
+                t("Graphics"),
                 &(),
             )
             .await?;
@@ -99,7 +100,7 @@ async fn graphics() -> (String, String) {
         .await
         .ok()
         .and_then(Result::ok)
-        .unwrap_or_else(|| ("Unknown".into(), String::new()))
+        .unwrap_or_else(|| (t("Unknown").into(), String::new()))
 }
 
 /// Installs NVIDIA's driver (D68). Answers the one-time code for the key
@@ -120,7 +121,7 @@ pub async fn install_nvidia() -> Result<String, String> {
         .map_err(|e| match e {
             zbus::Error::MethodError(name, Some(detail), _) => {
                 if name.as_str().contains("NotAuthorized") || detail.contains("Not authorized") {
-                    "Nothing was changed: the administrator password was not given.".into()
+                    t("Nothing was changed: the administrator password was not given.").into()
                 } else {
                     detail
                 }
@@ -149,14 +150,17 @@ pub fn processor_in(cpuinfo: &str) -> String {
             let (k, v) = l.split_once(':')?;
             (k.trim() == "model name").then(|| v.trim().to_string())
         })
-        .unwrap_or_else(|| "Unknown".into());
+        .unwrap_or_else(|| t("Unknown").into());
     let threads = cpuinfo
         .lines()
         .filter(|l| l.starts_with("processor"))
         .count();
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
     if threads > 1 {
-        format!("{name} ({threads} threads)")
+        tf(
+            "{name} ({threads} threads)",
+            &[("name", &name), ("threads", &threads)],
+        )
     } else {
         name
     }
@@ -197,21 +201,26 @@ pub async fn about() -> About {
         .await
         .ok()
         .and_then(|t| disk_in(&t))
-        .map(|(size, free)| format!("{} ({} free)", size_text(size), size_text(free)))
-        .unwrap_or_else(|| "Unknown".into());
+        .map(|(size, free)| {
+            tf(
+                "{v1} ({v2} free)",
+                &[("v1", &(size_text(size))), ("v2", &(size_text(free)))],
+            )
+        })
+        .unwrap_or_else(|| t("Unknown").into());
     About {
         system: meridian_shell::style::os_name(),
         version: os_release_value(&os, "VERSION")
             .or_else(|| os_release_value(&os, "VERSION_ID"))
             .unwrap_or_else(|| match os_release_value(&os, "VERSION_CODENAME") {
-                Some(base) => format!("Prototype, based on Debian {base}"),
-                None => "Prototype".into(),
+                Some(base) => tf("Prototype, based on Debian {base}", &[("base", &base)]),
+                None => t("Prototype").into(),
             }),
         computer: read("/etc/hostname").trim().to_string(),
         processor: processor_in(&read("/proc/cpuinfo")),
         memory: memory_in(&read("/proc/meminfo"))
             .map(size_text)
-            .unwrap_or_else(|| "Unknown".into()),
+            .unwrap_or_else(|| t("Unknown").into()),
         disk,
         graphics,
         nvidia,
@@ -235,10 +244,17 @@ pub fn lost_device_details(about: &About) -> String {
     .trim()
     .to_string();
     let mut lines = vec![
-        format!("Computer name: {}", about.computer),
-        format!(
-            "Model: {}",
-            if model.is_empty() { "Unknown" } else { &model }
+        tf("Computer name: {v1}", &[("v1", &about.computer)]),
+        tf(
+            "Model: {v1}",
+            &[(
+                "v1",
+                &(if model.is_empty() {
+                    t("Unknown")
+                } else {
+                    &model
+                }),
+            )],
         ),
     ];
     let mut cards: Vec<(String, String)> = std::fs::read_dir("/sys/class/net")
@@ -254,7 +270,10 @@ pub fn lost_device_details(about: &About) -> String {
         .collect();
     cards.sort();
     for (name, address) in cards {
-        lines.push(format!("Network card {name}: {address}"));
+        lines.push(tf(
+            "Network card {name}: {address}",
+            &[("name", &name), ("address", &address)],
+        ));
     }
     lines.join("\n")
 }
@@ -291,11 +310,11 @@ pub struct Network {
 }
 
 pub async fn network() -> Network {
-    let (wifi, vpn) = run("nmcli", &["-t", "-f", "NAME,TYPE", "connection", "show"])
+    let (wifi, vpn) = run("nmcli", &["-t", "-f", t("NAME,TYPE"), "connection", "show"])
         .await
         .map(|t| saved_connections(&t))
         .unwrap_or_default();
-    let bluetooth = run("bluetoothctl", &["devices", "Paired"])
+    let bluetooth = run("bluetoothctl", &["devices", t("Paired")])
         .await
         .map(|t| meridian_shell::status::radios::parse_bt_devices(&t))
         .unwrap_or_default();
@@ -345,13 +364,24 @@ pub async fn clock() -> Clock {
 /// A moment as people read it: "24 Nov 2026, 14:05" (local time).
 pub fn when(secs: u64) -> String {
     const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        word("Jan"),
+        word("Feb"),
+        word("Mar"),
+        word("Apr"),
+        word("May"),
+        word("Jun"),
+        word("Jul"),
+        word("Aug"),
+        word("Sep"),
+        word("Oct"),
+        word("Nov"),
+        word("Dec"),
     ];
     let (day, minutes) = dates::local(secs, dates::local_offset());
     format!(
         "{} {} {}, {}",
         day.day,
-        MONTHS[usize::from(day.month.clamp(1, 12) - 1)],
+        t(MONTHS[usize::from(day.month.clamp(1, 12) - 1)]),
         day.year,
         meridian_config::clock::time(minutes / 60, minutes % 60)
     )

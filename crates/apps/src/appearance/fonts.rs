@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{tf};
 
 /// The name shown for a font family: the built-in fonts' own names
 /// ("Inter", not "Inter Variable").
@@ -70,7 +71,7 @@ pub(super) fn fonts_section(a: &App) -> Element<'_, Message> {
             .width(300)
             .into()
     } else {
-        text(format!("{current} (managed)"))
+        text(tf("{current} (managed)", &[("current", &current)]))
             .size(14)
             .color(look.text_2)
             .into()

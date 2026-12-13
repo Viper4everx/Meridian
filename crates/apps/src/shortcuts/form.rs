@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{t, tf};
 
 pub(super) fn segment<'a>(look: Look, label: &'a str, on: bool, press: Message) -> Element<'a, Message> {
     button(text(label).size(13))
@@ -72,22 +73,22 @@ pub(super) fn form_view<'a>(m: &'a App, form: &'a Form) -> Element<'a, Message> 
     };
     // Opens.
     let opens = row![
-        label("Opens"),
+        label(t("Opens")),
         segment(
             look,
-            "App",
+            t("App"),
             form.opens == Opens::App,
             Message::FormOpens(Opens::App)
         ),
         segment(
             look,
-            "File",
+            t("File"),
             form.opens == Opens::File,
             Message::FormOpens(Opens::File)
         ),
         segment(
             look,
-            "Web page",
+            t("Web page"),
             form.opens == Opens::Web,
             Message::FormOpens(Opens::Web)
         ),
@@ -182,15 +183,15 @@ pub(super) fn form_view<'a>(m: &'a App, form: &'a Form) -> Element<'a, Message> 
             .into()
         }
     };
-    let which = row![label("Which one"), container(which).width(Length::Fill)].spacing(8);
+    let which = row![label(t("Which one")), container(which).width(Length::Fill)].spacing(8);
     // Keys.
     let recording = m.recording.as_ref().is_some_and(|(t, _)| *t == Target::New);
     let keys_label = form
         .keys
         .as_ref()
-        .map_or_else(|| "Choose keys".to_string(), ToString::to_string);
+        .map_or_else(|| t("Choose keys").to_string(), ToString::to_string);
     let keys = row![
-        label("Keys"),
+        label(t("Keys")),
         chip(
             look,
             keys_label,
@@ -215,11 +216,11 @@ pub(super) fn form_view<'a>(m: &'a App, form: &'a Form) -> Element<'a, Message> 
     if let Some(n) = note_line(look, m.notes.get(&Target::New).map(|(n, _)| n)) {
         col = col.push(n);
     }
-    let save_label = name.map_or_else(|| "Save".to_string(), |n| format!("Save \"{n}\""));
+    let save_label = name.map_or_else(|| t("Save").to_string(), |n| tf("Save \"{n}\"", &[("n", &n)]));
     col = col.push(
         row![
             Space::new().width(Length::Fill),
-            small_button(look, "Cancel", Some(Message::FormCancel)),
+            small_button(look, t("Cancel"), Some(Message::FormCancel)),
             button(text(save_label).size(13))
                 .padding(iced::Padding::from([6, 14]))
                 .style(move |_, _| button::Style {

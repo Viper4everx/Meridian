@@ -49,6 +49,7 @@ use bar::*;
 use wallpaper::*;
 use window::*;
 use packs::*;
+use meridian_config::words::{t, word};
 
 const SETTINGS_NAME: &str = "org.meridian.Settings";
 const SETTINGS_PATH: &str = "/org/meridian/Settings";
@@ -79,11 +80,11 @@ impl Page {
 
     fn title(self) -> &'static str {
         match self {
-            Page::Theme => "Theme",
-            Page::Wallpaper => "Wallpaper",
-            Page::Colors => "Colors",
-            Page::TopBar => "Top bar",
-            Page::FontAndTransparency => "Font & transparency",
+            Page::Theme => t("Theme"),
+            Page::Wallpaper => t("Wallpaper"),
+            Page::Colors => t("Colors"),
+            Page::TopBar => t("Top bar"),
+            Page::FontAndTransparency => t("Font & transparency"),
             Page::Icons => "Icons",
         }
     }
@@ -107,8 +108,8 @@ const WHEEL_PX: u32 = 180;
 /// Settings kept in the `switcher` section (the window switcher's colours,
 /// moved here from Settings → Keyboard in Milestone 14, D42).
 const SWITCHER_KEYS: [(&str, &str); 2] = [
-    ("button_color", "Button color"),
-    ("border_and_icon_color", "Border and icon color"),
+    ("button_color", word("Button color")),
+    ("border_and_icon_color", word("Border and icon color")),
 ];
 
 fn section_of(key: &str) -> &'static str {
@@ -121,10 +122,10 @@ fn section_of(key: &str) -> &'static str {
 
 /// The colour settings, with the name shown.
 const COLOR_KEYS: [(&str, &str); 4] = [
-    ("accent", "Accent color"),
-    ("title_bar", "Title bar color"),
-    ("window_highlight", "Window highlight color"),
-    ("text_color", "Text color"),
+    ("accent", word("Accent color")),
+    ("title_bar", word("Title bar color")),
+    ("window_highlight", word("Window highlight color")),
+    ("text_color", word("Text color")),
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -269,7 +270,7 @@ fn view(a: &App) -> Element<'_, Message> {
             if a.access == Access::Unlocked {
                 let mut top: Vec<Element<'_, Message>> = vec![
                     Space::new().width(Length::Fill).into(),
-                    small_button(look, "Lock", Some(Message::Lock)),
+                    small_button(look, t("Lock"), Some(Message::Lock)),
                 ];
                 if a.rtl {
                     top.reverse();
@@ -381,7 +382,7 @@ fn main() -> iced::Result {
         update_with_previews,
         view,
     )
-    .title(|_: &App| "Appearance Studio".to_string())
+    .title(|_: &App| t("Appearance Studio").to_string())
     .theme(|a: &App| a.look.theme())
     .style(|_: &App, t: &Theme| iced::theme::Style {
         background_color: Color::TRANSPARENT,

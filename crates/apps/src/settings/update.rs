@@ -1,6 +1,7 @@
 //! What each message does (a click, a choice, a finished job).
 
 use super::*;
+use meridian_config::words::{t};
 
 pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
     match message {
@@ -69,7 +70,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.note = Some(match result {
                 Ok(()) => (good.to_string(), true),
                 Err(e) if e.contains("Not authorized") || e.contains("dismissed") => (
-                    "Nothing was changed: the password was not given.".into(),
+                    t("Nothing was changed: the password was not given.").into(),
                     false,
                 ),
                 Err(e) => (e, false),
@@ -85,7 +86,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.busy = true;
             return Task::perform(
                 async move { system_unit(AUDIT, "SetRealName", (name,)).await },
-                |r| Message::Done(r, "Your name was changed."),
+                |r| Message::Done(r, t("Your name was changed.")),
             );
         }
         Message::PersonForm(open) => {
@@ -125,15 +126,15 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
                 return Task::none();
             };
             if p.name.trim().is_empty() || p.user.is_empty() {
-                a.note = Some(("Type the person's name and account name.".into(), false));
+                a.note = Some((t("Type the person's name and account name.").into(), false));
                 return Task::none();
             }
             if p.password != p.again {
-                a.note = Some(("The two passwords are not the same.".into(), false));
+                a.note = Some((t("The two passwords are not the same.").into(), false));
                 return Task::none();
             }
             if p.password.chars().count() < 8 {
-                a.note = Some(("Use at least 8 characters.".into(), false));
+                a.note = Some((t("Use at least 8 characters.").into(), false));
                 return Task::none();
             }
             let body = (
@@ -155,18 +156,18 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             }
             return update(
                 a,
-                Message::Done(result, "The person was added. They can sign in now."),
+                Message::Done(result, t("The person was added. They can sign in now.")),
             );
         }
         Message::Password(p) => a.password = p,
         Message::PasswordAgain(p) => a.password_again = p,
         Message::SavePassword => {
             if a.password != a.password_again {
-                a.note = Some(("The two passwords are not the same.".into(), false));
+                a.note = Some((t("The two passwords are not the same.").into(), false));
                 return Task::none();
             }
             if a.password.chars().count() < 8 {
-                a.note = Some(("Use at least 8 characters.".into(), false));
+                a.note = Some((t("Use at least 8 characters.").into(), false));
                 return Task::none();
             }
             let pw = std::mem::take(&mut a.password);
@@ -174,7 +175,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.busy = true;
             return Task::perform(
                 async move { system_unit(AUDIT, "SetPassword", (pw,)).await },
-                |r| Message::Done(r, "Your password was changed."),
+                |r| Message::Done(r, t("Your password was changed.")),
             );
         }
         Message::Address(t) => a.address = t,
@@ -187,7 +188,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.busy = true;
             return Task::perform(
                 async move { system_unit(AUDIT, "ConnectOrganization", (address,)).await },
-                |r| Message::Done(r, "Connected. This is now an organization computer."),
+                |r| Message::Done(r, t("Connected. This is now an organization computer.")),
             );
         }
         Message::SetAuditor(user, on) => {
@@ -198,9 +199,9 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
                     Message::Done(
                         r,
                         if on {
-                            "Saved. They can read the audit log from their next sign-in."
+                            t("Saved. They can read the audit log from their next sign-in.")
                         } else {
-                            "Saved. They can no longer read the audit log."
+                            t("Saved. They can no longer read the audit log.")
                         },
                     )
                 },
@@ -210,35 +211,35 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.busy = true;
             return Task::perform(
                 async move { system_unit(AUDIT, "DisconnectOrganization", ()).await },
-                |r| Message::Done(r, "Disconnected. This is now a personal computer."),
+                |r| Message::Done(r, t("Disconnected. This is now a personal computer.")),
             );
         }
         Message::ForgetWifi(name) => {
             return command(
                 "nmcli",
                 vec!["connection".into(), "delete".into(), "id".into(), name],
-                "The network was forgotten.",
+                t("The network was forgotten."),
             )
         }
         Message::VpnUp(name) => {
             return command(
                 "nmcli",
                 vec!["connection".into(), "up".into(), "id".into(), name],
-                "The VPN is connected.",
+                t("The VPN is connected."),
             )
         }
         Message::VpnDown(name) => {
             return command(
                 "nmcli",
                 vec!["connection".into(), "down".into(), "id".into(), name],
-                "The VPN is disconnected.",
+                t("The VPN is disconnected."),
             )
         }
         Message::ForgetBluetooth(address) => {
             return command(
                 "bluetoothctl",
                 vec!["remove".into(), address],
-                "The device was forgotten.",
+                t("The device was forgotten."),
             )
         }
         Message::OutputDevice(id) | Message::InputDevice(id) => {
@@ -256,7 +257,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
                         .map_err(|e| e.to_string())?;
                     battery::set_mode(&conn, mode).await
                 },
-                |r| Message::Done(r, "The power mode was changed."),
+                |r| Message::Done(r, t("The power mode was changed.")),
             );
         }
         Message::ZoneQuery(q) => a.zone_query = q,
@@ -264,13 +265,13 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.zone_query.clear();
             return Task::perform(
                 async move { system_unit(TIMEDATE, "SetTimezone", (zone, true)).await },
-                |r| Message::Done(r, "The time zone was changed."),
+                |r| Message::Done(r, t("The time zone was changed.")),
             );
         }
         Message::Automatic(on) => {
             return Task::perform(
                 async move { system_unit(TIMEDATE, "SetNTP", (on, true)).await },
-                |r| Message::Done(r, "Saved."),
+                |r| Message::Done(r, t("Saved.")),
             );
         }
         Message::LanguagePick(locale) => {
@@ -282,7 +283,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             return set_locale(
                 locale,
                 formats,
-                "Language changed. Apps already open switch when you open them again.",
+                t("Language changed. Apps already open switch when you open them again."),
             );
         }
         Message::FormatsPick(formats) => {
@@ -290,7 +291,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             return set_locale(
                 lang,
                 formats,
-                "Formats changed. Apps already open switch when you open them again.",
+                t("Formats changed. Apps already open switch when you open them again."),
             );
         }
         Message::LayoutQuery(q) => a.layout_query = q,
@@ -299,7 +300,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.layout_query.clear();
             return Task::perform(
                 async move { system_unit(LANGUAGE, "SetKeyboardLayouts", (layouts,)).await },
-                |r| Message::Done(r, "Keyboard layouts changed."),
+                |r| Message::Done(r, t("Keyboard layouts changed.")),
             );
         }
         Message::Report(when) => {
@@ -307,7 +308,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             let text = settings_sys::when(u64::try_from(when).unwrap_or(0));
             return Task::perform(
                 async move { system_unit(AUDIT, "ReportSignIn", (text,)).await },
-                |r| Message::Done(r, "Reported. Your IT department will see it."),
+                |r| Message::Done(r, t("Reported. Your IT department will see it.")),
             );
         }
         Message::Firewall(on) => {
@@ -318,9 +319,9 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
                     Message::Done(
                         r,
                         if on {
-                            "The firewall is on."
+                            t("The firewall is on.")
                         } else {
-                            "The firewall is off. Turn it back on soon."
+                            t("The firewall is off. Turn it back on soon.")
                         },
                     )
                 },
@@ -335,7 +336,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.finger = Some(step);
             if done {
                 a.finger = None;
-                a.note = Some(("Fingerprint added.".into(), true));
+                a.note = Some((t("Fingerprint added.").into(), true));
                 return load_page(a.page);
             }
         }
@@ -344,7 +345,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.finger = None;
             let user = a.account.user.clone();
             return Task::perform(fprint::remove_all(user), |r| {
-                Message::Done(r, "Fingerprints removed.")
+                Message::Done(r, t("Fingerprints removed."))
             });
         }
         Message::DiskPass(t) => a.disk_pass = t,
@@ -352,7 +353,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
         Message::DiskPin2(t) => a.disk_pin2 = t,
         Message::DiskSetUp => {
             if a.disk_pin != a.disk_pin2 {
-                a.note = Some(("The two PINs are not the same.".into(), false));
+                a.note = Some((t("The two PINs are not the same.").into(), false));
                 return Task::none();
             }
             a.busy = true;
@@ -361,7 +362,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             a.disk_pin2.clear();
             return Task::perform(
                 async move { system_unit(DISK, "SetUpChipPin", (pass, pin)).await },
-                |r| Message::Done(r, "Done. At start-up, type your PIN to unlock the disk."),
+                |r| Message::Done(r, t("Done. At start-up, type your PIN to unlock the disk.")),
             );
         }
         Message::RecoveryShow => {
@@ -385,7 +386,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
                     a.note = None;
                 }
                 Err(e) if e.contains("Not authorized") || e.contains("dismissed") => {
-                    a.note = Some(("Nothing was shown: the password was not given.".into(), false));
+                    a.note = Some((t("Nothing was shown: the password was not given.").into(), false));
                 }
                 Err(e) => a.note = Some((e, false)),
             }
@@ -398,7 +399,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
                 |r| {
                     Message::Done(
                         r,
-                        "Keep your recovery key somewhere safe. This computer no longer keeps a copy.",
+                        t("Keep your recovery key somewhere safe. This computer no longer keeps a copy."),
                     )
                 },
             );
@@ -408,29 +409,29 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
         Message::HomeCreate | Message::HomeJoin | Message::HomeShowCode | Message::HomeLeave => {
             let (method, arg, good) = match message {
                 Message::HomeCreate => (
-                    "Create",
+                    t("Create"),
                     a.hn_name.trim().to_string(),
-                    "Your home network is ready.",
+                    t("Your home network is ready."),
                 ),
                 Message::HomeJoin => (
-                    "Join",
+                    t("Join"),
                     a.hn_code.clone(),
-                    "This computer joined the home network.",
+                    t("This computer joined the home network."),
                 ),
                 Message::HomeShowCode => (
                     "ShowCode",
                     String::new(),
-                    "Type the code on the other computer.",
+                    t("Type the code on the other computer."),
                 ),
                 _ => (
-                    "Leave",
+                    t("Leave"),
                     String::new(),
-                    "This computer left the home network.",
+                    t("This computer left the home network."),
                 ),
             };
             a.busy = true;
             if method == "Join" {
-                a.note = Some(("Looking for the computer showing the code…".into(), true));
+                a.note = Some((t("Looking for the computer showing the code…").into(), true));
             }
             return Task::perform(
                 async move {
@@ -444,7 +445,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             );
         }
         Message::CopyLost => {
-            a.note = Some(("Copied.".into(), true));
+            a.note = Some((t("Copied.").into(), true));
             return iced::clipboard::write(a.security.lost.clone());
         }
         Message::OpenShortcuts => spawn("meridian-shortcuts", &[]),

@@ -37,6 +37,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, 
 use meridian_homenet::book::{Book, ContactState};
 use meridian_shell::home_source::{self, Backend, WorkStatus};
 use meridian_shell::style::Look;
+use meridian_config::words::{t};
 
 struct Contacts {
     look: Look,
@@ -140,9 +141,9 @@ fn role_note(st: Option<&WorkStatus>, id: &str) -> Option<&'static str> {
     let st = st?;
     st.role.as_ref()?;
     Some(if st.admins.contains_key(id) {
-        "Admin"
+        t("Admin")
     } else {
-        "User"
+        t("User")
     })
 }
 
@@ -155,9 +156,9 @@ fn role_button(st: Option<&WorkStatus>, id: &str) -> Option<(&'static str, bool)
         return None;
     }
     match st.admins.get(id) {
-        None => Some(("Make Admin", true)),
+        None => Some((t("Make Admin"), true)),
         Some(true) => None,
-        Some(false) if st.is_first_admin() => Some(("Make User", false)),
+        Some(false) if st.is_first_admin() => Some((t("Make User"), false)),
         Some(false) => None,
     }
 }
@@ -250,7 +251,7 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
         Message::Added(r) => {
             if r.is_ok() {
                 c.adding.clear();
-                c.qr_note = Some(("Request sent.".into(), true));
+                c.qr_note = Some((t("Request sent.").into(), true));
             }
             return update(c, Message::Done(r));
         }
@@ -260,8 +261,8 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
                 .unwrap_or_default();
             c.saved_note = Some(match friend_qr::save(&c.code, &home) {
                 Ok(_) => (
-                    "Saved in Pictures as \u{201c}My Amana QR code\u{201d}. Send it to \
-                     people any way you like."
+                    t("Saved in Pictures as \u{201c}My Amana QR code\u{201d}. Send it to \
+                     people any way you like.")
                         .into(),
                     true,
                 ),
@@ -277,7 +278,7 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
             return Task::perform(
                 async move {
                     let mut args =
-                        vec!["--choose", "open", "--title", "Choose the QR code picture"];
+                        vec!["--choose", "open", "--title", t("Choose the QR code picture")];
                     if let Some(d) = downloads.as_deref() {
                         args.extend(["--folder", d]);
                     }
@@ -313,13 +314,13 @@ fn update(c: &mut Contacts, message: Message) -> Task<Message> {
         Message::Picked(_) => {}
         Message::ReadScreen => {
             c.adding.clear();
-            c.qr_note = Some(("Looking at the screen\u{2026}".into(), true));
+            c.qr_note = Some((t("Looking at the screen\u{2026}").into(), true));
             return Task::perform(friend_qr::find_on_screen(c.code.clone()), Message::Found);
         }
         Message::Found(Ok(code)) => {
             c.adding = code;
             c.qr_note = Some((
-                "Found your friend\u{2019}s QR code. Press Add to ask to add them.".into(),
+                t("Found your friend\u{2019}s QR code. Press Add to ask to add them.").into(),
                 true,
             ));
         }
@@ -390,10 +391,10 @@ fn small(look: Look, label: &str, msg: Message, main: bool) -> Element<'_, Messa
 /// "Are you sure?" buttons for removing someone (your answer, D74).
 fn sure(look: Look, id: &str) -> Vec<Element<'static, Message>> {
     vec![
-        small(look, "Cancel", Message::AskRemove(None), false),
+        small(look, t("Cancel"), Message::AskRemove(None), false),
         small(
             look,
-            "Remove",
+            t("Remove"),
             Message::Act("remove", vec![id.to_string()]),
             true,
         ),
@@ -500,8 +501,8 @@ fn friend_cards(c: &Contacts) -> Element<'_, Message> {
     // (D96, your answer: the text code is hidden).
     let mine: Element<'static, Message> = match c.qr.clone() {
         None => text(match c.tor.as_str() {
-            "offline" => "Amana can't reach Tor right now (is the internet on?). It keeps trying; your QR code appears once it's connected.",
-            _ => "Connecting to Tor… your QR code appears in a moment.",
+            "offline" => t("Amana can't reach Tor right now (is the internet on?). It keeps trying; your QR code appears once it's connected."),
+            _ => t("Connecting to Tor… your QR code appears in a moment."),
         })
         .size(13)
         .color(look.text_2)
@@ -524,7 +525,7 @@ fn friend_cards(c: &Contacts) -> Element<'_, Message> {
             )
             .size(12)
             .color(look.text_2),
-            small(look, "Save as a picture", Message::SaveQr, false),
+            small(look, t("Save as a picture"), Message::SaveQr, false),
             note(&c.saved_note),
         ]
         .spacing(8)
@@ -539,22 +540,22 @@ fn friend_cards(c: &Contacts) -> Element<'_, Message> {
         row![
             small(
                 look,
-                "From a QR picture\u{2026}",
+                t("From a QR picture\u{2026}"),
                 Message::FromPicture,
                 false
             ),
-            small(look, "Read QR code on screen", Message::ReadScreen, false),
+            small(look, t("Read QR code on screen"), Message::ReadScreen, false),
         ]
         .spacing(8),
         note(&c.qr_note),
     ]
     .spacing(8);
     if !c.adding.is_empty() {
-        add = add.push(small(look, "Add", Message::AddFriend, true));
+        add = add.push(small(look, t("Add"), Message::AddFriend, true));
     }
     column![
-        column![heading("Your QR code"), card(mine)].spacing(4),
-        column![heading("Add a friend"), card(add.into())].spacing(4),
+        column![heading(t("Your QR code")), card(mine)].spacing(4),
+        column![heading(t("Add a friend")), card(add.into())].spacing(4),
     ]
     .spacing(16)
     .into()
@@ -564,11 +565,11 @@ fn view(c: &Contacts) -> Element<'_, Message> {
     let look = c.look;
     let Some(book) = &c.book else {
         let words = if c.organization {
-            "Contacts for work come with your organization's chat server. \
-             Sign in to work chat in Messages first."
+            t("Contacts for work come with your organization's chat server. \
+             Sign in to work chat in Messages first.")
         } else {
-            "This computer isn't in a home network yet. Set one up in Settings → \
-             Network & Bluetooth → Home network; then add the people at home here."
+            t("This computer isn't in a home network yet. Set one up in Settings → \
+             Network & Bluetooth → Home network; then add the people at home here.")
         };
         return container(column![text(words).size(14).color(look.text_2)].max_width(420))
             .center(Length::Fill)
@@ -611,19 +612,19 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             .map(|(id, name)| {
                 let mut buttons = Vec::new();
                 if c.messaging {
-                    buttons.push(small(look, "Message", Message::Chat(id.clone()), true));
+                    buttons.push(small(look, t("Message"), Message::Chat(id.clone()), true));
                 }
                 buttons.extend(role_btn(id));
                 buttons.push(small(
                     look,
-                    "Block",
+                    t("Block"),
                     Message::Act("block", vec![id.clone(), name.clone()]),
                     false,
                 ));
                 if can_remove(st, id) {
                     buttons.push(small(
                         look,
-                        "Remove",
+                        t("Remove"),
                         Message::AskRemove(Some(id.clone())),
                         false,
                     ));
@@ -632,7 +633,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                     return person(
                         look,
                         name,
-                        Some("Remove from your organization? Are you sure?"),
+                        Some(t("Remove from your organization? Are you sure?")),
                         sure(look, id),
                     );
                 }
@@ -647,7 +648,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                     return person(
                         look,
                         &x.name,
-                        Some("Remove from your contacts? Are you sure?"),
+                        Some(t("Remove from your contacts? Are you sure?")),
                         sure(look, &x.id),
                     );
                 }
@@ -659,7 +660,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                         .then(|| {
                             small(
                                 look,
-                                "Message",
+                                t("Message"),
                                 Message::OpenMessages(format!("dm:{}", x.id)),
                                 true,
                             )
@@ -668,13 +669,13 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                         .chain([
                             small(
                                 look,
-                                "Block",
+                                t("Block"),
                                 Message::Act("block", vec![x.id.clone(), x.name.clone()]),
                                 false,
                             ),
                             small(
                                 look,
-                                "Remove",
+                                t("Remove"),
                                 Message::AskRemove(Some(x.id.clone())),
                                 false,
                             ),
@@ -691,15 +692,15 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                 look,
                 &x.name,
                 Some(if c.messaging {
-                    "Wants to add you. Answer in Messages."
+                    t("Wants to add you. Answer in Messages.")
                 } else {
-                    "Wants to add you. To answer, turn Messages on in Appearance Studio."
+                    t("Wants to add you. To answer, turn Messages on in Appearance Studio.")
                 }),
                 c.messaging
                     .then(|| {
                         small(
                             look,
-                            "Open Messages",
+                            t("Open Messages"),
                             Message::OpenMessages(String::new()),
                             true,
                         )
@@ -716,10 +717,10 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             person(
                 look,
                 &x.name,
-                Some("Waiting for their answer"),
+                Some(t("Waiting for their answer")),
                 vec![small(
                     look,
-                    "Cancel",
+                    t("Cancel"),
                     Message::Act("remove", vec![x.id.clone()]),
                     false,
                 )],
@@ -742,7 +743,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                 None,
                 vec![small(
                     look,
-                    "Add",
+                    t("Add"),
                     Message::Act("request", vec![id.clone(), name.clone()]),
                     true,
                 )],
@@ -755,10 +756,10 @@ fn view(c: &Contacts) -> Element<'_, Message> {
             person(
                 look,
                 &x.name,
-                Some("Can't message you"),
+                Some(t("Can't message you")),
                 vec![small(
                     look,
-                    "Unblock",
+                    t("Unblock"),
                     Message::Act("unblock", vec![x.id.clone()]),
                     false,
                 )],
@@ -802,7 +803,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
                         .size(13)
                         .color(look.text_2)
                         .width(Length::Fill),
-                    small(look, "Make me a User", Message::SetRole(me, false), false),
+                    small(look, t("Make me a User"), Message::SetRole(me, false), false),
                 ]
                 .align_y(Alignment::Center),
             );
@@ -822,16 +823,16 @@ fn view(c: &Contacts) -> Element<'_, Message> {
     for (title, rows) in [
         (
             if work {
-                "Your organization"
+                t("Your organization")
             } else {
-                "Contacts"
+                t("Contacts")
             },
             contacts,
         ),
-        ("Asked to add you", asking),
-        ("Waiting for their answer", waiting),
-        ("On your home network", others),
-        ("Blocked", blocked),
+        (t("Asked to add you"), asking),
+        (t("Waiting for their answer"), waiting),
+        (t("On your home network"), others),
+        (t("Blocked"), blocked),
     ] {
         if let Some(s) = section(look, title, rows) {
             page = page.push(s);
@@ -840,11 +841,11 @@ fn view(c: &Contacts) -> Element<'_, Message> {
     if empty {
         page = page.push(
             text(if wanted.is_empty() && work {
-                "Nobody else is in your organization's directory yet."
+                t("Nobody else is in your organization's directory yet.")
             } else if wanted.is_empty() {
-                "Nobody here yet. Add someone with their QR code above, or the people at home once this computer is in a home network (Settings → Network & Bluetooth → Home network)."
+                t("Nobody here yet. Add someone with their QR code above, or the people at home once this computer is in a home network (Settings → Network & Bluetooth → Home network).")
             } else {
-                "Nobody found."
+                t("Nobody found.")
             })
             .size(14)
             .color(look.text_2),
@@ -914,7 +915,7 @@ fn main() -> iced::Result {
         update,
         view,
     )
-    .title(|_: &Contacts| "Contacts".to_string())
+    .title(|_: &Contacts| t("Contacts").to_string())
     .theme(|c: &Contacts| c.look.theme())
     .style(|c: &Contacts, _t: &Theme| iced::theme::Style {
         background_color: c.look.surface,

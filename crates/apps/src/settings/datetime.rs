@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::t;
 
 /// A searchable list: the first matches as buttons.
 pub(super) fn picker<'a>(
@@ -31,7 +32,7 @@ pub(super) fn picker<'a>(
             })
             .collect();
         col = col.push(if found.is_empty() {
-            note_text(look, "Nothing matches.")
+            note_text(look, t("Nothing matches."))
         } else {
             segments(look, found)
         });
@@ -43,24 +44,24 @@ pub(super) fn datetime_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let h24 = a.flag("datetime", "clock_24h");
     vec![
-        heading(look, "Time"),
+        heading(look, t("Time")),
         card(
             look,
             vec![
                 line(
                     a,
-                    "Set the time automatically",
-                    Some("From the internet.".into()),
+                    t("Set the time automatically"),
+                    Some(t("From the internet.").into()),
                     segments(
                         look,
                         vec![
                             (
-                                "On".into(),
+                                t("On").into(),
                                 a.clock.automatic,
                                 Some(Message::Automatic(true)),
                             ),
                             (
-                                "Off".into(),
+                                t("Off").into(),
                                 !a.clock.automatic,
                                 Some(Message::Automatic(false)),
                             ),
@@ -70,7 +71,7 @@ pub(super) fn datetime_page(a: &App) -> Vec<El<'_>> {
                 column![
                     line(
                         a,
-                        "Time zone",
+                        t("Time zone"),
                         None,
                         text(if a.clock.timezone.is_empty() {
                             "\u{2026}".to_string()
@@ -85,7 +86,7 @@ pub(super) fn datetime_page(a: &App) -> Vec<El<'_>> {
                         look,
                         &a.zone_query,
                         Message::ZoneQuery,
-                        "Search for a city or region",
+                        t("Search for a city or region"),
                         &a.clock.zones,
                         &[a.clock.timezone.as_str()],
                         Message::Zone,
@@ -97,7 +98,7 @@ pub(super) fn datetime_page(a: &App) -> Vec<El<'_>> {
                     a,
                     "datetime",
                     "clock_24h",
-                    "24-hour clock",
+                    t("24-hour clock"),
                     Some(if h24 {
                         "14:05".into()
                     } else {

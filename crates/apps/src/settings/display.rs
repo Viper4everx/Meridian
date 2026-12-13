@@ -1,6 +1,7 @@
 //! The Display and Power pages.
 
 use super::*;
+use meridian_config::words::{t, tf};
 
 pub(super) fn display_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
@@ -16,7 +17,7 @@ pub(super) fn display_page(a: &App) -> Vec<El<'_>> {
         })
         .collect();
     vec![
-        heading(look, "Screen"),
+        heading(look, t("Screen")),
         card(
             look,
             vec![
@@ -24,17 +25,18 @@ pub(super) fn display_page(a: &App) -> Vec<El<'_>> {
                     a,
                     "display",
                     "scale",
-                    "Scaling",
-                    Some("Makes everything on the screen bigger.".into()),
+                    t("Scaling"),
+                    Some(t("Makes everything on the screen bigger.").into()),
                     segments(look, scales),
                 ),
                 setting_line(
                     a,
                     "display",
                     "reduce_motion",
-                    "Reduce motion",
+                    t("Reduce motion"),
                     Some(
-                        "Menus and panels appear at once instead of fading and sliding in.".into(),
+                        t("Menus and panels appear at once instead of fading and sliding in.")
+                            .into(),
                     ),
                     switch(
                         look,
@@ -47,8 +49,8 @@ pub(super) fn display_page(a: &App) -> Vec<El<'_>> {
                     a,
                     "display",
                     "screen_off_minutes",
-                    "Turn the screen off after",
-                    Some("When the computer is not used.".into()),
+                    t("Turn the screen off after"),
+                    Some(t("When the computer is not used.").into()),
                     minutes(
                         a,
                         "display",
@@ -63,7 +65,7 @@ pub(super) fn display_page(a: &App) -> Vec<El<'_>> {
             row![
                 note_text(
                     look,
-                    "Theme, colours and wallpaper are in Appearance Studio. "
+                    t("Theme, colours and wallpaper are in Appearance Studio. ")
                 ),
                 button(text("Open Appearance Studio").size(12))
                     .padding(0)
@@ -101,16 +103,16 @@ pub(super) fn power_page(a: &App) -> Vec<El<'_>> {
         .collect();
     let lock_limit = a.limit("security", "lock_screen_timeout_minutes");
     vec![
-        heading(look, "Power"),
+        heading(look, t("Power")),
         card(
             look,
             vec![
                 line(
                     a,
-                    "Power mode",
+                    t("Power mode"),
                     None,
                     if modes.is_empty() {
-                        note_text(look, "Not available on this computer.")
+                        note_text(look, t("Not available on this computer."))
                     } else {
                         segments(look, modes)
                     },
@@ -119,16 +121,17 @@ pub(super) fn power_page(a: &App) -> Vec<El<'_>> {
                     a,
                     "power",
                     "sleep_minutes",
-                    "Sleep after",
-                    Some("When the computer is not used.".into()),
+                    t("Sleep after"),
+                    Some(t("When the computer is not used.").into()),
                     minutes(a, "power", "sleep_minutes", &[15, 30, 60, 120], true),
                 ),
                 setting_line(
                     a,
                     "security",
                     "lock_screen_timeout_minutes",
-                    "Lock the screen after",
-                    lock_limit.map(|l| format!("Your organization allows at most {l} min.")),
+                    t("Lock the screen after"),
+                    lock_limit
+                        .map(|l| tf("Your organization allows at most {l} min.", &[("l", &l)])),
                     minutes(
                         a,
                         "security",

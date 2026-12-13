@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{t};
 
 /// A small drawing of a top bar design: `design` is full, floating or
 /// islands, `shape` the islands' shape, `edges` the glowing outline colours
@@ -153,11 +154,11 @@ pub(super) fn bar_section(a: &App) -> Element<'_, Message> {
     // Every design as its own picture (your answer after D34).
     let mut designs = Row::new().spacing(10);
     for (design, shape, name) in [
-        ("full", "", "Full width"),
-        ("floating", "", "Floating"),
-        ("islands", "rounded", "Rounded islands"),
-        ("islands", "rectangle", "Rectangle islands"),
-        ("islands", "parallelogram", "Parallelogram islands"),
+        ("full", "", t("Full width")),
+        ("floating", "", t("Floating")),
+        ("islands", "rounded", t("Rounded islands")),
+        ("islands", "rectangle", t("Rectangle islands")),
+        ("islands", "parallelogram", t("Parallelogram islands")),
     ] {
         designs = designs.push(choice(
             look,
@@ -188,7 +189,7 @@ pub(super) fn bar_section(a: &App) -> Element<'_, Message> {
             .spacing(2)
             .width(Length::Fill),
         );
-        for (key, name) in [("on", "On"), ("off", "Off")] {
+        for (key, name) in [("on", t("On")), ("off", t("Off"))] {
             row_edge = row_edge.push(choice(
                 look,
                 text(name).size(13).color(look.text).into(),
@@ -210,9 +211,9 @@ pub(super) fn blur_section(a: &App) -> Element<'_, Message> {
     let on = a.appearance.blur;
     let has = a.appearance.style.blur;
     let note = if has {
-        "The desktop shows softly blurred behind see-through windows and the top bar. Turning it off can make an older computer faster."
+        t("The desktop shows softly blurred behind see-through windows and the top bar. Turning it off can make an older computer faster.")
     } else {
-        "This theme has no blur. Obsidian Glow, Smoked Bento, Riced, Cyberpunk and Prism Glass do."
+        t("This theme has no blur. Obsidian Glow, Smoked Bento, Riced, Cyberpunk and Prism Glass do.")
     };
     let mut row_blur = Row::new().spacing(10).align_y(Alignment::Center);
     row_blur = row_blur.push(
@@ -223,7 +224,7 @@ pub(super) fn blur_section(a: &App) -> Element<'_, Message> {
         .spacing(2)
         .width(Length::Fill),
     );
-    for (key, name) in [("on", "On"), ("off", "Off")] {
+    for (key, name) in [("on", t("On")), ("off", t("Off"))] {
         row_blur = row_blur.push(choice(
             look,
             text(name).size(13).color(look.text).into(),
@@ -262,7 +263,7 @@ pub(super) fn bar_transparency(a: &App) -> Element<'_, Message> {
                 text(if auto {
                     format!("{percent}% (standard)")
                 } else if percent == 0 {
-                    "0% (solid)".to_string()
+                    t("0% (solid)").to_string()
                 } else {
                     format!("{percent}%")
                 })
@@ -270,7 +271,7 @@ pub(super) fn bar_transparency(a: &App) -> Element<'_, Message> {
                 .color(look.text_2),
                 small_button(
                     look,
-                    "Standard",
+                    t("Standard"),
                     (can_see && !auto).then_some(Message::Reset("top_bar_transparency"))
                 ),
             ]

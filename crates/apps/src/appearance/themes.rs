@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{t};
 
 /// A theme card: a little window in the theme's colours.
 pub(super) fn theme_card<'a>(a: &App, key: &'static str, name: &'static str) -> Element<'a, Message> {
@@ -111,8 +112,8 @@ pub(super) fn wheel_editor(a: &App) -> Element<'_, Message> {
         .iter()
         .chain(SWITCHER_KEYS.iter())
         .find(|(k, _)| *k == e.key)
-        .map(|(_, n)| *n)
-        .unwrap_or("Custom theme color");
+        .map(|(_, n)| t(n))
+        .unwrap_or(t("Custom theme color"));
     let readable = if e.key == "text_color" {
         let surface = a.appearance.colors.surface;
         let ratio = meridian_config::Color::new(r, g, b).contrast(surface);
@@ -149,7 +150,7 @@ pub(super) fn wheel_editor(a: &App) -> Element<'_, Message> {
                 .padding(iced::Padding::from([6, 12]))
                 .style(look.primary())
                 .on_press(Message::UseColor),
-            small_button(look, "Cancel", Some(Message::CancelEdit)),
+            small_button(look, t("Cancel"), Some(Message::CancelEdit)),
         ]
         .spacing(8),
     );
@@ -170,15 +171,15 @@ pub(super) fn colors_section(a: &App) -> Element<'_, Message> {
         };
         let managed = a.managed(key);
         let state = if managed {
-            "Managed".to_string()
+            t("Managed").to_string()
         } else if auto {
-            "Automatic".to_string()
+            t("Automatic").to_string()
         } else {
             current.hex()
         };
         let can = a.can_change() && !managed;
         let mut parts: Vec<Element<'_, Message>> = vec![
-            text(label)
+            text(t(label))
                 .size(14)
                 .color(look.text)
                 .width(Length::Fill)
@@ -191,7 +192,7 @@ pub(super) fn colors_section(a: &App) -> Element<'_, Message> {
                 .into(),
             small_button(
                 look,
-                "Reset",
+                t("Reset"),
                 (can && !auto).then_some(Message::Reset(key)),
             ),
         ];

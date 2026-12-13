@@ -964,7 +964,7 @@ fn field<'a>(c: &'a Calculator, label: &'a str, f: F, hint: &'a str) -> Element<
     column![
         text(label).size(13).color(c.look.text_2).font(c.look.font),
         // "e.g." so an example isn't mistaken for a value typed in.
-        text_input(&tf("e.g. {hint}", &[("hint", hint)]), &c.boxes[f as usize])
+        text_input(&tf("e.g. {hint}", &[("hint", &hint)]), &c.boxes[f as usize])
             .on_input(move |t| Message::Typed(f, t))
             .padding([7, 10])
             .size(15),

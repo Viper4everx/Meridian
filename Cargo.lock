@@ -5805,6 +5805,7 @@ dependencies = [
 name = "meridian-wm"
 version = "0.1.0"
 dependencies = [
+ "meridian-config",
  "thiserror 2.0.21",
 ]
 

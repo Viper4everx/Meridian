@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::t;
 
 pub(super) fn network_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
@@ -14,17 +15,17 @@ pub(super) fn network_page(a: &App) -> Vec<El<'_>> {
                 a,
                 name,
                 None,
-                small_button(look, "Forget", Some(Message::ForgetWifi(name.clone()))),
+                small_button(look, t("Forget"), Some(Message::ForgetWifi(name.clone()))),
             )
         })
         .collect();
     if wifi.is_empty() {
         wifi.push(note_text(
             look,
-            "No saved networks. Join one from the Wi-Fi panel on the top bar.",
+            t("No saved networks. Join one from the Wi-Fi panel on the top bar."),
         ));
     }
-    let mut out = vec![heading(look, "Saved Wi-Fi networks"), card(look, wifi)];
+    let mut out = vec![heading(look, t("Saved Wi-Fi networks")), card(look, wifi)];
     if a.organization() {
         let mut vpn: Vec<El<'_>> = n
             .vpn
@@ -35,8 +36,8 @@ pub(super) fn network_page(a: &App) -> Vec<El<'_>> {
                     name,
                     None,
                     row![
-                        small_button(look, "Connect", Some(Message::VpnUp(name.clone()))),
-                        small_button(look, "Disconnect", Some(Message::VpnDown(name.clone()))),
+                        small_button(look, t("Connect"), Some(Message::VpnUp(name.clone()))),
+                        small_button(look, t("Disconnect"), Some(Message::VpnDown(name.clone()))),
                     ]
                     .spacing(6)
                     .into(),
@@ -46,7 +47,7 @@ pub(super) fn network_page(a: &App) -> Vec<El<'_>> {
         if vpn.is_empty() {
             vpn.push(note_text(
                 look,
-                "Your organization has not set up a VPN on this computer.",
+                t("Your organization has not set up a VPN on this computer."),
             ));
         }
         out.push(heading(look, "VPN"));
@@ -62,7 +63,7 @@ pub(super) fn network_page(a: &App) -> Vec<El<'_>> {
                 None,
                 small_button(
                     look,
-                    "Forget",
+                    t("Forget"),
                     Some(Message::ForgetBluetooth(address.clone())),
                 ),
             )
@@ -71,10 +72,10 @@ pub(super) fn network_page(a: &App) -> Vec<El<'_>> {
     if bt.is_empty() {
         bt.push(note_text(
             look,
-            "No paired devices. Pair one from the Bluetooth panel on the top bar.",
+            t("No paired devices. Pair one from the Bluetooth panel on the top bar."),
         ));
     }
-    out.push(heading(look, "Paired Bluetooth devices"));
+    out.push(heading(look, t("Paired Bluetooth devices")));
     out.push(card(look, bt));
     if !a.organization() {
         out.extend(home_network_section(a));
@@ -89,10 +90,13 @@ pub(super) fn home_network_section(a: &App) -> Vec<El<'_>> {
     let ready = !a.busy;
     let Some(status) = &a.homenet else {
         return vec![
-            heading(look, "Home network"),
+            heading(look, t("Home network")),
             card(
                 look,
-                vec![note_text(look, "The home network service isn't running.")],
+                vec![note_text(
+                    look,
+                    t("The home network service isn't running."),
+                )],
             ),
         ];
     };
@@ -100,22 +104,24 @@ pub(super) fn home_network_section(a: &App) -> Vec<El<'_>> {
         None => vec![
             note_text(
                 look,
-                "Chat with the people on the other computers at home, and add them \
+                t(
+                    "Chat with the people on the other computers at home, and add them \
                  to Contacts. Messages stay on your own network.",
+                ),
             ),
             column![
                 text("Start a home network").size(14).color(look.text),
                 row![
                     input(
                         look,
-                        "A name, for example Smith Home",
+                        t("A name, for example Smith Home"),
                         &a.hn_name,
                         Message::HomeName
                     )
                     .on_submit(Message::HomeCreate),
                     primary_button(
                         look,
-                        "Create",
+                        t("Create"),
                         (ready && !a.hn_name.trim().is_empty()).then_some(Message::HomeCreate)
                     ),
                 ]
@@ -128,15 +134,17 @@ pub(super) fn home_network_section(a: &App) -> Vec<El<'_>> {
                 text("Join the home network").size(14).color(look.text),
                 note_text(
                     look,
-                    "On a computer that's already in it, choose Add a computer, \
+                    t(
+                        "On a computer that's already in it, choose Add a computer, \
                      then type the 6-digit code it shows."
+                    )
                 ),
                 row![
-                    input(look, "6-digit code", &a.hn_code, Message::HomeCode)
+                    input(look, t("6-digit code"), &a.hn_code, Message::HomeCode)
                         .on_submit(Message::HomeJoin),
                     primary_button(
                         look,
-                        "Join",
+                        t("Join"),
                         (ready && a.hn_code.chars().filter(char::is_ascii_digit).count() == 6)
                             .then_some(Message::HomeJoin)
                     ),
@@ -151,13 +159,13 @@ pub(super) fn home_network_section(a: &App) -> Vec<El<'_>> {
             let mut rows = vec![
                 line(
                     a,
-                    "Network",
+                    t("Network"),
                     None,
                     text(name.clone()).size(14).color(look.text_2).into(),
                 ),
                 line(
                     a,
-                    "This computer",
+                    t("This computer"),
                     None,
                     text(status.computer.clone())
                         .size(14)
@@ -166,8 +174,8 @@ pub(super) fn home_network_section(a: &App) -> Vec<El<'_>> {
                 ),
                 line(
                     a,
-                    "Other computers",
-                    Some("Seen on this network so far.".into()),
+                    t("Other computers"),
+                    Some(t("Seen on this network so far.").into()),
                     text(status.computers.to_string())
                         .size(14)
                         .color(look.text_2)
@@ -181,32 +189,32 @@ pub(super) fn home_network_section(a: &App) -> Vec<El<'_>> {
                             .size(14)
                             .color(look.text),
                         text(code.clone()).size(32).color(look.text),
-                        note_text(look, "It works once, for 5 minutes."),
+                        note_text(look, t("It works once, for 5 minutes.")),
                     ]
                     .spacing(6)
                     .into(),
                 ),
                 None => rows.push(line(
                     a,
-                    "Add a computer",
-                    Some("Shows a code to type on the other computer.".into()),
+                    t("Add a computer"),
+                    Some(t("Shows a code to type on the other computer.").into()),
                     small_button(
                         look,
-                        "Add a computer",
+                        t("Add a computer"),
                         ready.then_some(Message::HomeShowCode),
                     ),
                 )),
             }
             rows.push(line(
                 a,
-                "Leave",
-                Some("This computer stops chatting with the others. Your contacts and messages stay here.".into()),
-                small_button(look, "Leave home network", ready.then_some(Message::HomeLeave)),
+                t("Leave"),
+                Some(t("This computer stops chatting with the others. Your contacts and messages stay here.").into()),
+                small_button(look, t("Leave home network"), ready.then_some(Message::HomeLeave)),
             ));
             rows
         }
     };
-    vec![heading(look, "Home network"), card(look, rows)]
+    vec![heading(look, t("Home network")), card(look, rows)]
 }
 
 pub(super) fn device_list<'a>(

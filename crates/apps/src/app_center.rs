@@ -19,6 +19,7 @@ use iced::{
 };
 use meridian_appcenter::catalogue::{self, AppDetails, AppSummary, Collection, CATEGORIES};
 use meridian_appcenter::flatpak::{self, Installed};
+use meridian_config::words::{t, tf, word};
 use meridian_shell::style::{over, solid, Look};
 
 const DAEMON: &str = "org.meridian.Daemon";
@@ -54,7 +55,7 @@ struct Job {
 
 /// What the install service answers when an install was cancelled (the
 /// same words as in the service).
-const CANCELLED: &str = "Installing was cancelled. Nothing was installed.";
+const CANCELLED: &str = word("Installing was cancelled. Nothing was installed.");
 
 struct App {
     look: Look,
@@ -113,7 +114,7 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
     tokio::task::spawn_blocking(f).await.ok()
 }
 
-const FEATURED: &str = "Featured";
+const FEATURED: &str = word("Featured");
 
 /// Our Featured list (`appcenter.featured` in the settings): Flathub app
 /// IDs in order.
@@ -155,7 +156,7 @@ fn featured() -> Task<Message> {
             });
             let apps: Vec<AppSummary> = found.into_iter().flatten().collect();
             if apps.is_empty() {
-                Err("no featured app could be read".to_string())
+                Err(t("no featured app could be read").to_string())
             } else {
                 Ok(apps)
             }
@@ -221,7 +222,7 @@ async fn job(method: &'static str, app: String) -> Result<(), String> {
                 || detail.contains("Not authorized")
                 || detail.contains("administrator password")
             {
-                "Nothing was changed: the administrator password was not given.".into()
+                t("Nothing was changed: the administrator password was not given.").into()
             } else {
                 detail
             }
@@ -255,7 +256,7 @@ fn offline(a: &mut App, detail: &str) {
     tracing::warn!("Flathub: {detail}");
     a.offline = true;
     a.note = Some((
-        "Flathub can't be reached right now. Check that this computer is connected to the internet."
+        t("Flathub can't be reached right now. Check that this computer is connected to the internet.")
             .into(),
         false,
     ));
@@ -351,7 +352,10 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                     return fetch_pictures(a, urls);
                 }
                 Err(e) => {
-                    a.note = Some((format!("Flathub can't be reached right now. ({e})"), false))
+                    a.note = Some((
+                        tf("Flathub can't be reached right now. ({e})", &[("e", &e)]),
+                        false,
+                    ))
                 }
             }
         }
@@ -389,42 +393,45 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         Message::Updates(list) => a.updates = Some(list),
         Message::Install(id) => {
             if a.job.is_none() {
-                return start_job(a, "Install", id, "Installing");
+                return start_job(a, t("Install"), id, t("Installing"));
             }
         }
         Message::Remove(id) => {
             if a.job.is_none() {
-                return start_job(a, "Remove", id, "Removing");
+                return start_job(a, t("Remove"), id, t("Removing"));
             }
         }
         Message::Update(id) => {
             if a.job.is_none() {
-                return start_job(a, "Update", id, "Updating");
+                return start_job(a, t("Update"), id, t("Updating"));
             }
         }
         Message::Launch(id) => {
             if let Err(e) = flatpak::open(&id) {
-                a.note = Some((format!("It didn't open: {e}"), false));
+                a.note = Some((tf("It didn't open: {e}", &[("e", &e)]), false));
             }
         }
         Message::Finished(method, app, result) => {
             a.job = None;
             let name = if app.is_empty() {
-                "Your apps".to_string()
+                t("Your apps").to_string()
             } else {
                 a.name_of(&app)
             };
             a.note = Some(match result {
                 Ok(()) => (
                     match method {
-                        "Install" => format!("{name} is installed. It's in the All apps drawer."),
-                        "Remove" => format!("{name} was removed."),
+                        "Install" => tf(
+                            "{name} is installed. It's in the All apps drawer.",
+                            &[("name", &name)],
+                        ),
+                        "Remove" => tf("{name} was removed.", &[("name", &name)]),
                         _ => format!("{name} updated."),
                     },
                     true,
                 ),
                 // Cancelled on purpose: not shown as a problem.
-                Err(e) if e == CANCELLED => (e, true),
+                Err(e) if e == CANCELLED => (t(CANCELLED).to_string(), true),
                 Err(e) => (e, false),
             });
             if method == "Update" {
@@ -448,8 +455,8 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 if j.method == "Install" && !j.cancelling {
                     j.cancelling = true;
                     j.percent = -2;
-                    j.stage = "Cancelling".into();
-                    return Task::perform(job("Cancel", String::new()), Message::CancelAnswered);
+                    j.stage = t("Cancelling").into();
+                    return Task::perform(job(t("Cancel"), String::new()), Message::CancelAnswered);
                 }
             }
         }
@@ -458,7 +465,7 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
                 if let Some(j) = a.job.as_mut() {
                     j.cancelling = false;
                 }
-                a.note = Some((format!("It couldn't be cancelled: {e}"), false));
+                a.note = Some((tf("It couldn't be cancelled: {e}", &[("e", &e)]), false));
             }
         }
         Message::Resized(w) => a.width = w,
@@ -639,7 +646,11 @@ fn job_bar(a: &App) -> Option<El<'_>> {
         return Some(
             row![
                 progress,
-                small_button(look, "Cancel", (!j.cancelling).then_some(Message::Cancel),)
+                small_button(
+                    look,
+                    t("Cancel"),
+                    (!j.cancelling).then_some(Message::Cancel),
+                )
             ]
             .spacing(14)
             .align_y(iced::Alignment::Center)
@@ -677,13 +688,13 @@ fn top_bar(a: &App) -> El<'_> {
             .into()
     };
     let updates = match a.updates.as_ref().map(Vec::len) {
-        Some(n) if n > 0 => format!("Updates ({n})"),
-        _ => "Updates".to_string(),
+        Some(n) if n > 0 => tf("Updates ({n})", &[("n", &n)]),
+        _ => t("Updates").to_string(),
     };
     let tabs = row![
-        tab("Discover".into(), Tab::Discover),
-        tab("Categories".into(), Tab::Categories),
-        tab("Installed".into(), Tab::Installed),
+        tab(t("Discover").into(), Tab::Discover),
+        tab(t("Categories").into(), Tab::Categories),
+        tab(t("Installed").into(), Tab::Installed),
         tab(updates, Tab::Updates),
     ]
     .spacing(4)
@@ -725,7 +736,7 @@ fn discover(a: &App) -> El<'_> {
     let mut col = Column::new();
     let titles = std::iter::once(FEATURED).chain(DISCOVER.iter().map(|c| c.title()));
     for title in titles {
-        col = col.push(heading(look, title));
+        col = col.push(heading(look, t(title)));
         col = col.push(match a.discover.get(title) {
             Some(apps) => grid(a, apps),
             None if a.offline => text("Not available while Flathub can't be reached.")
@@ -749,7 +760,7 @@ fn categories(a: &App) -> El<'_> {
             row![
                 small_button(
                     look,
-                    "\u{2039} Categories",
+                    t("\u{2039} Categories"),
                     Some(Message::Tab(Tab::Categories))
                 ),
                 text(name).size(18).font(bold()).color(look.text),
@@ -795,23 +806,27 @@ fn categories(a: &App) -> El<'_> {
             .on_press(Message::Category(id)),
         );
     }
-    column![heading(look, "Categories"), r.wrap().vertical_spacing(12)].into()
+    column![
+        heading(look, t("Categories")),
+        r.wrap().vertical_spacing(12)
+    ]
+    .into()
 }
 
 fn search_view(a: &App) -> El<'_> {
     let look = a.look;
     let body: El<'_> = match &a.results {
         None => loading(look),
-        Some(r) if r.is_empty() => text(format!(
-            "Nothing on Flathub matches \u{201c}{}\u{201d}.",
-            a.query.trim()
+        Some(r) if r.is_empty() => text(tf(
+            "Nothing on Flathub matches \u{201c}{v1}\u{201d}.",
+            &[("v1", &(a.query.trim()))],
         ))
         .size(14)
         .color(look.text_2)
         .into(),
         Some(r) => grid(a, r),
     };
-    column![heading(look, "Search results"), body].into()
+    column![heading(look, t("Search results")), body].into()
 }
 
 /// Install / Open / Remove / Update for one app, or the running job.
@@ -829,24 +844,24 @@ fn actions<'a>(a: &'a App, app_id: &str) -> El<'a> {
         if a.has_update(app_id) {
             r = r.push(primary_button(
                 look,
-                "Update",
+                t("Update"),
                 free.then(|| Message::Update(id.clone())),
             ));
         }
         r = r
             .push(small_button(
                 look,
-                "Open",
+                t("Open"),
                 Some(Message::Launch(id.clone())),
             ))
             .push(small_button(
                 look,
-                "Remove",
+                t("Remove"),
                 free.then_some(Message::Remove(id)),
             ));
         r.into()
     } else {
-        primary_button(look, "Install", free.then_some(Message::Install(id)))
+        primary_button(look, t("Install"), free.then_some(Message::Install(id)))
     }
 }
 
@@ -890,7 +905,7 @@ fn app_page<'a>(a: &'a App, d: &'a AppDetails) -> El<'a> {
         });
     }
     let mut col = Column::new()
-        .push(small_button(look, "\u{2039} Back", Some(Message::Back)))
+        .push(small_button(look, t("\u{2039} Back"), Some(Message::Back)))
         .push(Space::new().height(14))
         .push(header);
     if !d.screenshots.is_empty() {
@@ -902,14 +917,14 @@ fn app_page<'a>(a: &'a App, d: &'a AppDetails) -> El<'a> {
                 .height(316),
         );
     }
-    col = col.push(heading(look, "About"));
+    col = col.push(heading(look, t("About")));
     for p in &d.description {
         col = col.push(
             container(text(p.clone()).size(14).color(look.text))
                 .padding(iced::Padding::from([0, 0]).bottom(8)),
         );
     }
-    col = col.push(heading(look, "Permissions"));
+    col = col.push(heading(look, t("Permissions")));
     let mut perms = Column::new().spacing(6);
     for p in &d.permissions {
         perms = perms.push(
@@ -931,7 +946,7 @@ fn app_page<'a>(a: &'a App, d: &'a AppDetails) -> El<'a> {
         perms = perms.push(text("Not known.").size(14).color(look.text_2));
     }
     col = col.push(perms);
-    col = col.push(heading(look, "Details"));
+    col = col.push(heading(look, t("Details")));
     let detail = |label: &'static str, value: String| -> El<'_> {
         row![
             text(label).size(13).color(look.text_2).width(150),
@@ -941,46 +956,49 @@ fn app_page<'a>(a: &'a App, d: &'a AppDetails) -> El<'a> {
     };
     let mut details = Column::new().spacing(6);
     if let Some(v) = &d.version {
-        details = details.push(detail("Version", v.clone()));
+        details = details.push(detail(t("Version"), v.clone()));
     }
     if let Some(s) = d.download_text() {
-        details = details.push(detail("Download size", s));
+        details = details.push(detail(t("Download size"), s));
     }
     if let Some(s) = d.installed_text() {
-        details = details.push(detail("Installed size", s));
+        details = details.push(detail(t("Installed size"), s));
     }
     if let Some((name, size)) = &d.runtime {
         details = details.push(detail(
-            "Also needs",
+            t("Also needs"),
             match size {
                 Some(b) => format!(
                     "{name}, {} (downloaded once, shared with other apps)",
                     meridian_appcenter::text::size(*b)
                 ),
-                None => format!("{name} (downloaded once, shared with other apps)"),
+                None => tf(
+                    "{name} (downloaded once, shared with other apps)",
+                    &[("name", &name)],
+                ),
             },
         ));
     }
     details = details.push(detail(
-        "Licence",
+        t("Licence"),
         if d.free_licence {
-            format!("{} (free software)", d.licence)
+            tf("{v1} (free software)", &[("v1", &d.licence)])
         } else if d.licence.starts_with("LicenseRef-proprietary") {
-            "Proprietary".to_string()
+            t("Proprietary").to_string()
         } else {
             d.licence.clone()
         },
     ));
     if let Some(h) = &d.homepage {
-        details = details.push(detail("Website", h.clone()));
+        details = details.push(detail(t("Website"), h.clone()));
     }
-    details = details.push(detail("Flathub ID", d.app_id.clone()));
+    details = details.push(detail(t("Flathub ID"), d.app_id.clone()));
     col.push(details).into()
 }
 
 fn installed_view(a: &App) -> El<'_> {
     let look = a.look;
-    let mut col = Column::new().push(heading(look, "Installed apps"));
+    let mut col = Column::new().push(heading(look, t("Installed apps")));
     if a.installed.is_empty() {
         return col
             .push(
@@ -1019,15 +1037,15 @@ fn updates_view(a: &App) -> El<'_> {
     let mut col = Column::new();
     let Some(list) = &a.updates else {
         return column![
-            heading(look, "Updates"),
+            heading(look, t("Updates")),
             text("Checking for updates…").size(14).color(look.text_2)
         ]
         .into();
     };
     let title = if list.is_empty() {
-        "Everything is up to date".to_string()
+        t("Everything is up to date").to_string()
     } else if list.len() == 1 {
-        "1 update".to_string()
+        t("1 update").to_string()
     } else {
         format!("{} updates", list.len())
     };
@@ -1040,7 +1058,7 @@ fn updates_view(a: &App) -> El<'_> {
             Some(j) if j.app == "all" => job_bar(a).unwrap_or_else(|| Space::new().into()),
             _ => primary_button(
                 look,
-                "Update all",
+                t("Update all"),
                 a.job.is_none().then(|| Message::Update(String::new())),
             ),
         });
@@ -1202,7 +1220,7 @@ fn main() -> iced::Result {
         update,
         view,
     )
-    .title(|_: &App| "App Center".to_string())
+    .title(|_: &App| t("App Center").to_string())
     .theme(|a: &App| a.look.theme())
     .style(|_: &App, t: &Theme| iced::theme::Style {
         background_color: Color::TRANSPARENT,

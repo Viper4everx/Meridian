@@ -3,6 +3,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{t};
 
 /// What one page shows (D83).
 pub(super) fn page_body(a: &App) -> Element<'_, Message> {
@@ -26,7 +27,7 @@ pub(super) fn page_body(a: &App) -> Element<'_, Message> {
                 col = col.push(Space::new().height(10)).push(wheel_editor(a));
             }
             col = col
-                .push(heading(look, "Window switcher"))
+                .push(heading(look, t("Window switcher")))
                 .push(switcher_section(a));
             if switcher_editing {
                 col = col.push(Space::new().height(10)).push(wheel_editor(a));
@@ -36,9 +37,9 @@ pub(super) fn page_body(a: &App) -> Element<'_, Message> {
         Page::TopBar => bar_section(a),
         Page::FontAndTransparency => column![
             fonts_section(a),
-            heading(look, "Transparency"),
+            heading(look, t("Transparency")),
             transparency_section(a),
-            heading(look, "Blur"),
+            heading(look, t("Blur")),
             blur_section(a),
         ]
         .into(),
@@ -111,20 +112,20 @@ pub(super) fn locked_view(a: &App) -> Element<'_, Message> {
     let look = a.look;
     let (title, body, unlock) = match &a.access {
         Access::Hidden => (
-            "Appearance Studio is turned off",
-            "Your organization has turned appearance changes off on this computer.".to_string(),
+            t("Appearance Studio is turned off"),
+            t("Your organization has turned appearance changes off on this computer.").to_string(),
             false,
         ),
         Access::Locked(why) => (
-            "Administrator access needed",
+            t("Administrator access needed"),
             why.clone().unwrap_or_else(|| {
-                "Your organization requires the administrator password to change the \
-                 appearance. Changes are recorded."
+                t("Your organization requires the administrator password to change the \
+                 appearance. Changes are recorded.")
                     .into()
             }),
             true,
         ),
-        _ => ("Checking…", String::new(), false),
+        _ => (t("Checking…"), String::new(), false),
     };
     let mut col = column![
         text(title).size(20).font(bold()).color(look.text),

@@ -2,11 +2,12 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::t;
 
 pub(super) fn sound_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     vec![
-        heading(look, "Devices"),
+        heading(look, t("Devices")),
         card(
             look,
             vec![
@@ -16,7 +17,7 @@ pub(super) fn sound_page(a: &App) -> Vec<El<'_>> {
                         a,
                         &a.devices.outputs,
                         Message::OutputDevice,
-                        "No speakers or headphones found."
+                        t("No speakers or headphones found.")
                     ),
                 ]
                 .spacing(6)
@@ -27,14 +28,14 @@ pub(super) fn sound_page(a: &App) -> Vec<El<'_>> {
                         a,
                         &a.devices.inputs,
                         Message::InputDevice,
-                        "No microphone found."
+                        t("No microphone found.")
                     ),
                 ]
                 .spacing(6)
                 .into(),
             ],
         ),
-        heading(look, "Messages"),
+        heading(look, t("Messages")),
         card(
             look,
             vec![
@@ -44,9 +45,9 @@ pub(super) fn sound_page(a: &App) -> Vec<El<'_>> {
                     a,
                     "appearance",
                     "messages",
-                    "Messages",
+                    t("Messages"),
                     Some(
-                        "Off removes the Messages icon from the top bar and turns off its shortcut."
+                        t("Off removes the Messages icon from the top bar and turns off its shortcut.")
                             .into(),
                     ),
                     messages_on_off(a),
@@ -55,8 +56,8 @@ pub(super) fn sound_page(a: &App) -> Vec<El<'_>> {
                     a,
                     "messages",
                     "sound",
-                    "Group chat sound",
-                    Some("Plays when a group message arrives while Messages is open.".into()),
+                    t("Group chat sound"),
+                    Some(t("Plays when a group message arrives while Messages is open.").into()),
                     sound_choices(a),
                 ),
             ],
@@ -71,12 +72,12 @@ pub(super) fn messages_on_off(a: &App) -> El<'_> {
         a.look,
         vec![
             (
-                "On".into(),
+                t("On").into(),
                 on,
                 Some(Message::Set("appearance", "messages", quoted("on"))),
             ),
             (
-                "Off".into(),
+                t("Off").into(),
                 !on,
                 Some(Message::Set("appearance", "messages", quoted("off"))),
             ),
@@ -99,7 +100,7 @@ pub(super) fn sound_choices(a: &App) -> El<'_> {
         })
         .collect();
     items.push((
-        "Off".into(),
+        t("Off").into(),
         now == "off",
         Some(Message::Set("messages", "sound", quoted("off"))),
     ));
@@ -107,7 +108,7 @@ pub(super) fn sound_choices(a: &App) -> El<'_> {
         segments(look, items),
         small_button(
             look,
-            "\u{25B6} Play",
+            t("\u{25B6} Play"),
             (now != "off").then(|| Message::PlaySound(now.clone()))
         ),
     ]

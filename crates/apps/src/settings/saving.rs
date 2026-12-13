@@ -1,6 +1,7 @@
 //! Saving a setting, and running a helper program.
 
 use super::*;
+use meridian_config::words::{t};
 
 impl App {
     pub(super) fn reload_layers(&mut self) {
@@ -60,7 +61,7 @@ pub(super) fn save(section: &'static str, key: &'static str, toml: String) -> Ta
             call(
                 false,
                 (SETTINGS_NAME, SETTINGS_PATH, SETTINGS_IFACE),
-                "Set",
+                t("Set"),
                 (section, key, toml.as_str()),
             )
             .await

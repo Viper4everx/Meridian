@@ -1,6 +1,7 @@
 //! The window around the pages: the sidebar and the page area.
 
 use super::*;
+use meridian_config::words::t;
 
 pub(super) fn sidebar(a: &App, full: bool) -> El<'_> {
     let look = a.look;
@@ -18,7 +19,7 @@ pub(super) fn sidebar(a: &App, full: bool) -> El<'_> {
         .filter(|p| p.matches(&a.query))
         .collect();
     if shown.is_empty() {
-        col = col.push(note_text(look, "No settings match."));
+        col = col.push(note_text(look, t("No settings match.")));
     }
     for page in shown {
         let chosen = page == a.page && !full;
@@ -86,7 +87,7 @@ pub(super) fn page_view(a: &App, narrow: bool) -> El<'_> {
     if narrow {
         title.push(small_button(
             look,
-            "\u{2039} All settings",
+            t("\u{2039} All settings"),
             Some(Message::ShowList),
         ));
     }

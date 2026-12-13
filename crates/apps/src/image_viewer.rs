@@ -11,6 +11,7 @@ use iced::widget::{button, container, image, mouse_area, text, Column, Row, Spac
 use iced::{
     Alignment, Background, Border, Color, ContentFit, Element, Length, Subscription, Task, Theme,
 };
+use meridian_config::words::t;
 use meridian_shell::nexus::files;
 use meridian_shell::style::{self, Look};
 use meridian_shell::symbols::{self, Symbol};
@@ -92,15 +93,15 @@ impl Viewer {
         self.zoom = Zoom::Fit;
         let Some(path) = self.current().cloned() else {
             self.handle = None;
-            self.info = Err("No picture".into());
+            self.info = Err(t("No picture").into());
             return;
         };
         self.info = match ::image::image_dimensions(&path) {
             Ok((w, h)) if u64::from(w) * u64::from(h) > MAX_PIXELS => {
-                Err("This picture is too large to show.".into())
+                Err(t("This picture is too large to show.").into())
             }
             Ok(size) => Ok(size),
-            Err(_) => Err("This picture can't be shown.".into()),
+            Err(_) => Err(t("This picture can't be shown.").into()),
         };
         self.handle = self.info.is_ok().then(|| image::Handle::from_path(&path));
         self.frames = if self.info.is_ok() {
@@ -395,7 +396,7 @@ fn view(v: &Viewer) -> Element<'_, Message> {
             .into(),
         text_button(
             look,
-            "Fit",
+            t("Fit"),
             Message::SetZoom(Zoom::Fit),
             v.zoom == Zoom::Fit,
         ),
@@ -458,7 +459,7 @@ fn main() -> iced::Result {
             v.current()
                 .and_then(|p| p.file_name())
                 .map(|n| format!("{} — Image Viewer", n.to_string_lossy()))
-                .unwrap_or_else(|| "Image Viewer".into())
+                .unwrap_or_else(|| t("Image Viewer").into())
         })
         .theme(|v: &Viewer| v.look.theme())
         .style(|v: &Viewer, _t: &Theme| iced::theme::Style {

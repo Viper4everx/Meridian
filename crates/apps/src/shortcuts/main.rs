@@ -41,6 +41,7 @@ use update::*;
 use widgets::*;
 use sections::*;
 use form::*;
+use meridian_config::words::{t, word};
 
 const SETTINGS_NAME: &str = "org.meridian.Settings";
 const SETTINGS_PATH: &str = "/org/meridian/Settings";
@@ -60,13 +61,13 @@ const REFUSAL_TIME: Duration = Duration::from_secs(6);
 
 /// The standard keys every app has (blueprint 7.1, "In every app").
 const IN_EVERY_APP: &[(&str, &str)] = &[
-    ("Open all apps", "Super"),
-    ("Rename", "F2"),
-    ("Cut, copy, paste", "Ctrl+X, Ctrl+C, Ctrl+V"),
-    ("Undo", "Ctrl+Z"),
-    ("Select all", "Ctrl+A"),
-    ("Close the window", "Alt+F4"),
-    ("Back and forward in Nexus", "Alt+Left, Alt+Right"),
+    (word("Open all apps"), "Super"),
+    (word("Rename"), "F2"),
+    (word("Cut, copy, paste"), word("Ctrl+X, Ctrl+C, Ctrl+V")),
+    (word("Undo"), word("Ctrl+Z")),
+    (word("Select all"), word("Ctrl+A")),
+    (word("Close the window"), word("Alt+F4")),
+    (word("Back and forward in Nexus"), word("Alt+Left, Alt+Right")),
 ];
 
 /// What is being recorded.
@@ -204,7 +205,7 @@ fn view(m: &App) -> Element<'_, Message> {
     }
     foot = foot.push(small_button(
         look,
-        "Reset all shortcuts",
+        t("Reset all shortcuts"),
         any_changed.then_some(Message::ResetAll),
     ));
     body = body.push(container(foot).padding(iced::Padding::from([16, 0])));
@@ -283,7 +284,7 @@ fn main() -> iced::Result {
         update,
         view,
     )
-    .title(|_: &App| "Shortcuts".to_string())
+    .title(|_: &App| t("Shortcuts").to_string())
     .theme(move |_: &App| look.theme())
     .style(|_: &App, t: &Theme| iced::theme::Style {
         background_color: Color::TRANSPARENT,

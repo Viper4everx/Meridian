@@ -11,7 +11,7 @@
 //!
 //! A language without a file, or a word missing from one, shows the
 //! English, so nothing is ever blank. Words with something filled in use
-//! `tf("Delete {name} forever?", &[("name", &name)])`; the translation must
+//! `tf("Delete {name} forever?", &[("name", &name)])` (any text or number); the translation must
 //! keep the same `{name}` marks (a test checks this).
 //!
 //! The language is read once, when a program starts, from `LC_ALL`,
@@ -34,9 +34,19 @@ pub fn t(english: &'static str) -> &'static str {
     words().get(english).copied().unwrap_or(english)
 }
 
-/// Like [`t`], then fills in each `{mark}` with its value.
-pub fn tf(english: &'static str, values: &[(&str, &str)]) -> String {
-    fill(t(english), values)
+/// Marks `english` as one of Amana's words without translating it yet:
+/// for lists written once (`const`), which are translated where they are
+/// shown, with `t(...)`. (`cargo xtask words` finds these too.)
+pub const fn word(english: &'static str) -> &'static str {
+    english
+}
+
+/// Like [`t`], then fills in each `{mark}` with its value (any text or
+/// number).
+pub fn tf(english: &'static str, values: &[(&str, &dyn std::fmt::Display)]) -> String {
+    let values: Vec<(&str, String)> = values.iter().map(|(m, v)| (*m, v.to_string())).collect();
+    let values: Vec<(&str, &str)> = values.iter().map(|(m, v)| (*m, v.as_str())).collect();
+    fill(t(english), &values)
 }
 
 /// Fills in `{mark}`s.

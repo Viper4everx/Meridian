@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use meridian_config::words::{t, tf};
 
 /// Settings → Account → Fingerprint (Milestone 16, D51).
 pub(super) fn fingerprint_line(a: &App) -> El<'_> {
@@ -11,52 +12,66 @@ pub(super) fn fingerprint_line(a: &App) -> El<'_> {
         // Adding one now.
         let (words, more) = match step {
             fprint::Step::Touch(0) => (
-                "Touch the fingerprint reader with your finger.".into(),
+                t("Touch the fingerprint reader with your finger.").into(),
                 true,
             ),
             fprint::Step::Touch(n) => (
-                format!("Good. Lift your finger and touch the reader again ({n} so far)."),
+                tf(
+                    "Good. Lift your finger and touch the reader again ({n} so far).",
+                    &[("n", &n)],
+                ),
                 true,
             ),
             fprint::Step::Retry(why) => (why.clone(), true),
-            fprint::Step::Done => ("Fingerprint added.".into(), false),
+            fprint::Step::Done => (t("Fingerprint added.").into(), false),
             fprint::Step::Failed(why) => (why.clone(), false),
         };
         return line(
             a,
-            "Fingerprint",
+            t("Fingerprint"),
             Some(words),
             if more {
                 Space::new().into()
             } else {
-                small_button(look, "Try again", ready.then_some(Message::FingerAdd))
+                small_button(look, t("Try again"), ready.then_some(Message::FingerAdd))
             },
         );
     }
     match a.account.fingerprints {
         None => line(
             a,
-            "Fingerprint",
-            Some("No fingerprint reader found on this computer.".into()),
+            t("Fingerprint"),
+            Some(t("No fingerprint reader found on this computer.").into()),
             Space::new().into(),
         ),
         Some(0) => line(
             a,
-            "Fingerprint",
-            Some("Sign in and unlock by touching the reader.".into()),
-            small_button(look, "Add fingerprint", ready.then_some(Message::FingerAdd)),
+            t("Fingerprint"),
+            Some(t("Sign in and unlock by touching the reader.").into()),
+            small_button(
+                look,
+                t("Add fingerprint"),
+                ready.then_some(Message::FingerAdd),
+            ),
         ),
         Some(n) => line(
             a,
-            "Fingerprint",
+            t("Fingerprint"),
             Some(if n == 1 {
-                "1 finger added. Use it at sign-in and on the lock screen.".into()
+                t("1 finger added. Use it at sign-in and on the lock screen.").into()
             } else {
-                format!("{n} fingers added. Use them at sign-in and on the lock screen.")
+                tf(
+                    "{n} fingers added. Use them at sign-in and on the lock screen.",
+                    &[("n", &n)],
+                )
             }),
             row![
-                small_button(look, "Add another", ready.then_some(Message::FingerAdd)),
-                small_button(look, "Remove all", ready.then_some(Message::FingerRemove)),
+                small_button(look, t("Add another"), ready.then_some(Message::FingerAdd)),
+                small_button(
+                    look,
+                    t("Remove all"),
+                    ready.then_some(Message::FingerRemove)
+                ),
             ]
             .spacing(8)
             .into(),
@@ -74,11 +89,15 @@ pub(super) fn auditor_section(a: &App) -> Vec<El<'_>> {
     let mut rows: Vec<El<'_>> = vec![note_text(
         look,
         if acc.auditors.is_empty() {
-            "Nobody can read the audit log yet. Choose who can; the administrator \
-             password is needed, and each change is recorded in the log."
+            t(
+                "Nobody can read the audit log yet. Choose who can; the administrator \
+             password is needed, and each change is recorded in the log.",
+            )
         } else {
-            "The people below marked \u{201c}Can read the audit log\u{201d} can open \
-             the Audit Log app with their own password. Each change is recorded."
+            t(
+                "The people below marked \u{201c}Can read the audit log\u{201d} can open \
+             the Audit Log app with their own password. Each change is recorded.",
+            )
         },
     )];
     // Everyone on this computer, then any auditor who isn't listed there.
@@ -98,18 +117,18 @@ pub(super) fn auditor_section(a: &App) -> Vec<El<'_>> {
             a,
             name,
             Some(if auditor {
-                "Can read the audit log".into()
+                t("Can read the audit log").into()
             } else {
-                "Can\u{2019}t read the audit log".into()
+                t("Can\u{2019}t read the audit log").into()
             }),
             small_button(
                 look,
-                if auditor { "Stop" } else { "Allow" },
+                if auditor { t("Stop") } else { t("Allow") },
                 ready.then_some(Message::SetAuditor(user.to_string(), !auditor)),
             ),
         ));
     }
-    vec![heading(look, "Audit log readers"), card(look, rows)]
+    vec![heading(look, t("Audit log readers")), card(look, rows)]
 }
 
 pub(super) fn people_section(a: &App) -> Vec<El<'_>> {
@@ -119,16 +138,19 @@ pub(super) fn people_section(a: &App) -> Vec<El<'_>> {
     if a.organization() {
         rows.push(note_text(
             look,
-            "Your organization manages the accounts on this computer.",
+            t("Your organization manages the accounts on this computer."),
         ));
-        return vec![heading(look, "People on this computer"), card(look, rows)];
+        return vec![
+            heading(look, t("People on this computer")),
+            card(look, rows),
+        ];
     }
     for (user, name, admin) in &a.account.people {
         let me = *user == a.account.user;
         let mut about = if *admin {
-            "Administrator".to_string()
+            t("Administrator").to_string()
         } else {
-            "Standard account".to_string()
+            t("Standard account").to_string()
         };
         if me {
             about.push_str(" · You");
@@ -143,11 +165,11 @@ pub(super) fn people_section(a: &App) -> Vec<El<'_>> {
     match &a.person {
         None => rows.push(line(
             a,
-            "Add a person",
-            Some("They get their own account, files and settings.".into()),
+            t("Add a person"),
+            Some(t("They get their own account, files and settings.").into()),
             small_button(
                 look,
-                "Add a person",
+                t("Add a person"),
                 ready.then_some(Message::PersonForm(true)),
             ),
         )),
@@ -157,39 +179,45 @@ pub(super) fn people_section(a: &App) -> Vec<El<'_>> {
             rows.push(
                 column![
                     text("Add a person").size(14).color(look.text),
-                    input(look, "Their name", &p.name, Message::PersonName),
+                    input(look, t("Their name"), &p.name, Message::PersonName),
                     input(
                         look,
-                        "Account name (to sign in)",
+                        t("Account name (to sign in)"),
                         &p.user,
                         Message::PersonUser
                     ),
                     note_text(
                         look,
-                        "Small letters and numbers. It can't be changed later."
+                        t("Small letters and numbers. It can't be changed later.")
                     ),
                     input(
                         look,
-                        "Password (at least 8 characters)",
+                        t("Password (at least 8 characters)"),
                         &p.password,
                         Message::PersonPassword
                     )
                     .secure(true),
-                    input(look, "Password again", &p.again, Message::PersonAgain)
+                    input(look, t("Password again"), &p.again, Message::PersonAgain)
                         .secure(true)
                         .on_submit(Message::PersonAdd),
                     iced::widget::checkbox(p.admin)
-                        .label("Administrator: can install apps and change settings for everyone")
+                        .label(t(
+                            "Administrator: can install apps and change settings for everyone"
+                        ))
                         .size(16)
                         .text_size(13)
                         .on_toggle(Message::PersonAdmin),
                     note_text(
                         look,
-                        "The administrator password is needed to add a person."
+                        t("The administrator password is needed to add a person.")
                     ),
                     row![
-                        small_button(look, "Cancel", ready.then_some(Message::PersonForm(false))),
-                        primary_button(look, "Add person", ok.then_some(Message::PersonAdd)),
+                        small_button(
+                            look,
+                            t("Cancel"),
+                            ready.then_some(Message::PersonForm(false))
+                        ),
+                        primary_button(look, t("Add person"), ok.then_some(Message::PersonAdd)),
                     ]
                     .spacing(8),
                 ]
@@ -198,7 +226,10 @@ pub(super) fn people_section(a: &App) -> Vec<El<'_>> {
             );
         }
     }
-    vec![heading(look, "People on this computer"), card(look, rows)]
+    vec![
+        heading(look, t("People on this computer")),
+        card(look, rows),
+    ]
 }
 
 pub(super) fn account_page(a: &App) -> Vec<El<'_>> {
@@ -206,24 +237,24 @@ pub(super) fn account_page(a: &App) -> Vec<El<'_>> {
     let acc = &a.account;
     let ready = !a.busy;
     let mut out = vec![
-        heading(look, "You"),
+        heading(look, t("You")),
         card(
             look,
             vec![
                 line(
                     a,
-                    "Account name",
-                    Some("Used to sign in. It cannot be changed.".into()),
+                    t("Account name"),
+                    Some(t("Used to sign in. It cannot be changed.").into()),
                     text(acc.user.clone()).size(14).color(look.text_2).into(),
                 ),
                 column![
                     text("Your name").size(14).color(look.text),
                     row![
-                        input(look, "Your name", &a.name_edit, Message::NameEdit)
+                        input(look, t("Your name"), &a.name_edit, Message::NameEdit)
                             .on_submit(Message::SaveName),
                         small_button(
                             look,
-                            "Save",
+                            t("Save"),
                             (ready && a.name_edit.trim() != acc.name).then_some(Message::SaveName)
                         ),
                     ]
@@ -236,12 +267,12 @@ pub(super) fn account_page(a: &App) -> Vec<El<'_>> {
                     text("Change password").size(14).color(look.text),
                     note_text(
                         look,
-                        "At least 8 characters. You will be asked for your current password."
+                        t("At least 8 characters. You will be asked for your current password.")
                     ),
-                    input(look, "New password", &a.password, Message::Password).secure(true),
+                    input(look, t("New password"), &a.password, Message::Password).secure(true),
                     input(
                         look,
-                        "New password again",
+                        t("New password again"),
                         &a.password_again,
                         Message::PasswordAgain
                     )
@@ -249,7 +280,7 @@ pub(super) fn account_page(a: &App) -> Vec<El<'_>> {
                     .on_submit(Message::SavePassword),
                     primary_button(
                         look,
-                        "Change password",
+                        t("Change password"),
                         (ready && !a.password.is_empty()).then_some(Message::SavePassword)
                     ),
                 ]
@@ -260,17 +291,17 @@ pub(super) fn account_page(a: &App) -> Vec<El<'_>> {
         ),
     ];
     out.extend(people_section(a));
-    out.push(heading(look, "Work or school"));
+    out.push(heading(look, t("Work or school")));
     if a.organization() {
         let rows = vec![line(
             a,
-            "Connected to an organization",
+            t("Connected to an organization"),
             Some(if acc.organization_address.is_empty() {
-                "This computer is managed by your organization.".into()
+                t("This computer is managed by your organization.").into()
             } else {
-                format!("Managed by {}.", acc.organization_address)
+                tf("Managed by {v1}.", &[("v1", &acc.organization_address)])
             }),
-            small_button(look, "Disconnect", ready.then_some(Message::Disconnect)),
+            small_button(look, t("Disconnect"), ready.then_some(Message::Disconnect)),
         )];
         out.push(card(look, rows));
         out.extend(auditor_section(a));
@@ -281,16 +312,18 @@ pub(super) fn account_page(a: &App) -> Vec<El<'_>> {
                 text("Connect to an organization").size(14).color(look.text),
                 note_text(
                     look,
-                    "For a computer from your work or school. Type the address IT gave you; \
+                    t(
+                        "For a computer from your work or school. Type the address IT gave you; \
                      an administrator password is needed. Your organization can then manage \
                      security settings and see an activity log."
+                    )
                 ),
                 row![
                     input(look, "organization.example", &a.address, Message::Address)
                         .on_submit(Message::Connect),
                     primary_button(
                         look,
-                        "Connect",
+                        t("Connect"),
                         (ready && !a.address.trim().is_empty()).then_some(Message::Connect)
                     ),
                 ]

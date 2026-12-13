@@ -20,6 +20,7 @@ use meridian_audit::{Category, Integrity, Record};
 use meridian_shell::style::Look;
 
 use meridian_audit::client::{AUDIT_PATH as PATH, BUS_NAME};
+use meridian_config::words::{t, tf, word};
 const INTERFACE: &str = "org.meridian.Audit1";
 
 /// How many records are loaded when the window opens.
@@ -92,7 +93,18 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 }
 
 const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    word("Jan"),
+    word("Feb"),
+    word("Mar"),
+    word("Apr"),
+    word("May"),
+    word("Jun"),
+    word("Jul"),
+    word("Aug"),
+    word("Sep"),
+    word("Oct"),
+    word("Nov"),
+    word("Dec"),
 ];
 
 /// "2026-11-19T13:05:33Z" in a time zone `offset` seconds from UTC, as
@@ -116,14 +128,14 @@ pub fn local_time_with(utc: &str, offset: i64, h24: bool) -> String {
     };
     let local = secs + offset;
     let (y, m, d) = meridian_audit::time::civil_from_days(local.div_euclid(86_400));
-    let t = local.rem_euclid(86_400);
+    let day_secs = local.rem_euclid(86_400);
     format!(
         "{d} {} {y} {}",
-        MONTHS[(m as usize).clamp(1, 12) - 1],
+        t(MONTHS[(m as usize).clamp(1, 12) - 1]),
         meridian_config::clock::time_text_seconds(
-            (t / 3600) as u32,
-            (t % 3600 / 60) as u32,
-            (t % 60) as u32,
+            (day_secs / 3600) as u32,
+            (day_secs % 3600 / 60) as u32,
+            (day_secs % 60) as u32,
             h24,
         )
     )
@@ -177,9 +189,12 @@ async fn connection() -> Result<zbus::Connection, String> {
 fn plain_error(e: zbus::Error) -> String {
     match e {
         zbus::Error::MethodError(name, _, _) if name.as_str().ends_with("AccessDenied") => {
-            "Only an auditor's password opens the audit log.".to_string()
+            t("Only an auditor's password opens the audit log.").to_string()
         }
-        other => format!("The audit service did not answer ({other})."),
+        other => tf(
+            "The audit service did not answer ({other}).",
+            &[("other", &other)],
+        ),
     }
 }
 
@@ -209,7 +224,7 @@ async fn verify() -> Result<Integrity, String> {
 /// Asks the service for the CSV and saves it in Downloads. Answers the
 /// saved file's name.
 async fn export(name: String) -> Result<String, String> {
-    let dir = meridian_shell::folders::downloads().ok_or("no home folder")?;
+    let dir = meridian_shell::folders::downloads().ok_or(t("no home folder"))?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut path = dir.join(&name);
     let stem = name.trim_end_matches(".csv").to_string();
@@ -294,18 +309,19 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         }
         Message::Query(q) => a.query = q,
         Message::Verify => {
-            a.note = Some(("Checking every record…".into(), true));
+            a.note = Some((t("Checking every record…").into(), true));
             return Task::perform(verify(), Message::Verified);
         }
         Message::Verified(Ok(integrity)) => {
             let ok = integrity.is_intact();
             let text = match &integrity {
-                Integrity::Intact { records } => {
-                    format!("The log is intact: all {records} records check out.")
-                }
-                _ => format!(
-                    "The log was changed outside Meridian: {}",
-                    integrity.describe()
+                Integrity::Intact { records } => tf(
+                    "The log is intact: all {records} records check out.",
+                    &[("records", &records)],
+                ),
+                _ => tf(
+                    "The log was changed outside Meridian: {v1}",
+                    &[("v1", &(integrity.describe()))],
                 ),
             };
             a.note = Some((text, ok));
@@ -319,7 +335,10 @@ fn update(a: &mut App, message: Message) -> Task<Message> {
         }
         Message::Exported(Ok(file)) => {
             a.note = Some((
-                format!("Saved to Downloads as \u{201c}{file}\u{201d}"),
+                tf(
+                    "Saved to Downloads as \u{201c}{file}\u{201d}",
+                    &[("file", &file)],
+                ),
                 true,
             ));
             return Task::perform(records(a.last_seq, FIRST_LOAD), Message::Loaded);
@@ -385,13 +404,13 @@ fn table(a: &App) -> Element<'_, Message> {
             .into()
     };
     let mut header = vec![
-        head("Time", Length::Fixed(160.0)),
-        head("User", Length::Fixed(90.0)),
-        head("Category", Length::Fixed(100.0)),
-        head("Action", Length::Fill),
+        head(t("Time"), Length::Fixed(160.0)),
+        head(t("User"), Length::Fixed(90.0)),
+        head(t("Category"), Length::Fixed(100.0)),
+        head(t("Action"), Length::Fill),
     ];
     if !narrow {
-        header.push(head("Details", Length::FillPortion(2)));
+        header.push(head(t("Details"), Length::FillPortion(2)));
     }
     let mut list = Column::new().spacing(0);
     let mut shown = 0;
@@ -516,17 +535,18 @@ fn view(a: &App) -> Element<'_, Message> {
     let body: Element<'_, Message> = match &a.stage {
         Stage::Checking | Stage::Unlocking => notice(
             look,
-            "Audit Log",
-            "An auditor's password is needed to open the audit log. Opening it is recorded.".into(),
+            t("Audit Log"),
+            t("An auditor's password is needed to open the audit log. Opening it is recorded.")
+                .into(),
             false,
         ),
         Stage::Personal => notice(
             look,
-            "Nothing is recorded here",
-            "This is a personal computer: Meridian keeps no audit log on it.".into(),
+            t("Nothing is recorded here"),
+            t("This is a personal computer: Meridian keeps no audit log on it.").into(),
             false,
         ),
-        Stage::Locked(why) => notice(look, "Audit log locked", why.clone(), true),
+        Stage::Locked(why) => notice(look, t("Audit log locked"), why.clone(), true),
         Stage::Open => {
             let mut top = vec![
                 text("Audit Log")
@@ -566,10 +586,10 @@ fn view(a: &App) -> Element<'_, Message> {
                 .size(14)
                 .padding(9);
             let mut chips: Vec<Element<'_, Message>> = vec![
-                chip(look, "Important", a.important, Message::Important),
+                chip(look, t("Important"), a.important, Message::Important),
                 chip(
                     look,
-                    "All",
+                    t("All"),
                     a.category.is_none() && !a.important,
                     Message::Category(None),
                 ),
@@ -657,7 +677,7 @@ fn main() -> iced::Result {
         update,
         view,
     )
-    .title(|_: &App| "Audit Log".to_string())
+    .title(|_: &App| t("Audit Log").to_string())
     .theme(move |_: &App| look.theme())
     .style(|_: &App, t: &Theme| iced::theme::Style {
         background_color: Color::TRANSPARENT,
