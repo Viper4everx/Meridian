@@ -2639,20 +2639,15 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
         )),
         Location::Starred | Location::Cloud(_) => {}
     }
-    // The Trash: Restore and Delete Forever instead of New Folder,
-    // Rename and Delete (your request, D99).
+    // The Trash: Restore instead of New Folder, Rename and Delete; Empty
+    // Trash empties it (your request, D99). Deleting just some items
+    // forever is in the right-click menu and on the Delete key.
     let in_trash = h.location == Location::Trash;
     if in_trash {
         right.push(action(
             Symbol::Restore,
             "Restore",
             (!h.selected.is_empty()).then_some(Message::RestoreSelected),
-            false,
-        ));
-        right.push(action(
-            Symbol::TrashForever,
-            "Delete Forever",
-            (!h.selected.is_empty()).then_some(Message::Delete),
             false,
         ));
     } else {

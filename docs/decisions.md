@@ -2289,3 +2289,7 @@ corners and font:**
   others easy to tell apart: **Restore** is an arrow turning back, and
   **Delete Forever** is a bin with an ✕. The right-click menu uses the
   same icons. Checked in the test computer.
+- **Delete Forever left the toolbar (your answer):** Empty Trash covers
+  it. The toolbar in the Trash is now **Empty Trash**, **Restore** and
+  **View**. Deleting only some items forever stays in the right-click
+  menu (**Delete Forever**) and on the Delete key; both ask first.
