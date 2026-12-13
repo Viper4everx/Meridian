@@ -122,9 +122,58 @@ pub fn report(root: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Adds each word the code uses but a language file lacks to the end of
+/// that file, as `"English" = ""` (empty shows English until translated).
+pub fn add_missing(root: &Path) -> Result<()> {
+    let used = used_words(&root.join("crates"))?;
+    for entry in fs::read_dir(root.join("system/lang"))?.flatten() {
+        let path = entry.path();
+        if path.extension().is_none_or(|e| e != "toml") {
+            continue;
+        }
+        let mut text = fs::read_to_string(&path)?;
+        let table: std::collections::HashMap<String, String> = toml::from_str(&text)
+            .with_context(|| format!("reading {}", path.display()))?;
+        let missing: Vec<_> = used.iter().filter(|w| !table.contains_key(*w)).collect();
+        if missing.is_empty() {
+            continue;
+        }
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str("\n# Not translated yet: fill in the right-hand side.\n");
+        for w in missing {
+            text.push_str(&format!("{} = \"\"\n", toml_string(w)));
+        }
+        fs::write(&path, text)?;
+    }
+    Ok(())
+}
+
+/// `text` as a TOML string, with quotes and line breaks escaped.
+fn toml_string(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn toml_strings_are_escaped() {
+        assert_eq!(toml_string("Say \"hi\"\n"), "\"Say \\\"hi\\\"\\n\"");
+    }
 
     #[test]
     fn finds_calls_and_skips_lookalikes() {

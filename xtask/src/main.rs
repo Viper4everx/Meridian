@@ -35,7 +35,12 @@ enum Task {
     /// Check the branding, design-token and template files for mistakes.
     Check,
     /// Show which of Amana's words each language file still lacks (D101).
-    Words,
+    Words {
+        /// Also add each missing word to every language file, with an empty
+        /// translation for a translator to fill in.
+        #[arg(long)]
+        add_missing: bool,
+    },
     /// Draw the wallpapers into a folder (to look at them).
     Wallpapers {
         /// Folder to write into.
@@ -119,7 +124,12 @@ fn main() -> Result<()> {
 
     match cli.command {
         Task::Wallpapers { dir } => wallpapers::write_all(&dir)?,
-        Task::Words => words::report(&project.root)?,
+        Task::Words { add_missing } => {
+            if add_missing {
+                words::add_missing(&project.root)?;
+            }
+            words::report(&project.root)?;
+        }
         Task::Check => {
             render::check_templates(&project.repo(), &project.branding)?;
             println!(
