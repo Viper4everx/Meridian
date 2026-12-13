@@ -48,8 +48,8 @@ your request.
      German, Italian, French, Spanish (neutral), Dutch, Portuguese
      (Brazil), Russian, Arabic, Hindi, Indonesian, English (UK). Screen
      reader support is skipped for now (your answer, 2026-12-13).
-     Step 1 is done (the Calculator in German); next, the other apps'
-     words, then the other languages.
+     Done: all of Amana's words in all 14 languages (first drafts by
+     Claude; each needs a native speaker's check). Not in an ISO yet.
 - **Needs real computers (try build18):**
   2. Your ThinkPad: sleep and wake, the sound icon changing by itself, disk PIN, fingerprint reader,
      NVIDIA, camera, printer, external monitors (plugging a screen in and

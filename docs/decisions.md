@@ -2371,3 +2371,21 @@ corners and font:**
 - **Noticed:** numbers are still written the English way ("250,000",
   "1.5"); German writes "250.000" and "1,5". Number formats are a
   separate step from words.
+- **Step 2 done (2026-12-13/14):** every app and the desktop show their
+  text through `t()`, about 1,060 words, including Amana's own app names
+  (brand names such as Brave stay as they are). Text the code compares or
+  hands to other programs (D-Bus names, folder names on disk, `nmcli` and
+  `bluetoothctl` arguments) stays English on purpose.
+- **Step 3 done:** first drafts for all 14 languages, written by Claude
+  helpers working in parallel (your request) from one shared guide:
+  formal "Sie"/"vous", "tú" in neutral Spanish, "você", "вы", polite
+  Japanese and Korean, Modern Standard Arabic, everyday Hindi, "Anda".
+  UK English lists only its 44 different spellings (colour, organisation,
+  Maximise...). Every file passes the checks (every word present, no
+  `{mark}` lost). **Each needs checking by someone who speaks it.**
+- **Seen in the test computer:** Settings in German and Arabic (the window
+  turns right-to-left, the letters join correctly), Nexus in Japanese
+  and Hindi (Devanagari joins correctly).
+- **Not translated yet:** messages that come from the background service
+  (some error notes); number formats (1,5 or 1.5); Russian and Arabic
+  plurals are written in a form that avoids them ("Выбрано: 3").
