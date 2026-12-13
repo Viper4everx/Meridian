@@ -38,12 +38,16 @@ struct Cards {
     /// Polls without any card in a row; ends the program after a few.
     empty_polls: u8,
     height: u32,
+    /// When to look again (D100): when the next card runs out, in ms from
+    /// the last look, with a count so the same wait starts afresh.
+    wake: (u64, u64),
 }
 
 #[to_layer_message]
 #[derive(Debug, Clone)]
 enum Message {
-    Loaded(Vec<(NoteRow, Buttons)>),
+    /// The cards, and the time until the first runs out (ms).
+    Loaded(Vec<(NoteRow, Buttons)>, Option<u64>),
     Poll,
     Activate(u32),
     Press(u32, String),
@@ -51,7 +55,7 @@ enum Message {
     Nothing,
 }
 
-async fn load() -> Vec<(NoteRow, Buttons)> {
+async fn load() -> (Vec<(NoteRow, Buttons)>, Option<u64>) {
     let result = async {
         let conn = zbus::Connection::session().await?;
         let cards: Vec<(NoteRow, u64)> = conn
@@ -67,7 +71,8 @@ async fn load() -> Vec<(NoteRow, Buttons)> {
             Ok(reply) => reply.body().deserialize().unwrap_or_default(),
             Err(_) => Vec::new(),
         };
-        zbus::Result::Ok(
+        let first_out = cards.iter().map(|(_, left)| *left).min();
+        zbus::Result::Ok((
             cards
                 .into_iter()
                 .map(|(r, _)| {
@@ -79,10 +84,21 @@ async fn load() -> Vec<(NoteRow, Buttons)> {
                     (r, b)
                 })
                 .collect(),
-        )
+            first_out,
+        ))
     }
     .await;
     result.unwrap_or_default()
+}
+
+/// Waits `wake.1` ms, then asks for a fresh look (D100: one timer for the
+/// next card to run out, not a look twice a second).
+fn wake_up(wake: &(u64, u64)) -> impl futures_util::Stream<Item = Message> {
+    let ms = wake.1;
+    futures_util::stream::once(async move {
+        tokio::time::sleep(Duration::from_millis(ms)).await;
+        Message::Poll
+    })
 }
 
 async fn press(id: u32, key: String) {
@@ -146,8 +162,11 @@ fn height_for(cards: &[bool]) -> u32 {
 
 fn update(c: &mut Cards, message: Message) -> Task<Message> {
     match message {
-        Message::Loaded(cards) => {
+        Message::Loaded(cards, first_out) => {
             c.cards = cards.into_iter().take(MAX).collect();
+            // Look again when the first card runs out (a little after), or
+            // soon when none is left (to end after a few empty looks).
+            c.wake = (c.wake.0 + 1, first_out.map_or(500, |ms| ms + 50));
             if c.cards.is_empty() {
                 c.empty_polls += 1;
                 // Nothing left for a moment: done.
@@ -164,7 +183,9 @@ fn update(c: &mut Cards, message: Message) -> Task<Message> {
                 return Task::done(Message::SizeChange((W, h)));
             }
         }
-        Message::Poll => return Task::perform(load(), Message::Loaded),
+        Message::Poll => {
+            return Task::perform(load(), |(cards, first)| Message::Loaded(cards, first))
+        }
         Message::Press(id, key) => {
             c.cards.retain(|(r, _)| r.0 != id);
             return Task::perform(press(id, key), |()| Message::Poll);
@@ -308,11 +329,11 @@ fn view(c: &Cards) -> Element<'_, Message> {
     container(col).width(Length::Fill).into()
 }
 
-fn subscription(_: &Cards) -> Subscription<Message> {
+fn subscription(c: &Cards) -> Subscription<Message> {
     Subscription::batch([
         Subscription::run(changes),
-        // Cards run out of time: look again twice a second.
-        iced::time::every(Duration::from_millis(500)).map(|_| Message::Poll),
+        // Cards run out of time: look again when the first one does.
+        Subscription::run_with(c.wake, wake_up),
     ])
 }
 
@@ -330,8 +351,9 @@ pub fn run() -> anyhow::Result<()> {
                     cards: Vec::new(),
                     empty_polls: 0,
                     height: CARD_H,
+                    wake: (0, 500),
                 },
-                Task::perform(load(), Message::Loaded),
+                Task::perform(load(), |(cards, first)| Message::Loaded(cards, first)),
             )
         },
         || "meridian-notification-cards".to_owned(),

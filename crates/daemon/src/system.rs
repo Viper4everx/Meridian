@@ -131,6 +131,9 @@ pub struct Audit {
     paths: Paths,
     /// Wakes the forwarder when a record was added.
     added: Arc<Notify>,
+    /// Tells open Audit Log windows a record was added (the `RecordAdded`
+    /// signal, D100), so they don't check every few seconds.
+    news: Arc<tokio::sync::watch::Sender<()>>,
     /// Audit Log windows an auditor unlocked (their D-Bus connection
     /// names). Each is forgotten when the window closes.
     viewers: Arc<Mutex<std::collections::HashSet<String>>>,
@@ -184,6 +187,7 @@ impl Audit {
             })),
             paths,
             added: Arc::new(Notify::new()),
+            news: Arc::new(tokio::sync::watch::channel(()).0),
             viewers: Arc::new(Mutex::new(std::collections::HashSet::new())),
             appearance_unlocked: Arc::new(Mutex::new(std::collections::HashMap::new())),
         }
@@ -236,6 +240,7 @@ impl Audit {
             .map_err(failed)?;
         drop(state);
         self.added.notify_one();
+        self.news.send_replace(());
         Ok(Some(record))
     }
 
@@ -538,8 +543,26 @@ struct RecentRecord<'a> {
     description: String,
 }
 
+/// Sends `RecordAdded` after records are added (a burst gives one).
+async fn announce_records(conn: zbus::Connection, mut news: tokio::sync::watch::Receiver<()>) {
+    while news.changed().await.is_ok() {
+        if let Ok(iface) = conn
+            .object_server()
+            .interface::<_, Audit>(meridian_audit::client::AUDIT_PATH)
+            .await
+        {
+            let _ = Audit::record_added(iface.signal_emitter()).await;
+        }
+    }
+}
+
 #[zbus::interface(name = "org.meridian.Audit1")]
 impl Audit {
+    /// A record was added: open Audit Log windows ask for the new count.
+    /// It says nothing about the record itself.
+    #[zbus(signal)]
+    async fn record_added(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+
     /// Records one event (JSON, see `meridian_audit::Event`).
     async fn record(
         &self,
@@ -1398,6 +1421,7 @@ pub async fn run(paths: Paths) -> anyhow::Result<()> {
         connection.clone(),
         state_dir,
     ));
+    tokio::spawn(announce_records(connection.clone(), audit.news.subscribe()));
     tokio::spawn(audit.clone().forget_closed_viewers(connection.clone()));
     tokio::spawn(audit.clone().watch_protection());
     tokio::spawn(audit.clone().forward_forever());

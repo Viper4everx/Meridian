@@ -554,7 +554,10 @@ pub(crate) fn networks(p: &WifiPanel) -> Element<'_, Message> {
     let look = p.look;
     let s = &p.s;
     if !s.wifi_present {
-        return text("No Wi-Fi on this computer").size(13).color(look.text_2).into();
+        return text("No Wi-Fi on this computer")
+            .size(13)
+            .color(look.text_2)
+            .into();
     }
     if !s.wifi_on {
         return text("Wi-Fi is off").size(13).color(look.text_2).into();
@@ -634,7 +637,10 @@ pub(crate) fn devices(p: &WifiPanel) -> Element<'_, Message> {
     let look = p.look;
     let s = &p.s;
     if !s.bt_present {
-        return text("No Bluetooth on this computer").size(13).color(look.text_2).into();
+        return text("No Bluetooth on this computer")
+            .size(13)
+            .color(look.text_2)
+            .into();
     }
     if !s.bt_on {
         return text("Bluetooth is off").size(13).color(look.text_2).into();
@@ -682,12 +688,16 @@ pub(crate) fn devices(p: &WifiPanel) -> Element<'_, Message> {
     container(scrollable(list)).max_height(360.0).into()
 }
 
-/// Looks again every few seconds (networks appear and go), but not while
-/// a password is being typed.
+/// Looks again when NetworkManager announces a change (networks appear
+/// and go, D100), but not while a password is being typed.
 pub(crate) fn subscription(p: &WifiPanel) -> Subscription<Message> {
     if p.asking.is_some() {
         Subscription::none()
     } else {
-        iced::time::every(Duration::from_secs(4)).map(|_| Message::Refresh)
+        Subscription::run(network_news).map(|()| Message::Refresh)
     }
+}
+
+fn network_news() -> impl futures_util::Stream<Item = ()> {
+    meridian_shell::watch::system_bus("org.freedesktop.NetworkManager", Duration::from_secs(30))
 }

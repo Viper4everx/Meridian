@@ -62,6 +62,12 @@ impl Trash {
         Self { root }
     }
 
+    /// Where the Trash keeps the items and their notes (watched for
+    /// changes by Nexus, D100).
+    pub fn folders(&self) -> [PathBuf; 2] {
+        [self.files(), self.info()]
+    }
+
     fn files(&self) -> PathBuf {
         self.root.join("files")
     }

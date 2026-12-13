@@ -24,3 +24,4 @@ pub mod status;
 pub mod style;
 pub mod switcher_colors;
 pub mod symbols;
+pub mod watch;

@@ -24,8 +24,8 @@ const INTERFACE: &str = "org.meridian.Audit1";
 
 /// How many records are loaded when the window opens.
 const FIRST_LOAD: u32 = 5_000;
-/// How often new records are looked for.
-const REFRESH: Duration = Duration::from_secs(2);
+/// How often new records are looked for if no `RecordAdded` signal came.
+const REFRESH: Duration = Duration::from_secs(60);
 /// Rows drawn at most (the search narrows them further).
 const MAX_SHOWN: usize = 1_000;
 /// Narrower than this, Details folds under the Action.
@@ -603,6 +603,12 @@ fn view(a: &App) -> Element<'_, Message> {
         .into()
 }
 
+/// News of added records (the service's `RecordAdded` signal, D100),
+/// with a slow check in case one is missed.
+fn audit_news() -> impl iced::futures::Stream<Item = ()> {
+    meridian_shell::watch::interface(meridian_shell::watch::Bus::System, INTERFACE, REFRESH)
+}
+
 fn subscription(a: &App) -> Subscription<Message> {
     let resized = iced::event::listen_with(|event, _status, _window| match event {
         iced::Event::Window(iced::window::Event::Opened { size, .. })
@@ -610,7 +616,10 @@ fn subscription(a: &App) -> Subscription<Message> {
         _ => None,
     });
     if a.stage == Stage::Open {
-        Subscription::batch([resized, iced::time::every(REFRESH).map(|_| Message::Tick)])
+        Subscription::batch([
+            resized,
+            Subscription::run(audit_news).map(|_| Message::Tick),
+        ])
     } else {
         resized
     }

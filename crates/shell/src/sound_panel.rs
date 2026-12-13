@@ -52,7 +52,6 @@ pub(crate) fn new(look: Look) -> (Sound, Task<Message>) {
     )
 }
 
-
 fn wpctl(args: &[&str]) -> Task<Message> {
     let args: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
     Task::perform(sound::wpctl(args), |()| Message::Refresh)
@@ -384,10 +383,15 @@ fn mic_levels() -> impl futures_util::Stream<Item = Message> {
     })
 }
 
+fn sound_news() -> impl futures_util::Stream<Item = ()> {
+    meridian_shell::watch::sound(Duration::from_secs(30))
+}
+
 /// Devices plugged in or changed elsewhere; the microphone's level only
 /// while the Sound page shows the meter.
 pub(crate) fn subscription(meter: bool) -> Subscription<Message> {
-    let refresh = iced::time::every(Duration::from_secs(2)).map(|_| Message::Refresh);
+    // When the sound service reports a change (D100).
+    let refresh = Subscription::run(sound_news).map(|()| Message::Refresh);
     if meter {
         Subscription::batch([refresh, Subscription::run(mic_levels)])
     } else {

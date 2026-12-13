@@ -2297,3 +2297,42 @@ corners and font:**
   **Forget** (✕ icon) are icon buttons like the rest of the toolbar; no
   plain text buttons are left in Nexus's toolbar. Not seen on screen yet
   (it needs a network drive); clippy and tests pass.
+
+## D100. Being told about changes instead of checking on a timer (2026-12-13)
+
+- **From your plan ("eliminate polling", part 2; part 1 was Messages,
+  D91):** places that looked every few seconds whether something changed
+  now wait to be told. Nothing runs while nothing changes, which saves
+  battery.
+- **How they are told** (one shared helper, `crates/shell/src/watch.rs`):
+  - **System services announce their changes** on D-Bus:
+    NetworkManager (network icon, Wi-Fi panel), UPower (battery icon and
+    panel).
+  - **The kernel reports file changes** (inotify): Nexus's open folder,
+    the Trash, network drives and USB sticks appearing; the Calendar's
+    file (another Calendar window saved).
+  - **The sound service's report** (`pw-mon`, part of PipeWire): volume,
+    mute, speakers plugged in (sound icon and panel). Only speakers,
+    microphones, sound cards and the default-device settings count;
+    programs connecting don't (reading the volume connects, so otherwise
+    it would wake itself over and over; found in the test computer).
+  - **Amana's own services:** the chat service's `Changed` signal
+    (Contacts; the unread count on the top bar) and a new `RecordAdded`
+    signal from the audit service (Audit Log). `RecordAdded` says only
+    that a record was added, nothing about it.
+- **Notifications cards** wake exactly when the first card should go,
+  instead of checking every half second.
+- **A slow safety check stays everywhere** (from 20 seconds to 2 minutes),
+  in case a message is missed (a service restarted, a network drive
+  doesn't report changes). Calendar checks once a minute so "today"
+  moves at midnight.
+- **Timers that stay (on purpose):** animations, the clock, the lock
+  screen clock, the Calculator's flashes, App Center's progress bar,
+  animated pictures, the busy-computer check (it has to measure), and
+  retries while a service is starting.
+- **Tested in the test computer:** a new file appeared in an open Nexus
+  folder within seconds (well before its safety check); the sound
+  watcher runs and stays quiet; the audit service shows `RecordAdded`;
+  nothing uses the processor while idle. The sound icon's change on mute
+  could not be seen (the test computer has only a pretend speaker
+  without volume) — check on your ThinkPad.

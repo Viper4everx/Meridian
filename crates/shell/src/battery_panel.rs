@@ -424,9 +424,13 @@ pub(crate) fn mode_list(p: &BatteryPanel) -> Element<'_, Message> {
         }
         let on = p.modes.active == id;
         let mut line = row![
-            image(symbols::handle(Symbol::Gauge, 16, crate::style::rgb(look.text_2)))
-                .width(16)
-                .height(16),
+            image(symbols::handle(
+                Symbol::Gauge,
+                16,
+                crate::style::rgb(look.text_2)
+            ))
+            .width(16)
+            .height(16),
             text(name).size(13),
             Space::new().width(Length::Fill),
         ]
@@ -434,9 +438,13 @@ pub(crate) fn mode_list(p: &BatteryPanel) -> Element<'_, Message> {
         .align_y(Alignment::Center);
         if on {
             line = line.push(
-                image(symbols::handle(Symbol::Check, 16, crate::style::rgb(look.accent)))
-                    .width(16)
-                    .height(16),
+                image(symbols::handle(
+                    Symbol::Check,
+                    16,
+                    crate::style::rgb(look.accent),
+                ))
+                .width(16)
+                .height(16),
             );
         }
         list = list.push(
@@ -508,9 +516,14 @@ pub(crate) fn details(p: &BatteryPanel) -> Element<'_, Message> {
     col.into()
 }
 
-/// Reads the battery again every ten seconds.
+/// Reads the battery again when UPower announces a change (D100), and
+/// every 20 seconds for the busiest apps (they're worked out that often).
 pub(crate) fn subscription() -> Subscription<Message> {
-    iced::time::every(Duration::from_secs(10)).map(|_| Message::Refresh)
+    Subscription::run(battery_news).map(|()| Message::Refresh)
+}
+
+fn battery_news() -> impl futures_util::Stream<Item = ()> {
+    meridian_shell::watch::system_bus("org.freedesktop.UPower", Duration::from_secs(20))
 }
 
 #[cfg(test)]

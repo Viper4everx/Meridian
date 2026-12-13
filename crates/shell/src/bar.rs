@@ -103,7 +103,10 @@ impl Bar {
         } else {
             [&["panel"], &args[..]].concat()
         };
-        match std::process::Command::new("/proc/self/exe").args(args).spawn() {
+        match std::process::Command::new("/proc/self/exe")
+            .args(args)
+            .spawn()
+        {
             Ok(child) => self.helper = Some(child),
             Err(err) => tracing::warn!("panels: {err}"),
         }
@@ -114,7 +117,9 @@ impl Bar {
             .icons
             .borrow_mut()
             .entry((symbol, crate::style::rgb(self.look.white)))
-            .or_insert_with(|| symbols::handle(symbol, SYMBOL_PX, crate::style::rgb(self.look.white)))
+            .or_insert_with(|| {
+                symbols::handle(symbol, SYMBOL_PX, crate::style::rgb(self.look.white))
+            })
             .clone();
         image(handle)
             .width(Length::Fixed(SYMBOL_PX as f32))
@@ -314,9 +319,7 @@ fn slanted_pill(bar: &Bar, desktop: u8, current: bool) -> Element<'_, Message> {
     .style(|_, _| button::Style::default())
     .on_press(Message::SwitchTo(desktop));
     iced::widget::stack![
-        image(handle)
-            .width(SLANT_W as f32)
-            .height(SLANT_H as f32),
+        image(handle).width(SLANT_W as f32).height(SLANT_H as f32),
         number
     ]
     .into()
@@ -340,7 +343,10 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         .into_iter()
         .map(|(desktop, current)| {
             if look.pill_slant {
-                return reach(slanted_pill(bar, desktop, current), Message::SwitchTo(desktop));
+                return reach(
+                    slanted_pill(bar, desktop, current),
+                    Message::SwitchTo(desktop),
+                );
             }
             let pill: Element<'_, Message> = button(
                 text(desktop.to_string())
@@ -602,7 +608,9 @@ fn view(bar: &Bar) -> Element<'_, Message> {
                         })
                         .into()
                 };
-                let mut col = iced::widget::Column::new().push(bar).push(strip(line, look.bar_line_w));
+                let mut col = iced::widget::Column::new()
+                    .push(bar)
+                    .push(strip(line, look.bar_line_w));
                 if let Some(glow) = look.bar_glow {
                     col = col.push(strip(Color { a: 0.55, ..glow }, look.bar_line_w));
                 }
@@ -788,7 +796,10 @@ impl Bar {
 // ----------------------------------------------------------- status feeds
 // Each is a never-ending stream; iced runs it in the background.
 
+/// Read again when NetworkManager announces a change (D100), and once a
+/// minute in case.
 fn network_feed() -> impl futures_util::Stream<Item = NetState> {
+    use futures_util::StreamExt;
     iced::stream::channel(4, async |mut out| {
         let conn = loop {
             match zbus::Connection::system().await {
@@ -796,37 +807,50 @@ fn network_feed() -> impl futures_util::Stream<Item = NetState> {
                 Err(_) => tokio::time::sleep(network::EVERY).await,
             }
         };
+        let mut news = std::pin::pin!(meridian_shell::watch::system_bus(
+            "org.freedesktop.NetworkManager",
+            Duration::from_secs(60),
+        ));
         let mut last = None;
-        loop {
+        while news.next().await.is_some() {
             let now = network::read(&conn).await;
             if last != Some(now) {
                 last = Some(now);
                 let _ = out.try_send(now);
             }
-            tokio::time::sleep(network::EVERY).await;
         }
     })
 }
 
+/// Read again when the sound service reports a change (D100), and every
+/// half minute in case.
 fn sound_feed() -> impl futures_util::Stream<Item = Option<SoundState>> {
+    use futures_util::StreamExt;
     iced::stream::channel(4, async |mut out| {
+        let mut news = std::pin::pin!(meridian_shell::watch::sound(Duration::from_secs(30)));
         let mut last: Option<Option<SoundState>> = None;
-        loop {
+        while news.next().await.is_some() {
             let now = sound::read().await;
             if last != Some(now) {
                 last = Some(now);
                 let _ = out.try_send(now);
             }
-            tokio::time::sleep(sound::EVERY).await;
         }
     })
 }
 
+/// Read again when UPower announces a change (D100), and every two
+/// minutes in case.
 fn battery_feed() -> impl futures_util::Stream<Item = Option<BatteryState>> {
+    use futures_util::StreamExt;
     iced::stream::channel(4, async |mut out| {
         let conn = zbus::Connection::system().await.ok();
+        let mut news = std::pin::pin!(meridian_shell::watch::system_bus(
+            "org.freedesktop.UPower",
+            Duration::from_secs(120),
+        ));
         let mut last = None;
-        loop {
+        while news.next().await.is_some() {
             let now = match &conn {
                 Some(c) => battery::read(c).await,
                 None => None,
@@ -835,7 +859,6 @@ fn battery_feed() -> impl futures_util::Stream<Item = Option<BatteryState>> {
                 last = Some(now);
                 let _ = out.try_send(now);
             }
-            tokio::time::sleep(battery::EVERY).await;
         }
     })
 }
@@ -895,42 +918,57 @@ fn badge<'a>(n: usize) -> Element<'a, Message> {
     .into()
 }
 
-/// Unread direct messages, checked every two seconds (home computers ask
-/// the home network service, Milestone 17; organization computers work
-/// chat, Milestone 18, or the made-up conversations when IT set no chat
-/// server).
+/// Unread direct messages (home computers: the home network service,
+/// Milestone 17; organization computers: work chat, Milestone 18, or the
+/// made-up conversations when IT set no chat server). One source is kept
+/// open; it fetches news in the background when the chat service says
+/// something changed, and the count is worked out again only then (D100;
+/// before, the whole book was fetched every two seconds).
 fn unread_feed() -> impl futures_util::Stream<Item = (usize, meridian_messages::Presence)> {
-    use meridian_messages::Presence;
+    use futures_util::StreamExt;
+    use meridian_messages::{MessageSource, Presence};
+    // The count, and my status (for the sound, D77).
+    fn count(s: &dyn MessageSource) -> (usize, Presence) {
+        (meridian_messages::badge(s), s.presence(&s.me().id))
+    }
     iced::stream::channel(4, async |mut out| loop {
-        let n = tokio::task::spawn_blocking(|| {
+        let source = tokio::task::spawn_blocking(|| {
             let (purpose, _) =
                 meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
-            // The count, and my status (for the sound, D77).
-            fn count(s: &dyn meridian_messages::MessageSource) -> (usize, Presence) {
-                (meridian_messages::badge(s), s.presence(&s.me().id))
-            }
-            let none = (0, Presence::Active);
             if !purpose.is_organization() {
-                // Home computers: unread direct messages from contacts on
-                // the home network (Milestone 17).
-                return meridian_shell::home_source::HomeSource::open().map_or(none, |s| count(&s));
+                return meridian_shell::home_source::HomeSource::open();
             }
-            // Organization computers whose IT set a chat server: work
-            // chat (Milestone 18); otherwise the made-up conversations.
-            if let Some(w) = meridian_shell::home_source::work_status() {
-                if w.server.is_some() {
-                    return meridian_shell::home_source::HomeSource::open_work()
-                        .map_or(none, |s| count(&s));
+            match meridian_shell::home_source::work_status() {
+                Some(w) if w.server.is_some() => {
+                    meridian_shell::home_source::HomeSource::open_work()
                 }
+                _ => None,
             }
-            meridian_messages::mock::store_dir()
-                .and_then(|d| meridian_messages::mock::MockSource::open(&d).ok())
-                .map_or(none, |s| count(&s))
         })
         .await
-        .unwrap_or((0, Presence::Active));
-        let _ = out.try_send(n);
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        .ok()
+        .flatten();
+        let Some(mut source) = source else {
+            // No chat service (yet), or the made-up conversations: look
+            // now and then.
+            let n = tokio::task::spawn_blocking(|| {
+                meridian_messages::mock::store_dir()
+                    .and_then(|d| meridian_messages::mock::MockSource::open(&d).ok())
+                    .map_or((0, Presence::Active), |s| count(&s))
+            })
+            .await
+            .unwrap_or((0, Presence::Active));
+            let _ = out.try_send(n);
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            continue;
+        };
+        let _ = out.try_send(count(&source));
+        let mut news = std::pin::pin!(meridian_shell::home_source::news());
+        while news.next().await.is_some() {
+            if source.refresh() {
+                let _ = out.try_send(count(&source));
+            }
+        }
     })
 }
 

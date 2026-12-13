@@ -23,7 +23,7 @@ every milestone.
 | The "Not delivered yet" note and adding a friend by QR code between two computers are not tested | Need two computers on the internet (the parts have unit tests; reading a QR code from a picture and from the screen was tested) | two real computers |
 | The Calculator window doesn't grow by itself when Scientific or Finance need more room | Amana's window manager decides window sizes; widening it by hand works | stays |
 | Network drives' Disconnect and Forget icons are not seen on screen | Needs a network drive to connect to | next test with a network drive |
-| About a dozen places still check on a timer (Contacts, Wi-Fi and battery panels, App Center, Calendar...) | Only Messages was changed so far (D91) | your plan, "polling part 2" |
+| The sound icon changing by itself on mute or volume is not seen on screen (D100) | The test computer's pretend speaker has no volume | your ThinkPad test |
 
 ## Milestone 19 (roles: Admin and User)
 

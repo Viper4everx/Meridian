@@ -856,8 +856,23 @@ fn view(c: &Contacts) -> Element<'_, Message> {
         .into()
 }
 
-fn subscription(_: &Contacts) -> Subscription<Message> {
-    iced::time::every(Duration::from_secs(2)).map(|_| Message::Tick)
+/// The chat service's `Changed` signal (friends, requests, Tor starting),
+/// with a slow check in case one is missed (D100). Organization computers
+/// use the work chat service on the person's own bus.
+fn subscription(c: &Contacts) -> Subscription<Message> {
+    fn home() -> impl iced::futures::Stream<Item = ()> {
+        watch::interface(watch::Bus::System, "org.meridian.HomeNet1", FALLBACK)
+    }
+    fn work() -> impl iced::futures::Stream<Item = ()> {
+        watch::interface(watch::Bus::Session, "org.meridian.WorkChat1", FALLBACK)
+    }
+    const FALLBACK: Duration = Duration::from_secs(30);
+    use meridian_shell::watch;
+    if c.organization {
+        Subscription::run(work).map(|_| Message::Tick)
+    } else {
+        Subscription::run(home).map(|_| Message::Tick)
+    }
 }
 
 fn main() -> iced::Result {

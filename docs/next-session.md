@@ -34,22 +34,23 @@ your request.
 - **D99:** the Trash's toolbar: Empty Trash, Restore, View (all with
   icons); Delete Forever in the right-click menu. Network drives'
   Disconnect and Forget have icons too.
+- **D100:** the top bar, its panels, notification cards, Nexus, Contacts,
+  Calendar and Audit Log wait to be told about changes instead of
+  checking every few seconds (not in an ISO yet).
 
 ## Still to do
 - **From your plan (`amana-meridian-v2-action-plan.md`):**
-  1. Polling, part 2: about a dozen places still check on a timer
-     (Contacts, the Wi-Fi and battery panels, App Center, Calendar...).
-  2. Split the big code files (Nexus, Settings, Appearance Studio, the
+  1. Split the big code files (Nexus, Settings, Appearance Studio, the
      background service's system file, switcher, Shortcuts).
-  3. Plan screen reader support and translations.
+  2. Plan screen reader support and translations.
 - **Needs real computers (try build17):**
-  4. Your ThinkPad: sleep and wake, disk PIN, fingerprint reader,
+  3. Your ThinkPad: sleep and wake, the sound icon changing by itself, disk PIN, fingerprint reader,
      NVIDIA, camera, printer, external monitors (plugging a screen in and
      out while running).
-  5. Speed compared with a normal Debian/GNOME install.
-  6. Two computers: adding a friend by QR code, chatting over the real
+  4. Speed compared with a normal Debian/GNOME install.
+  5. Two computers: adding a friend by QR code, chatting over the real
      Tor network, the "Not delivered yet" note.
-  7. An organization computer: the "Audit log readers" card.
+  6. An organization computer: the "Audit log readers" card.
 - **Open for you:** the "Please check" lists in the Milestone 18 and 19
   write-ups, the "your call" rows in `known-gaps.md`, E1 and E2 in
   `open-questions.md`, and the blueprint's undesigned topics (desktop

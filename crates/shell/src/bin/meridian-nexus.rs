@@ -4613,7 +4613,40 @@ fn view(h: &Nexus) -> Element<'_, Message> {
     layers.into()
 }
 
-fn subscription(_: &Nexus) -> Subscription<Message> {
+/// What Nexus watches for changes (D100): the open folder (or the Trash),
+/// its own settings (folder colours and stars from another window), and
+/// where USB drives appear.
+fn watched(h: &Nexus) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    match &h.location {
+        Location::Folder(p) => paths.push(p.clone()),
+        Location::Trash => {
+            if let Some(t) = Trash::home() {
+                paths.extend(t.folders());
+            }
+        }
+        Location::Starred | Location::Cloud(_) => {}
+    }
+    if let Some(dir) = saved_drives::config_dir() {
+        paths.push(dir);
+    }
+    if let Ok(user) = std::env::var("USER") {
+        paths.push(PathBuf::from("/run/media").join(user));
+    }
+    paths.push(PathBuf::from("/media"));
+    paths
+}
+
+// `Subscription::run_with` hands the data over as `&Vec`, so the type
+// must be exactly that.
+#[allow(clippy::ptr_arg)]
+fn folder_news(paths: &Vec<PathBuf>) -> impl futures_util::Stream<Item = ()> {
+    // Network drives don't report changes: look again every 30 seconds
+    // as well.
+    meridian_shell::watch::files(paths.clone(), Duration::from_secs(30))
+}
+
+fn subscription(h: &Nexus) -> Subscription<Message> {
     let events = iced::event::listen_with(|event, status, _window| match event {
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. })
             if status == iced::event::Status::Ignored
@@ -4634,8 +4667,9 @@ fn subscription(_: &Nexus) -> Subscription<Message> {
     });
     Subscription::batch([
         events,
-        // Folders change behind Nexus's back (downloads, other programs).
-        iced::time::every(Duration::from_secs(2)).map(|_| Message::Refresh),
+        // Folders change behind Nexus's back (downloads, other programs):
+        // told by the system when they do (D100), instead of every 2 s.
+        Subscription::run_with(watched(h), folder_news).map(|()| Message::Refresh),
         Subscription::run(style::appearance_changes).map(|()| Message::LookChanged),
     ])
 }

@@ -552,7 +552,13 @@ fn view(c: &Calendar) -> Element<'_, Message> {
         .into()
 }
 
-fn subscription(_: &Calendar) -> Subscription<Message> {
+/// The calendar file changing (another Calendar window saved), and once a
+/// minute for "today" (D100).
+fn calendar_news(file: &Option<PathBuf>) -> impl iced::futures::Stream<Item = ()> {
+    meridian_shell::watch::files(file.iter().cloned().collect(), Duration::from_secs(60))
+}
+
+fn subscription(c: &Calendar) -> Subscription<Message> {
     let events = iced::event::listen_with(|event, status, _| match event {
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, .. })
             if status == iced::event::Status::Ignored
@@ -567,7 +573,7 @@ fn subscription(_: &Calendar) -> Subscription<Message> {
     });
     Subscription::batch([
         events,
-        iced::time::every(Duration::from_secs(2)).map(|_| Message::Tick),
+        Subscription::run_with(c.file.clone(), calendar_news).map(|_| Message::Tick),
     ])
 }
 
