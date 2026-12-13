@@ -36,14 +36,14 @@ your request.
   Disconnect and Forget have icons too.
 - **D100:** the top bar, its panels, notification cards, Nexus, Contacts,
   Calendar and Audit Log wait to be told about changes instead of
-  checking every few seconds (not in an ISO yet).
+  checking every few seconds (in build18).
 
 ## Still to do
 - **From your plan (`amana-meridian-v2-action-plan.md`):**
   1. Split the big code files (Nexus, Settings, Appearance Studio, the
      background service's system file, switcher, Shortcuts).
   2. Plan screen reader support and translations.
-- **Needs real computers (try build17):**
+- **Needs real computers (try build18):**
   3. Your ThinkPad: sleep and wake, the sound icon changing by itself, disk PIN, fingerprint reader,
      NVIDIA, camera, printer, external monitors (plugging a screen in and
      out while running).
