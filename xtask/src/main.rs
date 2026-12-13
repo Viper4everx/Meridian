@@ -11,6 +11,7 @@ mod iso;
 mod render;
 mod settings;
 mod wallpapers;
+mod words;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -33,6 +34,8 @@ struct Cli {
 enum Task {
     /// Check the branding, design-token and template files for mistakes.
     Check,
+    /// Show which of Amana's words each language file still lacks (D101).
+    Words,
     /// Draw the wallpapers into a folder (to look at them).
     Wallpapers {
         /// Folder to write into.
@@ -116,6 +119,7 @@ fn main() -> Result<()> {
 
     match cli.command {
         Task::Wallpapers { dir } => wallpapers::write_all(&dir)?,
+        Task::Words => words::report(&project.root)?,
         Task::Check => {
             render::check_templates(&project.repo(), &project.branding)?;
             println!(

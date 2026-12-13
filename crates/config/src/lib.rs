@@ -25,6 +25,7 @@ pub mod protected;
 mod purpose;
 pub mod settings;
 pub mod shortcut_settings;
+pub mod words;
 mod tokens;
 
 pub use branding::Branding;

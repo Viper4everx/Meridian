@@ -220,6 +220,8 @@ pub fn render(
         repo.root.join("theme/tokens.toml"),
         share.join("tokens.toml"),
     )?;
+    // Amana's words in other languages (D101): one file per language.
+    copy_tree(&repo.root.join("system/lang"), &share.join("lang"), None)?;
     // The firewall rules (Milestone 16, D50), loaded by nftables.service,
     // and the folder where IT adds rules on organization computers.
     fs::copy(

@@ -1,0 +1,115 @@
+//! `cargo xtask words`: which of Amana's words each language file still
+//! lacks (D101). The words are every `t("...")` and `tf("...")` in the
+//! code; the language files are `system/lang/*.toml`.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::Path;
+
+use anyhow::{Context, Result};
+
+/// Every English text inside `t("...")` or `tf("...")` under `dir`.
+pub fn used_words(dir: &Path) -> Result<BTreeSet<String>> {
+    let mut found = BTreeSet::new();
+    walk(dir, &mut found)?;
+    Ok(found)
+}
+
+fn walk(dir: &Path, found: &mut BTreeSet<String>) -> Result<()> {
+    for entry in fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
+        let path = entry?.path();
+        if path.is_dir() {
+            walk(&path, found)?;
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            let code = fs::read_to_string(&path)?;
+            // Only files that use Amana's words (other code has its own
+            // little `t(...)` helpers, in tests for example).
+            if code.contains("words::{") || code.contains("words::t") {
+                found.extend(words_in(&code));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The English texts of the `t("...")` and `tf("...")` calls in `code`.
+pub fn words_in(code: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for start in ["t(\"", "tf(\""] {
+        let mut rest = code;
+        while let Some(i) = rest.find(start) {
+            // Only a call of its own: not `split("`, `print(\"`...
+            let before = rest[..i].chars().last();
+            rest = &rest[i + start.len()..];
+            if before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                continue;
+            }
+            if let Some(text) = string_body(rest) {
+                found.push(text);
+            }
+        }
+    }
+    found
+}
+
+/// The rest of a Rust string literal (after its opening quote), unescaped.
+fn string_body(rest: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut chars = rest.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => return Some(out),
+            '\\' => match chars.next()? {
+                'n' => out.push('\n'),
+                't' => out.push('\t'),
+                other => out.push(other),
+            },
+            c => out.push(c),
+        }
+    }
+    None
+}
+
+/// Prints, for each language file, how many words it has and which are
+/// missing.
+pub fn report(root: &Path) -> Result<()> {
+    let used = used_words(&root.join("crates"))?;
+    println!("{} words in Amana's code use t(\"...\").", used.len());
+    let mut files: Vec<_> = fs::read_dir(root.join("system/lang"))?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "toml"))
+        .collect();
+    files.sort();
+    for path in files {
+        let words = meridian_config::words::parse(&fs::read_to_string(&path)?)
+            .with_context(|| format!("reading {}", path.display()))?;
+        let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let missing: Vec<_> = used.iter().filter(|w| !words.contains_key(*w)).collect();
+        let unused = words.keys().filter(|w| !used.contains(*w)).count();
+        println!(
+            "{name}: {} of {} translated, {} missing, {unused} no longer used",
+            used.len() - missing.len(),
+            used.len(),
+            missing.len()
+        );
+        for w in missing.iter().take(20) {
+            println!("    missing: {w:?}");
+        }
+        if missing.len() > 20 {
+            println!("    ... and {} more", missing.len() - 20);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_calls_and_skips_lookalikes() {
+        let code = r#"text(t("Save")); tf("Delete {name}?", &[]); split("x"); t("Say \"hi\"")"#;
+        assert_eq!(words_in(code), ["Save", "Say \"hi\"", "Delete {name}?"]);
+    }
+}

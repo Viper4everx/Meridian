@@ -57,6 +57,7 @@ use iced::widget::{
     button, column, container, row, scrollable, text, text_input, Column, Row, Space,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
+use meridian_config::words::{t, tf};
 use meridian_shell::calc_math::{Calc, Dec, Op};
 use meridian_shell::style::{over, solid, Look};
 
@@ -762,7 +763,7 @@ fn display(c: &Calculator) -> Element<'_, Message> {
                     mode,
                 ),
                 Some(Some(v)) => (format!("{expression} ="), sci_math::display(v), false, mode),
-                Some(None) => (expression, "Error".into(), true, mode),
+                Some(None) => (expression, t("Error").into(), true, mode),
             }
         }
         _ => (
@@ -810,12 +811,12 @@ fn display(c: &Calculator) -> Element<'_, Message> {
         chip,
         link(
             look,
-            if c.copied.is_some() { "Copied" } else { "Copy" },
+            if c.copied.is_some() { t("Copied") } else { t("Copy") },
             Message::Copy,
             false,
         ),
         Space::new().width(Length::Fill).into(),
-        link(look, "History", Message::ToggleTape, c.tape_shown),
+        link(look, t("History"), Message::ToggleTape, c.tape_shown),
     ];
     if c.rtl {
         top.reverse();
@@ -898,7 +899,7 @@ fn tape(c: &Calculator) -> Element<'_, Message> {
     let mut list = Column::new().spacing(2);
     if c.tape.is_empty() {
         list = list.push(
-            text("Finished calculations appear here. Click one to use its result.")
+            text(t("Finished calculations appear here. Click one to use its result."))
                 .size(13)
                 .color(look.text_2),
         );
@@ -943,7 +944,7 @@ fn tape(c: &Calculator) -> Element<'_, Message> {
             .color(look.text)
             .into(),
         Space::new().width(Length::Fill).into(),
-        small_button(look, "Clear", Message::ClearTape, false),
+        small_button(look, t("Clear"), Message::ClearTape, false),
     ];
     if c.rtl {
         head.reverse();
@@ -963,7 +964,7 @@ fn field<'a>(c: &'a Calculator, label: &'a str, f: F, hint: &'a str) -> Element<
     column![
         text(label).size(13).color(c.look.text_2).font(c.look.font),
         // "e.g." so an example isn't mistaken for a value typed in.
-        text_input(&format!("e.g. {hint}"), &c.boxes[f as usize])
+        text_input(&tf("e.g. {hint}", &[("hint", hint)]), &c.boxes[f as usize])
             .on_input(move |t| Message::Typed(f, t))
             .padding([7, 10])
             .size(15),
@@ -1030,14 +1031,14 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
         look,
         c.rtl,
         vec![
-            ("Loan", Message::Form(Form::Loan), c.form == Form::Loan),
+            (t("Loan"), Message::Form(Form::Loan), c.form == Form::Loan),
             (
-                "Savings",
+                t("Savings"),
                 Message::Form(Form::Savings),
                 c.form == Form::Savings,
             ),
             (
-                "Percent",
+                t("Percent"),
                 Message::Form(Form::Percent),
                 c.form == Form::Percent,
             ),
@@ -1054,25 +1055,25 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
                 _ => None,
             };
             column![
-                subheading(look, "Loan or mortgage"),
+                subheading(look, t("Loan or mortgage")),
                 fields![c;
-                    field(c, "Amount borrowed", F::LoanAmount, "250,000"),
-                    field(c, "Yearly interest rate (%)", F::LoanRate, "6"),
-                    field(c, "Years", F::LoanYears, "30"),
+                    field(c, t("Amount borrowed"), F::LoanAmount, "250,000"),
+                    field(c, t("Yearly interest rate (%)"), F::LoanRate, "6"),
+                    field(c, t("Years"), F::LoanYears, "30"),
                 ]
                 .spacing(10),
                 answers(
                     look,
                     result
-                        .map(|(m, t, i)| {
+                        .map(|(m, total, i)| {
                             vec![
-                                ("Monthly payment", fin_math::money(m)),
-                                ("Total paid", fin_math::money(t)),
-                                ("Total interest", fin_math::money(i)),
+                                (t("Monthly payment"), fin_math::money(m)),
+                                (t("Total paid"), fin_math::money(total)),
+                                (t("Total interest"), fin_math::money(i)),
                             ]
                         })
                         .unwrap_or_default(),
-                    "Fill in the amount, the yearly interest rate and the years.",
+                    t("Fill in the amount, the yearly interest rate and the years."),
                 ),
             ]
             .spacing(12)
@@ -1099,15 +1100,15 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
                 _ => None,
             };
             column![
-                subheading(look, "Savings growth"),
+                subheading(look, t("Savings growth")),
                 fields![c;
-                    field(c, "Starting amount", F::SaveStart, "10,000"),
-                    field(c, "Each month (optional)", F::SaveMonthly, "100"),
+                    field(c, t("Starting amount"), F::SaveStart, "10,000"),
+                    field(c, t("Each month (optional)"), F::SaveMonthly, "100"),
                 ]
                 .spacing(10),
                 fields![c;
-                    field(c, "Yearly interest rate (%)", F::SaveRate, "5"),
-                    field(c, "Years", F::SaveYears, "10"),
+                    field(c, t("Yearly interest rate (%)"), F::SaveRate, "5"),
+                    field(c, t("Years"), F::SaveYears, "10"),
                 ]
                 .spacing(10),
                 answers(
@@ -1115,13 +1116,13 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
                     result
                         .map(|(e, p, i)| {
                             vec![
-                                ("You'll have", fin_math::money(e)),
-                                ("You put in", fin_math::money(p)),
-                                ("Interest earned", fin_math::money(i)),
+                                (t("You'll have"), fin_math::money(e)),
+                                (t("You put in"), fin_math::money(p)),
+                                (t("Interest earned"), fin_math::money(i)),
                             ]
                         })
                         .unwrap_or_default(),
-                    "Fill in a starting amount or a monthly amount, the yearly interest rate and the years. Interest is added every month.",
+                    t("Fill in a starting amount or a monthly amount, the yearly interest rate and the years. Interest is added every month."),
                 ),
             ]
             .spacing(12)
@@ -1145,31 +1146,31 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
                 look,
                 c.rtl,
                 vec![
-                    ("Markup on cost", Message::Margin(false), !c.margin),
-                    ("Profit margin on price", Message::Margin(true), c.margin),
+                    (t("Markup on cost"), Message::Margin(false), !c.margin),
+                    (t("Profit margin on price"), Message::Margin(true), c.margin),
                 ],
             );
             column![
-                subheading(look, "Percent change"),
+                subheading(look, t("Percent change")),
                 fields![c;
-                    field(c, "From", F::ChangeFrom, "80"),
-                    field(c, "To", F::ChangeTo, "100"),
+                    field(c, t("From"), F::ChangeFrom, "80"),
+                    field(c, t("To"), F::ChangeTo, "100"),
                 ]
                 .spacing(10),
                 answers(
                     look,
                     change
                         .map(|p| vec![(
-                            "Change",
+                            t("Change"),
                             format!("{}{}", if p > 0.0 { "+" } else { "" }, fin_math::percent(p))
                         )])
                         .unwrap_or_default(),
-                    "Fill in both numbers.",
+                    t("Fill in both numbers."),
                 ),
-                subheading(look, "Discount"),
+                subheading(look, t("Discount")),
                 fields![c;
-                    field(c, "Price", F::DiscountPrice, "80"),
-                    field(c, "Discount (%)", F::DiscountOff, "25"),
+                    field(c, t("Price"), F::DiscountPrice, "80"),
+                    field(c, t("Discount (%)"), F::DiscountOff, "25"),
                 ]
                 .spacing(10),
                 answers(
@@ -1177,20 +1178,20 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
                     discount
                         .map(|(p, s)| {
                             vec![
-                                ("New price", fin_math::money(p)),
-                                ("You save", fin_math::money(s)),
+                                (t("New price"), fin_math::money(p)),
+                                (t("You save"), fin_math::money(s)),
                             ]
                         })
                         .unwrap_or_default(),
-                    "Fill in the price and the discount.",
+                    t("Fill in the price and the discount."),
                 ),
-                subheading(look, "Markup or margin"),
+                subheading(look, t("Markup or margin")),
                 kinds,
                 fields![c;
-                    field(c, "Cost", F::MarkupCost, "50"),
+                    field(c, t("Cost"), F::MarkupCost, "50"),
                     field(
                         c,
-                        if c.margin { "Margin (%)" } else { "Markup (%)" },
+                        if c.margin { t("Margin (%)") } else { t("Markup (%)") },
                         F::MarkupPercent,
                         "40"
                     ),
@@ -1201,12 +1202,12 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
                     markup
                         .map(|(p, profit)| {
                             vec![
-                                ("Price", fin_math::money(p)),
-                                ("Profit", fin_math::money(profit)),
+                                (t("Price"), fin_math::money(p)),
+                                (t("Profit"), fin_math::money(profit)),
                             ]
                         })
                         .unwrap_or_default(),
-                    "Fill in the cost and the percent.",
+                    t("Fill in the cost and the percent."),
                 ),
             ]
             .spacing(12)
@@ -1229,13 +1230,13 @@ fn view(c: &Calculator) -> Element<'_, Message> {
         look,
         c.rtl,
         vec![
-            ("Standard", Message::Tab(Tab::Basic), c.tab == Tab::Basic),
+            (t("Standard"), Message::Tab(Tab::Basic), c.tab == Tab::Basic),
             (
-                "Scientific",
+                t("Scientific"),
                 Message::Tab(Tab::Scientific),
                 c.tab == Tab::Scientific,
             ),
-            ("Finance", Message::Tab(Tab::Finance), c.tab == Tab::Finance),
+            (t("Finance"), Message::Tab(Tab::Finance), c.tab == Tab::Finance),
         ],
     );
     if c.tab == Tab::Finance {
@@ -1338,7 +1339,7 @@ fn main() -> iced::Result {
         update,
         view,
     )
-    .title(|_: &Calculator| "Calculator".to_string())
+    .title(|_: &Calculator| t("Calculator").to_string())
     .theme(|c: &Calculator| c.look.theme())
     .style(|c: &Calculator, _t: &Theme| iced::theme::Style {
         background_color: c.look.surface,
