@@ -113,6 +113,11 @@ pub fn local(secs: u64, offset: i64) -> (Day, u32) {
 /// How a notification's time reads: "Now", "5 min ago", "14:05" (earlier
 /// today), "Yesterday 14:05", "18 Nov".
 pub fn ago(then: u64, now: u64, offset: i64) -> String {
+    ago_with(then, now, offset, meridian_config::clock::clock_24h())
+}
+
+/// [`ago`] with the clock style given (`h24`: 24-hour).
+pub fn ago_with(then: u64, now: u64, offset: i64, h24: bool) -> String {
     let diff = now.saturating_sub(then);
     if diff < 60 {
         return "Now".into();
@@ -122,7 +127,7 @@ pub fn ago(then: u64, now: u64, offset: i64) -> String {
     }
     let (day, minutes) = local(then, offset);
     let (today, _) = local(now, offset);
-    let hm = format!("{:02}:{:02}", minutes / 60, minutes % 60);
+    let hm = meridian_config::clock::time_text(minutes / 60, minutes % 60, h24);
     let gap = days_from_civil(today) - days_from_civil(day);
     match gap {
         0 => hm,
@@ -215,7 +220,7 @@ mod tests {
         assert_eq!(ago(now - 300, now, 0), "5 min ago");
         let (day, minutes) = local(now - 7_200, 0);
         assert_eq!(
-            ago(now - 7_200, now, 0),
+            ago_with(now - 7_200, now, 0, true),
             format!("{:02}:{:02}", minutes / 60, minutes % 60)
         );
         let _ = day;

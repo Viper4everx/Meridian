@@ -13,6 +13,7 @@
 
 pub mod fingerprint;
 pub mod appearance;
+pub mod clock;
 mod branding;
 mod color;
 pub mod device_rules;

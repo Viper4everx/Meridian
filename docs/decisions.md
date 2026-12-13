@@ -2243,3 +2243,25 @@ corners and font:**
   the DEG chip shows only in Scientific (it means nothing in Standard).
 - **Tested in the test computer:** all 19 themes, Standard, Scientific,
   Finance and History.
+
+## D98. 12-hour clock by default, everywhere (2026-12-13)
+
+- **Your answer:** people choose 12-hour or 24-hour (Settings → Date &
+  time → **24-hour clock**, which already existed), but **12-hour is the
+  default** ("2:05 PM").
+- **Before:** the setting was on by default, and only the top bar's clock
+  followed it; Nexus, Messages, the Calendar, the lock screen, Settings'
+  sign-in list and the Audit Log always showed 24-hour times.
+- **Now** they all follow the setting, through one shared helper
+  (`meridian_config::clock`). It reads the setting at most every three
+  seconds, so long lists stay fast and a change shows quickly.
+- **The Calendar** accepts times typed either way: "2:30 PM", "2pm",
+  "12 am", "14:30". Its example times follow the setting ("9:00 AM" or
+  "09:00"). Events are still saved as "14:30" in the calendar file, so
+  the file reads the same whatever the setting (found in testing: saving
+  the shown time would have broken reading events back).
+- **Tests:** the helper (12 AM, 12 PM, seconds), AM/PM typing in the
+  Calendar, and the older tests updated to the new default. **In the test
+  computer:** with the default, the top bar showed "1:42 AM" and Nexus
+  "Today at 1:42 AM"; after turning 24-hour on, "01:52" and "Today at
+  01:42".

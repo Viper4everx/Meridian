@@ -1,2 +1,3 @@
 # Settings → Date & time (Milestone 14).
-clock_24h = true
+# 12-hour by default ("2:05 PM"); true shows "14:05" (D98).
+clock_24h = false

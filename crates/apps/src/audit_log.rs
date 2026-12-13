@@ -98,6 +98,11 @@ const MONTHS: [&str; 12] = [
 /// "2026-11-19T13:05:33Z" in a time zone `offset` seconds from UTC, as
 /// "19 Nov 2026 14:05:33". Unreadable times are shown as stored.
 pub fn local_time(utc: &str, offset: i64) -> String {
+    local_time_with(utc, offset, meridian_config::clock::clock_24h())
+}
+
+/// [`local_time`] with the clock style given (`h24`: 24-hour, D98).
+pub fn local_time_with(utc: &str, offset: i64, h24: bool) -> String {
     let parse = || -> Option<i64> {
         let (date, time) = utc.strip_suffix('Z')?.split_once('T')?;
         let mut d = date.split('-').map(|p| p.parse::<i64>().ok());
@@ -113,11 +118,14 @@ pub fn local_time(utc: &str, offset: i64) -> String {
     let (y, m, d) = meridian_audit::time::civil_from_days(local.div_euclid(86_400));
     let t = local.rem_euclid(86_400);
     format!(
-        "{d} {} {y} {:02}:{:02}:{:02}",
+        "{d} {} {y} {}",
         MONTHS[(m as usize).clamp(1, 12) - 1],
-        t / 3600,
-        t % 3600 / 60,
-        t % 60
+        meridian_config::clock::time_text_seconds(
+            (t / 3600) as u32,
+            (t % 3600 / 60) as u32,
+            (t % 60) as u32,
+            h24,
+        )
     )
 }
 
@@ -668,21 +676,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn times_are_shown_in_local_time() {
+    fn times_are_shown_in_local_time_with() {
         assert_eq!(
-            local_time("2026-11-19T13:05:33Z", 3600),
+            local_time_with("2026-11-19T13:05:33Z", 3600, true),
             "19 Nov 2026 14:05:33"
         );
         // Across midnight and a year.
         assert_eq!(
-            local_time("2026-12-31T23:30:00Z", 3600),
+            local_time_with("2026-12-31T23:30:00Z", 3600, true),
             "1 Jan 2027 00:30:00"
         );
         assert_eq!(
-            local_time("2026-03-01T00:10:00Z", -3600),
+            local_time_with("2026-03-01T00:10:00Z", -3600, true),
             "28 Feb 2026 23:10:00"
         );
-        assert_eq!(local_time("garbage", 0), "garbage");
+        assert_eq!(local_time_with("garbage", 0, true), "garbage");
+        // 12-hour, the default (D98).
+        assert_eq!(
+            local_time_with("2026-11-19T13:05:33Z", 3600, false),
+            "19 Nov 2026 2:05:33 PM"
+        );
     }
 
     #[test]

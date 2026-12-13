@@ -473,16 +473,22 @@ fn day_panel(c: &Calendar) -> Element<'_, Message> {
                         .text_size(14),
                 );
             if !f.all_day {
+                // Examples the way the clock shows times (D98).
+                let (from, to) = if meridian_config::clock::clock_24h() {
+                    ("09:00", "10:00")
+                } else {
+                    ("9:00 AM", "10:00 AM")
+                };
                 form = form.push(
                     row![
                         column![
                             text("Starts").size(12).color(look.text_2),
-                            field(look, "09:00", &f.start, Message::Start)
+                            field(look, from, &f.start, Message::Start)
                         ]
                         .spacing(3),
                         column![
                             text("Ends").size(12).color(look.text_2),
-                            field(look, "10:00", &f.end, Message::End)
+                            field(look, to, &f.end, Message::End)
                         ]
                         .spacing(3),
                     ]

@@ -18,9 +18,30 @@ pub struct Time {
 }
 
 impl Time {
-    /// "9:30", "09:30" or "930" → 9:30. None for anything else.
+    /// "9:30", "09:30", "930", "14:30", and with AM or PM ("2:30 PM",
+    /// "2pm", "12 am", D98) → the time. None for anything else.
     pub fn parse(text: &str) -> Option<Time> {
-        let t = text.trim();
+        let lower = text.trim().to_ascii_lowercase().replace('.', "");
+        let (t, half) = if let Some(rest) = lower.strip_suffix("am") {
+            (rest.trim(), Some(false))
+        } else if let Some(rest) = lower.strip_suffix("pm") {
+            (rest.trim(), Some(true))
+        } else {
+            (lower.as_str(), None)
+        };
+        let time = Self::parse_24(t)?;
+        match half {
+            None => Some(time),
+            // With AM/PM the hour is 1 to 12.
+            Some(_) if time.hour == 0 || time.hour > 12 => None,
+            Some(pm) => Some(Time {
+                hour: (time.hour % 12) + if pm { 12 } else { 0 },
+                minute: time.minute,
+            }),
+        }
+    }
+
+    fn parse_24(t: &str) -> Option<Time> {
         let (h, m) = match t.split_once(':') {
             Some((h, m)) => (h, m),
             None if (3..=4).contains(&t.len()) => t.split_at(t.len() - 2),
@@ -32,8 +53,15 @@ impl Time {
         (hour < 24 && minute < 60).then_some(Time { hour, minute })
     }
 
-    pub fn text(self) -> String {
+    /// As saved in the calendar file: always "09:00" (24-hour), whatever
+    /// the clock setting, so the file reads the same everywhere.
+    pub fn stored(self) -> String {
         format!("{:02}:{:02}", self.hour, self.minute)
+    }
+
+    /// As the clock shows times (12-hour unless Settings says 24, D98).
+    pub fn text(self) -> String {
+        meridian_config::clock::time(u32::from(self.hour), u32::from(self.minute))
     }
 }
 
@@ -187,8 +215,8 @@ fn save(file: &Path, events: &[Event]) -> std::io::Result<()> {
                 id: e.id,
                 title: e.title.clone(),
                 date: date_text(e.day),
-                start: e.start.map(Time::text),
-                end: e.end.map(Time::text),
+                start: e.start.map(Time::stored),
+                end: e.end.map(Time::stored),
                 note: e.note.clone(),
             })
             .collect(),
@@ -272,6 +300,19 @@ mod tests {
     }
 
     #[test]
+    fn times_with_am_and_pm() {
+        let t = |s: &str| Time::parse(s).map(|t| (t.hour, t.minute));
+        assert_eq!(t("2:30 PM"), Some((14, 30)));
+        assert_eq!(t("2pm"), Some((14, 0)));
+        assert_eq!(t("12 am"), Some((0, 0)));
+        assert_eq!(t("12:15 p.m."), Some((12, 15)));
+        assert_eq!(t("9:05am"), Some((9, 5)));
+        assert_eq!(t("14:30"), Some((14, 30)));
+        assert_eq!(t("13 pm"), None);
+        assert_eq!(t("0 am"), None);
+    }
+
+    #[test]
     fn the_form_is_checked() {
         let d = day(2026, 11, 24);
         assert_eq!(check(" ", d, true, "", "", ""), Err(EventError::NoTitle));
@@ -285,7 +326,8 @@ mod tests {
         );
         let e = check("Meeting", d, false, "9:00", "10:30", " Room 2B ")
             .unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(e.when(), "09:00 – 10:30");
+        // 12-hour, the default (D98).
+        assert_eq!(e.when(), "9:00 AM – 10:30 AM");
         assert_eq!(e.note, "Room 2B");
         let all = check("Holiday", d, true, "9", "", "").unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(all.when(), "All day");

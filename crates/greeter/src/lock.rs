@@ -99,7 +99,13 @@ fn clock() -> (String, String) {
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
             .unwrap_or_default()
     };
-    (run("+%H:%M"), run("+%A %e %B"))
+    // 12-hour unless Settings → Date & time says 24 (D98).
+    let time = if meridian_config::clock::clock_24h() {
+        "+%H:%M"
+    } else {
+        "+%-I:%M %p"
+    };
+    (run(time), run("+%A %e %B"))
 }
 
 fn update(state: &mut Lock, message: Message) -> Task<Message> {

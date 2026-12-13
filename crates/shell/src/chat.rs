@@ -221,7 +221,7 @@ pub fn time_label(sent_ms: u64, now_ms: u64, offset: i64) -> String {
     let (today, _) = dates::local(now_ms / 1000, offset);
     let days = dates::days_from_civil(today) - dates::days_from_civil(day);
     match days {
-        0 => format!("{:02}:{:02}", mins / 60, mins % 60),
+        0 => meridian_config::clock::time(mins / 60, mins % 60),
         1 => "Yesterday".into(),
         _ => format!(
             "{} {}",
@@ -2279,11 +2279,12 @@ mod tests {
     fn times_today_yesterday_and_earlier() {
         // 2026-11-24 15:30 UTC.
         let now = 1_795_534_200_000;
-        assert_eq!(time_label(now - 60_000, now, 0), "15:29");
+        // 12-hour, the default (D98).
+        assert_eq!(time_label(now - 60_000, now, 0), "3:29 PM");
         assert_eq!(time_label(now - 20 * 3_600_000, now, 0), "Yesterday");
         assert_eq!(time_label(now - 3 * 86_400_000, now, 0), "21 Nov");
         // An hour east: later on the clock.
-        assert_eq!(time_label(now - 60_000, now, 3600), "16:29");
+        assert_eq!(time_label(now - 60_000, now, 3600), "4:29 PM");
     }
 
     #[test]

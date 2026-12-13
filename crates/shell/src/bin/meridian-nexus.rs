@@ -2013,9 +2013,10 @@ fn when(t: Option<SystemTime>, offset: i64) -> String {
     };
     let (day, minutes) = local(secs, offset);
     let (today, _) = local(meridian_shell::dates::now_secs(), offset);
-    let time = format!("{:02}:{:02}", minutes / 60, minutes % 60);
+    let time = meridian_config::clock::time(minutes / 60, minutes % 60);
     // As in your theme pictures (D95): "Today at", "Yesterday at", then
-    // "Dec 7, 2026 at"; the time in 24 hours, like the clock.
+    // "Dec 7, 2026 at"; the time as the clock shows it (12-hour unless
+    // Settings says 24, D98).
     let days_ago = meridian_shell::dates::days_from_civil(today)
         - meridian_shell::dates::days_from_civil(day);
     match days_ago {

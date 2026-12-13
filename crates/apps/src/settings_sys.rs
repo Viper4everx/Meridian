@@ -349,12 +349,11 @@ pub fn when(secs: u64) -> String {
     ];
     let (day, minutes) = dates::local(secs, dates::local_offset());
     format!(
-        "{} {} {}, {:02}:{:02}",
+        "{} {} {}, {}",
         day.day,
         MONTHS[usize::from(day.month.clamp(1, 12) - 1)],
         day.year,
-        minutes / 60,
-        minutes % 60
+        meridian_config::clock::time(minutes / 60, minutes % 60)
     )
 }
 
