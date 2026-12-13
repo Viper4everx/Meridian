@@ -1,15 +1,17 @@
 //! Nexus's sidebar (your answer, decision D35): Home, Shared Drives, Storage
 //! Devices and Trash.
 
+use meridian_config::words::word;
+
 use std::path::{Path, PathBuf};
 
 /// The folders under "Home", in order: (label, the standard folder key in
 /// `~/.config/user-dirs.dirs`, the usual folder name).
 pub const HOME_FOLDERS: [(&str, &str, &str); 4] = [
-    ("Documents", "XDG_DOCUMENTS_DIR", "Documents"),
-    ("Gallery", "XDG_PICTURES_DIR", "Pictures"),
-    ("Music", "XDG_MUSIC_DIR", "Music"),
-    ("Downloads", "XDG_DOWNLOAD_DIR", "Downloads"),
+    (word("Documents"), "XDG_DOCUMENTS_DIR", "Documents"),
+    (word("Gallery"), "XDG_PICTURES_DIR", "Pictures"),
+    (word("Music"), "XDG_MUSIC_DIR", "Music"),
+    (word("Downloads"), "XDG_DOWNLOAD_DIR", "Downloads"),
 ];
 
 /// Online services Nexus knows. They are listed under Shared Drives only

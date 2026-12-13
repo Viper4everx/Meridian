@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use meridian_icons::AppSymbol;
+use meridian_config::words::{t, word};
 
 /// The drawer's categories, in the blueprint's order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -90,7 +91,7 @@ struct Known {
 const KNOWN: &[Known] = &[
     known(
         "qpdfview",
-        "PDF Reader",
+        word("PDF Reader"),
         Category::Office,
         AppSymbol::Document,
         "pdf_reader",
@@ -126,7 +127,7 @@ const KNOWN: &[Known] = &[
     ),
     known(
         "meridian-shortcuts",
-        "Shortcuts",
+        word("Shortcuts"),
         Category::System,
         AppSymbol::Keyboard,
         "shortcuts",
@@ -135,7 +136,7 @@ const KNOWN: &[Known] = &[
     ),
     known(
         "meridian-audit-log",
-        "Audit Log",
+        word("Audit Log"),
         Category::System,
         AppSymbol::Shield,
         "audit_log",
@@ -144,7 +145,7 @@ const KNOWN: &[Known] = &[
     ),
     known(
         "meridian-appearance",
-        "Appearance Studio",
+        word("Appearance Studio"),
         Category::System,
         AppSymbol::Palette,
         "appearance",
@@ -153,7 +154,7 @@ const KNOWN: &[Known] = &[
     ),
     known(
         "meridian-image-viewer",
-        "Image Viewer",
+        word("Image Viewer"),
         Category::InternetMedia,
         AppSymbol::Picture,
         "image_viewer",
@@ -162,7 +163,7 @@ const KNOWN: &[Known] = &[
     ),
     known(
         "meridian-contacts",
-        "Contacts",
+        word("Contacts"),
         Category::Communication,
         AppSymbol::Person,
         "contacts",
@@ -171,7 +172,7 @@ const KNOWN: &[Known] = &[
     ),
     known(
         "meridian-calculator",
-        "Calculator",
+        word("Calculator"),
         Category::Office,
         AppSymbol::Calculator,
         "calculator",
@@ -180,7 +181,7 @@ const KNOWN: &[Known] = &[
     ),
     known(
         "meridian-calendar",
-        "Calendar",
+        word("Calendar"),
         Category::Communication,
         AppSymbol::Calendar,
         "calendar",
@@ -189,7 +190,7 @@ const KNOWN: &[Known] = &[
     ),
     known(
         "meridian-app-center",
-        "App Center",
+        word("App Center"),
         Category::System,
         AppSymbol::Bag,
         "app_center",
@@ -198,7 +199,7 @@ const KNOWN: &[Known] = &[
     ),
     known(
         "meridian-settings",
-        "Settings",
+        word("Settings"),
         Category::System,
         AppSymbol::Sliders,
         "settings",
@@ -207,7 +208,7 @@ const KNOWN: &[Known] = &[
     ),
     known(
         "qps",
-        "Task Manager",
+        word("Task Manager"),
         Category::System,
         AppSymbol::Activity,
         "task_manager",
@@ -551,7 +552,7 @@ pub fn build_for(
             }
             apps.push(App {
                 id,
-                name: known.name.to_string(),
+                name: t(known.name).to_string(),
                 aliases,
                 category: known.category,
                 tile: Tile {

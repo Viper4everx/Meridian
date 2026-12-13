@@ -206,7 +206,7 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
         };
         col = col.push(entry(
             sym,
-            (*label).to_string(),
+            t(label).to_string(),
             Some(Location::Folder(path.clone())),
             current_home == Some(i),
         ));
@@ -326,7 +326,7 @@ pub(super) fn title_of(h: &Nexus) -> String {
             .unwrap_or_default(),
         Location::Folder(p) => {
             if let Some((label, _)) = h.folders.iter().find(|(_, f)| f == p) {
-                (*label).to_string()
+                t(label).to_string()
             } else if p == &h.home {
                 t("Home").into()
             } else {
