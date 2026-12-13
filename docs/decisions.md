@@ -2265,3 +2265,21 @@ corners and font:**
   computer:** with the default, the top bar showed "1:42 AM" and Nexus
   "Today at 1:42 AM"; after turning 24-hour on, "01:52" and "Today at
   01:42".
+
+## D99. Nexus's Trash: Restore and Delete Forever (2026-12-13)
+
+- **Your request:** in the Trash, the toolbar's **New Folder**, **Rename**
+  and **Delete** are replaced by **Restore** (puts what's selected back
+  where it was) and **Delete Forever**; **View** stays where it is.
+  **Empty Trash** stays as before (you didn't ask to remove it).
+- Restore works on everything selected at once. Delete Forever asks
+  first, as before: "Delete "New folder" forever? It can't be restored."
+  with **Cancel** and **Delete Forever**.
+- The right-click menu in the Trash uses the same words: **Restore** (was
+  "Put back") and **Delete Forever** (was "Delete permanently").
+- **Deleted column:** it showed the raw date ("2026-12-12 12:59:47"); it
+  now reads like the other dates ("Today at 12:59 PM") and follows the
+  12/24-hour setting (D98).
+- **Tested in the test computer:** two items in the Trash; Restore put
+  "Old notes.txt" back in Documents; Delete Forever asked, then removed
+  "New folder"; the Trash was empty.

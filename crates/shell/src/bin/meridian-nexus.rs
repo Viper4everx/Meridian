@@ -229,6 +229,8 @@ enum Message {
     /// The app picked in the Open with window: (path, command, app id).
     OpenWithPicked(Result<Option<(PathBuf, Vec<String>, String)>, String>),
     Restore(PathBuf),
+    /// The Trash's Restore button: everything selected goes back (D99).
+    RestoreSelected,
     EmptyTrash,
     SetView(View),
     /// The pointer is over an item in the icon view (or left it).
@@ -1238,6 +1240,25 @@ fn update(h: &mut Nexus, message: Message) -> Task<Message> {
             }
             return load(h.location.clone());
         }
+        Message::RestoreSelected => {
+            h.menu = None;
+            let names: Vec<String> = h
+                .selected
+                .iter()
+                .filter_map(|p| h.trashed.get(p).map(|t| t.name.clone()))
+                .collect();
+            if let Some(trash) = Trash::home() {
+                let failed: Vec<String> = names
+                    .iter()
+                    .filter_map(|n| trash.restore(n).err().map(|e| reason(&e)))
+                    .collect();
+                if let Some(why) = failed.first() {
+                    h.dialog = Some(Dialog::Problem(format!("Could not put it back: {why}")));
+                }
+            }
+            h.selected.clear();
+            return load(h.location.clone());
+        }
         Message::EmptyTrash => {
             h.menu = None;
             h.dialog = Some(Dialog::EmptyTrash);
@@ -1873,8 +1894,12 @@ impl Nexus {
                 }
                 // Sidebar and toolbar symbols: crisp 1.8-point lines at
                 // any size (D94); drawn at twice the size for sharpness.
-                3 => symbols::handle_with_line(SYMBOLS[usize::from(which)], px, px / 2, 2.4, colour),
-                _ => symbols::handle_with_line(SYMBOLS[usize::from(which)], px, px / 2, 1.8, colour),
+                3 => {
+                    symbols::handle_with_line(SYMBOLS[usize::from(which)], px, px / 2, 2.4, colour)
+                }
+                _ => {
+                    symbols::handle_with_line(SYMBOLS[usize::from(which)], px, px / 2, 1.8, colour)
+                }
             })
             .clone()
     }
@@ -2004,7 +2029,7 @@ fn shorten(name: &str, max: usize) -> String {
 }
 
 fn when(t: Option<SystemTime>, offset: i64) -> String {
-    use meridian_shell::dates::{local, MONTHS};
+    use meridian_shell::dates::local;
     let Some(secs) = t
         .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
@@ -2012,22 +2037,45 @@ fn when(t: Option<SystemTime>, offset: i64) -> String {
         return String::new();
     };
     let (day, minutes) = local(secs, offset);
+    day_and_time(day, minutes / 60, minutes % 60, offset)
+}
+
+/// As in your theme pictures (D95): "Today at", "Yesterday at", then
+/// "Dec 7, 2026 at"; the time as the clock shows it (12-hour unless
+/// Settings says 24, D98).
+fn day_and_time(day: meridian_shell::dates::Day, hour: u32, minute: u32, offset: i64) -> String {
+    use meridian_shell::dates::{days_from_civil, local, MONTHS};
     let (today, _) = local(meridian_shell::dates::now_secs(), offset);
-    let time = meridian_config::clock::time(minutes / 60, minutes % 60);
-    // As in your theme pictures (D95): "Today at", "Yesterday at", then
-    // "Dec 7, 2026 at"; the time as the clock shows it (12-hour unless
-    // Settings says 24, D98).
-    let days_ago = meridian_shell::dates::days_from_civil(today)
-        - meridian_shell::dates::days_from_civil(day);
-    match days_ago {
+    let time = meridian_config::clock::time(hour, minute);
+    match days_from_civil(today) - days_from_civil(day) {
         0 => format!("Today at {time}"),
         1 => format!("Yesterday at {time}"),
         _ => format!(
             "{} {}, {} at {time}",
-            &MONTHS[usize::from(day.month.max(1) - 1)][..3],
+            &MONTHS[usize::from(day.month.clamp(1, 12) - 1)][..3],
             day.day,
             day.year
         ),
+    }
+}
+
+/// When something went to the Trash ("2026-12-12T12:59:47", local time,
+/// as the Trash notes it), in the same words as the other dates (D99).
+fn deleted_when(stamp: &str, offset: i64) -> String {
+    let parse = || -> Option<(meridian_shell::dates::Day, u32, u32)> {
+        let (date, time) = stamp.split_once('T')?;
+        let mut d = date.split('-');
+        let day = meridian_shell::dates::Day {
+            year: d.next()?.parse().ok()?,
+            month: d.next()?.parse().ok()?,
+            day: d.next()?.parse().ok()?,
+        };
+        let mut t = time.split(':');
+        Some((day, t.next()?.parse().ok()?, t.next()?.parse().ok()?))
+    };
+    match parse() {
+        Some((day, hour, minute)) => day_and_time(day, hour, minute, offset),
+        None => stamp.replace('T', " "),
     }
 }
 
@@ -2120,7 +2168,10 @@ fn side_button<'a>(
             text_color: look.text,
             border: Border {
                 radius: (look.radius * 0.6).clamp(0.0, 14.0).into(),
-                color: look.side_box.filter(|_| active).unwrap_or(Color::TRANSPARENT),
+                color: look
+                    .side_box
+                    .filter(|_| active)
+                    .unwrap_or(Color::TRANSPARENT),
                 width: if active && look.side_box.is_some() {
                     1.0
                 } else {
@@ -2147,13 +2198,13 @@ fn sidebar(h: &Nexus) -> Element<'_, Message> {
                 .color(look.side_heading)
                 .wrapping(iced::widget::text::Wrapping::None),
         )
-            .padding(iced::Padding {
-                top: 14.0,
-                bottom: 4.0,
-                left: 10.0,
-                right: 10.0,
-            })
-            .into()
+        .padding(iced::Padding {
+            top: 14.0,
+            bottom: 4.0,
+            left: 10.0,
+            right: 10.0,
+        })
+        .into()
     };
     // The selected place in the theme's own way (D95, from your theme
     // pictures): a fill, a bar down its left side, an outline, its own
@@ -2582,30 +2633,50 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
         )),
         Location::Starred | Location::Cloud(_) => {}
     }
-    right.push(action(
-        Symbol::FolderPlus,
-        "New Folder",
-        in_folder.then_some(Message::NewFolder),
-        false,
-    ));
-    right.push(action(
-        Symbol::Pencil,
-        "Rename",
-        match h.selected.iter().next() {
-            Some(p) if (in_folder || h.location == Location::Starred) && h.selected.len() == 1 => {
-                Some(Message::StartRename(p.clone()))
-            }
-            _ => None,
-        },
-        false,
-    ));
-    right.push(action(
-        Symbol::Trash,
-        "Delete",
-        (!h.selected.is_empty() && !matches!(h.location, Location::Cloud(_)))
-            .then_some(Message::Delete),
-        false,
-    ));
+    // The Trash: Restore and Delete Forever instead of New Folder,
+    // Rename and Delete (your request, D99).
+    let in_trash = h.location == Location::Trash;
+    if in_trash {
+        right.push(action(
+            Symbol::Back,
+            "Restore",
+            (!h.selected.is_empty()).then_some(Message::RestoreSelected),
+            false,
+        ));
+        right.push(action(
+            Symbol::Trash,
+            "Delete Forever",
+            (!h.selected.is_empty()).then_some(Message::Delete),
+            false,
+        ));
+    } else {
+        right.push(action(
+            Symbol::FolderPlus,
+            "New Folder",
+            in_folder.then_some(Message::NewFolder),
+            false,
+        ));
+        right.push(action(
+            Symbol::Pencil,
+            "Rename",
+            match h.selected.iter().next() {
+                Some(p)
+                    if (in_folder || h.location == Location::Starred) && h.selected.len() == 1 =>
+                {
+                    Some(Message::StartRename(p.clone()))
+                }
+                _ => None,
+            },
+            false,
+        ));
+        right.push(action(
+            Symbol::Trash,
+            "Delete",
+            (!h.selected.is_empty() && !matches!(h.location, Location::Cloud(_)))
+                .then_some(Message::Delete),
+            false,
+        ));
+    }
     // The symbol of the view it switches to (D95, as in your pictures).
     right.push(action(
         if h.shown_view() == View::List {
@@ -3032,18 +3103,16 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
         .spacing(6)
         .align_y(Alignment::Center);
     if let Some((r, g, b)) = e.is_dir.then(|| h.colors.get(&e.path)).flatten() {
-        name_cell = name_cell.push(
-            container(Space::new().width(8).height(8)).style(move |_: &Theme| {
-                container::Style {
-                    background: Some(Background::Color(Color::from_rgb8(r, g, b))),
-                    border: Border {
-                        radius: 4.0.into(),
-                        ..Border::default()
-                    },
-                    ..container::Style::default()
-                }
-            }),
-        );
+        name_cell = name_cell.push(container(Space::new().width(8).height(8)).style(
+            move |_: &Theme| container::Style {
+                background: Some(Background::Color(Color::from_rgb8(r, g, b))),
+                border: Border {
+                    radius: 4.0.into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            },
+        ));
     }
     let lead = row![mark, h.list_picture(e, 16)]
         .spacing(6)
@@ -3076,12 +3145,15 @@ fn list_row<'a>(h: &'a Nexus, e: &'a Entry, offset: i64, index: usize) -> Elemen
                 );
             }
             cells.push(
-                text(t.deleted.replace('T', " "))
-                    .size(13)
-                    .color(look.text_2)
-                    .wrapping(iced::widget::text::Wrapping::None)
-                    .width(Length::FillPortion(COL_MODIFIED))
-                    .into(),
+                text(deleted_when(
+                    &t.deleted,
+                    meridian_shell::dates::local_offset(),
+                ))
+                .size(13)
+                .color(look.text_2)
+                .wrapping(iced::widget::text::Wrapping::None)
+                .width(Length::FillPortion(COL_MODIFIED))
+                .into(),
             );
         }
     } else {
@@ -3469,13 +3541,13 @@ fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
                 .push(menu_item(
                     h,
                     Symbol::Back,
-                    "Put back",
+                    "Restore",
                     Some(Message::Restore(t.clone())),
                 ))
                 .push(menu_item(
                     h,
                     Symbol::Trash,
-                    "Delete permanently",
+                    "Delete Forever",
                     Some(Message::Delete),
                 ))
                 .push(divider(look))
@@ -3760,24 +3832,24 @@ fn dialog_view<'a>(h: &'a Nexus, d: &'a Dialog) -> Element<'a, Message> {
                 format!("these {} items", paths.len())
             };
             (
-                format!("Delete {what} permanently?"),
+                format!("Delete {what} forever?"),
                 text(if h.location == Location::Trash {
-                    "They can't be put back."
+                    "They can't be restored."
                 } else {
-                    "They're on a drive that has no Trash, so they can't be put back."
+                    "They're on a drive that has no Trash, so they can't be restored."
                 })
                 .size(14)
                 .color(look.text_2)
                 .into(),
                 vec![
                     action("Cancel", Message::Cancel, false),
-                    action("Delete permanently", Message::Confirm, true),
+                    action("Delete Forever", Message::Confirm, true),
                 ],
             )
         }
         Dialog::EmptyTrash => (
             "Empty the Trash?".into(),
-            text("Everything in it is deleted permanently.")
+            text("Everything in it is deleted forever.")
                 .size(14)
                 .color(look.text_2)
                 .into(),
@@ -3840,7 +3912,10 @@ fn dialog_view<'a>(h: &'a Nexus, d: &'a Dialog) -> Element<'a, Message> {
                                 .map(|p| p.to_string_lossy().into_owned())
                                 .unwrap_or_default(),
                         ))
-                        .push(line("Deleted", t.deleted.replace('T', " ")));
+                        .push(line(
+                            "Deleted",
+                            deleted_when(&t.deleted, meridian_shell::dates::local_offset()),
+                        ));
                 }
                 None => {
                     col = col
