@@ -2273,7 +2273,8 @@ corners and font:**
   where it was) and **Delete Forever**; **View** stays where it is.
   **Empty Trash** stays as before (you didn't ask to remove it).
 - Restore works on everything selected at once. Delete Forever asks
-  first, as before: "Delete "New folder" forever? It can't be restored."
+  first, as before: "Delete "New folder" forever? They can't be
+  restored."
   with **Cancel** and **Delete Forever**.
 - The right-click menu in the Trash uses the same words: **Restore** (was
   "Put back") and **Delete Forever** (was "Delete permanently").
