@@ -1989,7 +1989,7 @@ impl Nexus {
 }
 
 /// Every symbol Nexus uses, so pictures can be remembered by number.
-const SYMBOLS: [Symbol; 30] = [
+const SYMBOLS: [Symbol; 31] = [
     Symbol::Folder,
     Symbol::Apps,
     Symbol::Document,
@@ -2021,6 +2021,8 @@ const SYMBOLS: [Symbol; 30] = [
     // The Trash's Restore and Delete Forever (D99).
     Symbol::Restore,
     Symbol::TrashForever,
+    // A network drive's Forget (D99).
+    Symbol::Close,
 ];
 
 fn shorten(name: &str, max: usize) -> String {
@@ -2473,13 +2475,6 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
                 .on_press_maybe(msg),
         )
     };
-    let word_button = |label: &'static str, msg: Option<Message>| {
-        Element::from(
-            plain_button(look, text(label).size(13).into(), false)
-                .padding([6, 12])
-                .on_press_maybe(msg),
-        )
-    };
 
     // Left: Back and Forward side by side in one rounded frame, then the
     // folder's name.
@@ -2623,11 +2618,19 @@ fn toolbar(h: &Nexus) -> Element<'_, Message> {
                 .find(|d| p.starts_with(saved_drives::mount_point(h.uid, d)))
             {
                 let at = saved_drives::mount_point(h.uid, d);
-                right.push(word_button(
+                // With icons, like the other buttons (your request, D99).
+                right.push(action(
+                    Symbol::Eject,
                     "Disconnect",
                     Some(Message::DisconnectDrive(at.clone())),
+                    false,
                 ));
-                right.push(word_button("Forget", Some(Message::ForgetDrive(at))));
+                right.push(action(
+                    Symbol::Close,
+                    "Forget",
+                    Some(Message::ForgetDrive(at)),
+                    false,
+                ));
             }
         }
         // With an icon, like the other buttons (your request, D99).

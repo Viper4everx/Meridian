@@ -9,10 +9,21 @@ every milestone.
 | :-- | :-- | :-- |
 | Not yet tried on the real Tor network: my build machine can't reach it (its internet is filtered). The exchange itself is tested (three people, rooms, someone pretending to be someone else), over local connections | Needs two computers on the internet | first test on two real computers |
 | A message only arrives while both computers are on | Peer to peer, no server to hold it (your answer) | stays |
-| Friend codes are long (136 letters and digits), meant to be copied and pasted | They hold the Tor address and the key; shorter would need a server | stays (a QR code could come later, if you want it) |
+| ~~Friend codes are long (136 letters and digits), meant to be copied and pasted~~ | Done: friends are added by QR code only, from a picture or read off the screen; the text code is hidden (your answers, D96). A short code would need a server or the friend's computer to be on, so you chose not to | D96 |
 | Someone added by code shows as "Someone" until their computer answers once | The code holds no name | stays |
 | Categories are kept on the computer they were made on | Nothing is stored anywhere else (your answer) | stays |
 | Tor uses a little data in the background while the computer is on | So messages can arrive (your answer) | stays |
+
+## D96–D99 (2026-12-12/13)
+
+| Gap | Why | Comes in |
+| :-- | :-- | :-- |
+| Plugging a screen in or out while Amana runs is not tested | The test computer's second screen can't send that signal (tested: both screens at start, and Super+M) | your ThinkPad test |
+| The "Audit log readers" card is not tested on screen | It only shows on an organization computer | an organization computer |
+| The "Not delivered yet" note and adding a friend by QR code between two computers are not tested | Need two computers on the internet (the parts have unit tests; reading a QR code from a picture and from the screen was tested) | two real computers |
+| The Calculator window doesn't grow by itself when Scientific or Finance need more room | Amana's window manager decides window sizes; widening it by hand works | stays |
+| Network drives' Disconnect and Forget icons are not seen on screen | Needs a network drive to connect to | next test with a network drive |
+| About a dozen places still check on a timer (Contacts, Wi-Fi and battery panels, App Center, Calendar...) | Only Messages was changed so far (D91) | your plan, "polling part 2" |
 
 ## Milestone 19 (roles: Admin and User)
 

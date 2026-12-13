@@ -2293,3 +2293,7 @@ corners and font:**
   it. The toolbar in the Trash is now **Empty Trash**, **Restore** and
   **View**. Deleting only some items forever stays in the right-click
   menu (**Delete Forever**) and on the Delete key; both ask first.
+- **Network drives (your request):** **Disconnect** (eject icon) and
+  **Forget** (✕ icon) are icon buttons like the rest of the toolbar; no
+  plain text buttons are left in Nexus's toolbar. Not seen on screen yet
+  (it needs a network drive); clippy and tests pass.
