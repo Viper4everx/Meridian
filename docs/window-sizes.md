@@ -46,7 +46,7 @@ past its minimum stopped at 240 × 140 with the title and both buttons intact.
 
 | Window | Minimum size | Breakpoints | Notes |
 | :-- | :-- | :-- | :-- |
-| Calculator | 300 × 440 | Below 560 wide (820 in Scientific, D97) the tape takes turns with the keys | Keys grow with the window |
+| Calculator | 300 × 440 (opens at 380 × 520) | Below 560 wide (820 in Scientific, D97) the tape takes turns with the keys | Keys grow with the window |
 | Calendar | 420 × 560 | Below 760 wide the day panel moves under the month | Long event names wrap |
 | Settings | 420 × 480 | Below 700 wide the page list and the page take turns ("‹ All settings" goes back) | Choices wrap onto more lines; pages scroll |
 

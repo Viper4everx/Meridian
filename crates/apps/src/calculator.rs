@@ -23,6 +23,33 @@
 mod fin_math;
 mod sci_math;
 
+/// Finance boxes side by side, or one under another when the window is
+/// narrow (the Calculator starts narrow, D97 style pass):
+/// `fields![c; box, box].spacing(10)`.
+macro_rules! fields {
+    ($c:expr; $($f:expr),+ $(,)?) => {
+        Fields {
+            narrow: $c.width < NARROW,
+            items: vec![$($f),+],
+        }
+    };
+}
+
+struct Fields<'a> {
+    narrow: bool,
+    items: Vec<Element<'a, Message>>,
+}
+
+impl<'a> Fields<'a> {
+    fn spacing(self, gap: u32) -> Element<'a, Message> {
+        if self.narrow {
+            Column::with_children(self.items).spacing(gap).into()
+        } else {
+            Row::with_children(self.items).spacing(gap).into()
+        }
+    }
+}
+
 use std::time::{Duration, Instant};
 
 use iced::keyboard::{key::Named, Key, Modifiers};
@@ -38,6 +65,10 @@ use meridian_shell::style::{over, solid, Look};
 const NARROW: f32 = 560.0;
 const NARROW_SCIENTIFIC: f32 = 820.0;
 const TAPE_W: f32 = 240.0;
+/// The window's first size: narrow like a pocket calculator (your
+/// picture). Scientific and Finance fit it too; a wider window gives them
+/// more room.
+const START: iced::Size = iced::Size::new(380.0, 520.0);
 /// How long a key stays lit after being typed.
 const FLASH: Duration = Duration::from_millis(160);
 
@@ -89,11 +120,11 @@ enum K {
 
 /// The keypad, row by row (Basic, and the right half of Scientific).
 const KEYS: [[K; 4]; 5] = [
-    [K::Clear, K::Negate, K::Percent, K::Op(Op::Div)],
+    [K::Clear, K::Back, K::Percent, K::Op(Op::Div)],
     [K::Digit(7), K::Digit(8), K::Digit(9), K::Op(Op::Mul)],
     [K::Digit(4), K::Digit(5), K::Digit(6), K::Op(Op::Sub)],
     [K::Digit(1), K::Digit(2), K::Digit(3), K::Op(Op::Add)],
-    [K::Back, K::Digit(0), K::Point, K::Equals],
+    [K::Negate, K::Digit(0), K::Point, K::Equals],
 ];
 
 /// The Scientific keys, row by row (the left half of Scientific).
@@ -271,7 +302,7 @@ fn label(c: &Calculator, k: K) -> String {
         K::Percent => "%".into(),
         K::Negate => "±".into(),
         K::Back => "⌫".into(),
-        K::Clear => "C".into(),
+        K::Clear => "AC".into(),
         K::Equals => "=".into(),
         K::Sci(S::Angle) => if c.sci.radians { "Rad" } else { "Deg" }.into(),
         K::Sci(s) => s.label(c.sci.second).into(),
@@ -538,19 +569,41 @@ fn narrow_below(tab: Tab) -> f32 {
     }
 }
 
+/// A key's face colour, edge colour and text colour (your picture, D97
+/// style pass): every key the same soft face with a thin edge; operators
+/// tinted with the accent; = solid accent. Made from the theme's colours.
+fn key_colors(look: Look, k: K) -> (Color, Color, Color) {
+    let surface = solid(look.surface);
+    match k {
+        K::Equals => (look.accent, look.accent, look.on_accent),
+        K::Op(_) => (
+            over(look.accent, 0.20, surface),
+            over(look.accent, 0.34, surface),
+            over(look.accent, 0.45, look.text),
+        ),
+        _ => (
+            over(look.ink, 0.07, surface),
+            over(look.ink, 0.15, surface),
+            look.text,
+        ),
+    }
+}
+
+/// The theme's font, a little heavier (the picture's keys and answer).
+fn medium(look: Look) -> iced::Font {
+    iced::Font {
+        weight: iced::font::Weight::Medium,
+        ..look.font
+    }
+}
+
 fn key_button(c: &Calculator, k: K) -> Element<'_, Message> {
     let look = c.look;
     let lit = c.lit.is_some_and(|(l, _)| l == k) || (k == K::Sci(S::Second) && c.sci.second);
-    let (base, fg) = match k {
-        K::Equals => (look.accent, look.on_accent),
-        K::Op(_) => (over(look.accent, 0.22, solid(look.surface)), look.text),
-        K::Clear | K::Negate | K::Percent | K::Back => (solid(look.surface_3), look.text),
-        K::Sci(_) => (solid(look.surface_3), look.text),
-        _ => (solid(look.surface_2), look.text),
-    };
-    let size = if matches!(k, K::Sci(_)) { 17 } else { 22 };
+    let (base, edge, fg) = key_colors(look, k);
+    let size = if matches!(k, K::Sci(_)) { 15 } else { 19 };
     button(
-        container(text(label(c, k)).size(size).color(fg).font(look.font))
+        container(text(label(c, k)).size(size).color(fg).font(medium(look)))
             .center_x(Length::Fill)
             .center_y(Length::Fill),
     )
@@ -562,7 +615,7 @@ fn key_button(c: &Calculator, k: K) -> Element<'_, Message> {
         let pressed = lit || matches!(status, button::Status::Pressed);
         button::Style {
             background: Some(Background::Color(if pressed {
-                over(look.ink, 0.22, base)
+                over(look.ink, 0.20, base)
             } else if hover {
                 over(look.ink, 0.08, base)
             } else {
@@ -570,14 +623,93 @@ fn key_button(c: &Calculator, k: K) -> Element<'_, Message> {
             })),
             text_color: fg,
             border: Border {
-                radius: corners(look, 10.0).into(),
-                color: if lit { look.accent } else { Color::TRANSPARENT },
-                width: if lit { 2.0 } else { 0.0 },
+                radius: corners(look, 8.0).into(),
+                color: if lit { look.accent } else { edge },
+                width: if lit { 2.0 } else { 1.0 },
             },
             ..button::Style::default()
         }
     })
     .on_press(Message::Press(k))
+    .into()
+}
+
+/// Choices joined into one switch (your picture): the chosen one filled
+/// with the accent. Used for the tabs and Finance's forms.
+fn switch<'a>(look: Look, rtl: bool, parts: Vec<(&'a str, Message, bool)>) -> Element<'a, Message> {
+    let mut row_parts: Vec<Element<'a, Message>> = parts
+        .into_iter()
+        .map(|(name, msg, on)| {
+            button(
+                text(name)
+                    .size(14)
+                    .font(medium(look))
+                    .color(if on { look.on_accent } else { look.text_2 })
+                    .width(Length::Fill)
+                    .align_x(iced::alignment::Horizontal::Center),
+            )
+            .width(Length::Fill)
+            .padding([7, 10])
+            .style(move |_, status| button::Style {
+                background: if on {
+                    Some(Background::Color(look.accent))
+                } else if status == button::Status::Hovered {
+                    Some(Background::Color(over(look.ink, 0.08, solid(look.surface))))
+                } else {
+                    None
+                },
+                text_color: look.text,
+                border: Border {
+                    radius: corners(look, 8.0).into(),
+                    ..Border::default()
+                },
+                ..button::Style::default()
+            })
+            .on_press(msg)
+            .into()
+        })
+        .collect();
+    if rtl {
+        row_parts.reverse();
+    }
+    container(Row::with_children(row_parts).spacing(4))
+        .padding(4)
+        .width(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(over(look.ink, 0.05, solid(look.surface)))),
+            border: Border {
+                radius: corners(look, 11.0).into(),
+                color: over(look.ink, 0.12, solid(look.surface)),
+                width: 1.0,
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// A small text link inside the display ("Copy", "History").
+fn link<'a>(look: Look, words: &'a str, msg: Message, on: bool) -> Element<'a, Message> {
+    button(
+        text(words)
+            .size(13)
+            .font(look.font)
+            .color(if on { look.accent } else { look.text_2 }),
+    )
+    .padding([2, 6])
+    .style(move |_, status| button::Style {
+        background: (status == button::Status::Hovered).then_some(Background::Color(over(
+            look.ink,
+            0.08,
+            solid(look.surface),
+        ))),
+        text_color: look.text_2,
+        border: Border {
+            radius: corners(look, 5.0).into(),
+            ..Border::default()
+        },
+        ..button::Style::default()
+    })
+    .on_press(msg)
     .into()
 }
 
@@ -642,55 +774,93 @@ fn display(c: &Calculator) -> Element<'_, Message> {
     };
     // Long numbers get a smaller size so they always fit on one line.
     let size = match big.chars().count() {
-        0..=12 => 44,
-        13..=17 => 34,
-        18..=26 => 26,
-        _ => 20,
+        0..=10 => 40,
+        11..=15 => 32,
+        16..=24 => 24,
+        _ => 18,
     };
     let align = if c.rtl {
         iced::alignment::Horizontal::Left
     } else {
         iced::alignment::Horizontal::Right
     };
+    // The top line: Deg/Rad as a chip (Scientific), Copy, and History
+    // on the far side (your picture).
+    let chip: Element<'_, Message> = if note.is_empty() {
+        Space::new().width(0).into()
+    } else {
+        container(
+            text(note.to_uppercase())
+                .size(11)
+                .font(medium(look))
+                .color(look.text_2),
+        )
+        .padding([2, 7])
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(over(look.ink, 0.12, solid(look.surface)))),
+            border: Border {
+                radius: corners(look, 4.0).into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        })
+        .into()
+    };
     let mut top = vec![
-        text(note)
-            .size(13)
-            .color(look.text_2)
-            .font(look.font)
-            .into(),
-        text(small)
-            .size(15)
-            .font(look.font)
-            .color(look.text_2)
-            .wrapping(iced::widget::text::Wrapping::None)
-            .width(Length::Fill)
-            .align_x(align)
-            .into(),
+        chip,
+        link(
+            look,
+            if c.copied.is_some() { "Copied" } else { "Copy" },
+            Message::Copy,
+            false,
+        ),
+        Space::new().width(Length::Fill).into(),
+        link(look, "History", Message::ToggleTape, c.tape_shown),
     ];
     if c.rtl {
         top.reverse();
     }
+    // A touch darker than the window (lighter on light themes), with a
+    // thin edge: the picture's display.
+    let face = if look.light {
+        over(Color::WHITE, 0.55, solid(look.surface))
+    } else {
+        over(Color::BLACK, 0.18, solid(look.surface))
+    };
     container(
         column![
-            Row::with_children(top).spacing(8),
+            Row::with_children(top)
+                .spacing(6)
+                .align_y(Alignment::Center),
+            text(small)
+                .size(14)
+                .font(look.font)
+                .color(look.text_2)
+                .wrapping(iced::widget::text::Wrapping::None)
+                .width(Length::Fill)
+                .align_x(align),
             text(big)
                 .size(size)
-                .font(look.font)
+                .font(iced::Font {
+                    weight: iced::font::Weight::Semibold,
+                    ..look.font
+                })
                 .color(if error { look.red } else { look.text })
                 .wrapping(iced::widget::text::Wrapping::None)
                 .width(Length::Fill)
                 .align_x(align),
         ]
-        .spacing(4),
+        .spacing(2),
     )
-    .padding([14, 18])
+    .padding([12, 16])
     .width(Length::Fill)
     .clip(true)
     .style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(solid(look.surface_2))),
+        background: Some(Background::Color(face)),
         border: Border {
-            radius: corners(look, 10.0).into(),
-            ..Border::default()
+            radius: corners(look, 12.0).into(),
+            color: over(look.ink, 0.12, solid(look.surface)),
+            width: 1.0,
         },
         ..container::Style::default()
     })
@@ -698,13 +868,13 @@ fn display(c: &Calculator) -> Element<'_, Message> {
 }
 
 fn key_block<'a>(c: &'a Calculator, keys: &[[K; 4]; 5]) -> Element<'a, Message> {
-    let mut rows = Column::new().spacing(8).height(Length::Fill);
+    let mut rows = Column::new().spacing(7).height(Length::Fill);
     for r in keys {
         let mut keys: Vec<Element<'_, Message>> = r.iter().map(|k| key_button(c, *k)).collect();
         if c.rtl {
             keys.reverse();
         }
-        rows = rows.push(Row::with_children(keys).spacing(8).height(Length::Fill));
+        rows = rows.push(Row::with_children(keys).spacing(7).height(Length::Fill));
     }
     rows.into()
 }
@@ -767,7 +937,11 @@ fn tape(c: &Calculator) -> Element<'_, Message> {
             );
     }
     let mut head = vec![
-        text("Tape").size(14).color(look.text).into(),
+        text("History")
+            .size(14)
+            .font(medium(look))
+            .color(look.text)
+            .into(),
         Space::new().width(Length::Fill).into(),
         small_button(look, "Clear", Message::ClearTape, false),
     ];
@@ -852,29 +1026,23 @@ fn subheading(look: Look, words: &str) -> Element<'_, Message> {
 
 fn finance(c: &Calculator) -> Element<'_, Message> {
     let look = c.look;
-    let mut forms = vec![
-        small_button(
-            look,
-            "Loan",
-            Message::Form(Form::Loan),
-            c.form == Form::Loan,
-        ),
-        small_button(
-            look,
-            "Savings",
-            Message::Form(Form::Savings),
-            c.form == Form::Savings,
-        ),
-        small_button(
-            look,
-            "Percent",
-            Message::Form(Form::Percent),
-            c.form == Form::Percent,
-        ),
-    ];
-    if c.rtl {
-        forms.reverse();
-    }
+    let forms = switch(
+        look,
+        c.rtl,
+        vec![
+            ("Loan", Message::Form(Form::Loan), c.form == Form::Loan),
+            (
+                "Savings",
+                Message::Form(Form::Savings),
+                c.form == Form::Savings,
+            ),
+            (
+                "Percent",
+                Message::Form(Form::Percent),
+                c.form == Form::Percent,
+            ),
+        ],
+    );
     let body: Element<'_, Message> = match c.form {
         Form::Loan => {
             let result = match (
@@ -887,7 +1055,7 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
             };
             column![
                 subheading(look, "Loan or mortgage"),
-                row![
+                fields![c;
                     field(c, "Amount borrowed", F::LoanAmount, "250,000"),
                     field(c, "Yearly interest rate (%)", F::LoanRate, "6"),
                     field(c, "Years", F::LoanYears, "30"),
@@ -932,12 +1100,12 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
             };
             column![
                 subheading(look, "Savings growth"),
-                row![
+                fields![c;
                     field(c, "Starting amount", F::SaveStart, "10,000"),
                     field(c, "Each month (optional)", F::SaveMonthly, "100"),
                 ]
                 .spacing(10),
-                row![
+                fields![c;
                     field(c, "Yearly interest rate (%)", F::SaveRate, "5"),
                     field(c, "Years", F::SaveYears, "10"),
                 ]
@@ -973,21 +1141,17 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
                 (Some(cost), Some(p)) => fin_math::markup(cost, p),
                 _ => None,
             };
-            let mut kinds = vec![
-                small_button(look, "Markup on cost", Message::Margin(false), !c.margin),
-                small_button(
-                    look,
-                    "Profit margin on price",
-                    Message::Margin(true),
-                    c.margin,
-                ),
-            ];
-            if c.rtl {
-                kinds.reverse();
-            }
+            let kinds = switch(
+                look,
+                c.rtl,
+                vec![
+                    ("Markup on cost", Message::Margin(false), !c.margin),
+                    ("Profit margin on price", Message::Margin(true), c.margin),
+                ],
+            );
             column![
                 subheading(look, "Percent change"),
-                row![
+                fields![c;
                     field(c, "From", F::ChangeFrom, "80"),
                     field(c, "To", F::ChangeTo, "100"),
                 ]
@@ -1003,7 +1167,7 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
                     "Fill in both numbers.",
                 ),
                 subheading(look, "Discount"),
-                row![
+                fields![c;
                     field(c, "Price", F::DiscountPrice, "80"),
                     field(c, "Discount (%)", F::DiscountOff, "25"),
                 ]
@@ -1021,8 +1185,8 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
                     "Fill in the price and the discount.",
                 ),
                 subheading(look, "Markup or margin"),
-                Row::with_children(kinds).spacing(8),
-                row![
+                kinds,
+                fields![c;
                     field(c, "Cost", F::MarkupCost, "50"),
                     field(
                         c,
@@ -1050,7 +1214,7 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
         }
     };
     column![
-        Row::with_children(forms).spacing(8),
+        forms,
         scrollable(container(body).padding(iced::Padding::ZERO.right(12))).height(Length::Fill),
     ]
     .spacing(14)
@@ -1061,42 +1225,19 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
 fn view(c: &Calculator) -> Element<'_, Message> {
     let look = c.look;
     let narrow = c.width < narrow_below(c.tab);
-    let mut tools = vec![
-        small_button(look, "Basic", Message::Tab(Tab::Basic), c.tab == Tab::Basic),
-        small_button(
-            look,
-            "Scientific",
-            Message::Tab(Tab::Scientific),
-            c.tab == Tab::Scientific,
-        ),
-        small_button(
-            look,
-            "Finance",
-            Message::Tab(Tab::Finance),
-            c.tab == Tab::Finance,
-        ),
-        Space::new().width(Length::Fill).into(),
-    ];
-    if c.tab != Tab::Finance {
-        tools.push(small_button(
-            look,
-            if c.copied.is_some() { "Copied" } else { "Copy" },
-            Message::Copy,
-            false,
-        ));
-        tools.push(small_button(
-            look,
-            "Tape",
-            Message::ToggleTape,
-            c.tape_shown,
-        ));
-    }
-    if c.rtl {
-        tools.reverse();
-    }
-    let tools = Row::with_children(tools)
-        .spacing(8)
-        .align_y(Alignment::Center);
+    let tools = switch(
+        look,
+        c.rtl,
+        vec![
+            ("Standard", Message::Tab(Tab::Basic), c.tab == Tab::Basic),
+            (
+                "Scientific",
+                Message::Tab(Tab::Scientific),
+                c.tab == Tab::Scientific,
+            ),
+            ("Finance", Message::Tab(Tab::Finance), c.tab == Tab::Finance),
+        ],
+    );
     if c.tab == Tab::Finance {
         return container(column![tools, finance(c)].spacing(14))
             .padding(16)
@@ -1111,7 +1252,7 @@ fn view(c: &Calculator) -> Element<'_, Message> {
         keypad(c)
     };
     let left = column![tools, display(c), main]
-        .spacing(12)
+        .spacing(10)
         .width(Length::Fill)
         .height(Length::Fill);
     let body: Element<'_, Message> = if c.tape_shown && !narrow {
@@ -1185,8 +1326,9 @@ fn main() -> iced::Result {
                     boxes: Default::default(),
                     margin: false,
                     tape: Vec::new(),
-                    tape_shown: true,
-                    width: 720.0,
+                    // History opens with the History link (your picture).
+                    tape_shown: false,
+                    width: 380.0,
                     lit: None,
                     copied: None,
                 },
@@ -1207,9 +1349,9 @@ fn main() -> iced::Result {
     .window(iced::window::Settings {
         // See-through themes, with blur behind (D88).
         transparent: true,
-        size: iced::Size::new(640.0, 520.0),
+        size: START,
         // See docs/window-sizes.md: below 560 wide (820 in Scientific) the
-        // tape takes turns with the keys.
+        // history takes turns with the keys.
         min_size: Some(iced::Size::new(300.0, 440.0)),
         platform_specific: iced::window::settings::PlatformSpecific {
             application_id: "meridian-calculator".into(),

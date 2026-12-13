@@ -2219,3 +2219,27 @@ the theme's colours when it opened. Now also:
 - **Tested in the test computer:** all 19 themes switched while the
   Calculator stayed open; each picture showed the theme's colours, font
   and corners.
+
+**New look, from your picture (2026-12-13), in every theme's own colours,
+corners and font:**
+- **Tabs** are one joined switch: **Standard** (was "Basic") |
+  Scientific | Finance, the chosen one filled with the accent. Finance's
+  Loan | Savings | Percent and Markup | Margin choices use the same switch.
+- **Display:** a card a touch darker than the window (lighter on light
+  themes) with a thin edge; a **DEG/RAD chip** (Scientific), a **Copy**
+  link and a **History** link on its top line; the sum small and the
+  answer large and bold.
+- **Keys:** all one soft face with a thin edge; operators tinted with the
+  accent; **=** solid accent. Top row **AC ⌫ % ÷**, bottom row
+  **± 0 . =** (⌫ moved up and ± down, as in the picture).
+- **History** (was "Tape") is hidden at first; the History link shows it.
+- **Window:** opens narrow, 380 × 520, like the picture. Scientific and
+  Finance fit it (Finance's boxes stack one under another); a wider window
+  gives them more room. *Not possible:* growing the window by itself when
+  a tab needs room: Amana's window manager decides window sizes (tried; it
+  left a dark frame, so it was removed).
+- *Different from the picture:* "History" sits in the display, not in
+  the title bar, because Amana draws every app's title bar the same way;
+  the DEG chip shows only in Scientific (it means nothing in Standard).
+- **Tested in the test computer:** all 19 themes, Standard, Scientific,
+  Finance and History.
