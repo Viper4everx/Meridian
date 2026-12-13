@@ -52,9 +52,9 @@ pub(super) fn dialog_view<'a>(h: &'a Nexus, d: &'a Dialog) -> Element<'a, Messag
             (
                 tf("Delete {what} forever?", &[("what", &what)]),
                 text(if h.location == Location::Trash {
-                    t("They can'trashed be restored.")
+                    t("They can't be restored.")
                 } else {
-                    t("They're on a drive that has no Trash, so they can'trashed be restored.")
+                    t("They're on a drive that has no Trash, so they can't be restored.")
                 })
                 .size(14)
                 .color(look.text_2)

@@ -154,7 +154,7 @@ async fn load() -> Snapshot {
         .await
         .is_ok_and(|t| t.trim() == "enabled");
     let networks = if wifi_present && wifi_on {
-        let known = run("nmcli", &["-t", "-f", t("NAME,TYPE"), "connection", "show"])
+        let known = run("nmcli", &["-t", "-f", "NAME,TYPE", "connection", "show"])
             .await
             .map(|t| radios::parse_known(&t))
             .unwrap_or_default();
@@ -163,7 +163,7 @@ async fn load() -> Snapshot {
             &[
                 "-t",
                 "-f",
-                t("IN-USE,SSID,SIGNAL,SECURITY"),
+                "IN-USE,SSID,SIGNAL,SECURITY",
                 "device",
                 "wifi",
                 "list",
@@ -181,10 +181,10 @@ async fn load() -> Snapshot {
         .unwrap_or((false, false));
     let mut devices = Vec::new();
     if bt_on {
-        let paired = run("bluetoothctl", &["devices", t("Paired")])
+        let paired = run("bluetoothctl", &["devices", "Paired"])
             .await
             .unwrap_or_default();
-        let connected = run("bluetoothctl", &["devices", t("Connected")])
+        let connected = run("bluetoothctl", &["devices", "Connected"])
             .await
             .unwrap_or_default();
         let all = run("bluetoothctl", &["devices"]).await.unwrap_or_default();

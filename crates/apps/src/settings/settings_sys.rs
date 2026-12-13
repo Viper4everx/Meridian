@@ -310,11 +310,11 @@ pub struct Network {
 }
 
 pub async fn network() -> Network {
-    let (wifi, vpn) = run("nmcli", &["-t", "-f", t("NAME,TYPE"), "connection", "show"])
+    let (wifi, vpn) = run("nmcli", &["-t", "-f", "NAME,TYPE", "connection", "show"])
         .await
         .map(|t| saved_connections(&t))
         .unwrap_or_default();
-    let bluetooth = run("bluetoothctl", &["devices", t("Paired")])
+    let bluetooth = run("bluetoothctl", &["devices", "Paired"])
         .await
         .map(|t| meridian_shell::status::radios::parse_bt_devices(&t))
         .unwrap_or_default();
