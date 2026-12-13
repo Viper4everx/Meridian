@@ -2336,3 +2336,28 @@ corners and font:**
   nothing uses the processor while idle. The sound icon's change on mute
   could not be seen (the test computer has only a pretend speaker
   without volume) — check on your ThinkPad.
+
+## D101. Translations: which languages, and the plan (2026-12-13)
+
+- **Your list:** Japanese, Korean, Chinese, German, Italian, French,
+  Spanish, Dutch, Portuguese, Russian, Arabic, Hindi, Indonesian and
+  English (UK). Not every language in the world (your words).
+- **Your answers:** Chinese is **Simplified**; Portuguese is **Brazil's**;
+  Spanish is **one neutral Spanish** for everywhere; English is **US by
+  default** with **UK** as the extra one.
+- **Screen reader support** is skipped for now (your answer).
+- **Only Amana's own words** are translated (about 1,200: menus,
+  Settings, Nexus, messages). Apps such as Brave bring their own.
+- **How:** all of Amana's English moves into one file; each language is
+  one more file with the same list. A language without a file, or a
+  word missing from one, shows English. Adding a language later is one
+  file, no code changes.
+- **Who translates:** I write first drafts; each should be checked by
+  someone who speaks the language.
+- **Already in place:** fonts for Japanese, Korean, Chinese, Arabic and
+  Hindi are on the ISO; Arabic's right-to-left layout already works; the
+  toolkit draws joined letters (Arabic, Hindi) properly for any
+  non-English text. Still to be seen on screen.
+- **Steps:** (1) move the English out and add one language to prove it;
+  (2) the other languages a few at a time; (3) check each on screen,
+  Arabic and Hindi especially.

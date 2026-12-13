@@ -44,8 +44,10 @@ your request.
 
 ## Still to do
 - **From your plan (`amana-meridian-v2-action-plan.md`):**
-  1. Plan translations (Amana in other languages). Screen reader
-     support is skipped for now (your answer, 2026-12-13).
+  1. Translations (D101): Japanese, Korean, Chinese (Simplified),
+     German, Italian, French, Spanish (neutral), Dutch, Portuguese
+     (Brazil), Russian, Arabic, Hindi, Indonesian, English (UK). Screen
+     reader support is skipped for now (your answer, 2026-12-13).
 - **Needs real computers (try build18):**
   2. Your ThinkPad: sleep and wake, the sound icon changing by itself, disk PIN, fingerprint reader,
      NVIDIA, camera, printer, external monitors (plugging a screen in and
