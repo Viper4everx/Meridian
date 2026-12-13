@@ -105,6 +105,10 @@ pub struct Look {
     /// (the visual pass's richer highlights, D29).
     pub ink: Color,
     pub radius: f32,
+    /// The theme's own corner roundness (its window corners), for controls
+    /// that should look like the theme: square in CRT Terminal, round in
+    /// Grid Matte (the Calculator's keys, D97).
+    pub corner: f32,
     /// How solid menus, panels and windows are (Appearance Studio).
     pub opacity: f32,
     pub light: bool,
@@ -296,6 +300,9 @@ impl Look {
             },
             ink: accent_tint(color(c.line), color(c.accent)),
             radius: tokens.menu.radius_px as f32,
+            corner: s
+                .radius
+                .map_or(tokens.window.radius_px as f32, |r| r as f32),
             opacity,
             light: a.light,
             font: iced::Font::with_name(a.font_family),

@@ -2204,3 +2204,18 @@ Contacts:
   unchanged. **In the test computer:** sin(30)+2² = 4.5 by the keys,
   2+3×4 = 14 by the keyboard, the loan and savings answers above, and the
   Percent forms.
+
+**Themes in the Calculator (your request).** The Calculator already took
+the theme's colours when it opened. Now also:
+- It **follows a theme change at once**, while open (like Nexus and the
+  Image Viewer).
+- The keys, display, tabs and tape use the **theme's own corners**:
+  square in CRT Terminal, nearly square in Mecha Cockpit, Army Green and
+  Industrial, round in Grid Matte (never rounder than before). A new
+  `corner` value in the shared look carries the theme's window roundness
+  for this.
+- The text uses the **theme's font** even after a live change (Swiss
+  Ink's handwriting, CRT Terminal's typewriter-style font).
+- **Tested in the test computer:** all 19 themes switched while the
+  Calculator stayed open; each picture showed the theme's colours, font
+  and corners.

@@ -227,6 +227,8 @@ enum Message {
     Margin(bool),
     Resized(iced::Size),
     Tick,
+    /// The theme or look changed in Appearance Studio: follow it at once.
+    LookChanged,
 }
 
 impl S {
@@ -507,6 +509,7 @@ fn update(c: &mut Calculator, message: Message) -> Task<Message> {
         Message::Typed(f, t) => c.boxes[f as usize] = t,
         Message::Margin(m) => c.margin = m,
         Message::Resized(size) => c.width = size.width,
+        Message::LookChanged => c.look = Look::load(),
         Message::Tick => {
             if c.lit.is_some_and(|(_, t)| t.elapsed() > FLASH) {
                 c.lit = None;
@@ -519,6 +522,12 @@ fn update(c: &mut Calculator, message: Message) -> Task<Message> {
         }
     }
     Task::none()
+}
+
+/// Corner roundness from the theme (D97): square themes get square keys,
+/// round ones round keys, never rounder than `most`.
+fn corners(look: Look, most: f32) -> f32 {
+    look.corner.min(most)
 }
 
 fn narrow_below(tab: Tab) -> f32 {
@@ -541,7 +550,7 @@ fn key_button(c: &Calculator, k: K) -> Element<'_, Message> {
     };
     let size = if matches!(k, K::Sci(_)) { 17 } else { 22 };
     button(
-        container(text(label(c, k)).size(size).color(fg))
+        container(text(label(c, k)).size(size).color(fg).font(look.font))
             .center_x(Length::Fill)
             .center_y(Length::Fill),
     )
@@ -561,7 +570,7 @@ fn key_button(c: &Calculator, k: K) -> Element<'_, Message> {
             })),
             text_color: fg,
             border: Border {
-                radius: 10.0.into(),
+                radius: corners(look, 10.0).into(),
                 color: if lit { look.accent } else { Color::TRANSPARENT },
                 width: if lit { 2.0 } else { 0.0 },
             },
@@ -573,7 +582,7 @@ fn key_button(c: &Calculator, k: K) -> Element<'_, Message> {
 }
 
 fn small_button<'a>(look: Look, label: &'a str, msg: Message, on: bool) -> Element<'a, Message> {
-    button(text(label).size(13))
+    button(text(label).size(13).font(look.font))
         .padding([6, 12])
         .style(move |_, status| button::Style {
             background: Some(Background::Color(over(
@@ -587,7 +596,7 @@ fn small_button<'a>(look: Look, label: &'a str, msg: Message, on: bool) -> Eleme
             ))),
             text_color: look.text,
             border: Border {
-                radius: 8.0.into(),
+                radius: corners(look, 8.0).into(),
                 color: if on { look.accent } else { look.line },
                 width: 1.0,
             },
@@ -644,9 +653,14 @@ fn display(c: &Calculator) -> Element<'_, Message> {
         iced::alignment::Horizontal::Right
     };
     let mut top = vec![
-        text(note).size(13).color(look.text_2).into(),
+        text(note)
+            .size(13)
+            .color(look.text_2)
+            .font(look.font)
+            .into(),
         text(small)
             .size(15)
+            .font(look.font)
             .color(look.text_2)
             .wrapping(iced::widget::text::Wrapping::None)
             .width(Length::Fill)
@@ -661,6 +675,7 @@ fn display(c: &Calculator) -> Element<'_, Message> {
             Row::with_children(top).spacing(8),
             text(big)
                 .size(size)
+                .font(look.font)
                 .color(if error { look.red } else { look.text })
                 .wrapping(iced::widget::text::Wrapping::None)
                 .width(Length::Fill)
@@ -674,7 +689,7 @@ fn display(c: &Calculator) -> Element<'_, Message> {
     .style(move |_: &Theme| container::Style {
         background: Some(Background::Color(solid(look.surface_2))),
         border: Border {
-            radius: 10.0.into(),
+            radius: corners(look, 10.0).into(),
             ..Border::default()
         },
         ..container::Style::default()
@@ -724,10 +739,12 @@ fn tape(c: &Calculator) -> Element<'_, Message> {
                 button(
                     column![
                         text(line.expression.clone())
+                            .font(look.font)
                             .size(12)
                             .color(look.text_2)
                             .wrapping(iced::widget::text::Wrapping::None),
                         text(format!("= {}", line.result))
+                            .font(look.font)
                             .size(15)
                             .color(look.text)
                             .wrapping(iced::widget::text::Wrapping::None),
@@ -741,7 +758,7 @@ fn tape(c: &Calculator) -> Element<'_, Message> {
                         .then_some(Background::Color(over(look.ink, 0.08, solid(look.surface)))),
                     text_color: look.text,
                     border: Border {
-                        radius: 6.0.into(),
+                        radius: corners(look, 6.0).into(),
                         ..Border::default()
                     },
                     ..button::Style::default()
@@ -770,7 +787,7 @@ fn tape(c: &Calculator) -> Element<'_, Message> {
 /// A labelled box in a Finance form.
 fn field<'a>(c: &'a Calculator, label: &'a str, f: F, hint: &'a str) -> Element<'a, Message> {
     column![
-        text(label).size(13).color(c.look.text_2),
+        text(label).size(13).color(c.look.text_2).font(c.look.font),
         // "e.g." so an example isn't mistaken for a value typed in.
         text_input(&format!("e.g. {hint}"), &c.boxes[f as usize])
             .on_input(move |t| Message::Typed(f, t))
@@ -785,14 +802,23 @@ fn field<'a>(c: &'a Calculator, label: &'a str, f: F, hint: &'a str) -> Element<
 /// The answers of a form: the first one large.
 fn answers<'a>(look: Look, lines: Vec<(&'a str, String)>, empty: &'a str) -> Element<'a, Message> {
     let inner: Element<'a, Message> = if lines.is_empty() {
-        text(empty).size(13).color(look.text_2).into()
+        text(empty)
+            .size(13)
+            .color(look.text_2)
+            .font(look.font)
+            .into()
     } else {
         let mut col = Column::new().spacing(6);
         for (i, (name, value)) in lines.into_iter().enumerate() {
             col = col.push(
                 row![
-                    text(name).size(14).color(look.text_2).width(Length::Fill),
+                    text(name)
+                        .size(14)
+                        .color(look.text_2)
+                        .font(look.font)
+                        .width(Length::Fill),
                     text(value)
+                        .font(look.font)
                         .size(if i == 0 { 24 } else { 16 })
                         .color(look.text),
                 ]
@@ -807,7 +833,7 @@ fn answers<'a>(look: Look, lines: Vec<(&'a str, String)>, empty: &'a str) -> Ele
         .style(move |_: &Theme| container::Style {
             background: Some(Background::Color(solid(look.surface_2))),
             border: Border {
-                radius: 10.0.into(),
+                radius: corners(look, 10.0).into(),
                 ..Border::default()
             },
             ..container::Style::default()
@@ -821,7 +847,7 @@ fn number(c: &Calculator, f: F) -> Option<f64> {
 
 /// A heading inside a form.
 fn subheading(look: Look, words: &str) -> Element<'_, Message> {
-    text(words).size(15).color(look.text).into()
+    text(words).size(15).color(look.text).font(look.font).into()
 }
 
 fn finance(c: &Calculator) -> Element<'_, Message> {
@@ -1128,7 +1154,10 @@ fn subscription(c: &Calculator) -> Subscription<Message> {
         ) => Some(Message::Resized(size)),
         _ => None,
     });
-    let mut subs = vec![events];
+    let mut subs = vec![
+        events,
+        Subscription::run(meridian_shell::style::appearance_changes).map(|()| Message::LookChanged),
+    ];
     if c.lit.is_some() || c.copied.is_some() {
         subs.push(iced::time::every(Duration::from_millis(50)).map(|_| Message::Tick));
     }
