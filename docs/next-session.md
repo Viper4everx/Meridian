@@ -42,7 +42,8 @@ your request.
 - **From your plan (`amana-meridian-v2-action-plan.md`):**
   1. Split the big code files (Nexus, Settings, Appearance Studio, the
      background service's system file, switcher, Shortcuts).
-  2. Plan screen reader support and translations.
+  2. Plan translations (Amana in other languages). Screen reader
+     support is skipped for now (your answer, 2026-12-13).
 - **Needs real computers (try build18):**
   3. Your ThinkPad: sleep and wake, the sound icon changing by itself, disk PIN, fingerprint reader,
      NVIDIA, camera, printer, external monitors (plugging a screen in and
