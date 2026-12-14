@@ -168,6 +168,8 @@ fn start_mpv(list: &str, start: usize) -> std::io::Result<()> {
         .arg(format!("--input-ipc-server={}", socket.display()))
         .arg(format!("--playlist-start={start}"))
         .arg(format!("--playlist={list}"))
+        // The Equalizer's settings, from the start.
+        .arg(format!("--af={}", crate::music::Kept::load().eq.filters()))
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(log)

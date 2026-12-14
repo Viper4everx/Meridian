@@ -251,6 +251,9 @@ pub struct Kept {
     pub grid: bool,
     #[serde(default)]
     pub order: Order,
+    /// The Equalizer (step 4).
+    #[serde(default)]
+    pub eq: crate::equalizer::Eq,
 }
 
 /// How many recent albums are kept.

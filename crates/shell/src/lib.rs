@@ -9,6 +9,7 @@ pub mod calendar_store;
 pub mod categories;
 pub mod chat;
 pub mod dates;
+pub mod equalizer;
 pub mod folders;
 pub mod home_source;
 pub mod icon_packs;

@@ -7,7 +7,8 @@
 //! bars showing how far along it is, the songs coming up (click one to
 //! play it), and at the bottom shuffle, previous / play-pause / next,
 //! repeat and the volume. **Library** (step 3): the albums in the Music
-//! folder, in `media_library.rs`. The Equalizer comes in step 4. The [-]
+//! folder, in `media_library.rs`. **Equalizer** (step 4): in
+//! `media_eq.rs`. The [-]
 //! button goes back to the small shelf; Escape or a click elsewhere closes
 //! it, and the music keeps playing.
 
@@ -66,6 +67,7 @@ pub(crate) struct Full {
 pub(crate) enum Tab {
     NowPlaying,
     Library,
+    Equalizer,
 }
 
 #[derive(Debug, Clone)]
@@ -100,6 +102,16 @@ pub(crate) enum Message {
     LibGrid(bool),
     LibScrolled(f32),
     PlayAlbum(String),
+    // The Equalizer (media_eq.rs).
+    EqOn(bool),
+    EqPreset(&'static str),
+    EqBand(usize, f32),
+    EqPreamp(f32),
+    /// A slider was let go: the sound changes now.
+    EqCommit,
+    EqLoudness,
+    EqWide,
+    EqReset,
     Done,
 }
 
@@ -318,6 +330,43 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
             return media_library::covers_in_view(&mut f.lib, &f.kept);
         }
         Message::LibScrolled(y) => return media_library::scrolled(&mut f.lib, &f.kept, y),
+        Message::EqBand(band, gain) => {
+            if let Some(g) = f.kept.eq.gains.get_mut(band) {
+                *g = gain;
+            }
+        }
+        Message::EqPreamp(db) => f.kept.eq.preamp = db,
+        Message::EqOn(_)
+        | Message::EqPreset(_)
+        | Message::EqCommit
+        | Message::EqLoudness
+        | Message::EqWide
+        | Message::EqReset => {
+            let eq = &mut f.kept.eq;
+            match message {
+                Message::EqOn(on) => eq.on = on,
+                Message::EqPreset(name) => {
+                    eq.use_preset(name);
+                    // Choosing a preset means wanting to hear it.
+                    eq.on = true;
+                }
+                Message::EqLoudness => eq.loudness = !eq.loudness,
+                Message::EqWide => eq.wide = !eq.wide,
+                Message::EqReset => eq.reset(),
+                _ => {}
+            }
+            f.kept.save();
+            let eq = f.kept.eq.clone();
+            return Task::perform(
+                async move {
+                    let _ = tokio::task::spawn_blocking(move || {
+                        meridian_shell::equalizer::apply(&eq)
+                    })
+                    .await;
+                },
+                done,
+            );
+        }
         Message::PlayAlbum(key) => {
             let Some(album) = f.lib.album(&key) else {
                 return Task::none();
@@ -411,6 +460,7 @@ fn nav<'a>(look: Look, kind: &str, tab: Tab) -> Element<'a, Message> {
         vec![
             (Tab::NowPlaying, t("Now Playing").to_string()),
             (Tab::Library, t("Library").to_string()),
+            (Tab::Equalizer, t("Equalizer").to_string()),
         ],
         tab,
         Message::ShowTab,
@@ -857,6 +907,7 @@ pub(crate) fn view(f: &Full) -> Element<'_, Message> {
     };
     let body: Element<'_, Message> = match (f.tab, &f.track) {
         (Tab::Library, _) => media_library::view(&f.lib, &f.kept, look),
+        (Tab::Equalizer, _) => crate::media_eq::view(&f.kept.eq, look),
         (Tab::NowPlaying, Some(track)) => {
             row![now_playing(f, track), rule(look, false), up_next(f)].into()
         }
