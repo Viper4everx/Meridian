@@ -96,9 +96,18 @@ pub(crate) fn reduce_motion() -> bool {
 /// such as Brave give a web address). None if there is no picture.
 pub(crate) async fn cover(art: String, px: u32, radius: f32) -> Option<image::Handle> {
     tokio::task::spawn_blocking(move || {
-        let bytes = if let Some(path) = art.strip_prefix("file://") {
-            let path = percent_decode(path);
-            std::fs::read(path).ok()?
+        let local = art
+            .strip_prefix("file://")
+            .map(percent_decode)
+            .or_else(|| art.starts_with('/').then(|| art.clone()));
+        let bytes = if let Some(path) = local {
+            let path = std::path::PathBuf::from(path);
+            // A music file: the cover inside it.
+            if meridian_shell::player::is_audio(&path) {
+                meridian_shell::player::embedded_cover(&path)?
+            } else {
+                std::fs::read(path).ok()?
+            }
         } else if art.starts_with("https://") || art.starts_with("http://") {
             let reply = ureq::get(&art)
                 .timeout(Duration::from_secs(8))
@@ -120,6 +129,16 @@ pub(crate) async fn cover(art: String, px: u32, radius: f32) -> Option<image::Ha
     .await
     .ok()
     .flatten()
+}
+
+/// Where a song's cover comes from: the player's picture, or else the
+/// picture inside the music file being played.
+pub(crate) fn art_source(track: &Track) -> Option<String> {
+    track.art.clone().or_else(|| {
+        let url = track.url.as_ref()?;
+        let path = url.strip_prefix("file://").map(percent_decode)?;
+        meridian_shell::player::is_audio(std::path::Path::new(&path)).then(|| url.clone())
+    })
 }
 
 /// "%20" back to a space (file addresses spell some letters that way).
@@ -171,26 +190,86 @@ fn corner_cover(x: f32, y: f32, size: f32, radius: f32) -> f32 {
     (r - d + 0.5).clamp(0.0, 1.0)
 }
 
-/// The bars' heights (0.2 to 1), the same every time for the same song
+/// The bars' heights (0.15 to 1), the same every time for the same song
 /// (they only look like sound; nothing is measured).
-pub(crate) fn bar_heights(track: &Track) -> [f32; BARS] {
+pub(crate) fn bar_heights(track: &Track, count: usize) -> Vec<f32> {
     // FNV-1a over the song's name and artist, then a simple shuffle.
     let mut seed: u64 = 0xcbf2_9ce4_8422_2325;
     for b in track.title.bytes().chain(track.artist.bytes()) {
         seed ^= u64::from(b);
         seed = seed.wrapping_mul(0x0100_0000_01b3);
     }
-    let mut heights = [0.0; BARS];
-    for (i, h) in heights.iter_mut().enumerate() {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        let random = (seed % 1000) as f32 / 1000.0;
-        // A gentle swell in the middle, like most songs.
-        let middle = 1.0 - ((i as f32 / (BARS - 1) as f32) - 0.5).abs();
-        *h = (0.2 + 0.65 * random + 0.15 * middle).min(1.0);
-    }
-    heights
+    let mut last = 0.5_f32;
+    (0..count)
+        .map(|i| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            let random = (seed % 1000) as f32 / 1000.0;
+            // Louder in the middle, like most songs; each bar near its
+            // neighbour, so it looks like sound rather than noise.
+            let middle = 1.0 - 2.0 * ((i as f32 / (count.max(2) - 1) as f32) - 0.5).abs();
+            let target = 0.15 + 0.85 * random * (0.55 + 0.45 * middle);
+            last = 0.35 * last + 0.65 * target;
+            last.clamp(0.15, 1.0)
+        })
+        .collect()
+}
+
+/// The row of bars: how far along a song is (`played`, 0 to 1). Rounded
+/// like little capsules; `seek` (if given) makes each bar a place to jump
+/// to.
+pub(crate) fn wave<'a, M: Clone + 'a>(
+    look: Look,
+    heights: &[f32],
+    played: f32,
+    height: f32,
+    gap: f32,
+    seek: Option<fn(f32) -> M>,
+) -> Element<'a, M> {
+    let count = heights.len().max(1);
+    let bars: Vec<Element<'a, M>> = heights
+        .iter()
+        .enumerate()
+        .map(|(i, h)| {
+            let lit = (i as f32 + 0.5) / count as f32 <= played;
+            let colour = if lit {
+                look.accent
+            } else {
+                Color { a: 0.18, ..look.ink }
+            };
+            let bar = container(
+                container(Space::new())
+                    .width(Length::Fill)
+                    .height((height * h).max(3.0))
+                    .style(move |_: &Theme| container::Style {
+                        background: Some(iced::Background::Color(colour)),
+                        border: iced::Border {
+                            // Fully round ends.
+                            radius: 99.0.into(),
+                            ..iced::Border::default()
+                        },
+                        ..container::Style::default()
+                    }),
+            )
+            // Half the gap on each side, so the whole row is clickable.
+            .padding([0.0, gap / 2.0])
+            .width(Length::FillPortion(1))
+            .height(height)
+            .align_y(Alignment::Center);
+            let fraction = i as f32 / (count - 1).max(1) as f32;
+            match seek {
+                Some(seek) => mouse_area(bar)
+                    .on_press(seek(fraction))
+                    .interaction(iced::mouse::Interaction::Pointer)
+                    .into(),
+                None => bar.into(),
+            }
+        })
+        .collect();
+    iced::widget::Row::with_children(bars)
+        .width(Length::Fill)
+        .into()
 }
 
 /// "Artist · Album", or whichever of them there is.
@@ -228,6 +307,8 @@ pub(crate) enum Message {
     Next,
     /// Jump to this far along the song (0 to 1).
     Seek(f32),
+    /// The [ ] button: the big panel (Amana's own player only, D105).
+    Expand,
     Done,
 }
 
@@ -256,11 +337,16 @@ pub(crate) fn update(s: &mut Shelf, message: Message) -> Task<Message> {
     match message {
         Message::Resized(size) => s.screen_w = size.width,
         Message::Track(track) => {
-            // Nothing playing any more: nothing to show.
+            // Nothing playing any more: nothing to show (but a player just
+            // starting may not have said anything yet).
             let Some(track) = track else {
-                return Task::done(Message::Close);
+                return if s.track.is_some() {
+                    Task::done(Message::Close)
+                } else {
+                    Task::none()
+                };
             };
-            let art = track.art.clone();
+            let art = art_source(&track);
             s.track = Some(track);
             if let Some(art) = art {
                 if s.cover.as_ref().map(|(a, _)| a) != Some(&art) {
@@ -301,7 +387,8 @@ pub(crate) fn update(s: &mut Shelf, message: Message) -> Task<Message> {
                 }
             }
         }
-        Message::Close | Message::Nothing | Message::Tick | Message::Done => {}
+        // The panels helper swaps the shelf for the big panel.
+        Message::Close | Message::Nothing | Message::Tick | Message::Done | Message::Expand => {}
     }
     Task::none()
 }
@@ -411,6 +498,13 @@ pub(crate) fn view(s: &Shelf) -> Element<'_, Message> {
     ]
     .spacing(4)
     .align_y(Alignment::Center);
+    // Amana's own player has the big panel: the [ ] button in the corner
+    // (the buttons move left to make room).
+    let ours = meridian_shell::player::is_ours(&track.player);
+    let controls = container(controls).padding(iced::Padding {
+        right: if ours { 18.0 } else { 0.0 },
+        ..iced::Padding::ZERO
+    });
     let upper = row![cover, words, controls]
         .spacing(12)
         .align_y(Alignment::Center);
@@ -428,48 +522,15 @@ pub(crate) fn view(s: &Shelf) -> Element<'_, Message> {
         .font(mono)
         .color(look.accent)
         .width(28);
-    let heights = bar_heights(track);
     let seekable = track.can_seek && track.length > 0;
-    let bars: Vec<Element<'_, Message>> = heights
-        .iter()
-        .enumerate()
-        .map(|(i, h)| {
-            let lit = (i as f32 + 0.5) / BARS as f32 <= played;
-            let colour = if lit {
-                look.accent
-            } else {
-                Color { a: 0.18, ..look.ink }
-            };
-            let bar = container(
-                container(Space::new())
-                    .width(Length::Fill)
-                    .height(BARS_H * h)
-                    .style(move |_: &Theme| container::Style {
-                        background: Some(iced::Background::Color(colour)),
-                        border: iced::Border {
-                            radius: 1.5.into(),
-                            ..iced::Border::default()
-                        },
-                        ..container::Style::default()
-                    }),
-            )
-            // Half the 2 px gap on each side, so the whole row is
-            // clickable.
-            .padding([0, 1])
-            .width(Length::FillPortion(1))
-            .height(BARS_H)
-            .align_y(Alignment::Center);
-            let fraction = i as f32 / (BARS - 1) as f32;
-            if seekable {
-                mouse_area(bar)
-                    .on_press(Message::Seek(fraction))
-                    .interaction(iced::mouse::Interaction::Pointer)
-                    .into()
-            } else {
-                bar.into()
-            }
-        })
-        .collect();
+    let wave = wave(
+        look,
+        &bar_heights(track, BARS),
+        played,
+        BARS_H,
+        4.0,
+        seekable.then_some(Message::Seek),
+    );
     let total = text(if track.length > 0 {
         mpris::time_text(track.length)
     } else {
@@ -482,7 +543,7 @@ pub(crate) fn view(s: &Shelf) -> Element<'_, Message> {
     .align_x(iced::alignment::Horizontal::Right);
     let lower = row![
         elapsed,
-        iced::widget::Row::with_children(bars).width(Length::Fill),
+        wave,
         total
     ]
     .spacing(8)
@@ -513,6 +574,40 @@ pub(crate) fn view(s: &Shelf) -> Element<'_, Message> {
                 ..base
             }
         });
+    let shelf: Element<'_, Message> = if ours {
+        let expand = button(
+            image(symbols::handle(Symbol::Expand, 14, crate::style::rgb(look.text_2)))
+                .width(14)
+                .height(14),
+        )
+        .width(24)
+        .height(24)
+        .padding(5)
+        .style(move |_, status| button::Style {
+            background: matches!(status, button::Status::Hovered | button::Status::Pressed)
+                .then_some(iced::Background::Color(Color { a: 0.12, ..look.text })),
+            border: iced::Border {
+                radius: 6.0.into(),
+                ..iced::Border::default()
+            },
+            ..button::Style::default()
+        })
+        .on_press(Message::Expand);
+        stack![
+            shelf,
+            container(expand)
+                .width(Length::Fill)
+                .align_x(iced::alignment::Horizontal::Right)
+                .padding(iced::Padding {
+                    top: 6.0,
+                    right: 4.0,
+                    ..iced::Padding::ZERO
+                })
+        ]
+        .into()
+    } else {
+        shelf.into()
+    };
     let background = mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
         .on_press(Message::Close);
     let x = ((s.screen_w - width) / 2.0).max(0.0);
@@ -560,7 +655,8 @@ pub(crate) enum MenuMessage {
     Close,
     Nothing,
     Resized(iced::Size),
-    Track(Option<Track>),
+    /// The player now playing, if any.
+    Player(Option<String>),
     StopAndClose,
 }
 
@@ -576,7 +672,7 @@ pub(crate) fn open_menu(x: f32) -> Menu {
 pub(crate) fn update_menu(m: &mut Menu, message: MenuMessage) -> Task<MenuMessage> {
     match message {
         MenuMessage::Resized(size) => m.screen_w = size.width,
-        MenuMessage::Track(track) => m.player = track.map(|t| t.player),
+        MenuMessage::Player(player) => m.player = player,
         MenuMessage::StopAndClose => {
             if let Some(p) = m.player.clone() {
                 // The pill goes away until this player plays again.
@@ -632,7 +728,7 @@ pub(crate) fn subscription_menu() -> Subscription<MenuMessage> {
         ) => Some(MenuMessage::Resized(size)),
         _ => None,
     });
-    Subscription::batch([keys, Subscription::run(mpris::feed).map(MenuMessage::Track)])
+    Subscription::batch([keys, Subscription::run(mpris::feed).map(|t| MenuMessage::Player(t.map(|t| t.player)))])
 }
 
 #[cfg(test)]
@@ -653,15 +749,20 @@ mod tests {
             rate: 1.0,
             track_id: String::new(),
             can_seek: false,
+            url: None,
+            volume: 1.0,
+            shuffle: false,
+            repeat: mpris::Repeat::Off,
         }
     }
 
     #[test]
     fn bars_are_the_same_for_a_song_and_differ_between_songs() {
-        let a = bar_heights(&song("One"));
-        assert_eq!(a, bar_heights(&song("One")));
-        assert_ne!(a, bar_heights(&song("Two")));
-        assert!(a.iter().all(|h| (0.2..=1.0).contains(h)));
+        let a = bar_heights(&song("One"), BARS);
+        assert_eq!(a, bar_heights(&song("One"), BARS));
+        assert_ne!(a, bar_heights(&song("Two"), BARS));
+        assert_eq!(a.len(), BARS);
+        assert!(a.iter().all(|h| (0.15..=1.0).contains(h)));
     }
 
     #[test]

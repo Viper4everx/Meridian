@@ -1,0 +1,251 @@
+//! Amana's own player (D105): music opened in Nexus plays here.
+//!
+//! The playing itself is done by mpv, a well-known free player, run in the
+//! background with no window of its own (your answer). Amana talks to it
+//! two ways:
+//!
+//! - through MPRIS, like any player (the pill and the shelf; the mpv-mpris
+//!   add-on gives mpv that), and
+//! - through mpv's own little socket for what MPRIS can't do: the list of
+//!   songs coming up, jumping to one of them.
+//!
+//! Song details (title, artist, album, cover) are read from the files
+//! themselves, on this computer only.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// Kinds of music file the player opens.
+pub const AUDIO: &[&str] = &[
+    "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wav", "aiff", "aif", "wma", "mka",
+];
+
+/// mpv's socket, while Amana's player runs.
+pub fn socket() -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("meridian-player.sock"))
+}
+
+fn runtime_file(name: &str) -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join(name))
+}
+
+pub fn is_audio(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| AUDIO.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+/// Whether an MPRIS player is Amana's own (mpv, started by us).
+pub fn is_ours(player: &str) -> bool {
+    let mpv = player == "org.mpris.MediaPlayer2.mpv"
+        || player.starts_with("org.mpris.MediaPlayer2.mpv.");
+    mpv && socket().is_some_and(|s| s.exists())
+}
+
+/// The songs to play when `file` is opened: every music file in its
+/// folder, by name, and where `file` is among them.
+pub fn queue_for(file: &Path) -> (Vec<PathBuf>, usize) {
+    let mut songs: Vec<PathBuf> = file
+        .parent()
+        .and_then(|d| std::fs::read_dir(d).ok())
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_file() && is_audio(p))
+                .collect()
+        })
+        .unwrap_or_default();
+    songs.sort_by_key(|p| {
+        p.file_name()
+            .map(|n| n.to_string_lossy().to_lowercase())
+            .unwrap_or_default()
+    });
+    match songs.iter().position(|p| p == file) {
+        Some(i) => (songs, i),
+        // Not a music file we know (or unreadable folder): just that one.
+        None => (vec![file.to_path_buf()], 0),
+    }
+}
+
+/// Sends one command to mpv and returns its answer's `data` (None: mpv
+/// isn't running, or said no). Blocking; takes well under a second.
+pub fn command(args: serde_json::Value) -> Option<serde_json::Value> {
+    let mut stream = UnixStream::connect(socket()?).ok()?;
+    stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
+    let request = serde_json::json!({ "command": args, "request_id": 7 });
+    stream
+        .write_all(format!("{request}\n").as_bytes())
+        .ok()?;
+    // mpv also sends news ("events") on the same line; the answer is the
+    // line with our number.
+    for line in BufReader::new(stream).lines() {
+        let reply: serde_json::Value = serde_json::from_str(&line.ok()?).ok()?;
+        if reply.get("request_id").and_then(|v| v.as_i64()) == Some(7) {
+            return (reply.get("error")?.as_str()? == "success")
+                .then(|| reply.get("data").cloned().unwrap_or(serde_json::Value::Null));
+        }
+    }
+    None
+}
+
+/// The list of songs, and which one plays.
+pub fn queue() -> (Vec<PathBuf>, Option<usize>) {
+    let Some(serde_json::Value::Array(items)) =
+        command(serde_json::json!(["get_property", "playlist"]))
+    else {
+        return (Vec::new(), None);
+    };
+    let mut current = None;
+    let paths = items
+        .iter()
+        .enumerate()
+        .filter_map(|(i, item)| {
+            if item.get("current").and_then(|v| v.as_bool()) == Some(true) {
+                current = Some(i);
+            }
+            item.get("filename")?.as_str().map(PathBuf::from)
+        })
+        .collect();
+    (paths, current)
+}
+
+pub fn play_index(index: usize) {
+    command(serde_json::json!(["playlist-play-index", index]));
+}
+
+/// Plays `songs`, starting with number `start`: in the running player if
+/// there is one, else in a new one.
+pub fn play(songs: &[PathBuf], start: usize) -> std::io::Result<()> {
+    let list = runtime_file("meridian-player.m3u")
+        .ok_or_else(|| std::io::Error::other("no runtime folder"))?;
+    let lines: Vec<String> = songs.iter().map(|p| p.display().to_string()).collect();
+    std::fs::write(&list, lines.join("\n") + "\n")?;
+    let path = list.display().to_string();
+    // Running: change its list.
+    if command(serde_json::json!(["set_property", "playlist-start", start])).is_some() {
+        command(serde_json::json!(["loadlist", path, "replace"]));
+        command(serde_json::json!(["set_property", "pause", false]));
+        return Ok(());
+    }
+    // A socket left behind by a player that stopped.
+    if let Some(s) = socket() {
+        let _ = std::fs::remove_file(s);
+    }
+    let socket = socket().ok_or_else(|| std::io::Error::other("no runtime folder"))?;
+    use std::os::unix::process::CommandExt;
+    std::process::Command::new("mpv")
+        .args([
+            "--no-terminal",
+            "--no-video",
+            "--force-window=no",
+            // Gone when the list ends; opened again from Nexus.
+            "--idle=no",
+            "--title=Media Player",
+        ])
+        .arg(format!("--input-ipc-server={}", socket.display()))
+        .arg(format!("--playlist-start={start}"))
+        .arg(format!("--playlist={path}"))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        // Keeps playing when the program that started it ends.
+        .process_group(0)
+        .spawn()
+        .map(|_| ())
+}
+
+/// A song's details, from the file.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Song {
+    pub path: PathBuf,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub year: Option<u32>,
+    /// Microseconds (0: unknown).
+    pub length: i64,
+    /// "MP3", "FLAC"...
+    pub kind: String,
+}
+
+/// Reads a song's details (the file's name if it has no title).
+pub fn song(path: &Path) -> Song {
+    use lofty::prelude::*;
+    let name = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let kind = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_uppercase())
+        .unwrap_or_default();
+    let mut song = Song {
+        path: path.to_path_buf(),
+        title: name,
+        kind,
+        ..Song::default()
+    };
+    let Ok(file) = lofty::read_from_path(path) else {
+        return song;
+    };
+    song.length = i64::try_from(file.properties().duration().as_micros()).unwrap_or(0);
+    if let Some(tag) = file.primary_tag().or_else(|| file.first_tag()) {
+        if let Some(t) = tag.title().filter(|t| !t.trim().is_empty()) {
+            song.title = t.into_owned();
+        }
+        song.artist = tag.artist().map(|a| a.into_owned()).unwrap_or_default();
+        song.album = tag.album().map(|a| a.into_owned()).unwrap_or_default();
+        song.year = tag.year();
+    }
+    song
+}
+
+/// The picture inside a music file (its cover), if it has one.
+pub fn embedded_cover(path: &Path) -> Option<Vec<u8>> {
+    use lofty::prelude::*;
+    let file = lofty::read_from_path(path).ok()?;
+    let tag = file.primary_tag().or_else(|| file.first_tag())?;
+    let picture = tag
+        .pictures()
+        .iter()
+        .find(|p| p.pic_type() == lofty::picture::PictureType::CoverFront)
+        .or_else(|| tag.pictures().first())?;
+    Some(picture.data().to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn music_files_are_known_by_their_ending() {
+        assert!(is_audio(Path::new("/m/Song.MP3")));
+        assert!(is_audio(Path::new("/m/a.flac")));
+        assert!(!is_audio(Path::new("/m/film.mkv")));
+        assert!(!is_audio(Path::new("/m/notes")));
+    }
+
+    #[test]
+    fn the_queue_is_the_folders_music_in_name_order() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = std::env::temp_dir().join(format!("meridian-queue-{}", std::process::id()));
+        std::fs::create_dir_all(&dir)?;
+        for name in ["b.mp3", "A.flac", "c.txt", "d.ogg"] {
+            std::fs::write(dir.join(name), b"")?;
+        }
+        let (songs, at) = queue_for(&dir.join("b.mp3"));
+        let names: Vec<String> = songs
+            .iter()
+            .filter_map(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["A.flac", "b.mp3", "d.ogg"]);
+        assert_eq!(at, 1);
+        // A song without tags is named after its file.
+        assert_eq!(song(&dir.join("d.ogg")).title, "d");
+        std::fs::remove_dir_all(&dir)?;
+        Ok(())
+    }
+}

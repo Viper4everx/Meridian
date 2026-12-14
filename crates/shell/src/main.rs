@@ -29,6 +29,7 @@ mod camera_ask;
 mod cards;
 mod clock_panel;
 mod keyring_ask;
+mod media_full;
 mod media_shelf;
 mod messages_panel;
 mod open_with_window;
@@ -100,6 +101,21 @@ fn main() {
                 }
             }
             None => Err(anyhow::anyhow!("panel needs clock and an x position")),
+        },
+        // Music opened in Nexus (D105): Amana's player plays it, with the
+        // folder's other songs after it, and the big media panel opens.
+        Some("play") => match args.get(1) {
+            Some(file) => {
+                let file = std::path::PathBuf::from(file);
+                let file = file.canonicalize().unwrap_or(file);
+                let (songs, start) = meridian_shell::player::queue_for(&file);
+                meridian_shell::player::play(&songs, start)
+                    .map(|()| {
+                        panels::ask("media-full");
+                    })
+                    .map_err(anyhow::Error::from)
+            }
+            None => Err(anyhow::anyhow!("usage: meridian-shell play FILE")),
         },
         Some("share") => share::run(&args[1..]),
         Some("ask-camera") => camera_ask::run(&args[1..]),

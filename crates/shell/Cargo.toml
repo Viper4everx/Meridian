@@ -42,6 +42,7 @@ ureq = { version = "2.10", default-features = false, features = ["tls", "native-
 zbus.workspace = true
 meridian-homenet = { path = "../homenet" }
 notify = { version = "8.2", default-features = false }
+lofty = { version = "0.22", default-features = false }
 
 [lints]
 workspace = true

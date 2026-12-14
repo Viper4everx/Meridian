@@ -32,7 +32,7 @@ use iced_layershell::reexport::OutputOption;
 use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
 use iced_layershell::to_layer_message;
 
-use crate::{clock_panel, media_shelf, messages_panel, remote_panel, search_panel, status_panel};
+use crate::{clock_panel, media_full, media_shelf, messages_panel, remote_panel, search_panel, status_panel};
 
 /// The socket the helper listens on.
 pub fn socket() -> Option<PathBuf> {
@@ -59,6 +59,8 @@ pub enum Request {
     Search,
     /// The media shelf (D104), and the media pill's right-click menu.
     Media,
+    /// The big media panel (D105).
+    MediaFull,
     MediaMenu(f32),
     Close,
     /// The pointer glided onto a panel's icon in the top bar (D103): that
@@ -83,6 +85,7 @@ impl Request {
             "messages" => Request::Messages(x, words.next().map(str::to_string)),
             "search" => Request::Search,
             "media" => Request::Media,
+            "media-full" => Request::MediaFull,
             "media-menu" => Request::MediaMenu(x),
             "close" => Request::Close,
             "hover" => Request::Hover(Box::new(Self::parse(
@@ -108,6 +111,7 @@ enum Open {
     Messages(messages_panel::PanelState),
     Search(search_panel::Search),
     Media(media_shelf::Shelf),
+    MediaFull(media_full::Full),
     MediaMenu(media_shelf::Menu),
 }
 
@@ -122,6 +126,8 @@ impl Open {
                 | (Open::Messages(_), Request::Messages(..))
                 | (Open::Search(_), Request::Search)
                 | (Open::Media(_), Request::Media)
+                // The pill closes the big panel too.
+                | (Open::MediaFull(_), Request::Media | Request::MediaFull)
                 | (Open::MediaMenu(_), Request::MediaMenu(_))
         )
     }
@@ -134,6 +140,7 @@ impl Open {
             Open::Messages(_) => messages_panel::NAMESPACE,
             Open::Search(_) => search_panel::NAMESPACE,
             Open::Media(_) => media_shelf::NAMESPACE,
+            Open::MediaFull(_) => media_full::NAMESPACE,
             Open::MediaMenu(_) => media_shelf::MENU_NAMESPACE,
         }
     }
@@ -157,6 +164,7 @@ enum Message {
     Messages(messages_panel::Message),
     Search(search_panel::Message),
     Media(media_shelf::Message),
+    MediaFull(media_full::Message),
     MediaMenu(media_shelf::MenuMessage),
 }
 
@@ -164,7 +172,7 @@ impl Helper {
     fn close(&mut self) -> Task<Message> {
         match self.open.take() {
             Some((id, open)) => {
-                if matches!(open, Open::Media(_)) {
+                if matches!(open, Open::Media(_) | Open::MediaFull(_)) {
                     media_shelf::closed();
                 }
                 Task::done(Message::RemoveWindow(id))
@@ -226,6 +234,10 @@ impl Helper {
                 let (s, t) = media_shelf::open();
                 (Open::Media(s), t.map(Message::Media))
             }
+            Request::MediaFull => {
+                let (s, t) = media_full::open();
+                (Open::MediaFull(s), t.map(Message::MediaFull))
+            }
             Request::MediaMenu(x) => (Open::MediaMenu(media_shelf::open_menu(x)), Task::none()),
         };
         let id = iced::window::Id::unique();
@@ -267,6 +279,7 @@ fn update(h: &mut Helper, message: Message) -> Task<Message> {
             | Message::Messages(messages_panel::Message::Close)
             | Message::Search(search_panel::Message::Close)
             | Message::Media(media_shelf::Message::Close)
+            | Message::MediaFull(media_full::Message::Close)
             | Message::MediaMenu(media_shelf::MenuMessage::Close)
     );
     if closes {
@@ -274,6 +287,16 @@ fn update(h: &mut Helper, message: Message) -> Task<Message> {
     }
     if let Message::Request(r) = message {
         return h.request(r);
+    }
+    // The shelf's [ ] and the big panel's [-]: one swaps for the other.
+    let swap = match &message {
+        Message::Media(media_shelf::Message::Expand) => Some(Request::MediaFull),
+        Message::MediaFull(media_full::Message::Collapse) => Some(Request::Media),
+        _ => None,
+    };
+    if let Some(next) = swap {
+        let closing = h.close();
+        return Task::batch([closing, h.request(next)]);
     }
     // News for a panel that has closed since is dropped.
     let Some((open_id, open)) = h.open.as_mut() else {
@@ -303,6 +326,9 @@ fn update(h: &mut Helper, message: Message) -> Task<Message> {
             search_panel::update(s, m).map(Message::Search)
         }
         (Message::Media(m), Open::Media(s)) => media_shelf::update(s, m).map(Message::Media),
+        (Message::MediaFull(m), Open::MediaFull(s)) => {
+            media_full::update(s, m).map(Message::MediaFull)
+        }
         (Message::MediaMenu(m), Open::MediaMenu(s)) => {
             media_shelf::update_menu(s, m).map(Message::MediaMenu)
         }
@@ -319,6 +345,7 @@ fn view(h: &Helper, id: iced::window::Id) -> Element<'_, Message> {
             Open::Messages(s) => messages_panel::view(s).map(Message::Messages),
             Open::Search(s) => search_panel::view(s).map(Message::Search),
             Open::Media(s) => media_shelf::view(s).map(Message::Media),
+            Open::MediaFull(s) => media_full::view(s).map(Message::MediaFull),
             Open::MediaMenu(s) => media_shelf::view_menu(s).map(Message::MediaMenu),
         },
         _ => iced::widget::Space::new().into(),
@@ -337,6 +364,7 @@ fn subscription(h: &Helper) -> Subscription<Message> {
         Some(Open::Messages(s)) => messages_panel::subscription(s).map(Message::Messages),
         Some(Open::Search(s)) => search_panel::subscription(s).map(Message::Search),
         Some(Open::Media(s)) => media_shelf::subscription(s).map(Message::Media),
+        Some(Open::MediaFull(s)) => media_full::subscription(s).map(Message::MediaFull),
         Some(Open::MediaMenu(_)) => media_shelf::subscription_menu().map(Message::MediaMenu),
         None => Subscription::none(),
     };

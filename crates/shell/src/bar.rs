@@ -221,7 +221,7 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
                     crate::media_shelf::set_hidden(None);
                 }
             }
-            let art = track.as_ref().and_then(|t| t.art.clone());
+            let art = track.as_ref().and_then(crate::media_shelf::art_source);
             bar.media = track;
             match art {
                 Some(art) if bar.media_cover.as_ref().map(|(a, _)| a) != Some(&art) => {

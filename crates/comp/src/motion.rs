@@ -60,7 +60,7 @@ pub enum Curve {
 
 impl Curve {
     pub fn of(namespace: &str) -> Curve {
-        if namespace == "meridian-media-panel" {
+        if matches!(namespace, "meridian-media-panel" | "meridian-media-full-panel") {
             Curve::Drop
         } else {
             Curve::Plain

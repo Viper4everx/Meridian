@@ -372,6 +372,12 @@ const THEME_ICONS: &[(&str, meridian_icons::AppSymbol, Option<&str>)] = &[
         Some("brave"),
     ),
     ("vlc", meridian_icons::AppSymbol::Play, Some("vlc")),
+    // Amana's media player (D105): VLC's play tile, which it replaces.
+    (
+        "meridian-media-player",
+        meridian_icons::AppSymbol::Play,
+        Some("vlc"),
+    ),
     (
         "qps",
         meridian_icons::AppSymbol::Activity,

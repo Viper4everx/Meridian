@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Media Player
+Comment=Play music
+Exec=meridian-shell play %f
+Icon=meridian-media-player
+# Amana's own player (D105). It lives in the top bar (the media pill), so
+# it is not listed in the drawer until it has a Library to open (step 3).
+NoDisplay=true
+MimeType=audio/mpeg;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/mp4;audio/x-m4a;audio/aac;audio/wav;audio/x-wav;audio/x-aiff;audio/x-ms-wma;audio/x-matroska;
+OnlyShowIn=Meridian;

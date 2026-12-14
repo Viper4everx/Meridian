@@ -46,6 +46,21 @@ pub struct Track {
     /// The track's own name, needed to jump to a spot in it.
     pub track_id: String,
     pub can_seek: bool,
+    /// The file or web address being played, if the player says.
+    pub url: Option<String>,
+    /// 0 to 1.
+    pub volume: f64,
+    pub shuffle: bool,
+    pub repeat: Repeat,
+}
+
+/// Repeat: off, the whole list, or the one song.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Repeat {
+    #[default]
+    Off,
+    All,
+    One,
 }
 
 impl Track {
@@ -138,6 +153,17 @@ pub fn track_from(player: &str, props: &HashMap<String, OwnedValue>, now: Instan
         },
         track_id: m("mpris:trackid").and_then(text).unwrap_or_default(),
         can_seek: matches!(get("CanSeek"), Some(Value::Bool(true))),
+        url: m("xesam:url").and_then(text).filter(|u| !u.is_empty()),
+        volume: match get("Volume") {
+            Some(Value::F64(v)) => v.clamp(0.0, 1.0),
+            _ => 1.0,
+        },
+        shuffle: matches!(get("Shuffle"), Some(Value::Bool(true))),
+        repeat: match get("LoopStatus").and_then(text).as_deref() {
+            Some("Track") => Repeat::One,
+            Some("Playlist") => Repeat::All,
+            _ => Repeat::Off,
+        },
     }
 }
 
@@ -266,6 +292,36 @@ pub async fn pause(player: String) {
     call(&player, "Pause", ()).await;
 }
 
+/// Sets one of the player's settings (Volume, Shuffle, LoopStatus).
+async fn set(player: &str, name: &str, value: Value<'_>) {
+    let Ok(conn) = zbus::Connection::session().await else {
+        return;
+    };
+    if let Err(e) = conn
+        .call_method(Some(player), PATH, Some(PROPERTIES), "Set", &(PLAYER, name, value))
+        .await
+    {
+        tracing::warn!("media {name}: {e}");
+    }
+}
+
+pub async fn set_volume(player: String, volume: f64) {
+    set(&player, "Volume", Value::F64(volume.clamp(0.0, 1.0))).await;
+}
+
+pub async fn set_shuffle(player: String, on: bool) {
+    set(&player, "Shuffle", Value::Bool(on)).await;
+}
+
+pub async fn set_repeat(player: String, repeat: Repeat) {
+    let status = match repeat {
+        Repeat::Off => "None",
+        Repeat::All => "Playlist",
+        Repeat::One => "Track",
+    };
+    set(&player, "LoopStatus", Value::from(status)).await;
+}
+
 /// Jumps to `micros` in the current track.
 pub async fn set_position(player: String, track_id: String, micros: i64) {
     let Ok(path) = zbus::zvariant::ObjectPath::try_from(track_id.as_str()) else {
@@ -292,6 +348,10 @@ mod tests {
             rate: 1.0,
             track_id: "/t/1".into(),
             can_seek: true,
+            url: None,
+            volume: 1.0,
+            shuffle: false,
+            repeat: Repeat::Off,
         }
     }
 

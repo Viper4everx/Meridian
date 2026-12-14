@@ -17,6 +17,7 @@ pub mod mpris;
 pub mod nexus;
 pub mod open_with;
 pub mod pattern;
+pub mod player;
 pub mod remote_help;
 pub mod search;
 pub mod settings_pages;

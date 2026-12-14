@@ -120,6 +120,15 @@ pub enum Symbol {
     Next,
     ChevronDown,
     ChevronUp,
+    /// The media player (D105): open the big panel (four outward
+    /// corners) or go back to the small shelf (four inward corners),
+    /// shuffle (two crossing arrows), repeat all (a loop) and repeat one
+    /// (a loop with a small 1).
+    Expand,
+    Collapse,
+    Shuffle,
+    Repeat,
+    RepeatOne,
 }
 
 impl Symbol {
@@ -194,6 +203,11 @@ impl Symbol {
             Symbol::Next,
             Symbol::ChevronDown,
             Symbol::ChevronUp,
+            Symbol::Expand,
+            Symbol::Collapse,
+            Symbol::Shuffle,
+            Symbol::Repeat,
+            Symbol::RepeatOne,
         ]);
         all
     }
@@ -1075,6 +1089,86 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
             },
             1.0,
         ),
+        Symbol::Expand => c.stroke_path(
+            |pb| {
+                for (x, y, dx, dy) in [
+                    (4.5, 9.0, 0.0, -4.5),
+                    (19.5, 9.0, 0.0, -4.5),
+                    (4.5, 15.0, 0.0, 4.5),
+                    (19.5, 15.0, 0.0, 4.5),
+                ] {
+                    // A corner: up (or down) the side, then along the edge.
+                    let along = if x < 12.0 { 4.5 } else { -4.5 };
+                    pb.move_to(x, y);
+                    pb.line_to(x + dx, y + dy);
+                    pb.line_to(x + along, y + dy);
+                }
+            },
+            1.0,
+        ),
+        Symbol::Collapse => c.stroke_path(
+            |pb| {
+                for (x, y) in [(9.0, 9.0), (15.0, 9.0), (9.0, 15.0), (15.0, 15.0)] {
+                    // An inward corner: the elbow sits near the middle.
+                    let out_x = if x < 12.0 { -4.5 } else { 4.5 };
+                    let out_y = if y < 12.0 { -4.5 } else { 4.5 };
+                    pb.move_to(x + out_x, y);
+                    pb.line_to(x, y);
+                    pb.line_to(x, y + out_y);
+                }
+            },
+            1.0,
+        ),
+        Symbol::Shuffle => c.stroke_path(
+            |pb| {
+                pb.move_to(4.0, 7.0);
+                pb.line_to(8.0, 7.0);
+                pb.line_to(16.0, 17.0);
+                pb.line_to(20.0, 17.0);
+                pb.move_to(4.0, 17.0);
+                pb.line_to(8.0, 17.0);
+                pb.line_to(16.0, 7.0);
+                pb.line_to(20.0, 7.0);
+                // Arrow heads on the right.
+                pb.move_to(17.5, 4.5);
+                pb.line_to(20.0, 7.0);
+                pb.line_to(17.5, 9.5);
+                pb.move_to(17.5, 14.5);
+                pb.line_to(20.0, 17.0);
+                pb.line_to(17.5, 19.5);
+            },
+            1.0,
+        ),
+        Symbol::Repeat | Symbol::RepeatOne => {
+            let one = symbol == Symbol::RepeatOne;
+            c.stroke_path(
+                |pb| {
+                    // A loop: right along the top, down, back along the
+                    // bottom, with arrow heads at both ends.
+                    pb.move_to(5.0, 12.0);
+                    pb.line_to(5.0, 10.0);
+                    pb.quad_to(5.0, 7.0, 8.0, 7.0);
+                    pb.line_to(19.0, 7.0);
+                    pb.move_to(16.5, 4.5);
+                    pb.line_to(19.0, 7.0);
+                    pb.line_to(16.5, 9.5);
+                    pb.move_to(19.0, 12.0);
+                    pb.line_to(19.0, 14.0);
+                    pb.quad_to(19.0, 17.0, 16.0, 17.0);
+                    pb.line_to(5.0, 17.0);
+                    pb.move_to(7.5, 14.5);
+                    pb.line_to(5.0, 17.0);
+                    pb.line_to(7.5, 19.5);
+                    if one {
+                        // A small 1 in the middle.
+                        pb.move_to(11.0, 11.0);
+                        pb.line_to(12.3, 10.0);
+                        pb.line_to(12.3, 14.5);
+                    }
+                },
+                1.0,
+            );
+        }
         Symbol::Check => c.stroke_path(
             |pb| {
                 pb.move_to(5.0, 12.5);
