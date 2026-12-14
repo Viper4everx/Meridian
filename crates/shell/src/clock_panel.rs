@@ -31,7 +31,6 @@ type NoteRow = (u32, String, String, String, u64, String, bool);
 pub(crate) struct Clock {
     look: Look,
     rtl: bool,
-    click_x: f32,
     screen_w: f32,
     notes: Vec<NoteRow>,
     today: Day,
@@ -460,7 +459,9 @@ pub(crate) fn view(c: &Clock) -> Element<'_, Message> {
     };
     let content = column![top, body].spacing(12).into();
     let w = width(c);
-    let x = panel::left(c.click_x, w, c.screen_w);
+    // Flush with the screen's edge on the clock's side (your request): the
+    // right edge, or the left one in right-to-left languages.
+    let x = if c.rtl { 0.0 } else { (c.screen_w - w).max(0.0) };
     panel::layer(
         look,
         panel::frame(look, content, w),
@@ -487,8 +488,9 @@ pub(crate) fn subscription(_: &Clock) -> Subscription<Message> {
 /// The panel's layer name (the compositor animates it by this name).
 pub(crate) const NAMESPACE: &str = "meridian-clock-panel";
 
-/// Opens the panel under `click_x`.
-pub(crate) fn open(click_x: f32) -> (Clock, Task<Message>) {
+/// Opens the panel (at the screen's edge; where the clock was clicked
+/// doesn't matter).
+pub(crate) fn open(_click_x: f32) -> (Clock, Task<Message>) {
     let look = Look::load();
     let rtl = crate::style::is_rtl();
     let offset = dates::local_offset();
@@ -498,7 +500,6 @@ pub(crate) fn open(click_x: f32) -> (Clock, Task<Message>) {
         Clock {
             look,
             rtl,
-            click_x,
             screen_w: 1280.0,
             notes: Vec::new(),
             today,
