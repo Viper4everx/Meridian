@@ -2418,3 +2418,23 @@ corners and font:**
   turned on and showed it), the power mode switch. Not seen: the
   brightness slider (the test computer's screen can't be dimmed) — check
   on your laptop.
+
+## D103. Glide between the top bar's panels (2026-12-14)
+
+- **Your request, as in GNOME:** once a panel is open (clock, status,
+  Messages, remote help), moving the pointer onto another panel's icon in
+  the top bar opens that panel instead; no click needed. With no panel
+  open, passing over the icons does nothing (a click opens one, as
+  before). Search and the screenshot button are not part of it.
+- **How:** panels now start just below the top bar instead of covering
+  the whole screen, so the bar keeps seeing the pointer; it tells the
+  panel helper "hover KIND", which switches only if another panel is
+  open. Clicking beside a panel still closes it; clicking the open
+  panel's own icon still closes it.
+- **Also fixed on the way (your pictures):** window titles are centred on
+  their capital letters (they sat high, most visibly in the all-capitals
+  themes); the clock panel's month arrows line up with the last day
+  column, and "Nothing planned." is gone from the panel (it stays in the
+  Calendar app).
+- **Seen in the test computer:** clock → status → Messages by gliding;
+  moving to an empty part of the bar leaves the open panel as it is.

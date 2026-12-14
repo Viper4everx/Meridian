@@ -42,6 +42,7 @@ your request.
   Shortcuts are now folders with one file per part. The code was moved,
   not changed; each was checked in the test computer.
 
+- **D103:** glide between top bar panels; titles centred; clock panel arrows. Not in an ISO yet.
 - **D102:** the status panel redesigned to your picture (brightness slider,
   Do Not Disturb tile, power mode switch; Sign out removed). Not in an
   ISO yet (now in build19).
