@@ -111,10 +111,22 @@ pub struct Motion {
 
 impl Motion {
     /// A surface was made.
+    ///
+    /// A panel that opens while another is still fading out is a switch
+    /// (gliding along the top bar, D103): as in GNOME the new one is shown
+    /// at once and the old one goes at once, instead of two panels fading
+    /// and sliding over each other.
     pub fn opened(&mut self, id: ObjectId, namespace: &str) {
-        if !self.reduce && animates(namespace) {
-            self.started.borrow_mut().insert(id, None);
+        if self.reduce || !animates(namespace) {
+            return;
         }
+        if namespace.ends_with("-panel") && !self.ghosts.is_empty() {
+            for ghost in self.ghosts.drain(..) {
+                self.ended.push(ghost.key);
+            }
+            return;
+        }
+        self.started.borrow_mut().insert(id, None);
     }
 
     /// A window was opened: it fades in.

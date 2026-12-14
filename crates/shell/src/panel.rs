@@ -15,7 +15,7 @@ use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
 use crate::style::Look;
 
 /// Gap between the bar and the panel.
-pub const GAP: f32 = 6.0;
+pub const GAP: f32 = 2.0;
 /// Space kept from the screen edges.
 pub const EDGE: f32 = 8.0;
 
