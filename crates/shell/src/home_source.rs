@@ -427,6 +427,22 @@ fn has_others(book: &Book) -> bool {
 }
 
 impl HomeSource {
+    /// The chat this computer uses: the home network on a personal
+    /// computer, work chat on an organization computer once its server is
+    /// set (the top bar's unread count and the status panel's Do not
+    /// disturb tile, D102). `None` when there is none.
+    pub fn open_mine() -> Option<Self> {
+        let (purpose, _) =
+            meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
+        if !purpose.is_organization() {
+            return Self::open();
+        }
+        match work_status() {
+            Some(w) if w.server.is_some() => Self::open_work(),
+            _ => None,
+        }
+    }
+
     /// Opens home chat; None when the service can't be reached. Works
     /// without a home network too: friends anywhere (D75).
     pub fn open() -> Option<Self> {

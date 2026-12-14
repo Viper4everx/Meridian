@@ -932,19 +932,7 @@ fn unread_feed() -> impl futures_util::Stream<Item = (usize, meridian_messages::
         (meridian_messages::badge(s), s.presence(&s.me().id))
     }
     iced::stream::channel(4, async |mut out| loop {
-        let source = tokio::task::spawn_blocking(|| {
-            let (purpose, _) =
-                meridian_config::read_purpose(std::path::Path::new(meridian_config::PURPOSE_FILE));
-            if !purpose.is_organization() {
-                return meridian_shell::home_source::HomeSource::open();
-            }
-            match meridian_shell::home_source::work_status() {
-                Some(w) if w.server.is_some() => {
-                    meridian_shell::home_source::HomeSource::open_work()
-                }
-                _ => None,
-            }
-        })
+        let source = tokio::task::spawn_blocking(meridian_shell::home_source::HomeSource::open_mine)
         .await
         .ok()
         .flatten();

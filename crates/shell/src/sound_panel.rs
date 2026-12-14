@@ -118,7 +118,7 @@ pub(crate) fn update(s: &mut Sound, message: Message) -> Task<Message> {
 }
 
 /// Sliders in Meridian's colours: the filled part in the accent colour.
-fn slider_style(look: Look) -> impl Fn(&Theme, slider::Status) -> slider::Style {
+pub(crate) fn slider_style(look: Look) -> impl Fn(&Theme, slider::Status) -> slider::Style {
     move |_, status| slider::Style {
         rail: slider::Rail {
             backgrounds: (

@@ -100,6 +100,10 @@ pub enum Symbol {
     SignOut,
     Restart,
     Power,
+    /// The status panel (D102): screen brightness (a sun) and Do not
+    /// disturb (a crescent moon).
+    Sun,
+    Moon,
     /// Settings in the status panel (D85): three sliders, like the
     /// Settings app's tile.
     Sliders,
@@ -170,6 +174,8 @@ impl Symbol {
             Symbol::SignOut,
             Symbol::Restart,
             Symbol::Power,
+            Symbol::Sun,
+            Symbol::Moon,
             Symbol::Sliders,
             Symbol::Gauge,
             Symbol::Check,
@@ -1024,6 +1030,27 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 arc(pb, 12.0, 13.0, 7.5, -55.0, 235.0);
                 pb.move_to(12.0, 3.5);
                 pb.line_to(12.0, 11.5);
+            },
+            1.0,
+        ),
+        Symbol::Sun => c.stroke_path(
+            |pb| {
+                // A small circle and eight short rays.
+                circle(pb, 12.0, 12.0, 3.8);
+                for i in 0..8 {
+                    let a = std::f32::consts::PI * (i as f32) / 4.0;
+                    pb.move_to(12.0 + 6.4 * a.cos(), 12.0 + 6.4 * a.sin());
+                    pb.line_to(12.0 + 8.6 * a.cos(), 12.0 + 8.6 * a.sin());
+                }
+            },
+            1.0,
+        ),
+        Symbol::Moon => c.stroke_path(
+            |pb| {
+                // A crescent: most of one circle, cut by a second circle
+                // up and to the right (the two meet at the tips).
+                arc(pb, 12.0, 12.5, 8.0, 11.35, 265.39);
+                arc(pb, 16.5, 8.5, 6.5, 59.04, 217.69);
             },
             1.0,
         ),

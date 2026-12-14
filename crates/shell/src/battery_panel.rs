@@ -33,7 +33,6 @@ pub(crate) enum Power {
     /// Opens Settings (D85, your request).
     Settings,
     Lock,
-    SignOut,
     Restart,
     ShutDown,
 }
@@ -43,7 +42,6 @@ impl Power {
         match self {
             Power::Settings => t("Settings"),
             Power::Lock => t("Lock"),
-            Power::SignOut => t("Sign out"),
             Power::Restart => t("Restart"),
             Power::ShutDown => t("Shut down"),
         }
@@ -175,7 +173,6 @@ pub(crate) fn update(p: &mut BatteryPanel, message: Message) -> Task<Message> {
                 Power::Lock => {
                     return Task::perform(crate::desktops::lock(), |()| Message::Refresh);
                 }
-                Power::SignOut => run("systemctl", &["--user", "stop", "meridian.service"]),
                 Power::Restart => run("systemctl", &["reboot"]),
                 Power::ShutDown => run("systemctl", &["poweroff"]),
             }
@@ -301,7 +298,6 @@ fn power_button<'a>(look: Look, choice: Power) -> Element<'a, Message> {
     let symbol = match choice {
         Power::Settings => Symbol::Sliders,
         Power::Lock => Symbol::Padlock,
-        Power::SignOut => Symbol::SignOut,
         Power::Restart => Symbol::Restart,
         Power::ShutDown => Symbol::Power,
     };
@@ -339,9 +335,9 @@ fn power_button<'a>(look: Look, choice: Power) -> Element<'a, Message> {
     .into()
 }
 
-/// Settings, Lock, Sign out, Restart and Shut down as circles (in live
-/// mode Settings, Restart and Shut down: there is no password to unlock
-/// with or account to sign out of).
+/// Settings, Lock, Restart and Shut down as circles (D102: no Sign out,
+/// your answer). In live mode Settings, Restart and Shut down: there is no
+/// password to unlock with.
 pub(crate) fn power_circles(p: &BatteryPanel) -> Element<'_, Message> {
     let choices: &[Power] = if p.live {
         &[Power::Settings, Power::Restart, Power::ShutDown]
@@ -349,7 +345,6 @@ pub(crate) fn power_circles(p: &BatteryPanel) -> Element<'_, Message> {
         &[
             Power::Settings,
             Power::Lock,
-            Power::SignOut,
             Power::Restart,
             Power::ShutDown,
         ]
@@ -400,6 +395,44 @@ const PANEL_MODES: [(&str, &str); 3] = [
     ("power-saver", word("Power Saver")),
 ];
 
+/// The charge pill's symbol and words: "Plugged in · 100%", or on battery
+/// "85% · 2 h left" (D102). `None` without a battery.
+pub(crate) fn charge_line(p: &BatteryPanel) -> Option<(Symbol, String)> {
+    let d = p.details?;
+    let plugged = matches!(d.state, 1 | 4 | 5);
+    Some(if plugged {
+        (
+            Symbol::Plug,
+            format!("{} · {}%", t("Plugged in"), d.percent),
+        )
+    } else {
+        (
+            Symbol::Battery {
+                percent: d.percent,
+                charging: false,
+            },
+            format!("{}% · {}", d.percent, battery::summary(d)),
+        )
+    })
+}
+
+/// The modes for the panel's three-part switch, in the picture's order
+/// (Saver, Balanced, Performance), with their short names, and which is
+/// chosen (D102). `None` when the computer offers no modes.
+pub(crate) fn mode_switch(p: &BatteryPanel) -> Option<(Vec<(&'static str, &'static str)>, String)> {
+    const SHORT: [(&str, &str); 3] = [
+        ("power-saver", word("Saver")),
+        ("balanced", word("Balanced")),
+        ("performance", word("Performance")),
+    ];
+    let shown: Vec<_> = SHORT
+        .iter()
+        .filter(|(id, _)| p.modes.available.iter().any(|a| a == id))
+        .map(|(id, name)| (*id, t(name)))
+        .collect();
+    (!shown.is_empty()).then(|| (shown, p.modes.active.clone()))
+}
+
 /// The chosen power mode's name ("Balanced"). `None` when the computer
 /// offers no modes.
 pub(crate) fn active_mode(p: &BatteryPanel) -> Option<&'static str> {
@@ -412,64 +445,6 @@ pub(crate) fn active_mode(p: &BatteryPanel) -> Option<&'static str> {
             .find(|(id, _)| *id == p.modes.active)
             .map_or(t("Balanced"), |(_, name)| t(name)),
     )
-}
-
-/// The Power Mode page: Performance, Balanced and Power Saver (those the
-/// computer offers), the chosen one with a check mark.
-pub(crate) fn mode_list(p: &BatteryPanel) -> Element<'_, Message> {
-    let look = p.look;
-    let mut list = Column::new().spacing(2);
-    for (id, name) in PANEL_MODES {
-        if !p.modes.available.iter().any(|a| a == id) {
-            continue;
-        }
-        let on = p.modes.active == id;
-        let mut line = row![
-            image(symbols::handle(
-                Symbol::Gauge,
-                16,
-                crate::style::rgb(look.text_2)
-            ))
-            .width(16)
-            .height(16),
-            text(name).size(13),
-            Space::new().width(Length::Fill),
-        ]
-        .spacing(10)
-        .align_y(Alignment::Center);
-        if on {
-            line = line.push(
-                image(symbols::handle(
-                    Symbol::Check,
-                    16,
-                    crate::style::rgb(look.accent),
-                ))
-                .width(16)
-                .height(16),
-            );
-        }
-        list = list.push(
-            button(line)
-                .width(Length::Fill)
-                .padding(iced::Padding::from([8, 8]))
-                .style(move |_, status| button::Style {
-                    background: (on || status == button::Status::Hovered).then_some(
-                        Background::Color(Color {
-                            a: 0.08,
-                            ..look.ink
-                        }),
-                    ),
-                    text_color: look.text,
-                    border: Border {
-                        radius: 6.0.into(),
-                        ..Border::default()
-                    },
-                    ..button::Style::default()
-                })
-                .on_press(Message::Mode(id.to_string())),
-        );
-    }
-    list.into()
 }
 
 /// The apps using the most power, under their heading. Shown only while
