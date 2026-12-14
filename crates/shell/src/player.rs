@@ -134,11 +134,29 @@ pub fn play(songs: &[PathBuf], start: usize) -> std::io::Result<()> {
     if let Some(s) = socket() {
         let _ = std::fs::remove_file(s);
     }
+    // Once more if it stops straight away (seen once on a first start).
+    let mut last = Err(std::io::Error::other("the player did not start"));
+    for _ in 0..2 {
+        last = start_mpv(&path, start);
+        if last.is_ok() {
+            break;
+        }
+    }
+    last
+}
+
+/// Starts mpv and waits (up to 8 s) until it answers on its socket. Its
+/// messages go to a log in the runtime folder, to explain a failure.
+fn start_mpv(list: &str, start: usize) -> std::io::Result<()> {
     let socket = socket().ok_or_else(|| std::io::Error::other("no runtime folder"))?;
+    let log = runtime_file("meridian-player.log")
+        .and_then(|p| std::fs::File::create(p).ok())
+        .map_or_else(std::process::Stdio::null, std::process::Stdio::from);
     use std::os::unix::process::CommandExt;
-    std::process::Command::new("mpv")
+    let mut child = std::process::Command::new("mpv")
         .args([
             "--no-terminal",
+            "--msg-level=all=warn",
             "--no-video",
             "--force-window=no",
             // Gone when the list ends; opened again from Nexus.
@@ -147,14 +165,24 @@ pub fn play(songs: &[PathBuf], start: usize) -> std::io::Result<()> {
         ])
         .arg(format!("--input-ipc-server={}", socket.display()))
         .arg(format!("--playlist-start={start}"))
-        .arg(format!("--playlist={path}"))
+        .arg(format!("--playlist={list}"))
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
+        .stderr(log)
         // Keeps playing when the program that started it ends.
         .process_group(0)
-        .spawn()
-        .map(|_| ())
+        .spawn()?;
+    for _ in 0..80 {
+        if command(serde_json::json!(["get_property", "pid"])).is_some() {
+            return Ok(());
+        }
+        if let Ok(Some(status)) = child.try_wait() {
+            return Err(std::io::Error::other(format!("the player stopped: {status}")));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    // Slow, but still going: let it carry on.
+    Ok(())
 }
 
 /// A song's details, from the file.

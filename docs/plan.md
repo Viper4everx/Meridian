@@ -359,7 +359,7 @@ like YouTube in Brave keep the pill and compact shelf only (no [ ]
 button for them); music is built first.
 
 1. **Done (D104):** pill and compact shelf for any player.
-2. **Amana's player:** mpv added to the image; opening a music file in
+2. **Done (D105):** **Amana's player:** mpv added to the image; opening a music file in
    Nexus plays it in Amana's player; the shelf gets the [ ] button; the
    expanded **Now Playing** view (cover, song, bars, Up next, shuffle,
    repeat, volume). The shelf's bars match your pictures (rounder, more

@@ -2493,3 +2493,17 @@ corners and font:**
   - **Music first,** then the equalizer, then video.
 - **The steps** are in `plan.md`, section 20. Nothing in them is built
   yet beyond D104.
+- **Step 2 done (2026-12-14):** music opened in Nexus plays in the
+  desktop's own player (mpv in the background; mpv-mpris lets the pill
+  see it), with the folder's other songs after it, and the big panel
+  opens: cover, song, album and year, bars (click to jump), Up Next (click
+  a song to play it), shuffle, previous / play-pause / next, repeat (all,
+  then one), volume. The shelf has the [ ] button for this player only;
+  the big panel's [-] goes back to the shelf. Song details and covers are
+  read from the files (the lofty library). While mpv starts (a few
+  seconds on a slow computer) the panel says "Starting the player…"; if
+  mpv stops at once it is started once more, and its messages go to
+  meridian-player.log in the runtime folder.
+- **Seen in the test computer** (build22 plus the fixes): opening from
+  Nexus, Up Next with three songs, covers, repeat-one, volume, [ ] and
+  [-]. VLC is still in the image (removed in step 7).

@@ -199,19 +199,15 @@ pub(crate) fn bar_heights(track: &Track, count: usize) -> Vec<f32> {
         seed ^= u64::from(b);
         seed = seed.wrapping_mul(0x0100_0000_01b3);
     }
-    let mut last = 0.5_f32;
     (0..count)
         .map(|i| {
             seed ^= seed << 13;
             seed ^= seed >> 7;
             seed ^= seed << 17;
             let random = (seed % 1000) as f32 / 1000.0;
-            // Louder in the middle, like most songs; each bar near its
-            // neighbour, so it looks like sound rather than noise.
+            // A little louder in the middle, like most songs.
             let middle = 1.0 - 2.0 * ((i as f32 / (count.max(2) - 1) as f32) - 0.5).abs();
-            let target = 0.15 + 0.85 * random * (0.55 + 0.45 * middle);
-            last = 0.35 * last + 0.65 * target;
-            last.clamp(0.15, 1.0)
+            ((0.2 + 0.8 * random) * (0.75 + 0.25 * middle)).clamp(0.15, 1.0)
         })
         .collect()
 }

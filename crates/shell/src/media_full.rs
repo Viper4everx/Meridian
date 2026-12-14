@@ -679,7 +679,13 @@ pub(crate) fn view(f: &Full) -> Element<'_, Message> {
             .into()
         }
         // The player is starting.
-        None => column![nav(look, ""), rule(look, true)].into(),
+        None => column![
+            nav(look, ""),
+            rule(look, true),
+            container(text(t("Starting the player…")).size(13).color(look.text_2))
+                .center(Length::Fill),
+        ]
+        .into(),
     };
     let panel = container(content)
         .width(width)
