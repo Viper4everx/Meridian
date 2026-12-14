@@ -2507,3 +2507,21 @@ corners and font:**
 - **Seen in the test computer** (build22 plus the fixes): opening from
   Nexus, Up Next with three songs, covers, repeat-one, volume, [ ] and
   [-]. VLC is still in the image (removed in step 7).
+- **Step 3 done (2026-12-14): the Music Library.** The big panel has
+  tabs, Now Playing and Library. The Library reads the Music folder (and
+  folders inside it) into albums on this computer only; songs without an
+  album name are grouped under their folder's name. What was read is
+  kept (`~/.cache/meridian/music-2.json`), so only new or changed songs
+  are read again. Search (album, artist or song), All / Saved / Recent,
+  order (A–Z, artist, year, newest), List or Grid, as in your pictures;
+  click an album to play it from its first song. The heart on Now
+  Playing saves the album (Saved); albums played go to Recent. The
+  order, List/Grid, saved and recent albums are kept in
+  `~/.local/share/meridian/media.json`. Covers: a picture in the album's
+  folder (cover.jpg...) or the first song with one inside.
+- **Media Player is in the drawer** and opens on the Library. mpv's own
+  "mpv Media Player" entry is hidden (found while testing: two "Media
+  Player" apps would confuse people; mpv only works in the background).
+- **Seen in the test computer:** the drawer entry, two albums (one from
+  a folder of loose songs), the cover, list and grid (remembered after a
+  restart), playing an album, the heart, Saved, Recent, search.

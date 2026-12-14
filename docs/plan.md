@@ -364,7 +364,7 @@ button for them); music is built first.
    expanded **Now Playing** view (cover, song, bars, Up next, shuffle,
    repeat, volume). The shelf's bars match your pictures (rounder, more
    varied).
-3. **Music Library:** ~/Music read on this computer only (no internet
+3. **Done (D105):** **Music Library:** ~/Music read on this computer only (no internet
    look-ups), list and grid, search; covers from the files.
 4. **Equalizer:** 10 bands, presets (Flat, Warm, Bass Boost, Vocal
    Clarity, Podcast, Electronic, Rock, Late Night), preamp, Loudness,

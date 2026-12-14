@@ -3,7 +3,7 @@
 //! computer only; nothing is looked up on the internet.
 //!
 //! Reading every song's details takes a while in a big collection, so
-//! what was read is kept in a small file (`~/.cache/meridian/music.json`)
+//! what was read is kept in a small file (`~/.cache/meridian/music-2.json`)
 //! and only new or changed songs are read again.
 //!
 //! Also here: the albums the person saved (the heart on Now Playing) and
@@ -47,7 +47,8 @@ fn cache_file() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
-    Some(base.join("meridian/music.json"))
+    // "2": songs also note whether they hold a cover.
+    Some(base.join("meridian/music-2.json"))
 }
 
 fn modified(path: &Path) -> u64 {
@@ -198,7 +199,7 @@ pub fn albums(songs: Vec<(Song, u64)>) -> Vec<Album> {
 }
 
 /// A picture beside the songs (cover.jpg, folder.png...), else the first
-/// song (its cover is read from inside it, if it has one).
+/// song with a cover inside it.
 fn album_art(songs: &[Song]) -> Option<PathBuf> {
     let first = songs.first()?;
     if let Some(dir) = first.path.parent() {
@@ -213,7 +214,7 @@ fn album_art(songs: &[Song]) -> Option<PathBuf> {
             }
         }
     }
-    Some(first.path.clone())
+    songs.iter().find(|s| s.has_cover).map(|s| s.path.clone())
 }
 
 /// "39m", "1h 02m".

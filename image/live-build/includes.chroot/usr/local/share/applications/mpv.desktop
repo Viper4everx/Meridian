@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=mpv
+Exec=mpv
+# mpv plays music for the desktop's own Media Player (D105) and works in
+# the background only: this copy (read before the one in /usr/share)
+# keeps it out of the drawer and the "Open with" list, so there is one
+# Media Player.
+NoDisplay=true

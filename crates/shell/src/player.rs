@@ -205,6 +205,9 @@ pub struct Song {
     pub track: Option<u32>,
     #[serde(default)]
     pub disc: Option<u32>,
+    /// It has a picture (its cover) inside.
+    #[serde(default)]
+    pub has_cover: bool,
     /// Microseconds (0: unknown).
     pub length: i64,
     /// "MP3", "FLAC"...
@@ -240,6 +243,7 @@ pub fn song(path: &Path) -> Song {
         song.album = tag.album().map(|a| a.into_owned()).unwrap_or_default();
         song.year = tag.year();
         song.track = tag.track();
+        song.has_cover = !tag.pictures().is_empty();
         song.disc = tag.disk();
         song.album_artist = tag
             .get_string(&lofty::tag::ItemKey::AlbumArtist)
