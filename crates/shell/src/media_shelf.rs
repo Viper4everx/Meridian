@@ -171,7 +171,7 @@ fn corner_cover(x: f32, y: f32, size: f32, radius: f32) -> f32 {
     (r - d + 0.5).clamp(0.0, 1.0)
 }
 
-/// The bars' heights (0.25 to 1), the same every time for the same song
+/// The bars' heights (0.2 to 1), the same every time for the same song
 /// (they only look like sound; nothing is measured).
 pub(crate) fn bar_heights(track: &Track) -> [f32; BARS] {
     // FNV-1a over the song's name and artist, then a simple shuffle.
@@ -188,7 +188,7 @@ pub(crate) fn bar_heights(track: &Track) -> [f32; BARS] {
         let random = (seed % 1000) as f32 / 1000.0;
         // A gentle swell in the middle, like most songs.
         let middle = 1.0 - ((i as f32 / (BARS - 1) as f32) - 0.5).abs();
-        *h = (0.25 + 0.45 * random + 0.3 * middle).min(1.0);
+        *h = (0.2 + 0.65 * random + 0.15 * middle).min(1.0);
     }
     heights
 }
@@ -661,7 +661,7 @@ mod tests {
         let a = bar_heights(&song("One"));
         assert_eq!(a, bar_heights(&song("One")));
         assert_ne!(a, bar_heights(&song("Two")));
-        assert!(a.iter().all(|h| (0.25..=1.0).contains(h)));
+        assert!(a.iter().all(|h| (0.2..=1.0).contains(h)));
     }
 
     #[test]

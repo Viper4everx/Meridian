@@ -43,6 +43,7 @@ your request.
   not changed; each was checked in the test computer.
 
 - **D103:** glide between top bar panels; titles centred; clock panel arrows. In build20.
+- **D104:** media pill + pull-down shelf (part 1). Not in an ISO yet.
 - **D102:** the status panel redesigned to your picture (brightness slider,
   Do Not Disturb tile, power mode switch; Sign out removed). Not in an
   ISO yet (now in build19).

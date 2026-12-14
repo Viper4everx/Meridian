@@ -2441,3 +2441,35 @@ corners and font:**
   (no two panels fading over each other).
 - **Seen in the test computer:** clock → status → Messages by gliding;
   moving to an empty part of the bar leaves the open panel as it is.
+
+## D104. Media pill and pull-down shelf, part 1 (2026-12-14)
+
+- **From your Media Shelf spec, part 1 only:** while any player plays
+  (Brave and YouTube, VLC, Spotify... anything that speaks MPRIS, the
+  standard Linux players use), a pill sits in the middle of the top bar:
+  the cover as a small circle, three little bars that move while it
+  plays (low and faint when paused), the song's name, and an arrow.
+  Nothing playing: no pill.
+- **Click the pill:** the shelf drops down under it, flush with the bar:
+  cover, song, "Artist · Album", previous / play-pause / next, the time
+  played, a row of bars that fill as the song goes on (click one to jump
+  there), and the length. The pill says "Now Playing" with the arrow up
+  while it is open. Escape or a click elsewhere closes it; the music
+  keeps playing. It drops with a gentle spring (420 ms; 280 ms back up),
+  none with Reduce motion.
+- **Right-click the pill:** Stop & Close pauses the player and hides the
+  pill until that player plays again.
+- **Your answer: the bars are look-alike.** They only look like sound:
+  their heights come from the song's name, the same each time, nothing
+  is measured.
+- **Not in part 1 (later decisions):** the full player (library, queue),
+  the equalizer, and the spec's Expand button (nothing to expand to yet).
+- **How:** no timers to check players; they announce every change and
+  the pill works the time out between announcements. Covers from the web
+  are downloaded (up to 8 MB); colours come from the theme. On Islands
+  bars the pill is its own island.
+- **Seen in the test computer** (with a pretend player): pill, shelf,
+  pause, next (a song with no cover shows a music note), jumping by
+  clicking a bar, Stop & Close and the pill coming back on Play, Escape.
+  Not yet seen: a real player (try YouTube in Brave on your computer) and
+  the Islands look.
