@@ -13,6 +13,7 @@ pub mod folders;
 pub mod home_source;
 pub mod icon_packs;
 pub mod message_sounds;
+pub mod mpris;
 pub mod nexus;
 pub mod open_with;
 pub mod pattern;

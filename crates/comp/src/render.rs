@@ -711,7 +711,10 @@ fn layer_elements(
             .iter()
             .filter(|g| g.snapshot.layer == *kind && g.snapshot.output == screen)
         {
-            let (alpha, dy) = crate::motion::disappear(now.saturating_duration_since(ghost.start));
+            let (alpha, dy) = ghost
+                .snapshot
+                .curve
+                .disappear(now.saturating_duration_since(ghost.start));
             let s = &ghost.snapshot;
             let at = s.at + s.view.offset;
             let mut location = at.to_f64().to_physical(scale);
@@ -780,6 +783,7 @@ fn layer_elements(
                             output: screen.clone(),
                             layer: *kind,
                             shadow: boxes.get(&layer.wl_surface().id()).copied(),
+                            curve: crate::motion::Curve::of(layer.namespace()),
                         },
                     );
                 }

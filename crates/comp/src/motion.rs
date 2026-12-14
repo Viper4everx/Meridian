@@ -45,6 +45,78 @@ pub fn animates(namespace: &str) -> bool {
         )
 }
 
+/// The media shelf (D104) drops from the top bar with a gentle spring:
+/// longer, further, and a touch past its place before it settles.
+pub const DROP_OPEN: Duration = Duration::from_millis(420);
+pub const DROP_CLOSE: Duration = Duration::from_millis(280);
+pub const DROP_SLIDE: f64 = 24.0;
+
+/// How a surface moves: like every panel, or the media shelf's drop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Curve {
+    Plain,
+    Drop,
+}
+
+impl Curve {
+    pub fn of(namespace: &str) -> Curve {
+        if namespace == "meridian-media-panel" {
+            Curve::Drop
+        } else {
+            Curve::Plain
+        }
+    }
+
+    fn opening(self) -> Duration {
+        match self {
+            Curve::Plain => DURATION,
+            Curve::Drop => DROP_OPEN,
+        }
+    }
+
+    fn closing(self) -> Duration {
+        match self {
+            Curve::Plain => DURATION,
+            Curve::Drop => DROP_CLOSE,
+        }
+    }
+
+    /// Opacity and offset `elapsed` after opening.
+    pub fn appear(self, elapsed: Duration) -> (f32, f64) {
+        match self {
+            Curve::Plain => appear(elapsed),
+            Curve::Drop => {
+                let t = elapsed.as_secs_f64() / DROP_OPEN.as_secs_f64();
+                // Fully seen early; the slide carries on.
+                let alpha = ease((t * 2.5).min(1.0)) as f32;
+                (alpha, -DROP_SLIDE * (1.0 - spring(t)))
+            }
+        }
+    }
+
+    /// Opacity and offset `elapsed` after closing.
+    pub fn disappear(self, elapsed: Duration) -> (f32, f64) {
+        match self {
+            Curve::Plain => disappear(elapsed),
+            Curve::Drop => {
+                let t = (elapsed.as_secs_f64() / DROP_CLOSE.as_secs_f64()).clamp(0.0, 1.0);
+                // Ease-in: it gathers speed going back up.
+                let p = t * t;
+                ((1.0 - p) as f32, -DROP_SLIDE * p)
+            }
+        }
+    }
+}
+
+/// A soft spring (ease-out-back): from 0 to 1, a little past 1 near the
+/// end, settling on 1.
+pub fn spring(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    const C1: f64 = 1.2;
+    const C3: f64 = C1 + 1.0;
+    1.0 + C3 * (t - 1.0).powi(3) + C1 * (t - 1.0).powi(2)
+}
+
 /// Ease-out (cubic): quick at first, settling gently.
 pub fn ease(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
@@ -80,6 +152,8 @@ pub struct Snapshot {
     pub layer: Layer,
     /// Its shadow's box (x, y, width, height), if it has one.
     pub shadow: Option<(i32, i32, i32, i32)>,
+    /// How it moves.
+    pub curve: Curve,
 }
 
 /// A closed panel fading out.
@@ -98,7 +172,7 @@ pub struct Ghost {
 /// after the surface is made).
 #[derive(Debug, Default)]
 pub struct Motion {
-    started: RefCell<HashMap<ObjectId, Option<Instant>>>,
+    started: RefCell<HashMap<ObjectId, (Option<Instant>, Curve)>>,
     /// Each open panel's last picture.
     pictures: RefCell<HashMap<ObjectId, Snapshot>>,
     /// Closed panels fading out.
@@ -126,13 +200,16 @@ impl Motion {
             }
             return;
         }
-        self.started.borrow_mut().insert(id, None);
+        self.started
+            .borrow_mut()
+            .insert(id, (None, Curve::of(namespace)));
     }
+
 
     /// A window was opened: it fades in.
     pub fn window_opened(&mut self, id: ObjectId) {
         if !self.reduce {
-            self.started.get_mut().insert(id, None);
+            self.started.get_mut().insert(id, (None, Curve::Plain));
         }
     }
 
@@ -148,7 +225,9 @@ impl Motion {
     pub fn state(&self, id: &ObjectId, now: Instant) -> (f32, f64) {
         let mut started = self.started.borrow_mut();
         match started.get_mut(id) {
-            Some(start) => appear(now.saturating_duration_since(*start.get_or_insert(now))),
+            Some((start, curve)) => {
+                curve.appear(now.saturating_duration_since(*start.get_or_insert(now)))
+            }
             None => (1.0, 0.0),
         }
     }
@@ -158,11 +237,13 @@ impl Motion {
     pub fn tidy(&mut self, now: Instant) -> bool {
         let started = self.started.get_mut();
         started
-            .retain(|_, start| start.is_none_or(|s| now.saturating_duration_since(s) < DURATION));
-        let opening = started.values().any(Option::is_some);
+            .retain(|_, (start, curve)| {
+                start.is_none_or(|s| now.saturating_duration_since(s) < curve.opening())
+            });
+        let opening = started.values().any(|(s, _)| s.is_some());
         let ended = &mut self.ended;
         self.ghosts.retain(|g| {
-            let going = now.saturating_duration_since(g.start) < DURATION;
+            let going = now.saturating_duration_since(g.start) < g.snapshot.curve.closing();
             if !going {
                 ended.push(g.key.clone());
             }
@@ -222,6 +303,20 @@ mod tests {
         let (a_end, y_end) = disappear(DURATION);
         assert_eq!(a_end, 0.0);
         assert!((y_end + SLIDE).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_media_shelf_springs_into_place() {
+        let (a0, y0) = Curve::Drop.appear(Duration::ZERO);
+        assert_eq!(a0, 0.0);
+        assert!((y0 + DROP_SLIDE).abs() < 1e-9);
+        // A little past its place near the end, then settled.
+        let (_, y_late) = Curve::Drop.appear(Duration::from_millis(300));
+        assert!(y_late > 0.0, "{y_late}");
+        assert_eq!(Curve::Drop.appear(DROP_OPEN), (1.0, 0.0));
+        assert_eq!(Curve::Drop.disappear(DROP_CLOSE).0, 0.0);
+        assert_eq!(Curve::of("meridian-media-panel"), Curve::Drop);
+        assert_eq!(Curve::of("meridian-status-panel"), Curve::Plain);
     }
 
     #[test]

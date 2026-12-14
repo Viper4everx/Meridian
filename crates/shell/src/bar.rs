@@ -51,6 +51,18 @@ struct Bar {
     ends: RefCell<HashMap<(u8, usize, usize), image::Handle>>,
     /// Slanted pill pictures (D88), by fill and edge colour.
     slants: RefCell<HashMap<SlantKey, image::Handle>>,
+    /// What's playing (D104): the media pill in the middle shows it.
+    media: Option<meridian_shell::mpris::Track>,
+    /// The player Stop & Close put away (no pill until it plays again).
+    media_hidden: Option<String>,
+    /// The shelf under the pill is open (the pill says "Now Playing").
+    media_open: bool,
+    /// The song's cover as a small circle, and the address it came from.
+    media_cover: Option<(String, image::Handle)>,
+    /// Settings → Display → Reduce motion: the pill's bars stand still.
+    reduce_motion: bool,
+    /// When this bar started: the pill's bars move by the time since.
+    started: Instant,
 }
 
 /// A slanted pill's fill and edge colours.
@@ -84,6 +96,14 @@ enum Message {
     Unread(usize, meridian_messages::Presence),
     /// Remote help changed (Milestone 13).
     Remote(meridian_remote::Status),
+    /// What's playing changed (D104).
+    Media(Option<meridian_shell::mpris::Track>),
+    MediaCover(String, Option<image::Handle>),
+    /// The shelf opened or closed, or Stop & Close was chosen.
+    MediaNotes,
+    /// A click on the pill (the shelf), a right click (Stop & Close).
+    MediaClick,
+    MediaMenu,
 }
 
 impl Bar {
@@ -187,6 +207,46 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
             }
             bar.remote = Some(status);
         }
+        Message::Media(track) => {
+            // Stop & Close lasts until that player starts playing again.
+            if let (Some(hidden), Some(t)) = (&bar.media_hidden, &track) {
+                let was_playing = bar.media.as_ref().is_some_and(|m| {
+                    m.player == t.player && m.status == meridian_shell::mpris::Status::Playing
+                });
+                if *hidden == t.player
+                    && t.status == meridian_shell::mpris::Status::Playing
+                    && !was_playing
+                {
+                    bar.media_hidden = None;
+                    crate::media_shelf::set_hidden(None);
+                }
+            }
+            let art = track.as_ref().and_then(|t| t.art.clone());
+            bar.media = track;
+            match art {
+                Some(art) if bar.media_cover.as_ref().map(|(a, _)| a) != Some(&art) => {
+                    // Drawn twice as big as shown, so it stays sharp.
+                    return Task::perform(
+                        crate::media_shelf::cover(art.clone(), 32, 16.0),
+                        move |h| Message::MediaCover(art.clone(), h),
+                    );
+                }
+                Some(_) => {}
+                None => bar.media_cover = None,
+            }
+        }
+        Message::MediaCover(art, handle) => bar.media_cover = handle.map(|h| (art, h)),
+        Message::MediaNotes => {
+            bar.media_open = crate::media_shelf::is_open();
+            bar.media_hidden = crate::media_shelf::hidden();
+            bar.reduce_motion = crate::media_shelf::reduce_motion();
+        }
+        Message::MediaClick => {
+            // Shown at once; the helper's note confirms it.
+            bar.media_open = !bar.media_open;
+            bar.ask_panels("media");
+        }
+        Message::MediaMenu => bar.ask_panels(&format!("media-menu {:.0}", bar.pointer_x)),
         Message::Pointer(x) => bar.pointer_x = x,
         Message::Panel(kind) => bar.ask_panels(&format!("{kind} {:.0}", bar.pointer_x)),
         Message::Hover(kind) => {
@@ -633,11 +693,159 @@ fn view(bar: &Bar) -> Element<'_, Message> {
             _ => bar,
         }
     };
+    // The media pill (D104), in the middle of the screen over the rest.
+    let body: Element<'_, Message> = match media_pill(bar, now) {
+        Some(pill) => stack![
+            body,
+            container(pill)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .align_x(iced::alignment::Horizontal::Center)
+                .align_y(Alignment::Center)
+        ]
+        .into(),
+        None => body,
+    };
     // The whole bar notes where the pointer is, so a panel can open right
     // under the icon that was clicked.
     iced::widget::mouse_area(body)
         .on_move(|p| Message::Pointer(p.x))
         .into()
+}
+
+/// The longest song name the pill shows before it is cut short.
+const PILL_TITLE: usize = 32;
+
+/// The media pill (D104): the cover as a small circle, three little bars
+/// that move while the song plays, its name, and an arrow. None when
+/// nothing plays (or Stop & Close put it away).
+fn media_pill(bar: &Bar, now: Instant) -> Option<Element<'_, Message>> {
+    use meridian_shell::mpris::Status;
+    use meridian_config::appearance::TopBarStyle;
+    let track = bar.media.as_ref()?;
+    if bar.media_hidden.as_deref() == Some(track.player.as_str()) {
+        return None;
+    }
+    let look = bar.look;
+    let ink = look.white;
+    let playing = track.status == Status::Playing;
+
+    let dot: Element<'_, Message> = match &bar.media_cover {
+        Some((_, h)) => image(h.clone()).width(16).height(16).into(),
+        None => container(Space::new().width(16).height(16))
+            .style(move |_: &Theme| container::Style {
+                background: Some(iced::Background::Color(look.accent)),
+                border: iced::Border {
+                    radius: 8.0.into(),
+                    ..iced::Border::default()
+                },
+                ..container::Style::default()
+            })
+            .into(),
+    };
+    // Three bars, each moving at its own pace; low and faint while paused.
+    let seconds = now.saturating_duration_since(bar.started).as_secs_f32();
+    let still = !playing || bar.reduce_motion;
+    let bars: Vec<Element<'_, Message>> = [(7.0_f32, 0.0_f32), (9.5, 1.3), (6.0, 2.4)]
+        .into_iter()
+        .map(|(speed, phase)| {
+            let level = if still {
+                0.3
+            } else {
+                0.25 + 0.75 * (seconds * speed + phase).sin().abs()
+            };
+            let alpha = if playing { 1.0 } else { 0.45 };
+            container(Space::new().width(2.5).height(10.0 * level))
+                .style(move |_: &Theme| container::Style {
+                    background: Some(iced::Background::Color(Color { a: alpha, ..ink })),
+                    border: iced::Border {
+                        radius: 1.0.into(),
+                        ..iced::Border::default()
+                    },
+                    ..container::Style::default()
+                })
+                .into()
+        })
+        .collect();
+    let eq = container(
+        Row::with_children(bars)
+            .spacing(1.5)
+            .align_y(Alignment::End)
+            .height(10),
+    )
+    .height(Length::Fill)
+    .align_y(Alignment::Center);
+    let title = if bar.media_open {
+        meridian_config::words::t("Now Playing").to_string()
+    } else if track.title.chars().count() > PILL_TITLE {
+        let short: String = track.title.chars().take(PILL_TITLE - 1).collect();
+        format!("{}…", short.trim_end())
+    } else {
+        track.title.clone()
+    };
+    let arrow = symbols::handle(
+        if bar.media_open {
+            Symbol::ChevronUp
+        } else {
+            Symbol::ChevronDown
+        },
+        12,
+        crate::style::rgb(ink),
+    );
+    let mut items: Vec<Element<'_, Message>> = vec![
+        dot,
+        eq.into(),
+        text(title).size(11).color(ink).into(),
+        image(arrow).width(12).height(12).into(),
+    ];
+    if bar.rtl {
+        items.reverse();
+    }
+    let content = Row::with_children(items)
+        .spacing(7)
+        .align_y(Alignment::Center);
+    let islands = look.top_bar == TopBarStyle::Islands;
+    let pill: Element<'_, Message> = button(content)
+        .height(24)
+        .padding(iced::Padding::from([0, if islands { 4 } else { 10 }]))
+        .style(move |_, s| {
+            let hover = matches!(s, button::Status::Hovered | button::Status::Pressed);
+            // On islands the island is the pill; elsewhere a soft pill of
+            // its own.
+            let a = match (islands, hover) {
+                (true, false) => 0.0,
+                (true, true) | (false, false) => 0.12,
+                (false, true) => 0.2,
+            };
+            button::Style {
+                background: Some(iced::Background::Color(Color { a, ..ink })),
+                text_color: ink,
+                border: iced::Border {
+                    radius: 12.0.into(),
+                    ..iced::Border::default()
+                },
+                ..button::Style::default()
+            }
+        })
+        .on_press(Message::MediaClick)
+        .into();
+    let pill = iced::widget::mouse_area(pill).on_right_press(Message::MediaMenu);
+    Some(if islands {
+        // Its own island (as the spec asks), upright on both sides.
+        bar.islands(vec![(pill.into(), 4)], false, false)
+    } else {
+        pill.into()
+    })
+}
+
+/// News from the media notes folder (the shelf opened or closed, Stop &
+/// Close).
+fn media_notes() -> impl futures_util::Stream<Item = ()> {
+    let dir = crate::media_shelf::notes_dir();
+    if let Some(d) = &dir {
+        let _ = std::fs::create_dir_all(d);
+    }
+    meridian_shell::watch::files(dir.into_iter().collect(), Duration::from_secs(600))
 }
 
 impl Bar {
@@ -989,6 +1197,16 @@ fn subscription(bar: &Bar) -> Subscription<Message> {
     if bar.look.messages {
         subs.push(Subscription::run(unread_feed).map(|(n, mine)| Message::Unread(n, mine)));
     }
+    subs.push(Subscription::run(meridian_shell::mpris::feed).map(Message::Media));
+    subs.push(Subscription::run(media_notes).map(|()| Message::MediaNotes));
+    // The media pill's bars move only while a song plays.
+    let pill_moves = bar.media.as_ref().is_some_and(|t| {
+        t.status == meridian_shell::mpris::Status::Playing
+            && bar.media_hidden.as_deref() != Some(t.player.as_str())
+    }) && !bar.reduce_motion;
+    if pill_moves {
+        subs.push(iced::time::every(Duration::from_millis(100)).map(|_| Message::Tick));
+    }
     // Redraw smoothly only while a pill pulses.
     if bar.pills.clone().animating(Instant::now()) {
         subs.push(iced::time::every(Duration::from_millis(16)).map(|_| Message::Tick));
@@ -1018,6 +1236,12 @@ pub fn run(screen: Option<String>) -> anyhow::Result<()> {
             icons: RefCell::new(HashMap::new()),
             slants: RefCell::new(HashMap::new()),
             ends: RefCell::new(HashMap::new()),
+            media: None,
+            media_hidden: crate::media_shelf::hidden(),
+            media_open: false,
+            media_cover: None,
+            reduce_motion: crate::media_shelf::reduce_motion(),
+            started: Instant::now(),
         },
         || "meridian-top-bar".to_owned(),
         update,

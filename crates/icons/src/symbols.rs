@@ -111,6 +111,15 @@ pub enum Symbol {
     Gauge,
     /// The chosen choice in a list (D86): a check mark.
     Check,
+    /// The media pill and shelf (D104): play (a solid triangle), pause
+    /// (two solid bars), previous and next (a triangle against a bar), and
+    /// small arrows pointing down and up (the shelf is shut, or open).
+    Play,
+    Pause,
+    Previous,
+    Next,
+    ChevronDown,
+    ChevronUp,
 }
 
 impl Symbol {
@@ -179,6 +188,12 @@ impl Symbol {
             Symbol::Sliders,
             Symbol::Gauge,
             Symbol::Check,
+            Symbol::Play,
+            Symbol::Pause,
+            Symbol::Previous,
+            Symbol::Next,
+            Symbol::ChevronDown,
+            Symbol::ChevronUp,
         ]);
         all
     }
@@ -1001,6 +1016,62 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 pb.move_to(12.0, 14.0);
                 pb.line_to(15.8, 9.5);
                 circle(pb, 12.0, 14.0, 1.3);
+            },
+            1.0,
+        ),
+        Symbol::Play => c.fill_path(
+            |pb| {
+                pb.move_to(8.0, 5.5);
+                pb.line_to(19.0, 12.0);
+                pb.line_to(8.0, 18.5);
+                pb.close();
+            },
+            1.0,
+            BlendMode::SourceOver,
+        ),
+        Symbol::Pause => c.fill_path(
+            |pb| {
+                rounded(pb, 6.5, 5.5, 4.0, 13.0, 1.0);
+                rounded(pb, 13.5, 5.5, 4.0, 13.0, 1.0);
+            },
+            1.0,
+            BlendMode::SourceOver,
+        ),
+        Symbol::Previous => c.fill_path(
+            |pb| {
+                rounded(pb, 5.5, 6.0, 2.5, 12.0, 0.8);
+                pb.move_to(18.5, 6.0);
+                pb.line_to(9.0, 12.0);
+                pb.line_to(18.5, 18.0);
+                pb.close();
+            },
+            1.0,
+            BlendMode::SourceOver,
+        ),
+        Symbol::Next => c.fill_path(
+            |pb| {
+                rounded(pb, 16.0, 6.0, 2.5, 12.0, 0.8);
+                pb.move_to(5.5, 6.0);
+                pb.line_to(15.0, 12.0);
+                pb.line_to(5.5, 18.0);
+                pb.close();
+            },
+            1.0,
+            BlendMode::SourceOver,
+        ),
+        Symbol::ChevronDown => c.stroke_path(
+            |pb| {
+                pb.move_to(6.0, 9.5);
+                pb.line_to(12.0, 15.5);
+                pb.line_to(18.0, 9.5);
+            },
+            1.0,
+        ),
+        Symbol::ChevronUp => c.stroke_path(
+            |pb| {
+                pb.move_to(6.0, 14.5);
+                pb.line_to(12.0, 8.5);
+                pb.line_to(18.0, 14.5);
             },
             1.0,
         ),

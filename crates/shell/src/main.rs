@@ -29,6 +29,7 @@ mod camera_ask;
 mod cards;
 mod clock_panel;
 mod keyring_ask;
+mod media_shelf;
 mod messages_panel;
 mod open_with_window;
 mod remote_dialog;

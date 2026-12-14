@@ -32,7 +32,7 @@ use iced_layershell::reexport::OutputOption;
 use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
 use iced_layershell::to_layer_message;
 
-use crate::{clock_panel, messages_panel, remote_panel, search_panel, status_panel};
+use crate::{clock_panel, media_shelf, messages_panel, remote_panel, search_panel, status_panel};
 
 /// The socket the helper listens on.
 pub fn socket() -> Option<PathBuf> {
@@ -57,6 +57,9 @@ pub enum Request {
     Remote(f32),
     Messages(f32, Option<String>),
     Search,
+    /// The media shelf (D104), and the media pill's right-click menu.
+    Media,
+    MediaMenu(f32),
     Close,
     /// The pointer glided onto a panel's icon in the top bar (D103): that
     /// panel opens, but only while another panel is open (as in GNOME).
@@ -79,6 +82,8 @@ impl Request {
             "remote" => Request::Remote(x),
             "messages" => Request::Messages(x, words.next().map(str::to_string)),
             "search" => Request::Search,
+            "media" => Request::Media,
+            "media-menu" => Request::MediaMenu(x),
             "close" => Request::Close,
             "hover" => Request::Hover(Box::new(Self::parse(
                 &line.split_whitespace().skip(1).collect::<Vec<_>>().join(" "),
@@ -102,6 +107,8 @@ enum Open {
     Remote(remote_panel::RemotePanel),
     Messages(messages_panel::PanelState),
     Search(search_panel::Search),
+    Media(media_shelf::Shelf),
+    MediaMenu(media_shelf::Menu),
 }
 
 impl Open {
@@ -114,6 +121,8 @@ impl Open {
                 | (Open::Remote(_), Request::Remote(_))
                 | (Open::Messages(_), Request::Messages(..))
                 | (Open::Search(_), Request::Search)
+                | (Open::Media(_), Request::Media)
+                | (Open::MediaMenu(_), Request::MediaMenu(_))
         )
     }
 
@@ -124,6 +133,8 @@ impl Open {
             Open::Remote(_) => remote_panel::NAMESPACE,
             Open::Messages(_) => messages_panel::NAMESPACE,
             Open::Search(_) => search_panel::NAMESPACE,
+            Open::Media(_) => media_shelf::NAMESPACE,
+            Open::MediaMenu(_) => media_shelf::MENU_NAMESPACE,
         }
     }
 }
@@ -145,12 +156,19 @@ enum Message {
     Remote(remote_panel::Message),
     Messages(messages_panel::Message),
     Search(search_panel::Message),
+    Media(media_shelf::Message),
+    MediaMenu(media_shelf::MenuMessage),
 }
 
 impl Helper {
     fn close(&mut self) -> Task<Message> {
         match self.open.take() {
-            Some((id, _)) => Task::done(Message::RemoveWindow(id)),
+            Some((id, open)) => {
+                if matches!(open, Open::Media(_)) {
+                    media_shelf::closed();
+                }
+                Task::done(Message::RemoveWindow(id))
+            }
             None => Task::none(),
         }
     }
@@ -162,7 +180,11 @@ impl Helper {
                 Some((_, open)) => !open.is(&inner),
                 None => false,
             };
-            return if switch && !matches!(*inner, Request::Search | Request::Close) {
+            let passing = matches!(
+                *inner,
+                Request::Search | Request::Close | Request::MediaMenu(_)
+            );
+            return if switch && !passing {
                 self.request(*inner)
             } else {
                 Task::none()
@@ -200,6 +222,11 @@ impl Helper {
                 let (s, t) = search_panel::open(&mut self.kept);
                 (Open::Search(s), t.map(Message::Search))
             }
+            Request::Media => {
+                let (s, t) = media_shelf::open();
+                (Open::Media(s), t.map(Message::Media))
+            }
+            Request::MediaMenu(x) => (Open::MediaMenu(media_shelf::open_menu(x)), Task::none()),
         };
         let id = iced::window::Id::unique();
         let namespace = open.namespace();
@@ -239,6 +266,8 @@ fn update(h: &mut Helper, message: Message) -> Task<Message> {
             | Message::Remote(remote_panel::Message::Close)
             | Message::Messages(messages_panel::Message::Close)
             | Message::Search(search_panel::Message::Close)
+            | Message::Media(media_shelf::Message::Close)
+            | Message::MediaMenu(media_shelf::MenuMessage::Close)
     );
     if closes {
         return h.close();
@@ -273,6 +302,10 @@ fn update(h: &mut Helper, message: Message) -> Task<Message> {
         (Message::Search(m), Open::Search(s)) => {
             search_panel::update(s, m).map(Message::Search)
         }
+        (Message::Media(m), Open::Media(s)) => media_shelf::update(s, m).map(Message::Media),
+        (Message::MediaMenu(m), Open::MediaMenu(s)) => {
+            media_shelf::update_menu(s, m).map(Message::MediaMenu)
+        }
         _ => Task::none(),
     }
 }
@@ -285,6 +318,8 @@ fn view(h: &Helper, id: iced::window::Id) -> Element<'_, Message> {
             Open::Remote(s) => remote_panel::view(s).map(Message::Remote),
             Open::Messages(s) => messages_panel::view(s).map(Message::Messages),
             Open::Search(s) => search_panel::view(s).map(Message::Search),
+            Open::Media(s) => media_shelf::view(s).map(Message::Media),
+            Open::MediaMenu(s) => media_shelf::view_menu(s).map(Message::MediaMenu),
         },
         _ => iced::widget::Space::new().into(),
     }
@@ -301,6 +336,8 @@ fn subscription(h: &Helper) -> Subscription<Message> {
         Some(Open::Remote(s)) => remote_panel::subscription(s).map(Message::Remote),
         Some(Open::Messages(s)) => messages_panel::subscription(s).map(Message::Messages),
         Some(Open::Search(s)) => search_panel::subscription(s).map(Message::Search),
+        Some(Open::Media(s)) => media_shelf::subscription(s).map(Message::Media),
+        Some(Open::MediaMenu(_)) => media_shelf::subscription_menu().map(Message::MediaMenu),
         None => Subscription::none(),
     };
     Subscription::batch([Subscription::run(requests), opened, panel])
@@ -341,6 +378,8 @@ fn requests() -> impl futures_util::Stream<Item = Message> {
 /// Runs the helper; `first` is opened at once (the helper wasn't running
 /// when it was asked for).
 pub fn run(first: Option<Request>) -> anyhow::Result<()> {
+    // A shelf left open by a helper that stopped is open no longer.
+    media_shelf::closed();
     iced_layershell::daemon(
         move || {
             let mut helper = Helper {
