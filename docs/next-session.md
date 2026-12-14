@@ -2,9 +2,9 @@
 
 Everything below is saved on GitHub (branch `main`).
 
-**Newest ISO (the only one kept):** `out/build19/amana-20261214-milestone-19-amd64.iso`,
-SHA-256 `38c3fbefe5c650ef5b33fdfa5d68231bc3c2adaf08657f906d087892e8ff958a`.
-Download page: GitHub release `test-20261214-build19`. It boots with
+**Newest ISO (the only one kept):** `out/build20/amana-20261214-milestone-19-amd64.iso`,
+SHA-256 `db307032e79dc6582d94d862ef61f8729bdeb8b6527a7bd45dae13647a47949f`.
+Download page: GitHub release `test-20261214-build20`. It boots with
 Secure Boot and has everything below. Older ISO folders were deleted at
 your request.
 
@@ -42,7 +42,7 @@ your request.
   Shortcuts are now folders with one file per part. The code was moved,
   not changed; each was checked in the test computer.
 
-- **D103:** glide between top bar panels; titles centred; clock panel arrows. Not in an ISO yet.
+- **D103:** glide between top bar panels; titles centred; clock panel arrows. In build20.
 - **D102:** the status panel redesigned to your picture (brightness slider,
   Do Not Disturb tile, power mode switch; Sign out removed). Not in an
   ISO yet (now in build19).
@@ -54,8 +54,8 @@ your request.
      (Brazil), Russian, Arabic, Hindi, Indonesian, English (UK). Screen
      reader support is skipped for now (your answer, 2026-12-13).
      Done: all of Amana's words in all 14 languages (first drafts by
-     Claude; each needs a native speaker's check). Not in an ISO yet.
-- **Needs real computers (try build19):**
+     Claude; each needs a native speaker's check). In build20.
+- **Needs real computers (try build20):**
   2. Your ThinkPad: sleep and wake, the sound icon changing by itself, disk PIN, fingerprint reader,
      NVIDIA, camera, printer, external monitors (plugging a screen in and
      out while running).
