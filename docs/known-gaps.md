@@ -127,6 +127,7 @@ every milestone.
 | The Send to desktop button shows the other desktops as a list, without their names or contents | The blueprint only asks for "a menu of desktops" | stays unless the prototype differs |
 | Dialogs open in the middle of the screen, not over their own window | Placement of dialogs is not in the blueprint; they are kept above their window (D23) | when the prototype arrives |
 | The greyed-out Cut / Copy / Paste icons differ only slightly from active ones | They use the theme's secondary text colour; the prototype may show a different disabled look | when the prototype arrives |
+| The status panel's brightness slider is not seen on screen (D102) | The test computer's screen can't be dimmed | your laptop |
 | The 14 translations are first drafts by Claude | Nobody who speaks them has checked them yet | a native speaker per language |
 | Messages from the background service and number formats (1,5 / 1.5) are still English-only | Not part of the first translation step (D101) | a later step |
 | Widgets: a widget layer exists (layer-shell, `bottom` layer, namespace `meridian-widget…`), but no widgets | Not designed (blueprint 4.5b); open questions below | when designed |

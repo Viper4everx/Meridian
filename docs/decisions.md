@@ -2389,3 +2389,32 @@ corners and font:**
 - **Not translated yet:** messages that come from the background service
   (some error notes); number formats (1,5 or 1.5); Russian and Arabic
   plurals are written in a form that avoids them ("Выбрано: 3").
+
+## D102. The status panel, redesigned to your picture (2026-12-14)
+
+- **Top:** the charge as a pill ("Plugged in · 100%", or on battery
+  "72% · 3 h 25 min left"; it opens the Battery page) and four round
+  buttons: Settings, Lock, Restart, Shut down. **Sign out is removed**
+  (your answer). In live mode Lock is left out, as before.
+- **Sliders in cards:** volume (with the arrow to the Sound page),
+  microphone, and **screen brightness (new, your answer)**: a sun and a
+  slider, only on screens that can be dimmed (laptops); it changes the
+  level through logind, so no password is needed, and never goes fully
+  dark (at least 5%).
+- **Four tiles, two by two:** Wi-Fi, Bluetooth, Airplane, **Do Not
+  Disturb**. The round icon turns a tile on or off; the name opens its
+  list (Wi-Fi networks, Bluetooth devices). A tile that's on is
+  outlined and tinted in the theme's accent, its icon filled. Do Not
+  Disturb is **Messages' own status** (your answer, D77): the same
+  setting as in Messages; "Not set up" when this computer has no chat.
+- **Power mode:** "POWER MODE" and the chosen mode's name above a
+  three-part switch: Saver, Balanced, Performance (those the computer
+  offers). The separate Power Mode page is gone.
+- **New icons:** a sun and a crescent moon.
+- **Colours** come from the theme (accent, surfaces, lines), like the
+  rest of the desktop, so the panel matches every theme.
+- **Seen in the test computer** (with a pretend battery): the pill, the
+  three buttons of live mode, volume, the four tiles (Do Not Disturb
+  turned on and showed it), the power mode switch. Not seen: the
+  brightness slider (the test computer's screen can't be dimmed) — check
+  on your laptop.

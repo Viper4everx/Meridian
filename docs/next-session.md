@@ -42,6 +42,10 @@ your request.
   Shortcuts are now folders with one file per part. The code was moved,
   not changed; each was checked in the test computer.
 
+- **D102:** the status panel redesigned to your picture (brightness slider,
+  Do Not Disturb tile, power mode switch; Sign out removed). Not in an
+  ISO yet.
+
 ## Still to do
 - **From your plan (`amana-meridian-v2-action-plan.md`):**
   1. Translations (D101): Japanese, Korean, Chinese (Simplified),

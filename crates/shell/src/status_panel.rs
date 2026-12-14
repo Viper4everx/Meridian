@@ -158,7 +158,7 @@ const RADIUS: f32 = 12.0;
 /// Height of a tile (Wi-Fi, Bluetooth, Airplane, Do Not Disturb).
 const TILE_H: f32 = 58.0;
 /// Size of a tile's round icon.
-const ICON_CIRCLE: f32 = 34.0;
+const ICON_CIRCLE: f32 = 32.0;
 
 /// A rounded card: the slider rows sit in these.
 fn card<'a>(look: Look, content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
@@ -288,7 +288,7 @@ fn tile<'a>(
     };
     let words = button(
         column![
-            text(name).size(14).font(bold).color(look.text),
+            text(name).size(13).font(bold).color(look.text),
             text(crate::desktop_menu::one_line(&state.state, 18))
                 .size(12)
                 .color(look.text_2),
@@ -301,12 +301,12 @@ fn tile<'a>(
     .on_press_maybe(enabled.then(|| open.unwrap_or(toggle)));
     container(
         row![circle, words]
-            .spacing(10)
+            .spacing(8)
             .align_y(Alignment::Center),
     )
     .width(Length::Fill)
     .height(TILE_H)
-    .padding(iced::Padding::from([0, 12]))
+    .padding(iced::Padding::from([0, 10]))
     .center_y(TILE_H)
     .style(move |_: &Theme| container::Style {
         background: Some(Background::Color(if on {
