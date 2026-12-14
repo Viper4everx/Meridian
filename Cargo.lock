@@ -5797,6 +5797,7 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
+ "ureq",
  "zbus 5.19.0",
  "zeroize",
 ]
