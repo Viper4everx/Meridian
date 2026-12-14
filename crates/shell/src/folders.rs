@@ -2,12 +2,13 @@
 
 use std::path::{Path, PathBuf};
 
-/// The Downloads folder: from `~/.config/user-dirs.dirs` (the standard
-/// place, which also holds its name in the person's language), or
-/// `~/Downloads`.
-pub fn downloads_dir(home: &Path, user_dirs: &str) -> PathBuf {
+/// A standard folder (`key` such as "XDG_MUSIC_DIR"): from
+/// `~/.config/user-dirs.dirs` (the standard place, which also holds its
+/// name in the person's language), or `~/fallback`.
+pub fn standard_dir(home: &Path, user_dirs: &str, key: &str, fallback: &str) -> PathBuf {
+    let prefix = format!("{key}=");
     for line in user_dirs.lines() {
-        let Some(value) = line.trim().strip_prefix("XDG_DOWNLOAD_DIR=") else {
+        let Some(value) = line.trim().strip_prefix(prefix.as_str()) else {
             continue;
         };
         let value = value.trim().trim_matches('"');
@@ -15,20 +16,39 @@ pub fn downloads_dir(home: &Path, user_dirs: &str) -> PathBuf {
             Some(rest) => home.join(rest.trim_start_matches('/')),
             None => PathBuf::from(value),
         };
-        // "$HOME/" alone means "no Downloads folder"; use the usual one.
+        // "$HOME/" alone means "no such folder"; use the usual one.
         if path.is_absolute() && path != home {
             return path;
         }
     }
-    home.join("Downloads")
+    home.join(fallback)
+}
+
+/// The Downloads folder.
+pub fn downloads_dir(home: &Path, user_dirs: &str) -> PathBuf {
+    standard_dir(home, user_dirs, "XDG_DOWNLOAD_DIR", "Downloads")
+}
+
+fn mine(key: &str, fallback: &str) -> Option<PathBuf> {
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let user_dirs =
+        std::fs::read_to_string(home.join(".config/user-dirs.dirs")).unwrap_or_default();
+    Some(standard_dir(&home, &user_dirs, key, fallback))
 }
 
 /// Downloads for the signed-in person (`$HOME`).
 pub fn downloads() -> Option<PathBuf> {
-    let home = PathBuf::from(std::env::var_os("HOME")?);
-    let user_dirs =
-        std::fs::read_to_string(home.join(".config/user-dirs.dirs")).unwrap_or_default();
-    Some(downloads_dir(&home, &user_dirs))
+    mine("XDG_DOWNLOAD_DIR", "Downloads")
+}
+
+/// Music for the signed-in person (the media player's Library, D105).
+pub fn music() -> Option<PathBuf> {
+    mine("XDG_MUSIC_DIR", "Music")
+}
+
+/// Videos for the signed-in person (the media player's video Library).
+pub fn videos() -> Option<PathBuf> {
+    mine("XDG_VIDEOS_DIR", "Videos")
 }
 
 #[cfg(test)]

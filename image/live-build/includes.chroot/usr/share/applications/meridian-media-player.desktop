@@ -1,11 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Media Player
-Comment=Play music
+Comment=Play your music
 Exec=meridian-shell play %f
 Icon=meridian-media-player
-# the desktop's own player (D105). It lives in the top bar (the media pill), so
-# it is not listed in the drawer until it has a Library to open (step 3).
-NoDisplay=true
+# The desktop's own player (D105). From the drawer it opens on the
+# Library; a music file opens on Now Playing.
+Categories=AudioVideo;Audio;Player;
+Keywords=music;songs;album;player;
 MimeType=audio/mpeg;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/mp4;audio/x-m4a;audio/aac;audio/wav;audio/x-wav;audio/x-aiff;audio/x-ms-wma;audio/x-matroska;
 OnlyShowIn=Meridian;

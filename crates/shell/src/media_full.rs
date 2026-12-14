@@ -1,16 +1,19 @@
-//! The big media panel (D105, step 2): opened with the shelf's [ ] button
-//! (Amana's own player only) or by opening a music file in Nexus. Flush
-//! under the top bar like the shelf, 640 × 344.
+//! The big media panel (D105): opened with the shelf's [ ] button
+//! (Amana's own player only), by opening a music file in Nexus, or from
+//! the drawer (Media Player, straight to the Library). Flush under the top
+//! bar like the shelf, 640 × 344.
 //!
-//! **Now Playing:** the cover, the song, the bars showing how far along
-//! it is, the songs coming up (click one to play it), and at the bottom
-//! shuffle, previous / play-pause / next, repeat and the volume. Library
-//! and Equalizer come in the next steps. The [-] button goes back to the
-//! small shelf; Escape or a click elsewhere closes it, and the music keeps
-//! playing.
+//! **Now Playing:** the cover, the song, the heart (save the album), the
+//! bars showing how far along it is, the songs coming up (click one to
+//! play it), and at the bottom shuffle, previous / play-pause / next,
+//! repeat and the volume. **Library** (step 3): the albums in the Music
+//! folder, in `media_library.rs`. The Equalizer comes in step 4. The [-]
+//! button goes back to the small shelf; Escape or a click elsewhere closes
+//! it, and the music keeps playing.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use iced::widget::{
@@ -19,8 +22,10 @@ use iced::widget::{
 use iced::{Alignment, Color, Element, Length, Point, Subscription, Task, Theme};
 use meridian_config::words::{t, tf};
 use meridian_shell::mpris::{self, Repeat, Status, Track};
+use meridian_shell::music::{Album, Filter, Kept};
 use meridian_shell::player::{self, Song};
 
+use crate::media_library::{self, Lib, OrderChoice};
 use crate::media_shelf::{art_source, bar_heights, cover, wave};
 use crate::style::Look;
 use crate::symbols::{self, Symbol};
@@ -49,6 +54,18 @@ pub(crate) struct Full {
     list_for: String,
     /// The small covers in the list.
     small: HashMap<PathBuf, image::Handle>,
+    tab: Tab,
+    lib: Lib,
+    /// Saved and recent albums, how the Library is shown.
+    kept: Kept,
+    /// Opened by a music file: the player is still starting.
+    starting: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Tab {
+    NowPlaying,
+    Library,
 }
 
 #[derive(Debug, Clone)]
@@ -71,10 +88,23 @@ pub(crate) enum Message {
     PlaySong(usize),
     /// The [-] button: back to the small shelf (the panels helper does it).
     Collapse,
+    ShowTab(Tab),
+    /// The heart: save the playing album, or not any more.
+    ToggleSaved,
+    // The Library (media_library.rs).
+    Albums(Arc<Vec<Album>>),
+    AlbumCover(String, Option<image::Handle>),
+    LibSearch(String),
+    LibFilter(Filter),
+    LibOrder(OrderChoice),
+    LibGrid(bool),
+    LibScrolled(f32),
+    PlayAlbum(String),
     Done,
 }
 
-pub(crate) fn open() -> (Full, Task<Message>) {
+/// Opens on the Library (from the drawer) or on Now Playing.
+pub(crate) fn open(library: bool) -> (Full, Task<Message>) {
     crate::media_shelf::set_open(true);
     (
         Full {
@@ -87,8 +117,16 @@ pub(crate) fn open() -> (Full, Task<Message>) {
             current: None,
             list_for: String::new(),
             small: HashMap::new(),
+            tab: if library {
+                Tab::Library
+            } else {
+                Tab::NowPlaying
+            },
+            lib: Lib::new(),
+            kept: Kept::load(),
+            starting: !library,
         },
-        Task::none(),
+        media_library::read(),
     )
 }
 
@@ -110,13 +148,22 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
         Message::Track(track) => {
             let Some(track) = track else {
                 // Nothing plays any more (a player starting up hasn't
-                // said anything yet).
-                return if f.track.is_some() {
+                // said anything yet). On the Library it stays open.
+                return if f.track.is_some() && f.tab == Tab::NowPlaying {
                     Task::done(Message::Close)
                 } else {
+                    f.track = None;
                     Task::none()
                 };
             };
+            f.starting = false;
+            // An album of ours playing: to the front of Recent.
+            if let Some(key) = playing_album(f, &track).map(|a| a.key.clone()) {
+                if f.kept.recent.first() != Some(&key) {
+                    f.kept.played(&key);
+                    f.kept.save();
+                }
+            }
             let mut tasks = Vec::new();
             match art_source(&track) {
                 Some(art) if f.cover.as_ref().map(|(a, _)| a) != Some(&art) => {
@@ -218,9 +265,90 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
                 done,
             );
         }
+        Message::ShowTab(tab) => {
+            f.tab = tab;
+            if tab == Tab::Library {
+                return media_library::covers_in_view(&mut f.lib, &f.kept);
+            }
+        }
+        Message::ToggleSaved => {
+            if let Some(key) = f
+                .track
+                .as_ref()
+                .and_then(|t| playing_album(f, t))
+                .map(|a| a.key.clone())
+            {
+                f.kept.toggle_saved(&key);
+                f.kept.save();
+            }
+        }
+        Message::Albums(albums) => {
+            let task = media_library::albums_read(&mut f.lib, &f.kept, albums);
+            // Recent, from the song already playing.
+            if let Some(key) = f
+                .track
+                .as_ref()
+                .and_then(|t| playing_album(f, t))
+                .map(|a| a.key.clone())
+            {
+                if f.kept.recent.first() != Some(&key) {
+                    f.kept.played(&key);
+                    f.kept.save();
+                }
+            }
+            return task;
+        }
+        Message::AlbumCover(key, handle) => media_library::cover_read(&mut f.lib, key, handle),
+        Message::LibSearch(words) => {
+            f.lib.search = words;
+            return media_library::covers_in_view(&mut f.lib, &f.kept);
+        }
+        Message::LibFilter(filter) => {
+            f.lib.filter = filter;
+            return media_library::covers_in_view(&mut f.lib, &f.kept);
+        }
+        Message::LibOrder(OrderChoice(order)) => {
+            f.kept.order = order;
+            f.kept.save();
+            return media_library::covers_in_view(&mut f.lib, &f.kept);
+        }
+        Message::LibGrid(grid) => {
+            f.kept.grid = grid;
+            f.kept.save();
+            return media_library::covers_in_view(&mut f.lib, &f.kept);
+        }
+        Message::LibScrolled(y) => return media_library::scrolled(&mut f.lib, &f.kept, y),
+        Message::PlayAlbum(key) => {
+            let Some(album) = f.lib.album(&key) else {
+                return Task::none();
+            };
+            let songs: Vec<PathBuf> = album.songs.iter().map(|s| s.path.clone()).collect();
+            f.kept.played(&key);
+            f.kept.save();
+            f.tab = Tab::NowPlaying;
+            f.starting = f.track.is_none();
+            return Task::perform(
+                async move {
+                    let _ = tokio::task::spawn_blocking(move || player::play(&songs, 0)).await;
+                },
+                done,
+            );
+        }
         Message::Close | Message::Nothing | Message::Tick | Message::Collapse | Message::Done => {}
     }
     Task::none()
+}
+
+/// The album (in the Library) of the song playing, if it is ours.
+fn playing_album<'a>(f: &'a Full, track: &Track) -> Option<&'a Album> {
+    if !player::is_ours(&track.player) {
+        return None;
+    }
+    let url = track.url.as_ref()?;
+    let path = url
+        .strip_prefix("file://")
+        .map(crate::media_shelf::percent_decode)?;
+    f.lib.album_with(std::path::Path::new(&path))
 }
 
 /// A round icon button; `on` lights it in the accent colour.
@@ -245,8 +373,12 @@ fn icon_button<'a>(
     .height(size)
     .padding(0)
     .style(move |_, status| button::Style {
-        background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-            .then_some(iced::Background::Color(Color { a: 0.12, ..look.text })),
+        background: matches!(status, button::Status::Hovered | button::Status::Pressed).then_some(
+            iced::Background::Color(Color {
+                a: 0.12,
+                ..look.text
+            }),
+        ),
         border: iced::Border {
             radius: (size / 2.0).into(),
             ..iced::Border::default()
@@ -273,36 +405,23 @@ fn semibold() -> iced::Font {
 
 /// The strip along the top: the Now Playing tab, where the music comes
 /// from, and [-].
-fn nav<'a>(look: Look, kind: &str) -> Element<'a, Message> {
-    let tab = container(text(t("Now Playing")).size(12).font(semibold()).color(look.text))
-        .padding([5, 12])
-        .style(move |_: &Theme| container::Style {
-            background: Some(iced::Background::Color(Color { a: 0.12, ..look.text })),
-            border: iced::Border {
-                radius: 8.0.into(),
-                ..iced::Border::default()
-            },
-            ..container::Style::default()
-        });
-    let tabs = container(tab)
-        .padding(3)
-        .style(move |_: &Theme| container::Style {
-            border: iced::Border {
-                radius: 10.0.into(),
-                color: look.line,
-                width: 1.0,
-            },
-            ..container::Style::default()
-        });
-    let dot = container(Space::new().width(6).height(6)).style(move |_: &Theme| {
-        container::Style {
-            background: Some(iced::Background::Color(look.accent)),
-            border: iced::Border {
-                radius: 3.0.into(),
-                ..iced::Border::default()
-            },
-            ..container::Style::default()
-        }
+fn nav<'a>(look: Look, kind: &str, tab: Tab) -> Element<'a, Message> {
+    let tabs = media_library::segments(
+        look,
+        vec![
+            (Tab::NowPlaying, t("Now Playing").to_string()),
+            (Tab::Library, t("Library").to_string()),
+        ],
+        tab,
+        Message::ShowTab,
+    );
+    let dot = container(Space::new().width(6).height(6)).style(move |_: &Theme| container::Style {
+        background: Some(iced::Background::Color(look.accent)),
+        border: iced::Border {
+            radius: 3.0.into(),
+            ..iced::Border::default()
+        },
+        ..container::Style::default()
     });
     let mut source = row![dot, text(t("Local Library")).size(11).color(look.text_2)]
         .spacing(7)
@@ -365,13 +484,20 @@ fn now_playing<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
     let big: Element<'a, Message> = match &f.cover {
         Some((_, h)) => image(h.clone()).width(COVER).height(COVER).into(),
         None => container(
-            image(symbols::handle(Symbol::Music, 40, crate::style::rgb(look.text_2)))
-                .width(40)
-                .height(40),
+            image(symbols::handle(
+                Symbol::Music,
+                40,
+                crate::style::rgb(look.text_2),
+            ))
+            .width(40)
+            .height(40),
         )
         .center(COVER)
         .style(move |_: &Theme| container::Style {
-            background: Some(iced::Background::Color(Color { a: 0.10, ..look.text })),
+            background: Some(iced::Background::Color(Color {
+                a: 0.10,
+                ..look.text
+            })),
             border: iced::Border {
                 radius: 14.0.into(),
                 ..iced::Border::default()
@@ -397,7 +523,7 @@ fn now_playing<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
             (true, None) => String::new(),
         }
     };
-    let words = column![
+    let mut words = column![
         text(state.to_uppercase())
             .size(11)
             .font(bold())
@@ -415,10 +541,11 @@ fn now_playing<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
             .size(12)
             .color(look.text_2)
             .wrapping(iced::widget::text::Wrapping::None),
-    ]
-    .spacing(4)
-    .width(Length::Fill)
-    .clip(true);
+    ];
+    if let Some(album) = playing_album(f, track) {
+        words = words.push(heart(look, f.kept.is_saved(&album.key)));
+    }
+    let words = words.spacing(4).width(Length::Fill).clip(true);
     let upper = row![big, words].spacing(18).align_y(Alignment::Center);
 
     let position = track.position_now(f.now);
@@ -457,6 +584,50 @@ fn now_playing<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
         .into()
 }
 
+/// The heart: "Saved" (filled) or "Save".
+fn heart<'a>(look: Look, saved: bool) -> Element<'a, Message> {
+    let ink = if saved { look.accent } else { look.text_2 };
+    button(
+        row![
+            image(symbols::handle(
+                if saved {
+                    Symbol::HeartFilled
+                } else {
+                    Symbol::Heart
+                },
+                14,
+                crate::style::rgb(ink),
+            ))
+            .width(14)
+            .height(14),
+            text(if saved { t("Saved") } else { t("Save") })
+                .size(11.5)
+                .color(if saved { look.text } else { look.text_2 }),
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center),
+    )
+    .padding([4, 10])
+    .style(move |_, status| button::Style {
+        background: Some(iced::Background::Color(Color {
+            a: if matches!(status, button::Status::Hovered | button::Status::Pressed) {
+                0.12
+            } else {
+                0.05
+            },
+            ..look.text
+        })),
+        border: iced::Border {
+            radius: 14.0.into(),
+            color: look.line,
+            width: 1.0,
+        },
+        ..button::Style::default()
+    })
+    .on_press(Message::ToggleSaved)
+    .into()
+}
+
 /// The songs coming up.
 fn up_next(f: &Full) -> Element<'_, Message> {
     let look = f.look;
@@ -484,13 +655,20 @@ fn up_next(f: &Full) -> Element<'_, Message> {
             let pic: Element<'_, Message> = match f.small.get(&song.path) {
                 Some(h) => image(h.clone()).width(SMALL).height(SMALL).into(),
                 None => container(
-                    image(symbols::handle(Symbol::Music, 16, crate::style::rgb(look.text_2)))
-                        .width(16)
-                        .height(16),
+                    image(symbols::handle(
+                        Symbol::Music,
+                        16,
+                        crate::style::rgb(look.text_2),
+                    ))
+                    .width(16)
+                    .height(16),
                 )
                 .center(SMALL)
                 .style(move |_: &Theme| container::Style {
-                    background: Some(iced::Background::Color(Color { a: 0.10, ..look.text })),
+                    background: Some(iced::Background::Color(Color {
+                        a: 0.10,
+                        ..look.text
+                    })),
                     border: iced::Border {
                         radius: 8.0.into(),
                         ..iced::Border::default()
@@ -549,8 +727,7 @@ fn up_next(f: &Full) -> Element<'_, Message> {
     container(
         column![
             heading,
-            scrollable(iced::widget::Column::with_children(items).spacing(2))
-                .height(Length::Fill)
+            scrollable(iced::widget::Column::with_children(items).spacing(2)).height(Length::Fill)
         ]
         .spacing(8),
     )
@@ -596,7 +773,14 @@ fn deck<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
     })
     .on_press(Message::PlayPause);
     let middle = row![
-        icon_button(look, Symbol::Shuffle, 30.0, 16, track.shuffle, Message::Shuffle),
+        icon_button(
+            look,
+            Symbol::Shuffle,
+            30.0,
+            16,
+            track.shuffle,
+            Message::Shuffle
+        ),
         icon_button(look, Symbol::Previous, 30.0, 16, false, Message::Previous),
         main,
         icon_button(look, Symbol::Next, 30.0, 16, false, Message::Next),
@@ -661,32 +845,33 @@ fn deck<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
 pub(crate) fn view(f: &Full) -> Element<'_, Message> {
     let look = f.look;
     let width = W.min(f.screen_w);
-    let content: Element<'_, Message> = match &f.track {
-        Some(track) => {
-            let kind = f
-                .current
-                .and_then(|i| f.songs.get(i))
-                .map(|s| s.kind.clone())
-                .unwrap_or_default();
-            column![
-                nav(look, &kind),
-                rule(look, true),
-                row![now_playing(f, track), rule(look, false), up_next(f)]
-                    .height(Length::Fill),
-                rule(look, true),
-                deck(f, track),
-            ]
+    let kind = f
+        .current
+        .and_then(|i| f.songs.get(i))
+        .map(|s| s.kind.clone())
+        .unwrap_or_default();
+    let note = |words: &str| -> Element<'_, Message> {
+        container(text(words.to_string()).size(13).color(look.text_2))
+            .center(Length::Fill)
             .into()
-        }
-        // The player is starting.
-        None => column![
-            nav(look, ""),
-            rule(look, true),
-            container(text(t("Starting the player…")).size(13).color(look.text_2))
-                .center(Length::Fill),
-        ]
-        .into(),
     };
+    let body: Element<'_, Message> = match (f.tab, &f.track) {
+        (Tab::Library, _) => media_library::view(&f.lib, &f.kept, look),
+        (Tab::NowPlaying, Some(track)) => {
+            row![now_playing(f, track), rule(look, false), up_next(f)].into()
+        }
+        (Tab::NowPlaying, None) if f.starting => note(t("Starting the player…")),
+        (Tab::NowPlaying, None) => note(t("Nothing is playing. Choose an album in the Library.")),
+    };
+    let mut content = column![
+        nav(look, &kind, f.tab),
+        rule(look, true),
+        container(body).height(Length::Fill),
+    ];
+    // The controls, while something plays.
+    if let Some(track) = &f.track {
+        content = content.push(rule(look, true)).push(deck(f, track));
+    }
     let panel = container(content)
         .width(width)
         .height(H)
@@ -707,8 +892,8 @@ pub(crate) fn view(f: &Full) -> Element<'_, Message> {
                 ..base
             }
         });
-    let background = mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
-        .on_press(Message::Close);
+    let background =
+        mouse_area(Space::new().width(Length::Fill).height(Length::Fill)).on_press(Message::Close);
     let x = ((f.screen_w - width) / 2.0).max(0.0);
     stack![
         background,

@@ -194,7 +194,11 @@ async fn read_all(conn: &zbus::Connection) -> Vec<Track> {
     };
     let mut tracks = Vec::new();
     let now = Instant::now();
-    for name in names.iter().map(|n| n.as_str()).filter(|n| n.starts_with(PREFIX)) {
+    for name in names
+        .iter()
+        .map(|n| n.as_str())
+        .filter(|n| n.starts_with(PREFIX))
+    {
         let reply = conn
             .call_method(Some(name), PATH, Some(PROPERTIES), "GetAll", &(PLAYER,))
             .await;
@@ -262,7 +266,11 @@ pub fn feed() -> impl futures_util::Stream<Item = Option<Track>> {
     })
 }
 
-async fn call(player: &str, method: &str, body: impl serde::Serialize + zbus::zvariant::DynamicType) {
+async fn call(
+    player: &str,
+    method: &str,
+    body: impl serde::Serialize + zbus::zvariant::DynamicType,
+) {
     let Ok(conn) = zbus::Connection::session().await else {
         return;
     };
@@ -298,7 +306,13 @@ async fn set(player: &str, name: &str, value: Value<'_>) {
         return;
     };
     if let Err(e) = conn
-        .call_method(Some(player), PATH, Some(PROPERTIES), "Set", &(PLAYER, name, value))
+        .call_method(
+            Some(player),
+            PATH,
+            Some(PROPERTIES),
+            "Set",
+            &(PLAYER, name, value),
+        )
         .await
     {
         tracing::warn!("media {name}: {e}");

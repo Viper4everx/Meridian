@@ -39,8 +39,8 @@ pub fn is_audio(path: &Path) -> bool {
 
 /// Whether an MPRIS player is Amana's own (mpv, started by us).
 pub fn is_ours(player: &str) -> bool {
-    let mpv = player == "org.mpris.MediaPlayer2.mpv"
-        || player.starts_with("org.mpris.MediaPlayer2.mpv.");
+    let mpv =
+        player == "org.mpris.MediaPlayer2.mpv" || player.starts_with("org.mpris.MediaPlayer2.mpv.");
     mpv && socket().is_some_and(|s| s.exists())
 }
 
@@ -76,16 +76,18 @@ pub fn command(args: serde_json::Value) -> Option<serde_json::Value> {
     let mut stream = UnixStream::connect(socket()?).ok()?;
     stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
     let request = serde_json::json!({ "command": args, "request_id": 7 });
-    stream
-        .write_all(format!("{request}\n").as_bytes())
-        .ok()?;
+    stream.write_all(format!("{request}\n").as_bytes()).ok()?;
     // mpv also sends news ("events") on the same line; the answer is the
     // line with our number.
     for line in BufReader::new(stream).lines() {
         let reply: serde_json::Value = serde_json::from_str(&line.ok()?).ok()?;
         if reply.get("request_id").and_then(|v| v.as_i64()) == Some(7) {
-            return (reply.get("error")?.as_str()? == "success")
-                .then(|| reply.get("data").cloned().unwrap_or(serde_json::Value::Null));
+            return (reply.get("error")?.as_str()? == "success").then(|| {
+                reply
+                    .get("data")
+                    .cloned()
+                    .unwrap_or(serde_json::Value::Null)
+            });
         }
     }
     None
@@ -177,7 +179,9 @@ fn start_mpv(list: &str, start: usize) -> std::io::Result<()> {
             return Ok(());
         }
         if let Ok(Some(status)) = child.try_wait() {
-            return Err(std::io::Error::other(format!("the player stopped: {status}")));
+            return Err(std::io::Error::other(format!(
+                "the player stopped: {status}"
+            )));
         }
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -186,13 +190,21 @@ fn start_mpv(list: &str, start: usize) -> std::io::Result<()> {
 }
 
 /// A song's details, from the file.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Song {
     pub path: PathBuf,
     pub title: String,
     pub artist: String,
     pub album: String,
+    /// The album's artist when it differs from the song's (a compilation).
+    #[serde(default)]
+    pub album_artist: String,
     pub year: Option<u32>,
+    /// Its place on the album (track, and disc for several discs).
+    #[serde(default)]
+    pub track: Option<u32>,
+    #[serde(default)]
+    pub disc: Option<u32>,
     /// Microseconds (0: unknown).
     pub length: i64,
     /// "MP3", "FLAC"...
@@ -227,6 +239,12 @@ pub fn song(path: &Path) -> Song {
         song.artist = tag.artist().map(|a| a.into_owned()).unwrap_or_default();
         song.album = tag.album().map(|a| a.into_owned()).unwrap_or_default();
         song.year = tag.year();
+        song.track = tag.track();
+        song.disc = tag.disk();
+        song.album_artist = tag
+            .get_string(&lofty::tag::ItemKey::AlbumArtist)
+            .map(str::to_string)
+            .unwrap_or_default();
     }
     song
 }

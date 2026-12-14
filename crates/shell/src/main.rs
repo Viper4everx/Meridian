@@ -30,6 +30,7 @@ mod cards;
 mod clock_panel;
 mod keyring_ask;
 mod media_full;
+mod media_library;
 mod media_shelf;
 mod messages_panel;
 mod open_with_window;
@@ -115,7 +116,14 @@ fn main() {
                     })
                     .map_err(anyhow::Error::from)
             }
-            None => Err(anyhow::anyhow!("usage: meridian-shell play FILE")),
+            // From the drawer (no file): the Library.
+            None => {
+                if panels::ask("media-library") {
+                    Ok(())
+                } else {
+                    panels::run(Some(panels::Request::MediaFull(true)))
+                }
+            }
         },
         Some("share") => share::run(&args[1..]),
         Some("ask-camera") => camera_ask::run(&args[1..]),

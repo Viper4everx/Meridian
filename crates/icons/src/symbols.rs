@@ -129,6 +129,9 @@ pub enum Symbol {
     Shuffle,
     Repeat,
     RepeatOne,
+    /// Saved albums (D105): a heart, outlined (not saved) or filled.
+    Heart,
+    HeartFilled,
 }
 
 impl Symbol {
@@ -208,6 +211,8 @@ impl Symbol {
             Symbol::Shuffle,
             Symbol::Repeat,
             Symbol::RepeatOne,
+            Symbol::Heart,
+            Symbol::HeartFilled,
         ]);
         all
     }
@@ -1168,6 +1173,23 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 },
                 1.0,
             );
+        }
+        Symbol::Heart | Symbol::HeartFilled => {
+            let heart = |pb: &mut PathBuilder| {
+                pb.move_to(12.0, 19.5);
+                pb.cubic_to(5.0, 14.5, 3.5, 11.0, 3.5, 8.5);
+                pb.cubic_to(3.5, 5.8, 5.6, 4.0, 7.9, 4.0);
+                pb.cubic_to(9.7, 4.0, 11.1, 5.0, 12.0, 6.6);
+                pb.cubic_to(12.9, 5.0, 14.3, 4.0, 16.1, 4.0);
+                pb.cubic_to(18.4, 4.0, 20.5, 5.8, 20.5, 8.5);
+                pb.cubic_to(20.5, 11.0, 19.0, 14.5, 12.0, 19.5);
+                pb.close();
+            };
+            if symbol == Symbol::HeartFilled {
+                c.fill_path(heart, 1.0, BlendMode::SourceOver);
+            } else {
+                c.stroke_path(heart, 1.0);
+            }
         }
         Symbol::Check => c.stroke_path(
             |pb| {

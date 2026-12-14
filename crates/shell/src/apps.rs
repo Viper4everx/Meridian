@@ -161,6 +161,17 @@ const KNOWN: &[Known] = &[
         &[],
         &[],
     ),
+    // The media player (D105): its desktop entry starts the shell's
+    // `play` (the Library, or a music file).
+    known(
+        "meridian-shell",
+        word("Media Player"),
+        Category::InternetMedia,
+        AppSymbol::Play,
+        "vlc",
+        &[],
+        &[],
+    ),
     known(
         "meridian-contacts",
         word("Contacts"),

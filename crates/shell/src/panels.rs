@@ -32,7 +32,9 @@ use iced_layershell::reexport::OutputOption;
 use iced_layershell::settings::{LayerShellSettings, Settings, StartMode};
 use iced_layershell::to_layer_message;
 
-use crate::{clock_panel, media_full, media_shelf, messages_panel, remote_panel, search_panel, status_panel};
+use crate::{
+    clock_panel, media_full, media_shelf, messages_panel, remote_panel, search_panel, status_panel,
+};
 
 /// The socket the helper listens on.
 pub fn socket() -> Option<PathBuf> {
@@ -59,8 +61,9 @@ pub enum Request {
     Search,
     /// The media shelf (D104), and the media pill's right-click menu.
     Media,
-    /// The big media panel (D105).
-    MediaFull,
+    /// The big media panel (D105): on the Library (from the drawer) or on
+    /// Now Playing.
+    MediaFull(bool),
     MediaMenu(f32),
     Close,
     /// The pointer glided onto a panel's icon in the top bar (D103): that
@@ -85,7 +88,8 @@ impl Request {
             "messages" => Request::Messages(x, words.next().map(str::to_string)),
             "search" => Request::Search,
             "media" => Request::Media,
-            "media-full" => Request::MediaFull,
+            "media-full" => Request::MediaFull(false),
+            "media-library" => Request::MediaFull(true),
             "media-menu" => Request::MediaMenu(x),
             "close" => Request::Close,
             "hover" => Request::Hover(Box::new(Self::parse(
@@ -127,7 +131,7 @@ impl Open {
                 | (Open::Search(_), Request::Search)
                 | (Open::Media(_), Request::Media)
                 // The pill closes the big panel too.
-                | (Open::MediaFull(_), Request::Media | Request::MediaFull)
+                | (Open::MediaFull(_), Request::Media | Request::MediaFull(_))
                 | (Open::MediaMenu(_), Request::MediaMenu(_))
         )
     }
@@ -234,8 +238,8 @@ impl Helper {
                 let (s, t) = media_shelf::open();
                 (Open::Media(s), t.map(Message::Media))
             }
-            Request::MediaFull => {
-                let (s, t) = media_full::open();
+            Request::MediaFull(library) => {
+                let (s, t) = media_full::open(library);
                 (Open::MediaFull(s), t.map(Message::MediaFull))
             }
             Request::MediaMenu(x) => (Open::MediaMenu(media_shelf::open_menu(x)), Task::none()),
@@ -290,7 +294,7 @@ fn update(h: &mut Helper, message: Message) -> Task<Message> {
     }
     // The shelf's [ ] and the big panel's [-]: one swaps for the other.
     let swap = match &message {
-        Message::Media(media_shelf::Message::Expand) => Some(Request::MediaFull),
+        Message::Media(media_shelf::Message::Expand) => Some(Request::MediaFull(false)),
         Message::MediaFull(media_full::Message::Collapse) => Some(Request::Media),
         _ => None,
     };
@@ -303,28 +307,18 @@ fn update(h: &mut Helper, message: Message) -> Task<Message> {
         return Task::none();
     };
     match (message, open) {
-        (Message::Opened(id), open) if id == *open_id => {
-            match open {
-                Open::Search(_) => iced::widget::operation::focus(search_panel::SEARCH_ID),
-                Open::Messages(_) => {
-                    iced::widget::operation::focus(meridian_shell::chat::COMPOSER)
-                }
-                _ => Task::none(),
-            }
-        }
+        (Message::Opened(id), open) if id == *open_id => match open {
+            Open::Search(_) => iced::widget::operation::focus(search_panel::SEARCH_ID),
+            Open::Messages(_) => iced::widget::operation::focus(meridian_shell::chat::COMPOSER),
+            _ => Task::none(),
+        },
         (Message::Clock(m), Open::Clock(s)) => clock_panel::update(s, m).map(Message::Clock),
-        (Message::Status(m), Open::Status(s)) => {
-            status_panel::update(s, m).map(Message::Status)
-        }
-        (Message::Remote(m), Open::Remote(s)) => {
-            remote_panel::update(s, m).map(Message::Remote)
-        }
+        (Message::Status(m), Open::Status(s)) => status_panel::update(s, m).map(Message::Status),
+        (Message::Remote(m), Open::Remote(s)) => remote_panel::update(s, m).map(Message::Remote),
         (Message::Messages(m), Open::Messages(s)) => {
             messages_panel::update(s, m).map(Message::Messages)
         }
-        (Message::Search(m), Open::Search(s)) => {
-            search_panel::update(s, m).map(Message::Search)
-        }
+        (Message::Search(m), Open::Search(s)) => search_panel::update(s, m).map(Message::Search),
         (Message::Media(m), Open::Media(s)) => media_shelf::update(s, m).map(Message::Media),
         (Message::MediaFull(m), Open::MediaFull(s)) => {
             media_full::update(s, m).map(Message::MediaFull)
@@ -479,6 +473,9 @@ mod tests {
             Request::from_args(&args(&["panel", "messages", "0", "dm:ada"])),
             Some(Request::Messages(0.0, Some("dm:ada".into())))
         );
-        assert_eq!(Request::from_args(&args(&["search"])), Some(Request::Search));
+        assert_eq!(
+            Request::from_args(&args(&["search"])),
+            Some(Request::Search)
+        );
     }
 }

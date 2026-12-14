@@ -142,7 +142,7 @@ pub(crate) fn art_source(track: &Track) -> Option<String> {
 }
 
 /// "%20" back to a space (file addresses spell some letters that way).
-fn percent_decode(s: &str) -> String {
+pub(crate) fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -232,7 +232,10 @@ pub(crate) fn wave<'a, M: Clone + 'a>(
             let colour = if lit {
                 look.accent
             } else {
-                Color { a: 0.18, ..look.ink }
+                Color {
+                    a: 0.18,
+                    ..look.ink
+                }
             };
             let bar = container(
                 container(Space::new())
@@ -419,7 +422,10 @@ fn round_button<'a>(
                     ..look.accent
                 }))
             } else {
-                hover.then_some(iced::Background::Color(Color { a: 0.12, ..look.text }))
+                hover.then_some(iced::Background::Color(Color {
+                    a: 0.12,
+                    ..look.text
+                }))
             },
             border: iced::Border {
                 radius: (size / 2.0).into(),
@@ -451,13 +457,20 @@ pub(crate) fn view(s: &Shelf) -> Element<'_, Message> {
             .height(COVER as f32)
             .into(),
         None => container(
-            image(symbols::handle(Symbol::Music, 22, crate::style::rgb(look.text_2)))
-                .width(22)
-                .height(22),
+            image(symbols::handle(
+                Symbol::Music,
+                22,
+                crate::style::rgb(look.text_2),
+            ))
+            .width(22)
+            .height(22),
         )
         .center(COVER as f32)
         .style(move |_: &Theme| container::Style {
-            background: Some(iced::Background::Color(Color { a: 0.10, ..look.text })),
+            background: Some(iced::Background::Color(Color {
+                a: 0.10,
+                ..look.text
+            })),
             border: iced::Border {
                 radius: 12.0.into(),
                 ..iced::Border::default()
@@ -537,13 +550,9 @@ pub(crate) fn view(s: &Shelf) -> Element<'_, Message> {
     .color(look.text_2)
     .width(28)
     .align_x(iced::alignment::Horizontal::Right);
-    let lower = row![
-        elapsed,
-        wave,
-        total
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
+    let lower = row![elapsed, wave, total]
+        .spacing(8)
+        .align_y(Alignment::Center);
 
     let shelf = container(column![upper, lower].spacing(12))
         .padding(iced::Padding {
@@ -572,16 +581,23 @@ pub(crate) fn view(s: &Shelf) -> Element<'_, Message> {
         });
     let shelf: Element<'_, Message> = if ours {
         let expand = button(
-            image(symbols::handle(Symbol::Expand, 14, crate::style::rgb(look.text_2)))
-                .width(14)
-                .height(14),
+            image(symbols::handle(
+                Symbol::Expand,
+                14,
+                crate::style::rgb(look.text_2),
+            ))
+            .width(14)
+            .height(14),
         )
         .width(24)
         .height(24)
         .padding(5)
         .style(move |_, status| button::Style {
             background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                .then_some(iced::Background::Color(Color { a: 0.12, ..look.text })),
+                .then_some(iced::Background::Color(Color {
+                    a: 0.12,
+                    ..look.text
+                })),
             border: iced::Border {
                 radius: 6.0.into(),
                 ..iced::Border::default()
@@ -604,8 +620,8 @@ pub(crate) fn view(s: &Shelf) -> Element<'_, Message> {
     } else {
         shelf.into()
     };
-    let background = mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
-        .on_press(Message::Close);
+    let background =
+        mouse_area(Space::new().width(Length::Fill).height(Length::Fill)).on_press(Message::Close);
     let x = ((s.screen_w - width) / 2.0).max(0.0);
     stack![
         background,
@@ -690,7 +706,10 @@ pub(crate) fn view_menu(m: &Menu) -> Element<'_, MenuMessage> {
         .padding([6, 10])
         .style(move |_, status| button::Style {
             background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                .then_some(iced::Background::Color(Color { a: 0.12, ..look.text })),
+                .then_some(iced::Background::Color(Color {
+                    a: 0.12,
+                    ..look.text
+                })),
             text_color: look.text,
             border: iced::Border {
                 radius: 6.0.into(),
@@ -724,7 +743,10 @@ pub(crate) fn subscription_menu() -> Subscription<MenuMessage> {
         ) => Some(MenuMessage::Resized(size)),
         _ => None,
     });
-    Subscription::batch([keys, Subscription::run(mpris::feed).map(|t| MenuMessage::Player(t.map(|t| t.player)))])
+    Subscription::batch([
+        keys,
+        Subscription::run(mpris::feed).map(|t| MenuMessage::Player(t.map(|t| t.player))),
+    ])
 }
 
 #[cfg(test)]
@@ -773,7 +795,10 @@ mod tests {
 
     #[test]
     fn file_addresses_are_read_back() {
-        assert_eq!(percent_decode("/home/a/My%20Song.jpg"), "/home/a/My Song.jpg");
+        assert_eq!(
+            percent_decode("/home/a/My%20Song.jpg"),
+            "/home/a/My Song.jpg"
+        );
         assert_eq!(percent_decode("/x%2"), "/x%2");
     }
 
