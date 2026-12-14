@@ -1,0 +1,26 @@
+# Glues the test ISO pieces back together and puts the one file on the
+# Releases page, so it can be downloaded with a click. Lives only on the
+# iso-test branch.
+name: Test ISO download page
+on:
+  push:
+    branches: [iso-test]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Glue the pieces and check the fingerprint
+        run: |
+          cat parts/iso.part* > amana-20261214-milestone-19-amd64.iso
+          echo "db307032e79dc6582d94d862ef61f8729bdeb8b6527a7bd45dae13647a47949f  amana-20261214-milestone-19-amd64.iso" | sha256sum -c -
+      - name: Make the download page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create test-20261214-build20 amana-20261214-milestone-19-amd64.iso \
+            --repo "$GITHUB_REPOSITORY" --target iso-test --prerelease \
+            --title "Test ISO 2026-12-14 (glide between panels, centred titles)" \
+            --notes "Amana test version: glide between the top bar's panels as in GNOME, smaller gap under the bar (D103); window titles centred; clock panel arrows lined up; Settings without page names; plus everything in build19 (14 languages, new status panel). SHA-256 db307032e79dc6582d94d862ef61f8729bdeb8b6527a7bd45dae13647a47949f. Steps for the USB stick: docs/usb.md on main."
