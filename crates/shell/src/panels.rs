@@ -13,6 +13,8 @@
 //!   keyboard (at the right).
 //! - `search`: the search box.
 //! - `close`: close whatever is open.
+//! - `hover KIND X`: the pointer glided onto that panel's icon; it opens
+//!   only if another panel is open (D103).
 //!
 //! Asking for the panel that is already open closes it (Ctrl+Space or
 //! Ctrl+Alt+M again). Opening another panel closes the first one: one at a
@@ -56,6 +58,9 @@ pub enum Request {
     Messages(f32, Option<String>),
     Search,
     Close,
+    /// The pointer glided onto a panel's icon in the top bar (D103): that
+    /// panel opens, but only while another panel is open (as in GNOME).
+    Hover(Box<Request>),
 }
 
 impl Request {
@@ -75,6 +80,9 @@ impl Request {
             "messages" => Request::Messages(x, words.next().map(str::to_string)),
             "search" => Request::Search,
             "close" => Request::Close,
+            "hover" => Request::Hover(Box::new(Self::parse(
+                &line.split_whitespace().skip(1).collect::<Vec<_>>().join(" "),
+            )?)),
             _ => return None,
         })
     }
@@ -148,13 +156,25 @@ impl Helper {
     }
 
     fn request(&mut self, request: Request) -> Task<Message> {
+        // Gliding over the bar: switch only from another open panel.
+        if let Request::Hover(inner) = request {
+            let switch = match &self.open {
+                Some((_, open)) => !open.is(&inner),
+                None => false,
+            };
+            return if switch && !matches!(*inner, Request::Search | Request::Close) {
+                self.request(*inner)
+            } else {
+                Task::none()
+            };
+        }
         // Asked again for the one that is open: it closes.
         if self.open.as_ref().is_some_and(|(_, o)| o.is(&request)) {
             return self.close();
         }
         let closing = self.close();
         let (open, task) = match request {
-            Request::Close => return closing,
+            Request::Close | Request::Hover(_) => return closing,
             Request::Clock(x) => {
                 let (s, t) = clock_panel::open(x);
                 (Open::Clock(s), t.map(Message::Clock))
@@ -193,7 +213,9 @@ impl Helper {
                     size: None,
                     layer: Layer::Overlay,
                     anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,
-                    exclusive_zone: Some(-1),
+                    // Below the top bar (D103): gliding over the bar's
+                    // icons opens their panels.
+                    exclusive_zone: Some(0),
                     margin: None,
                     keyboard_interactivity: KeyboardInteractivity::Exclusive,
                     output_option: OutputOption::Active,
@@ -370,6 +392,11 @@ mod tests {
         );
         assert_eq!(Request::parse("search"), Some(Request::Search));
         assert_eq!(Request::parse("close"), Some(Request::Close));
+        assert_eq!(
+            Request::parse("hover status 900"),
+            Some(Request::Hover(Box::new(Request::Status(900.0))))
+        );
+        assert_eq!(Request::parse("hover nonsense 1"), None);
         assert_eq!(Request::parse("clock"), Some(Request::Clock(0.0)));
         assert_eq!(Request::parse("dance 3"), None);
     }

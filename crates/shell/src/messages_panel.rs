@@ -110,7 +110,7 @@ pub fn fit(size: Size, room: Size) -> Size {
 
 impl PanelState {
     fn top(&self) -> f32 {
-        self.look.bar_bottom + panel::GAP
+        panel::top(self.look)
     }
 
     /// Room below the bar, inside the screen's edges.

@@ -56,13 +56,19 @@ pub fn layer<'a, M: Clone + 'a>(
             .height(Length::Fill),
     )
     .on_press(close);
-    let y = look.bar_bottom + GAP;
+    let y = top(look);
     // The shadow is drawn by the compositor (the visual pass).
     stack![
         background,
         pin(mouse_area(panel).on_press(nothing)).position(Point::new(x, y))
     ]
     .into()
+}
+
+/// Where a panel's card starts inside its layer. The layer starts just
+/// below the top bar (D103), so only the small gap is left.
+pub fn top(_look: Look) -> f32 {
+    GAP
 }
 
 /// The layer-shell settings every panel uses: the whole screen, above
@@ -72,7 +78,9 @@ pub fn settings() -> Settings {
         layer_settings: LayerShellSettings {
             anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,
             layer: Layer::Overlay,
-            exclusive_zone: -1,
+            // Below the top bar, not over it (D103): the bar still sees
+            // the pointer, so gliding to another icon opens its panel.
+            exclusive_zone: 0,
             size: None,
             keyboard_interactivity: KeyboardInteractivity::Exclusive,
             start_mode: StartMode::Active,

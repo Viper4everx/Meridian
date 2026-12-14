@@ -413,7 +413,7 @@ pub(crate) fn view(s: &Search) -> Element<'_, Message> {
     )
     .on_press(Message::Close);
     let placed = column![
-        Space::new().height(look.bar_bottom + crate::panel::GAP),
+        Space::new().height(crate::panel::top(look)),
         container(mouse_area(card).on_press(Message::Nothing))
             .width(Length::Fill)
             .align_x(Alignment::Center),

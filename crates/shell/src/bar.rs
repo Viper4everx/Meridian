@@ -71,6 +71,9 @@ enum Message {
     Pointer(f32),
     /// Open a panel ("clock") under the pointer.
     Panel(&'static str),
+    /// The pointer glided onto a panel's icon (D103): if another panel is
+    /// open, this one opens instead.
+    Hover(&'static str),
     /// The magnifier: universal search.
     Search,
     /// Appearance Studio changed the look: redraw in it.
@@ -186,6 +189,10 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
         }
         Message::Pointer(x) => bar.pointer_x = x,
         Message::Panel(kind) => bar.ask_panels(&format!("{kind} {:.0}", bar.pointer_x)),
+        Message::Hover(kind) => {
+            // Only the running helper is asked; nothing starts for a hover.
+            crate::panels::ask(&format!("hover {kind} {:.0}", bar.pointer_x));
+        }
         Message::Screenshot => {
             // A panel left open would be in the picture.
             crate::panels::ask("close");
@@ -210,14 +217,21 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
 /// full height; nothing it draws changes. A click on the button itself
 /// stays the button's, so nothing opens twice.
 fn reach<'a>(content: Element<'a, Message>, press: Message) -> Element<'a, Message> {
-    iced::widget::mouse_area(
+    let hover = match press {
+        Message::Panel(kind) => Some(Message::Hover(kind)),
+        _ => None,
+    };
+    let area = iced::widget::mouse_area(
         container(content)
             .height(Length::Fill)
             .align_y(Alignment::Center),
     )
     .on_press(press)
-    .interaction(iced::mouse::Interaction::Pointer)
-    .into()
+    .interaction(iced::mouse::Interaction::Pointer);
+    match hover {
+        Some(hover) => area.on_enter(hover).into(),
+        None => area.into(),
+    }
 }
 
 fn bar_button<'a>(
