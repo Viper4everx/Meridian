@@ -346,6 +346,43 @@ The disk chip today checks Secure Boot and the start-up program's key list
 - Before it: the disk recovery key in the installer (in case anything goes
   wrong while the start-up changes), and the ThinkPad hardware test.
 
+### 20. Media player: music and video in the top bar (D104, D105)
+
+Your Media Player Video Update spec and pictures (2026-12-14). One surface
+for both: pill → compact shelf → expanded panel → (video only) true full
+screen. The same look for music and video, colours from the theme.
+
+**Your answers:** mpv plays the files (a free player run in the
+background with no window of its own; Amana's Rust code controls it and
+draws everything); VLC is removed once Amana's player works; players
+like YouTube in Brave keep the pill and compact shelf only (no [ ]
+button for them); music is built first.
+
+1. **Done (D104):** pill and compact shelf for any player.
+2. **Amana's player:** mpv added to the image; opening a music file in
+   Nexus plays it in Amana's player; the shelf gets the [ ] button; the
+   expanded **Now Playing** view (cover, song, bars, Up next, shuffle,
+   repeat, volume). The shelf's bars match your pictures (rounder, more
+   varied).
+3. **Music Library:** ~/Music read on this computer only (no internet
+   look-ups), list and grid, search; covers from the files.
+4. **Equalizer:** 10 bands, presets (Flat, Warm, Bass Boost, Vocal
+   Clarity, Podcast, Electronic, Rock, Late Night), preamp, Loudness,
+   Stereo Wide; it applies to music and, later, films.
+5. **Video:** **Watching** (the video edge to edge in the panel, the
+   controls deck: seek, play, −10 s / +10 s, volume, subtitles, speed)
+   and the pill's "Now Watching"; opening .mp4 / .mkv / .webm in Nexus
+   goes straight to Watching.
+6. **Video Library:** ~/Videos, list and grid, folder filters (All,
+   Movies, Shows, Clips), quality (4K HDR, 1080p), pictures made with
+   ffmpeg in the background (or a poster.jpg beside the film), carry on
+   where you stopped.
+7. **True full screen** for video (above the top bar; Escape leaves),
+   then picture-in-picture. VLC removed; VM test, ISO.
+
+Each step ends usable on its own; new questions get asked when a step
+reaches them (for example the output picker, "Studio Monitor").
+
 ## Risks I want you to know about now
 
 1. **Size.** This is a very large project: a compositor, a shell, eight or more

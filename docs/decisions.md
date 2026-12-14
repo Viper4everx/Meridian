@@ -2473,3 +2473,23 @@ corners and font:**
   clicking a bar, Stop & Close and the pill coming back on Play, Escape.
   Not yet seen: a real player (try YouTube in Brave on your computer) and
   the Islands look.
+
+## D105. Media player for music and video: the plan (2026-12-14)
+
+- **Your spec (Media Player Video Update) replaces the music-only scope:**
+  one top-bar surface for music and video, the same look for both:
+  pill, compact shelf, expanded panel (music: Now Playing, Library,
+  Equalizer; video: Watching, Library), and true full screen for video.
+- **Your answers:**
+  - **mpv plays the files.** A free, well-known player, run in the
+    background with no window of its own. Amana's Rust code controls it
+    and draws every button; mpv does the decoding (every common format)
+    and has the equalizer built in, so it works on films too. Chosen over
+    GStreamer, a C library that would be mixed into Amana's own program.
+  - **VLC is removed** once Amana's player works: one player for
+    everything.
+  - **Other players (YouTube in Brave...)** keep the pill and compact
+    shelf only; the [ ] button shows for Amana's own player.
+  - **Music first,** then the equalizer, then video.
+- **The steps** are in `plan.md`, section 20. Nothing in them is built
+  yet beyond D104.
