@@ -926,7 +926,6 @@
 "Yesterday" = "Gestern"
 "Yesterday at {time}" = "Gestern um {time}"
 "Yesterday {hm}" = "Gestern {hm}"
-"You" = "Sie"
 "You are trying {v1}" = "Sie versuchen {v1}"
 "You don't have permission to open this." = "Sie haben keine Berechtigung, dies zu öffnen."
 "You're an Admin in your organization." = "Sie sind Admin in Ihrer Organisation."

@@ -236,8 +236,8 @@ pub(super) fn account_page(a: &App) -> Vec<El<'_>> {
     let look = a.look;
     let acc = &a.account;
     let ready = !a.busy;
+    // No "You" heading above the first card (your request).
     let mut out = vec![
-        heading(look, t("You")),
         card(
             look,
             vec![

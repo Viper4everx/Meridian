@@ -83,29 +83,18 @@ pub(super) fn sidebar(a: &App, full: bool) -> El<'_> {
 
 pub(super) fn page_view(a: &App, narrow: bool) -> El<'_> {
     let look = a.look;
-    let mut title: Vec<El<'_>> = Vec::new();
+    // No page name at the top (your request): the highlighted entry in
+    // the side list already says which page this is. A narrow window,
+    // which hides the list, keeps its way back to it.
+    let mut col = Column::new();
     if narrow {
-        title.push(small_button(
-            look,
-            t("\u{2039} All settings"),
-            Some(Message::ShowList),
-        ));
+        let back = small_button(look, t("\u{2039} All settings"), Some(Message::ShowList));
+        col = col.push(if a.rtl {
+            container(back).align_right(Length::Fill)
+        } else {
+            container(back)
+        });
     }
-    title.push(
-        text(a.page.title())
-            .size(22)
-            .font(bold())
-            .color(look.text)
-            .into(),
-    );
-    if a.rtl {
-        title.reverse();
-    }
-    let mut col = Column::new().push(
-        Row::with_children(title)
-            .spacing(12)
-            .align_y(Alignment::Center),
-    );
     if let Some((n, good)) = &a.note {
         col = col.push(
             container(
