@@ -1,0 +1,26 @@
+# Glues the test ISO pieces back together and puts the one file on the
+# Releases page, so it can be downloaded with a click. Lives only on the
+# iso-test branch.
+name: Test ISO download page
+on:
+  push:
+    branches: [iso-test]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Glue the pieces and check the fingerprint
+        run: |
+          cat parts/iso.part* > amana-20261214-milestone-19-amd64.iso
+          echo "24a9b6daf8086a7375dad6ce5a5a48f08223528feaddd426fe6e7dd2d33fd5ab  amana-20261214-milestone-19-amd64.iso" | sha256sum -c -
+      - name: Make the download page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create test-20261214-build21 amana-20261214-milestone-19-amd64.iso \
+            --repo "$GITHUB_REPOSITORY" --target iso-test --prerelease \
+            --title "Test ISO 2026-12-14 (media pill and shelf)" \
+            --notes "Amana test version: the media pill in the top bar and the pull-down shelf (D104). A test song is in Music (Sunday Morning Drive, made up for testing): open it in Nexus and it plays in VLC. Also: the clock panel sits flush with the screen's right edge. Plus everything in build20. SHA-256 24a9b6daf8086a7375dad6ce5a5a48f08223528feaddd426fe6e7dd2d33fd5ab. Steps for the USB stick: docs/usb.md on main."
