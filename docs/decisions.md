@@ -2436,5 +2436,8 @@ corners and font:**
   themes); the clock panel's month arrows line up with the last day
   column, and "Nothing planned." is gone from the panel (it stays in the
   Calendar app).
+- **Then (your request):** the gap under the top bar is 2 px (was 6); a
+  panel opened by gliding appears at once and the old one goes at once
+  (no two panels fading over each other).
 - **Seen in the test computer:** clock → status → Messages by gliding;
   moving to an empty part of the bar leaves the open panel as it is.
