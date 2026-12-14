@@ -2,11 +2,13 @@
 
 Everything below is saved on GitHub (branch `main`).
 
-**Newest ISO (the only one kept):** `out/build20/amana-20261214-milestone-19-amd64.iso`,
-SHA-256 `db307032e79dc6582d94d862ef61f8729bdeb8b6527a7bd45dae13647a47949f`.
-Download page: GitHub release `test-20261214-build20`. It boots with
-Secure Boot and has everything below. Older ISO folders were deleted at
-your request.
+**Newest ISO:** `out/build21/amana-20261214-milestone-19-amd64.iso`,
+SHA-256 `24a9b6daf8086a7375dad6ce5a5a48f08223528feaddd426fe6e7dd2d33fd5ab`.
+Download page: GitHub release `test-20261214-build21`. It boots with
+Secure Boot and has everything below. For testing only, its Music folder
+holds a made-up song (Sunday Morning Drive) that plays in VLC; the song
+is not part of the project. build18, build19 and build20 are still in
+`out/` (waiting for your OK to delete).
 
 ## Done since the last notes (D76–D100, details in `decisions.md`)
 - **Nexus, Messages, Audit Log, Appearance Studio (D76–D87):** online
@@ -43,7 +45,7 @@ your request.
   not changed; each was checked in the test computer.
 
 - **D103:** glide between top bar panels; titles centred; clock panel arrows. In build20.
-- **D104:** media pill + pull-down shelf (part 1). Not in an ISO yet.
+- **D104:** media pill + pull-down shelf (part 1). In build21.
 - **D102:** the status panel redesigned to your picture (brightness slider,
   Do Not Disturb tile, power mode switch; Sign out removed). Not in an
   ISO yet (now in build19).
