@@ -266,18 +266,36 @@ impl TitleRenderer {
             buffer.shape_until_scroll(&mut self.fonts, false);
 
             // Measure the line to align it (start of the bar in either
-            // direction) and centre it vertically.
-            let (line_w, line_h) = buffer
+            // direction) and centre it vertically. The capital letters are
+            // centred, not the whole line: the line also has room below
+            // for letters like g and y, which made titles without them
+            // (and all-capitals themes) sit high.
+            let fonts = &mut self.fonts;
+            let (line_w, baseline, cap_h) = buffer
                 .layout_runs()
                 .next()
-                .map(|run| (run.line_w, run.line_height))
-                .unwrap_or((0.0, TITLE_FONT * 1.4 * s));
+                .map(|run| {
+                    let cap = run
+                        .glyphs
+                        .first()
+                        .and_then(|g| fonts.get_font(g.font_id, g.font_weight))
+                        .map(|f| {
+                            let m = f.as_swash().metrics(&[]);
+                            m.cap_height / f32::from(m.units_per_em.max(1)) * TITLE_FONT * s
+                        })
+                        .filter(|c| *c > 0.0)
+                        .unwrap_or(TITLE_FONT * 0.7 * s);
+                    (run.line_w, run.line_y, cap)
+                })
+                .unwrap_or((0.0, TITLE_FONT * s, TITLE_FONT * 0.7 * s));
             let x0 = if key.rtl {
                 bar_w * s - pad * s - line_w
             } else {
                 pad * s
             };
-            let y0 = ((TITLE_H as f32 * s) - line_h) / 2.0;
+            // The baseline goes half a capital's height below the bar's
+            // middle.
+            let y0 = ((TITLE_H as f32 * s + cap_h) / 2.0 - baseline).round();
             let base = text_color;
             let width = pixmap.width() as i32;
             let height = pixmap.height() as i32;
