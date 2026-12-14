@@ -17,8 +17,10 @@ use crate::symbols::{self, Symbol};
 use meridian_config::words::{t, tf};
 
 const NOTES_W: f32 = 330.0;
-const CAL_W: f32 = 252.0;
 const CELL: f32 = 32.0;
+/// The calendar is exactly as wide as its seven day columns, so the month
+/// arrows line up with the last column (your request).
+const CAL_W: f32 = 7.0 * CELL;
 const NAME: &str = "org.meridian.Settings";
 const NOTES_PATH: &str = "/org/meridian/Notifications";
 const NOTES_IFACE: &str = "org.meridian.Notifications1";
@@ -377,10 +379,8 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
     }
     // The picked day's events, as in the Calendar app.
     let picked = meridian_shell::calendar_store::on(&c.events, c.selected);
+    // Nothing under the month on a day without events (your request).
     let mut list = Column::new().spacing(4);
-    if picked.is_empty() {
-        list = list.push(text(t("Nothing planned.")).size(12).color(look.text_2));
-    }
     for e in picked.iter().take(4) {
         list = list.push(
             row![
