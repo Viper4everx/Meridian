@@ -8,7 +8,7 @@ image/jpeg=meridian-image-viewer.desktop
 image/gif=meridian-image-viewer.desktop
 image/webp=meridian-image-viewer.desktop
 image/bmp=meridian-image-viewer.desktop
-# Music plays in Amana's own player (D105).
+# Music plays in the desktop's own player (D105).
 audio/mpeg=meridian-media-player.desktop
 audio/flac=meridian-media-player.desktop
 audio/x-flac=meridian-media-player.desktop

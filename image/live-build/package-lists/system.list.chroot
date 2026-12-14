@@ -39,7 +39,7 @@ xdg-desktop-portal
 # The apps that ship with Meridian (decision D20). Brave comes from Brave's
 # own repository (archives/brave.*).
 brave-browser
-# Amana's media player (D105): mpv plays the files, mpv-mpris lets the
+# The desktop's media player (D105): mpv plays the files, mpv-mpris lets the
 # top bar's media pill see it.
 mpv
 mpv-mpris
