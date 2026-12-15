@@ -306,6 +306,9 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
         }
         Message::PlayPause => {
             if let Some(p) = player {
+                if player::is_ours(&p) {
+                    return blocking(player::play_pause);
+                }
                 return Task::perform(mpris::play_pause(p), done);
             }
         }

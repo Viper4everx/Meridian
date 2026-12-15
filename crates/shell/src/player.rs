@@ -204,6 +204,21 @@ pub fn set_shuffled(on: bool) {
     command(serde_json::json!(["set_property", SHUFFLED, on]));
 }
 
+/// Play or pause. At the end of a film or the list (mpv waits there on
+/// the last picture), Play starts again from the beginning, as people
+/// expect.
+pub fn play_pause() {
+    let ended = command(serde_json::json!(["get_property", "eof-reached"]))
+        .and_then(|v| v.as_bool())
+        == Some(true);
+    if ended {
+        command(serde_json::json!(["seek", 0, "absolute"]));
+        command(serde_json::json!(["set_property", "pause", false]));
+    } else {
+        command(serde_json::json!(["cycle", "pause"]));
+    }
+}
+
 /// Notes where the film playing was left (carry on where you stopped).
 pub fn note_where() {
     if command(serde_json::json!(["get_property", "eof-reached"]))

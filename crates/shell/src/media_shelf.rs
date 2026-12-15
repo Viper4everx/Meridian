@@ -418,6 +418,14 @@ pub(crate) fn update(s: &mut Shelf, message: Message) -> Task<Message> {
         }
         Message::PlayPause => {
             if let Some(p) = player {
+                if meridian_shell::player::is_ours(&p) {
+                    return Task::perform(
+                        async {
+                            let _ = tokio::task::spawn_blocking(meridian_shell::player::play_pause).await;
+                        },
+                        |()| Message::Done,
+                    );
+                }
                 return Task::perform(mpris::play_pause(p), |()| Message::Done);
             }
         }
