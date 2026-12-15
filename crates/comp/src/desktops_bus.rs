@@ -164,6 +164,11 @@ pub enum Request {
     /// Screen sharing (D68): start sharing a screen or window.
     StartCast(crate::cast::Target, bool, Shareable<crate::cast::Reply>),
     StopCast(u32),
+    /// The media panel's film (D105): where it shows, in the panel's
+    /// points (x, y, width, height; full screen: the whole screen), or
+    /// nowhere.
+    VideoArea(i32, i32, i32, i32, bool),
+    HideVideo,
     /// The screens, for the "what to share" window.
     Screens(Shareable<tokio::sync::oneshot::Sender<Vec<(String, u32, u32)>>>),
 }
@@ -418,6 +423,24 @@ impl Desktops {
         self.ask(Request::DragFiles(paths, transfer_key))
     }
 
+    /// The media panel shows its film here (D105): a box in the panel's
+    /// own points, or (`full_screen`) the whole screen the panel is on.
+    fn video_area(
+        &self,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        full_screen: bool,
+    ) -> zbus::fdo::Result<()> {
+        self.ask(Request::VideoArea(x, y, width, height, full_screen))
+    }
+
+    /// The media panel closed (or shows no film): the film is not drawn.
+    fn hide_video(&self) -> zbus::fdo::Result<()> {
+        self.ask(Request::HideVideo)
+    }
+
     #[zbus(signal)]
     async fn windows_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
@@ -486,6 +509,8 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                     }
                 }
                 Request::StopCast(id) => state.stop_cast(id),
+                Request::VideoArea(x, y, w, h, full) => state.set_video_area(x, y, w, h, full),
+                Request::HideVideo => state.set_video_hidden(),
                 Request::Screens(reply) => {
                     if let Some(sender) = reply.lock().ok().and_then(|mut r| r.take()) {
                         let _ = sender.send(state.cast_screens());

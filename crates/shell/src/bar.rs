@@ -776,7 +776,15 @@ fn media_pill(bar: &Bar, now: Instant) -> Option<Element<'_, Message>> {
     .height(Length::Fill)
     .align_y(Alignment::Center);
     let title = if bar.media_open {
-        meridian_config::words::t("Now Playing").to_string()
+        let film = track
+            .url
+            .as_deref()
+            .is_some_and(meridian_shell::player::is_video_url);
+        if film {
+            meridian_config::words::t("Now Watching").to_string()
+        } else {
+            meridian_config::words::t("Now Playing").to_string()
+        }
     } else if track.title.chars().count() > PILL_TITLE {
         let short: String = track.title.chars().take(PILL_TITLE - 1).collect();
         format!("{}…", short.trim_end())

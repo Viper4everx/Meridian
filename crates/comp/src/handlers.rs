@@ -99,8 +99,25 @@ impl CompositorHandler for Meridian {
                 let window = self.unmapped[index].clone();
                 window.on_commit();
                 if let Some(toplevel) = window.toplevel() {
+                    let film = crate::video::is_video(toplevel);
                     if !toplevel.is_initial_configure_sent() {
+                        if film {
+                            // Its first size: the panel's area, if shown.
+                            let size = self
+                                .video
+                                .area
+                                .as_ref()
+                                .map_or((640, 360).into(), |a| a.rect.size);
+                            toplevel.with_pending_state(|s| s.size = Some(size));
+                        }
                         toplevel.send_configure();
+                    } else if film && has_buffer(&root) {
+                        // The media panel's film (D105): kept aside, never
+                        // an ordinary window.
+                        self.unmapped.remove(index);
+                        self.video.window = Some(window);
+                        self.video.configure();
+                        self.queue_redraw();
                     } else if has_buffer(&root) {
                         self.unmapped.remove(index);
                         let full = self.wants_full_screen.iter().any(|w| w == &window);
@@ -112,6 +129,10 @@ impl CompositorHandler for Meridian {
                             }
                         }
                     }
+                }
+            } else if self.video.is(&root) {
+                if let Some(w) = &self.video.window {
+                    w.on_commit();
                 }
             } else if let Some(id) = self.id_for_surface(&root) {
                 if let Some(m) = self.managed(id) {

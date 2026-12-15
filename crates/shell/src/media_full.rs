@@ -57,6 +57,11 @@ pub(crate) struct Full {
     small: HashMap<PathBuf, image::Handle>,
     /// The list is shuffled (Amana's own player; asked from mpv).
     shuffled: bool,
+    /// A film (step 5): what mpv says about it, the seek bar while it is
+    /// dragged, and where the compositor was told to show it.
+    film: crate::media_watch::Film,
+    scrub: Option<f32>,
+    video_area: Option<(i32, i32, i32, i32)>,
     tab: Tab,
     lib: Lib,
     /// Saved and recent albums, how the Library is shown.
@@ -114,6 +119,13 @@ pub(crate) enum Message {
     EqLoudness,
     EqWide,
     EqReset,
+    // A film (media_watch.rs).
+    FilmRead(crate::media_watch::Film),
+    Scrub(f32),
+    ScrubDone,
+    Skip(i32),
+    Subtitles,
+    Speed,
     Done,
 }
 
@@ -132,6 +144,9 @@ pub(crate) fn open(library: bool) -> (Full, Task<Message>) {
             list_for: String::new(),
             small: HashMap::new(),
             shuffled: false,
+            film: crate::media_watch::Film::default(),
+            scrub: None,
+            video_area: None,
             tab: if library {
                 Tab::Library
             } else {
@@ -160,9 +175,13 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
     let player = f.track.as_ref().map(|t| t.player.clone());
     let done = |_| Message::Done;
     match message {
-        Message::Resized(size) => f.screen_w = size.width,
+        Message::Resized(size) => {
+            f.screen_w = size.width;
+            return sync_video(f);
+        }
         Message::Track(track) => {
             let Some(track) = track else {
+                f.film = crate::media_watch::Film::default();
                 // Nothing plays any more (a player starting up hasn't
                 // said anything yet). On the Library it stays open.
                 return if f.track.is_some() && f.tab == Tab::NowPlaying {
@@ -195,8 +214,19 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
             if key != f.list_for {
                 f.list_for = key;
                 tasks.push(Task::perform(read_list(), |(s, c, sh)| Message::List(s, c, sh)));
+                if is_film(&track) {
+                    tasks.push(Task::perform(
+                        async {
+                            tokio::task::spawn_blocking(crate::media_watch::read_film)
+                                .await
+                                .unwrap_or_default()
+                        },
+                        Message::FilmRead,
+                    ));
+                }
             }
             f.track = Some(track);
+            tasks.push(sync_video(f));
             return Task::batch(tasks);
         }
         Message::Cover(art, handle) => f.cover = handle.map(|h| (art, h)),
@@ -299,6 +329,33 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
             if tab == Tab::Library {
                 return media_library::covers_in_view(&mut f.lib, &f.kept);
             }
+            return sync_video(f);
+        }
+        Message::FilmRead(film) => f.film = film,
+        Message::Scrub(at) => f.scrub = Some(at),
+        Message::ScrubDone => {
+            if let Some(at) = f.scrub.take() {
+                return update(f, Message::Seek(at));
+            }
+        }
+        Message::Skip(seconds) => {
+            return blocking(move || {
+                player::command(serde_json::json!(["seek", seconds, "relative"]));
+            });
+        }
+        Message::Subtitles => {
+            f.film.subtitles_on = !f.film.subtitles_on;
+            let on = f.film.subtitles_on;
+            return blocking(move || {
+                player::command(serde_json::json!(["set_property", "sub-visibility", on]));
+            });
+        }
+        Message::Speed => {
+            f.film.speed = crate::media_watch::next_speed(f.film.speed);
+            let speed = f.film.speed;
+            return blocking(move || {
+                player::command(serde_json::json!(["set_property", "speed", speed]));
+            });
         }
         Message::ToggleSaved => {
             if let Some(key) = f
@@ -405,6 +462,45 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
     Task::none()
 }
 
+/// Runs a quick blocking call to the player off the screen's thread.
+fn blocking(work: impl FnOnce() + Send + 'static) -> Task<Message> {
+    Task::perform(
+        async move {
+            let _ = tokio::task::spawn_blocking(work).await;
+        },
+        |()| Message::Done,
+    )
+}
+
+/// The track is a film of our own player (step 5).
+fn is_film(track: &Track) -> bool {
+    player::is_ours(&track.player) && track.url.as_deref().is_some_and(player::is_video_url)
+}
+
+fn showing_film(f: &Full) -> bool {
+    f.track.as_ref().is_some_and(is_film)
+}
+
+/// Tells the compositor where the film shows: under the tabs while
+/// Watching, nowhere otherwise.
+fn sync_video(f: &mut Full) -> Task<Message> {
+    let area = (showing_film(f) && f.tab == Tab::NowPlaying).then(|| {
+        let x = ((f.screen_w - crate::media_watch::W) / 2.0).max(0.0) as i32;
+        let top = NAV_H as i32;
+        (
+            x,
+            top,
+            crate::media_watch::W as i32,
+            crate::media_watch::H as i32 - top,
+        )
+    });
+    if area == f.video_area {
+        return Task::none();
+    }
+    f.video_area = area;
+    Task::perform(crate::media_watch::show_at(area), |()| Message::Done)
+}
+
 /// The album (in the Library) of the song playing, if it is ours.
 fn playing_album<'a>(f: &'a Full, track: &Track) -> Option<&'a Album> {
     if !player::is_ours(&track.player) {
@@ -471,17 +567,18 @@ fn semibold() -> iced::Font {
 
 /// The strip along the top: the Now Playing tab, where the music comes
 /// from, and [-].
-fn nav<'a>(look: Look, kind: &str, tab: Tab) -> Element<'a, Message> {
-    let tabs = media_library::segments(
-        look,
+fn nav<'a>(look: Look, kind: &str, tab: Tab, film: Option<String>) -> Element<'a, Message> {
+    // A film: Watching (its Library comes in step 6).
+    let choices = if film.is_some() {
+        vec![(Tab::NowPlaying, crate::media_watch::tab_name().to_string())]
+    } else {
         vec![
             (Tab::NowPlaying, t("Now Playing").to_string()),
             (Tab::Library, t("Library").to_string()),
             (Tab::Equalizer, t("Equalizer").to_string()),
-        ],
-        tab,
-        Message::ShowTab,
-    );
+        ]
+    };
+    let tabs = media_library::segments(look, choices, tab, Message::ShowTab);
     let dot = container(Space::new().width(6).height(6)).style(move |_: &Theme| container::Style {
         background: Some(iced::Background::Color(look.accent)),
         border: iced::Border {
@@ -490,10 +587,16 @@ fn nav<'a>(look: Look, kind: &str, tab: Tab) -> Element<'a, Message> {
         },
         ..container::Style::default()
     });
-    let mut source = row![dot, text(t("Local Library")).size(11).color(look.text_2)]
-        .spacing(7)
-        .align_y(Alignment::Center);
-    if !kind.is_empty() {
+    let mut source = match &film {
+        Some(badge) => row![text(badge.clone())
+            .size(10.5)
+            .font(iced::Font::MONOSPACE)
+            .color(look.text_2)],
+        None => row![dot, text(t("Local Library")).size(11).color(look.text_2)],
+    }
+    .spacing(7)
+    .align_y(Alignment::Center);
+    if film.is_none() && !kind.is_empty() {
         source = source.push(text("·").size(11).color(look.text_2)).push(
             text(kind.to_string())
                 .size(10.5)
@@ -915,7 +1018,13 @@ fn deck<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
 
 pub(crate) fn view(f: &Full) -> Element<'_, Message> {
     let look = f.look;
-    let width = W.min(f.screen_w);
+    let film = showing_film(f);
+    let (full_w, full_h) = if film {
+        (crate::media_watch::W, crate::media_watch::H)
+    } else {
+        (W, H)
+    };
+    let width = full_w.min(f.screen_w);
     let kind = f
         .current
         .and_then(|i| f.songs.get(i))
@@ -929,25 +1038,45 @@ pub(crate) fn view(f: &Full) -> Element<'_, Message> {
     let body: Element<'_, Message> = match (f.tab, &f.track) {
         (Tab::Library, _) => media_library::view(&f.lib, &f.kept, look),
         (Tab::Equalizer, _) => crate::media_eq::view(&f.kept.eq, look),
+        (Tab::NowPlaying, Some(track)) if film => crate::media_watch::view(
+            look,
+            track,
+            &f.film,
+            track.position_now(f.now),
+            f.scrub,
+        ),
         (Tab::NowPlaying, Some(track)) => {
             row![now_playing(f, track), rule(look, false), up_next(f)].into()
         }
         (Tab::NowPlaying, None) if f.starting => note(t("Starting the player…")),
         (Tab::NowPlaying, None) => note(t("Nothing is playing. Choose an album in the Library.")),
     };
-    let mut content = column![
-        nav(look, &kind, f.tab),
-        rule(look, true),
-        container(body).height(Length::Fill),
-    ];
-    // The controls, while something plays.
-    if let Some(track) = &f.track {
+    let badge = film.then(|| crate::media_watch::badge(&f.film));
+    let strip = nav(look, &kind, f.tab, badge);
+    let mut content = if film {
+        // The strip has the panel's colour; below it the panel is see-
+        // through, over the film the compositor draws there.
+        column![
+            container(strip).style(move |t: &Theme| container::Style {
+                border: iced::Border::default(),
+                ..look.panel()(t)
+            }),
+            container(body).height(Length::Fill),
+        ]
+    } else {
+        column![strip, rule(look, true), container(body).height(Length::Fill)]
+    };
+    // The music controls, while music plays (a film has its own).
+    if let (Some(track), false) = (&f.track, film) {
         content = content.push(rule(look, true)).push(deck(f, track));
     }
     let panel = container(content)
         .width(width)
-        .height(H)
+        .height(full_h)
         .style(move |t: &Theme| {
+            if film {
+                return container::Style::default();
+            }
             let base = look.panel()(t);
             container::Style {
                 border: iced::Border {

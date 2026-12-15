@@ -38,6 +38,7 @@ mod sleep;
 mod spawn;
 mod state;
 mod title;
+mod video;
 mod wallpaper;
 mod xwayland;
 

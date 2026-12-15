@@ -273,6 +273,22 @@ pub(crate) fn wave<'a, M: Clone + 'a>(
 
 /// "Artist · Album", or whichever of them there is.
 pub(crate) fn byline(track: &Track) -> String {
+    // A film of our own player: its folder ("Movies").
+    if let Some(folder) = track
+        .url
+        .as_deref()
+        .filter(|u| meridian_shell::player::is_video_url(u))
+        .and_then(|u| u.strip_prefix("file://"))
+        .map(percent_decode)
+        .and_then(|p| {
+            std::path::Path::new(&p)
+                .parent()
+                .and_then(|d| d.file_name())
+                .map(|n| n.to_string_lossy().into_owned())
+        })
+    {
+        return folder;
+    }
     match (track.artist.is_empty(), track.album.is_empty()) {
         (false, false) => format!("{} · {}", track.artist, track.album),
         (false, true) => track.artist.clone(),

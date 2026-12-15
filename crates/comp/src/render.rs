@@ -88,6 +88,7 @@ pub struct Scene<'a> {
     /// Panels' boxes and their shadows.
     pub panel_boxes: &'a crate::panel_shadow::PanelBoxes,
     pub panel_shadows: &'a mut PanelShadows,
+    pub video: &'a crate::video::Video,
 }
 
 /// What drawing panel shadows needs.
@@ -262,6 +263,7 @@ impl Meridian {
             motion,
             panel_boxes,
             panel_shadows,
+            video,
             ..
         } = self;
         (
@@ -294,6 +296,7 @@ impl Meridian {
                 motion,
                 panel_boxes,
                 panel_shadows,
+                video,
             },
         )
     }
@@ -380,11 +383,30 @@ pub fn output_elements(
     // --- panels above windows (a full-screen app covers the top bar
     // until it is revealed)
     let full_screen = scene.layout.full_screen_in_front().is_some();
+    // The panels in front, then a film shown in the media panel (D105,
+    // video.rs: under its controls, above the top bar), then the bar.
+    let above = crate::state::layers_above(full_screen, scene.bar_revealed);
+    let (front, rest) = above.split_at(above.len().min(1));
     layer_elements(
         renderer,
         output,
         scale,
-        crate::state::layers_above(full_screen, scene.bar_revealed),
+        front,
+        scene.motion,
+        (
+            scene.panel_boxes,
+            scene.panel_shadows,
+            scene.shaders,
+            scene.tokens,
+        ),
+        &mut elements,
+    );
+    video_elements(renderer, scene.video, output, scale, &mut elements);
+    layer_elements(
+        renderer,
+        output,
+        scale,
+        rest,
         scene.motion,
         (
             scene.panel_boxes,
@@ -636,6 +658,49 @@ pub fn output_elements(
     );
     elements.extend(background(renderer, scene, output, output_geo.size, scale));
     elements
+}
+
+/// The film in the media panel's area on this screen (D105).
+fn video_elements(
+    renderer: &mut GlesRenderer,
+    video: &crate::video::Video,
+    output: &Output,
+    scale: Scale<f64>,
+    elements: &mut Vec<MeridianElement>,
+) {
+    let (Some(window), Some(area)) = (&video.window, &video.area) else {
+        return;
+    };
+    if area.output != output.name() {
+        return;
+    }
+    // Only while the media panel is there (a panel that stopped never
+    // leaves a film on the desktop).
+    let panel_open = layer_map_for_output(output)
+        .layers()
+        .any(|l| l.namespace() == crate::video::PANEL);
+    if !panel_open {
+        return;
+    }
+    // The picture's own top left (mpv draws no border or shadow), letter-
+    // boxed on black.
+    let at = area.rect.loc - window.geometry().loc;
+    let pictures: Vec<WaylandSurfaceRenderElement<GlesRenderer>> =
+        window.render_elements(renderer, to_physical(at, scale), scale, 1.0);
+    elements.extend(pictures.into_iter().map(MeridianElement::from));
+    let black = smithay::backend::renderer::element::solid::SolidColorBuffer::new(
+        area.rect.size,
+        [0.0, 0.0, 0.0, 1.0],
+    );
+    elements.push(MeridianElement::Solid(
+        smithay::backend::renderer::element::solid::SolidColorRenderElement::from_buffer(
+            &black,
+            to_physical(area.rect.loc, scale),
+            scale,
+            1.0,
+            Kind::Unspecified,
+        ),
+    ));
 }
 
 /// One window alone, for screen sharing (D68): the app's own picture and
@@ -1311,6 +1376,9 @@ pub fn after_frame(state: &mut Meridian, output: &Output) {
     }
     for layer in layer_map_for_output(output).layers() {
         layer.send_frame(output, time, throttle, |_, _| Some(output.clone()));
+    }
+    if let Some(window) = &state.video.window {
+        window.send_frame(output, time, throttle, |_, _| Some(output.clone()));
     }
     if let LockState::Locked { surfaces, .. } = &state.lock {
         if let Some(surface) = surfaces.get(&output.name()) {

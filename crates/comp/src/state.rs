@@ -185,6 +185,8 @@ pub struct Meridian {
     /// surface's points), for its shadow; and the shadows drawn.
     pub panel_boxes: crate::panel_shadow::PanelBoxes,
     pub panel_shadows: crate::render::PanelShadows,
+    /// The film shown in the media panel (D105, video.rs).
+    pub video: crate::video::Video,
     pub pressed_button: Option<PressedButton>,
     pub last_title_click: Option<(WindowId, u32, Point)>,
 
@@ -410,6 +412,7 @@ impl Meridian {
             remote_frame: crate::remote_frame::RemoteFrame::default(),
             motion: crate::motion::Motion::default(),
             panel_boxes: HashMap::new(),
+            video: crate::video::Video::default(),
             panel_shadows: crate::render::PanelShadows::default(),
             pressed_button: None,
             last_title_click: None,
@@ -745,6 +748,10 @@ impl Meridian {
     }
 
     pub fn window_closed(&mut self, surface: &WlSurface) {
+        if self.video.is(surface) {
+            self.video.window = None;
+            self.queue_redraw();
+        }
         self.unmapped
             .retain(|w| w.toplevel().is_some_and(|t| t.wl_surface() != surface));
         if let Some(id) = self.id_for_surface(surface) {

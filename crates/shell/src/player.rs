@@ -37,6 +37,24 @@ pub fn is_audio(path: &Path) -> bool {
         .is_some_and(|e| AUDIO.contains(&e.to_ascii_lowercase().as_str()))
 }
 
+/// Kinds of film the player opens (step 5).
+pub const VIDEO: &[&str] = &["mp4", "mkv", "webm", "mov", "m4v", "avi", "ogv", "wmv", "mpg", "mpeg"];
+
+pub fn is_video(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| VIDEO.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+/// Whether an address (file://...) is a film.
+pub fn is_video_url(url: &str) -> bool {
+    url.strip_prefix("file://")
+        .is_some_and(|p| is_video(Path::new(p)))
+}
+
+/// mpv's note of what it was started for ("music" or "video").
+const KIND: &str = "user-data/meridian/kind";
+
 /// Whether an MPRIS player is Amana's own (mpv, started by us).
 pub fn is_ours(player: &str) -> bool {
     let mpv =
@@ -47,6 +65,10 @@ pub fn is_ours(player: &str) -> bool {
 /// The songs to play when `file` is opened: every music file in its
 /// folder, by name, and where `file` is among them.
 pub fn queue_for(file: &Path) -> (Vec<PathBuf>, usize) {
+    // A film plays on its own.
+    if is_video(file) {
+        return (vec![file.to_path_buf()], 0);
+    }
     let mut songs: Vec<PathBuf> = file
         .parent()
         .and_then(|d| std::fs::read_dir(d).ok())
@@ -147,6 +169,15 @@ pub fn play(songs: &[PathBuf], start: usize) -> std::io::Result<()> {
     let lines: Vec<String> = songs.iter().map(|p| p.display().to_string()).collect();
     std::fs::write(&list, lines.join("\n") + "\n")?;
     let path = list.display().to_string();
+    let video = songs.first().is_some_and(|p| is_video(p));
+    let kind = if video { "video" } else { "music" };
+    // Running for the other kind (music needs no picture, a film does):
+    // it stops, and a new one starts.
+    let running = command(serde_json::json!(["get_property", KIND]));
+    if running.is_some() && running.as_ref().and_then(|v| v.as_str()) != Some(kind) {
+        command(serde_json::json!(["quit"]));
+        std::thread::sleep(Duration::from_millis(300));
+    }
     // Running: change its list.
     if command(serde_json::json!(["set_property", "playlist-start", start])).is_some() {
         command(serde_json::json!(["loadlist", path, "replace"]));
@@ -162,7 +193,7 @@ pub fn play(songs: &[PathBuf], start: usize) -> std::io::Result<()> {
     // Once more if it stops straight away (seen once on a first start).
     let mut last = Err(std::io::Error::other("the player did not start"));
     for _ in 0..2 {
-        last = start_mpv(&path, start);
+        last = start_mpv(&path, start, video);
         if last.is_ok() {
             break;
         }
@@ -172,22 +203,48 @@ pub fn play(songs: &[PathBuf], start: usize) -> std::io::Result<()> {
 
 /// Starts mpv and waits (up to 8 s) until it answers on its socket. Its
 /// messages go to a log in the runtime folder, to explain a failure.
-fn start_mpv(list: &str, start: usize) -> std::io::Result<()> {
+fn start_mpv(list: &str, start: usize, video: bool) -> std::io::Result<()> {
     let socket = socket().ok_or_else(|| std::io::Error::other("no runtime folder"))?;
     let log = runtime_file("meridian-player.log")
         .and_then(|p| std::fs::File::create(p).ok())
         .map_or_else(std::process::Stdio::null, std::process::Stdio::from);
     use std::os::unix::process::CommandExt;
-    let mut child = std::process::Command::new("mpv")
-        .args([
-            "--no-terminal",
-            "--msg-level=all=warn",
+    let mut mpv = std::process::Command::new("mpv");
+    mpv.args([
+        "--no-terminal",
+        "--msg-level=all=warn",
+        "--title=Media Player",
+    ]);
+    if video {
+        mpv.args([
+            // Its picture window: the compositor shows it in the media
+            // panel (D105), never as an ordinary window.
+            "--wayland-app-id=meridian-video",
+            "--force-window=yes",
+            "--border=no",
+            // The panel draws the controls; mpv shows none of its own.
+            "--osc=no",
+            "--osd-level=0",
+            "--input-default-bindings=no",
+            "--input-vo-keyboard=no",
+            // Not held back while the panel is closed and nothing draws it.
+            "--wayland-disable-vsync=yes",
+            "--hwdec=auto-safe",
+            // Subtitles beside the film are used when there.
+            "--sub-auto=fuzzy",
+            // At the end, the last picture stays (the panel says so).
+            "--keep-open=yes",
+            "--idle=no",
+        ]);
+    } else {
+        mpv.args([
             "--no-video",
             "--force-window=no",
             // Gone when the list ends; opened again from Nexus.
             "--idle=no",
-            "--title=Media Player",
-        ])
+        ]);
+    }
+    let mut child = mpv
         .arg(format!("--input-ipc-server={}", socket.display()))
         .arg(format!("--playlist-start={start}"))
         .arg(format!("--playlist={list}"))
@@ -201,6 +258,8 @@ fn start_mpv(list: &str, start: usize) -> std::io::Result<()> {
         .spawn()?;
     for _ in 0..80 {
         if command(serde_json::json!(["get_property", "pid"])).is_some() {
+            let kind = if video { "video" } else { "music" };
+            command(serde_json::json!(["set_property", KIND, kind]));
             return Ok(());
         }
         if let Ok(Some(status)) = child.try_wait() {

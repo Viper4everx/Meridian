@@ -23,3 +23,13 @@ audio/x-wav=meridian-media-player.desktop
 audio/x-aiff=meridian-media-player.desktop
 audio/x-ms-wma=meridian-media-player.desktop
 audio/x-matroska=meridian-media-player.desktop
+# Films too (step 5).
+video/mp4=meridian-media-player.desktop
+video/x-matroska=meridian-media-player.desktop
+video/webm=meridian-media-player.desktop
+video/quicktime=meridian-media-player.desktop
+video/x-m4v=meridian-media-player.desktop
+video/x-msvideo=meridian-media-player.desktop
+video/ogg=meridian-media-player.desktop
+video/x-ms-wmv=meridian-media-player.desktop
+video/mpeg=meridian-media-player.desktop
