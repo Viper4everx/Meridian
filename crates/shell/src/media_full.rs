@@ -61,7 +61,9 @@ pub(crate) struct Full {
     /// dragged, and where the compositor was told to show it.
     film: crate::media_watch::Film,
     scrub: Option<f32>,
-    video_area: Option<(i32, i32, i32, i32)>,
+    /// What the compositor was last told (None: nothing yet this
+    /// opening, so the first answer is always sent).
+    video_area: Option<Option<(i32, i32, i32, i32)>>,
     /// The Video Library (step 6), and whether it was read yet.
     vlib: crate::media_videolib::VidLib,
     vlib_read: bool,
@@ -615,10 +617,10 @@ fn sync_video(f: &mut Full) -> Task<Message> {
             crate::media_watch::H as i32 - top,
         )
     });
-    if area == f.video_area {
+    if f.video_area == Some(area) {
         return Task::none();
     }
-    f.video_area = area;
+    f.video_area = Some(area);
     Task::perform(crate::media_watch::show_at(area), |()| Message::Done)
 }
 
@@ -1199,7 +1201,9 @@ pub(crate) fn view(f: &Full) -> Element<'_, Message> {
     // Library shows films only).
     let switch = (f.tab == Tab::Library && !film).then(|| videos_shown(f));
     let strip = nav(look, &kind, f.tab, badge, switch);
-    let mut content = if film {
+    // See-through only on Watching (the Library has its usual colour).
+    let see_through = film && f.tab == Tab::NowPlaying;
+    let mut content = if see_through {
         // The strip has the panel's colour; below it the panel is see-
         // through, over the film the compositor draws there.
         column![
@@ -1220,7 +1224,7 @@ pub(crate) fn view(f: &Full) -> Element<'_, Message> {
         .width(width)
         .height(full_h)
         .style(move |t: &Theme| {
-            if film {
+            if see_through {
                 return container::Style::default();
             }
             let base = look.panel()(t);

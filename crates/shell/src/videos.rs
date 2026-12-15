@@ -135,7 +135,12 @@ pub fn scan(root: &Path) -> Vec<Film> {
         .map(|(path, folder)| {
             let time = modified(&path);
             match known.remove(&path) {
-                Some(f) if f.modified == time => Film { folder, ..f },
+                // Known (a length still unknown is asked again).
+                Some(f) if f.modified == time => Film {
+                    folder,
+                    probed: f.probed && f.length > 0.0,
+                    ..f
+                },
                 _ => Film {
                     title: path
                         .file_stem()
@@ -184,7 +189,10 @@ pub fn probe(mut film: Film) -> Film {
     let mut mpv = std::process::Command::new("mpv");
     mpv.args([
         "--no-config",
-        "--msg-level=all=no",
+        // No running status line; the one line with the details below is
+        // read from mpv's usual output (a "quiet" setting hides it too,
+        // found while testing).
+        "--term-status-msg=",
         "--ao=null",
         "--start=20%",
         "--frames=1",

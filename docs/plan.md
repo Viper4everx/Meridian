@@ -373,7 +373,7 @@ button for them); music is built first.
    controls deck: seek, play, −10 s / +10 s, volume, subtitles, speed)
    and the pill's "Now Watching"; opening .mp4 / .mkv / .webm in Nexus
    goes straight to Watching.
-6. **Video Library:** ~/Videos, list and grid, folder filters (All,
+6. **Done (D105):** **Video Library:** ~/Videos, list and grid, folder filters (All,
    Movies, Shows, Clips), quality (4K HDR, 1080p), pictures made with
    ffmpeg in the background (or a poster.jpg beside the film), carry on
    where you stopped.

@@ -23,7 +23,7 @@ pub(crate) const H: f32 = 364.0;
 const SPEEDS: [f64; 4] = [1.0, 1.25, 1.5, 2.0];
 
 /// What mpv says about the film (asked when it changes).
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Film {
     /// "1080p", "4K"...
     pub(crate) quality: String,
@@ -32,6 +32,19 @@ pub(crate) struct Film {
     pub(crate) speed: f64,
     pub(crate) has_subtitles: bool,
     pub(crate) subtitles_on: bool,
+}
+
+impl Default for Film {
+    fn default() -> Film {
+        Film {
+            quality: String::new(),
+            kind: String::new(),
+            // Normal speed until mpv says otherwise.
+            speed: 1.0,
+            has_subtitles: false,
+            subtitles_on: true,
+        }
+    }
 }
 
 /// "4K" for 2160 lines, "1080p" for 1080...
@@ -89,9 +102,20 @@ pub(crate) fn read_film() -> Film {
     }
 }
 
-/// Tells the compositor where the film shows (None: nowhere).
+/// One connection and one turn at a time, so what the panel tells the
+/// compositor arrives in the order it was told (a "hide" must never
+/// overtake the "show here" after it).
+static TALK: tokio::sync::Mutex<Option<zbus::Connection>> = tokio::sync::Mutex::const_new(None);
+
+/// Tells the compositor where the film shows (None: nowhere). The panel
+/// always says it once when it opens (its first answer), so nothing from
+/// before lingers.
 pub(crate) async fn show_at(area: Option<(i32, i32, i32, i32)>) {
-    let Ok(conn) = zbus::Connection::session().await else {
+    let mut talk = TALK.lock().await;
+    if talk.is_none() {
+        *talk = zbus::Connection::session().await.ok();
+    }
+    let Some(conn) = talk.as_ref() else {
         return;
     };
     let (service, path, interface) = (

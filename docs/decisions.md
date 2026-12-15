@@ -2567,3 +2567,32 @@ corners and font:**
   film plays until then (the Equalizer still applies to films).
 - **Seen in the test computer:** a 720p test film with subtitles: the
   picture in the panel, play/pause, −10 s, speed, CC, closing the panel.
+- **Step 6 done (2026-12-15): the Video Library.** Your answer: a
+  **Music | Videos** switch in the panel's top strip while the Library
+  tab is open (while a film plays the Library shows films only). The
+  Video Library reads the Videos folder and the folders inside it;
+  the folders become the buttons next to the search box (All, Movies,
+  Shows, Clips... as they exist, up to four). List (title, folder,
+  quality, type, length) or Grid (three wide cards with the quality in
+  the corner), as in your pictures. Each film shows a preview picture
+  with a thin line for how far it was watched; a click plays it, from
+  where it was left.
+- **How:** mpv itself (no new package; it has FFmpeg inside) gives each
+  film's length and size and makes its preview, one film at a time in
+  the background, kept in `~/.cache/meridian/videos/`; a `poster.jpg`
+  (or a picture with the film's name) beside a film is used instead.
+  Where a film was left: mpv's own resume notes (in
+  `~/.local/share/meridian/watch-later/`), written every 15 s while the
+  panel is open, on Stop & Close, and before another film starts; a film
+  watched to the end starts from the beginning next time.
+- **Found and fixed while testing:** mpv's "quiet" setting also hid the
+  line with a film's details; very short clips read "0m" (now "0:20");
+  a film's picture could hang out of its area when mpv kept its first
+  size (the compositor now fits the picture into the area); a stopped
+  film showed through the Library tab (the panel is see-through on
+  Watching only, and tells the compositor once on opening whether to
+  show the film, in order).
+- **Seen in the test computer:** three test films in Movies, Shows and
+  Clips: list and grid, folder buttons, lengths and sizes, previews,
+  playing from the Library, the progress line, Stop & Close, the Library
+  over a stopped film.

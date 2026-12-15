@@ -49,6 +49,7 @@ smithay::backend::renderer::element::render_elements! {
     Texture=smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::GlesTexture>,
     Clipped=crate::clip::ClippedSurface,
     Backdrop=crate::clip::ClippedBackdrop,
+    Film=smithay::backend::renderer::element::utils::RescaleRenderElement<WaylandSurfaceRenderElement<GlesRenderer>>,
 }
 
 /// The parts of the state needed to draw, borrowed separately from the
@@ -687,12 +688,29 @@ fn video_elements(
         .map(|m| m.size.to_f64().to_logical(scale).to_i32_round())
         .unwrap_or(panel.size);
     let area = crate::video::place(request, panel, screen);
-    // The picture's own top left (mpv draws no border or shadow), letter-
-    // boxed on black.
-    let at = area.loc - window.geometry().loc;
+    // The picture, made to fit the area whatever size mpv drew it (it may
+    // not have caught up with a new size yet), in the middle, on black.
+    let geo = window.geometry();
+    let (gw, gh) = (f64::from(geo.size.w.max(1)), f64::from(geo.size.h.max(1)));
+    let fit = (f64::from(area.size.w) / gw).min(f64::from(area.size.h) / gh);
+    let shown = ((gw * fit).round() as i32, (gh * fit).round() as i32);
+    let corner = SPoint::<i32, Logical>::from((
+        area.loc.x + (area.size.w - shown.0) / 2,
+        area.loc.y + (area.size.h - shown.1) / 2,
+    ));
+    let origin = to_physical(corner, scale);
+    let at = to_physical(corner - geo.loc, scale);
     let pictures: Vec<WaylandSurfaceRenderElement<GlesRenderer>> =
-        window.render_elements(renderer, to_physical(at, scale), scale, 1.0);
-    elements.extend(pictures.into_iter().map(MeridianElement::from));
+        window.render_elements(renderer, at, scale, 1.0);
+    elements.extend(pictures.into_iter().map(|e| {
+        MeridianElement::Film(
+            smithay::backend::renderer::element::utils::RescaleRenderElement::from_element(
+                e,
+                origin,
+                Scale::from(fit),
+            ),
+        )
+    }));
     let black = smithay::backend::renderer::element::solid::SolidColorBuffer::new(
         area.size,
         [0.0, 0.0, 0.0, 1.0],

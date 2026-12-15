@@ -171,10 +171,13 @@ fn watched(lib: &VidLib, film: &Film) -> f32 {
     }
 }
 
-/// A film's length: "2h 04m", "48m" (nothing while not known yet).
+/// A film's length: "2h 04m", "48m", "0:20" (nothing while not known yet).
 fn length(film: &Film) -> String {
-    if film.length > 0.0 {
+    if film.length >= 60.0 {
         meridian_shell::music::length_text((film.length * 1e6) as i64)
+    } else if film.length > 0.0 {
+        // A short clip: its seconds ("0:20").
+        meridian_shell::mpris::time_text((film.length * 1e6) as i64)
     } else {
         String::new()
     }
