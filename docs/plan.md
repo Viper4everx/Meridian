@@ -366,7 +366,7 @@ button for them); music is built first.
    varied).
 3. **Done (D105):** **Music Library:** ~/Music read on this computer only (no internet
    look-ups), list and grid, search; covers from the files.
-4. **Equalizer:** 10 bands, presets (Flat, Warm, Bass Boost, Vocal
+4. **Done (D105):** **Equalizer:** 10 bands, presets (Flat, Warm, Bass Boost, Vocal
    Clarity, Podcast, Electronic, Rock, Late Night), preamp, Loudness,
    Stereo Wide; it applies to music and, later, films.
 5. **Video:** **Watching** (the video edge to edge in the panel, the

@@ -2525,3 +2525,19 @@ corners and font:**
 - **Seen in the test computer:** the drawer entry, two albums (one from
   a folder of loose songs), the cover, list and grid (remembered after a
   restart), playing an album, the heart, Saved, Recent, search.
+- **Step 4 done (2026-12-15): the Equalizer**, as in your picture: the
+  switch, a preset list and Reset, preset buttons (Flat, Warm, Bass Boost,
+  Vocal Clarity, Podcast, Electronic, Rock, Late Night), ten sliders
+  (32 Hz to 16 kHz, ±12 dB) with their values above, the preamp, and
+  Loudness and Stereo Wide. mpv's own audio filters do the work (one
+  equalizer per band; Loudness keeps quiet and loud parts even; Stereo
+  Wide widens; a limiter at the end so boosts never crackle). Choosing a
+  preset turns the Equalizer on. Sliders change the sound when let go.
+  The settings are kept (media.json) and used from the player's start;
+  they will apply to films too. UK English says "Equaliser".
+- **Found and fixed while testing:** the big panel didn't open from a
+  music file if the panels helper wasn't running (now started then);
+  the mpv-mpris add-on reports shuffle as on when it isn't, so for the
+  desktop's own player the shuffle state is kept in mpv itself.
+- **Seen in the test computer:** the tab, Warm (mpv took the filters,
+  no errors), kept after mpv restarted, Loudness, shuffle on/off.

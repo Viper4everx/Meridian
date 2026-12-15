@@ -118,6 +118,27 @@ pub fn play_index(index: usize) {
     command(serde_json::json!(["playlist-play-index", index]));
 }
 
+/// mpv's note of whether the list is shuffled (kept in mpv itself; the
+/// mpv-mpris add-on reports shuffle wrongly, found while testing).
+const SHUFFLED: &str = "user-data/meridian/shuffled";
+
+/// Whether the list is shuffled now.
+pub fn shuffled() -> bool {
+    command(serde_json::json!(["get_property", SHUFFLED]))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+}
+
+/// Shuffles the list, or puts it back in order.
+pub fn set_shuffled(on: bool) {
+    command(serde_json::json!([if on {
+        "playlist-shuffle"
+    } else {
+        "playlist-unshuffle"
+    }]));
+    command(serde_json::json!(["set_property", SHUFFLED, on]));
+}
+
 /// Plays `songs`, starting with number `start`: in the running player if
 /// there is one, else in a new one.
 pub fn play(songs: &[PathBuf], start: usize) -> std::io::Result<()> {
@@ -130,6 +151,8 @@ pub fn play(songs: &[PathBuf], start: usize) -> std::io::Result<()> {
     if command(serde_json::json!(["set_property", "playlist-start", start])).is_some() {
         command(serde_json::json!(["loadlist", path, "replace"]));
         command(serde_json::json!(["set_property", "pause", false]));
+        // A new list starts in order.
+        command(serde_json::json!(["set_property", SHUFFLED, false]));
         return Ok(());
     }
     // A socket left behind by a player that stopped.

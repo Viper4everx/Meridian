@@ -113,7 +113,15 @@ fn main() {
                 let (songs, start) = meridian_shell::player::queue_for(&file);
                 meridian_shell::player::play(&songs, start)
                     .map(|()| {
-                        panels::ask("media-full");
+                        // No panels helper running (it had stopped): start
+                        // one, showing the big panel, and leave it running.
+                        if !panels::ask("media-full") {
+                            use std::os::unix::process::CommandExt;
+                            let _ = std::process::Command::new("/proc/self/exe")
+                                .args(["panel", "media-full"])
+                                .process_group(0)
+                                .spawn();
+                        }
                     })
                     .map_err(anyhow::Error::from)
             }

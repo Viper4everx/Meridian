@@ -55,6 +55,8 @@ pub(crate) struct Full {
     list_for: String,
     /// The small covers in the list.
     small: HashMap<PathBuf, image::Handle>,
+    /// The list is shuffled (Amana's own player; asked from mpv).
+    shuffled: bool,
     tab: Tab,
     lib: Lib,
     /// Saved and recent albums, how the Library is shown.
@@ -77,7 +79,7 @@ pub(crate) enum Message {
     Resized(iced::Size),
     Track(Option<Track>),
     Cover(String, Option<image::Handle>),
-    List(Vec<Song>, Option<usize>),
+    List(Vec<Song>, Option<usize>, bool),
     Small(PathBuf, Option<image::Handle>),
     Tick,
     PlayPause,
@@ -129,6 +131,7 @@ pub(crate) fn open(library: bool) -> (Full, Task<Message>) {
             current: None,
             list_for: String::new(),
             small: HashMap::new(),
+            shuffled: false,
             tab: if library {
                 Tab::Library
             } else {
@@ -142,10 +145,11 @@ pub(crate) fn open(library: bool) -> (Full, Task<Message>) {
     )
 }
 
-async fn read_list() -> (Vec<Song>, Option<usize>) {
+async fn read_list() -> (Vec<Song>, Option<usize>, bool) {
     tokio::task::spawn_blocking(|| {
         let (paths, current) = player::queue();
-        (paths.iter().map(|p| player::song(p)).collect(), current)
+        let songs = paths.iter().map(|p| player::song(p)).collect();
+        (songs, current, player::shuffled())
     })
     .await
     .unwrap_or_default()
@@ -190,13 +194,14 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
             let key = format!("{}|{}", track.track_id, track.title);
             if key != f.list_for {
                 f.list_for = key;
-                tasks.push(Task::perform(read_list(), |(s, c)| Message::List(s, c)));
+                tasks.push(Task::perform(read_list(), |(s, c, sh)| Message::List(s, c, sh)));
             }
             f.track = Some(track);
             return Task::batch(tasks);
         }
         Message::Cover(art, handle) => f.cover = handle.map(|h| (art, h)),
-        Message::List(songs, current) => {
+        Message::List(songs, current, shuffled) => {
+            f.shuffled = shuffled;
             let tasks: Vec<Task<Message>> = songs
                 .iter()
                 .filter(|s| !f.small.contains_key(&s.path))
@@ -245,10 +250,22 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
         }
         Message::Shuffle => {
             if let Some(t) = &mut f.track {
-                t.shuffle = !t.shuffle;
-                let task = Task::perform(mpris::set_shuffle(t.player.clone(), t.shuffle), done);
+                let task = if player::is_ours(&t.player) {
+                    f.shuffled = !f.shuffled;
+                    let on = f.shuffled;
+                    Task::perform(
+                        async move {
+                            let _ =
+                                tokio::task::spawn_blocking(move || player::set_shuffled(on)).await;
+                        },
+                        done,
+                    )
+                } else {
+                    t.shuffle = !t.shuffle;
+                    Task::perform(mpris::set_shuffle(t.player.clone(), t.shuffle), done)
+                };
                 // The order changed: read the list again.
-                return task.chain(Task::perform(read_list(), |(s, c)| Message::List(s, c)));
+                return task.chain(Task::perform(read_list(), |(s, c, sh)| Message::List(s, c, sh)));
             }
         }
         Message::Repeat => {
@@ -828,7 +845,11 @@ fn deck<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
             Symbol::Shuffle,
             30.0,
             16,
-            track.shuffle,
+            if player::is_ours(&track.player) {
+                f.shuffled
+            } else {
+                track.shuffle
+            },
             Message::Shuffle
         ),
         icon_button(look, Symbol::Previous, 30.0, 16, false, Message::Previous),
