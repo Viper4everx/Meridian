@@ -1,0 +1,26 @@
+# Glues the test ISO pieces back together and puts the one file on the
+# Releases page, so it can be downloaded with a click. Lives only on the
+# iso-test branch.
+name: Test ISO download page
+on:
+  push:
+    branches: [iso-test]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Glue the pieces and check the fingerprint
+        run: |
+          cat parts/iso.part* > amana-20261215-milestone-19-amd64.iso
+          echo "a4def1c5ea2e629f904321f3e60ed6ecd5c47b63b775df235ad5c48c71baf820  amana-20261215-milestone-19-amd64.iso" | sha256sum -c -
+      - name: Make the download page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create test-20261215-build24 amana-20261215-milestone-19-amd64.iso \
+            --repo "$GITHUB_REPOSITORY" --target iso-test --prerelease \
+            --title "Test ISO 2026-12-15 (media player with films)" \
+            --notes "Amana test version: Amana's own media player (D105). Music and films open in it (VLC is gone): the Music | Videos library, the equaliser, watching films in the panel, full screen (the button at the end of the controls; Escape leaves), picture-in-picture (PiP; click the small picture to open the panel again), carry on where you stopped. Play at a film's end starts it again. SHA-256 a4def1c5ea2e629f904321f3e60ed6ecd5c47b63b775df235ad5c48c71baf820. Steps for the USB stick: docs/usb.md on main."
