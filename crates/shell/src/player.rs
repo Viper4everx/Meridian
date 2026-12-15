@@ -161,6 +161,19 @@ pub fn set_shuffled(on: bool) {
     command(serde_json::json!(["set_property", SHUFFLED, on]));
 }
 
+/// Notes where the film playing was left (carry on where you stopped).
+pub fn note_where() {
+    if command(serde_json::json!(["get_property", "eof-reached"]))
+        .and_then(|v| v.as_bool())
+        == Some(true)
+    {
+        // Seen to the end: next time it starts from the beginning.
+        command(serde_json::json!(["delete-watch-later-config"]));
+    } else {
+        command(serde_json::json!(["write-watch-later-config"]));
+    }
+}
+
 /// Plays `songs`, starting with number `start`: in the running player if
 /// there is one, else in a new one.
 pub fn play(songs: &[PathBuf], start: usize) -> std::io::Result<()> {
@@ -178,7 +191,10 @@ pub fn play(songs: &[PathBuf], start: usize) -> std::io::Result<()> {
         command(serde_json::json!(["quit"]));
         std::thread::sleep(Duration::from_millis(300));
     }
-    // Running: change its list.
+    // Running: note where the film was left, then change its list.
+    if running.as_ref().and_then(|v| v.as_str()) == Some("video") {
+        note_where();
+    }
     if command(serde_json::json!(["set_property", "playlist-start", start])).is_some() {
         command(serde_json::json!(["loadlist", path, "replace"]));
         command(serde_json::json!(["set_property", "pause", false]));
@@ -236,6 +252,11 @@ fn start_mpv(list: &str, start: usize, video: bool) -> std::io::Result<()> {
             "--sub-margin-y=190",
             // At the end, the last picture stays (the panel says so).
             "--keep-open=yes",
+            // Carry on where you stopped (step 6): mpv keeps a note of
+            // where each film was left, which the Video Library reads.
+            "--save-position-on-quit=yes",
+            "--write-filename-in-watch-later-config=yes",
+            "--watch-later-options=start",
             "--idle=no",
         ]);
     } else {
@@ -245,6 +266,10 @@ fn start_mpv(list: &str, start: usize, video: bool) -> std::io::Result<()> {
             // Gone when the list ends; opened again from Nexus.
             "--idle=no",
         ]);
+    }
+    if let Some(dir) = crate::videos::watch_later_dir() {
+        let _ = std::fs::create_dir_all(&dir);
+        mpv.arg(format!("--watch-later-dir={}", dir.display()));
     }
     let mut child = mpv
         .arg(format!("--input-ipc-server={}", socket.display()))

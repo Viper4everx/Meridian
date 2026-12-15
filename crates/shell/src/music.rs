@@ -254,6 +254,12 @@ pub struct Kept {
     /// The Equalizer (step 4).
     #[serde(default)]
     pub eq: crate::equalizer::Eq,
+    /// The Library shows films (the Music | Videos switch, step 6), and
+    /// the Video Library's list or grid.
+    #[serde(default)]
+    pub videos: bool,
+    #[serde(default)]
+    pub video_grid: bool,
 }
 
 /// How many recent albums are kept.

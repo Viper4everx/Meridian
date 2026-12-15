@@ -33,6 +33,7 @@ mod media_eq;
 mod media_full;
 mod media_library;
 mod media_shelf;
+mod media_videolib;
 mod media_watch;
 mod messages_panel;
 mod open_with_window;

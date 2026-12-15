@@ -27,5 +27,6 @@ pub mod sounds;
 pub mod status;
 pub mod style;
 pub mod switcher_colors;
+pub mod videos;
 pub mod symbols;
 pub mod watch;

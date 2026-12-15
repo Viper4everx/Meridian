@@ -180,6 +180,46 @@ fn rounded_square(picture: &::image::DynamicImage, px: u32, radius: f32) -> imag
     image::Handle::from_rgba(px, px, pixels)
 }
 
+/// A wide picture (a film's preview, step 6): the middle of `path`,
+/// `w` × `h` with rounded corners. None if it can't be read.
+pub(crate) async fn wide_picture(path: std::path::PathBuf, w: u32, h: u32, radius: f32) -> Option<image::Handle> {
+    tokio::task::spawn_blocking(move || {
+        let picture = ::image::open(&path).ok()?;
+        let (pw, ph) = (picture.width().max(1), picture.height().max(1));
+        // The largest middle part with the wanted shape.
+        let (cw, ch) = if pw * h > ph * w {
+            (ph * w / h, ph)
+        } else {
+            (pw, pw * h / w)
+        };
+        let part = picture
+            .crop_imm((pw - cw) / 2, (ph - ch) / 2, cw.max(1), ch.max(1))
+            .resize_exact(w, h, ::image::imageops::FilterType::Triangle)
+            .to_rgba8();
+        let mut pixels = part.into_raw();
+        for y in 0..h {
+            for x in 0..w {
+                let inside = rect_cover(x as f32 + 0.5, y as f32 + 0.5, w as f32, h as f32, radius);
+                let i = ((y * w + x) * 4 + 3) as usize;
+                pixels[i] = (f32::from(pixels[i]) * inside).round() as u8;
+            }
+        }
+        Some(image::Handle::from_rgba(w, h, pixels))
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// How much of the pixel at (x, y) is inside a rounded `w` × `h` box.
+fn rect_cover(x: f32, y: f32, w: f32, h: f32, radius: f32) -> f32 {
+    let r = radius.min(w / 2.0).min(h / 2.0);
+    let cx = x.clamp(r, w - r);
+    let cy = y.clamp(r, h - r);
+    let d = ((x - cx).powi(2) + (y - cy).powi(2)).sqrt();
+    (r - d + 0.5).clamp(0.0, 1.0)
+}
+
 /// How much of the pixel at (x, y) is inside the rounded square (0 to 1;
 /// in between along the edge, so the curve is smooth).
 fn corner_cover(x: f32, y: f32, size: f32, radius: f32) -> f32 {
@@ -705,7 +745,18 @@ pub(crate) fn update_menu(m: &mut Menu, message: MenuMessage) -> Task<MenuMessag
             if let Some(p) = m.player.clone() {
                 // The pill goes away until this player plays again.
                 set_hidden(Some(&p));
-                return Task::perform(mpris::pause(p), |()| MenuMessage::Close);
+                let ours = meridian_shell::player::is_ours(&p);
+                return Task::perform(
+                    async move {
+                        // A film: where it was left is noted first.
+                        if ours {
+                            let _ = tokio::task::spawn_blocking(meridian_shell::player::note_where)
+                                .await;
+                        }
+                        mpris::pause(p).await;
+                    },
+                    |()| MenuMessage::Close,
+                );
             }
             return Task::done(MenuMessage::Close);
         }

@@ -62,6 +62,12 @@ pub(crate) struct Full {
     film: crate::media_watch::Film,
     scrub: Option<f32>,
     video_area: Option<(i32, i32, i32, i32)>,
+    /// The Video Library (step 6), and whether it was read yet.
+    vlib: crate::media_videolib::VidLib,
+    vlib_read: bool,
+    /// Seconds a film has played with the panel open (where it was left
+    /// is noted every 15).
+    ticks: u32,
     tab: Tab,
     lib: Lib,
     /// Saved and recent albums, how the Library is shown.
@@ -129,6 +135,18 @@ pub(crate) enum Message {
     Skip(i32),
     Subtitles,
     Speed,
+    // The Video Library (media_videolib.rs).
+    LibVideos(bool),
+    Films(
+        Arc<Vec<meridian_shell::videos::Film>>,
+        Arc<HashMap<PathBuf, f64>>,
+    ),
+    FilmProbed(Box<meridian_shell::videos::Film>),
+    FilmPicture(PathBuf, Option<image::Handle>),
+    VidSearch(String),
+    VidFolder(Option<String>),
+    VidGrid(bool),
+    PlayFilm(PathBuf),
     Done,
 }
 
@@ -150,6 +168,9 @@ pub(crate) fn open(library: bool) -> (Full, Task<Message>) {
             film: crate::media_watch::Film::default(),
             scrub: None,
             video_area: None,
+            vlib: crate::media_videolib::VidLib::new(),
+            vlib_read: false,
+            ticks: 0,
             tab: if library {
                 Tab::Library
             } else {
@@ -159,7 +180,15 @@ pub(crate) fn open(library: bool) -> (Full, Task<Message>) {
             kept: Kept::load(),
             starting: !library,
         },
-        media_library::read(),
+        Task::batch([
+            media_library::read(),
+            // Opened on the Library with films chosen: read them too.
+            if library && Kept::load().videos {
+                crate::media_videolib::read()
+            } else {
+                Task::none()
+            },
+        ]),
     )
 }
 
@@ -329,10 +358,50 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
         }
         Message::ShowTab(tab) => {
             f.tab = tab;
+            let video = sync_video(f);
             if tab == Tab::Library {
-                return media_library::covers_in_view(&mut f.lib, &f.kept);
+                if videos_shown(f) {
+                    return Task::batch([video, read_videos(f)]);
+                }
+                return Task::batch([video, media_library::covers_in_view(&mut f.lib, &f.kept)]);
             }
-            return sync_video(f);
+            return video;
+        }
+        Message::LibVideos(on) => {
+            f.kept.videos = on;
+            f.kept.save();
+            if on {
+                return read_videos(f);
+            }
+            return media_library::covers_in_view(&mut f.lib, &f.kept);
+        }
+        Message::Films(films, resume) => {
+            return crate::media_videolib::films_read(&mut f.vlib, films, resume);
+        }
+        Message::FilmProbed(film) => {
+            return crate::media_videolib::film_probed(&mut f.vlib, *film);
+        }
+        Message::FilmPicture(path, handle) => {
+            crate::media_videolib::picture_read(&mut f.vlib, path, handle);
+        }
+        Message::VidSearch(words) => {
+            f.vlib.search = words;
+            return crate::media_videolib::pictures(&mut f.vlib);
+        }
+        Message::VidFolder(folder) => {
+            f.vlib.folder = folder;
+            return crate::media_videolib::pictures(&mut f.vlib);
+        }
+        Message::VidGrid(grid) => {
+            f.kept.video_grid = grid;
+            f.kept.save();
+        }
+        Message::PlayFilm(path) => {
+            f.tab = Tab::NowPlaying;
+            f.starting = f.track.is_none();
+            return blocking(move || {
+                let _ = player::play(&[path], 0);
+            });
         }
         Message::FilmRead(film) => f.film = film,
         Message::Scrub(at) => f.scrub = Some(at),
@@ -465,12 +534,19 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
         // film's size once mpv knows it.
         Message::Tick if showing_film(f) => {
             let ask_film = f.film.quality.is_empty();
+            f.ticks += 1;
+            let note = f.ticks.is_multiple_of(15);
             return Task::perform(
                 async move {
                     tokio::task::spawn_blocking(move || {
                         let at = player::command(serde_json::json!(["get_property", "time-pos"]))
                             .and_then(|v| v.as_f64());
                         let film = ask_film.then(crate::media_watch::read_film);
+                        // Where the film was left, in case the computer is
+                        // switched off without stopping it.
+                        if note {
+                            player::note_where();
+                        }
                         (at, film)
                     })
                     .await
@@ -501,6 +577,20 @@ fn blocking(work: impl FnOnce() + Send + 'static) -> Task<Message> {
         },
         |()| Message::Done,
     )
+}
+
+/// The Library shows films: while a film plays, or when chosen.
+fn videos_shown(f: &Full) -> bool {
+    showing_film(f) || f.kept.videos
+}
+
+/// Reads the Videos folder, once per opening.
+fn read_videos(f: &mut Full) -> Task<Message> {
+    if f.vlib_read {
+        return crate::media_videolib::pictures(&mut f.vlib);
+    }
+    f.vlib_read = true;
+    crate::media_videolib::read()
 }
 
 /// The track is a film of our own player (step 5).
@@ -598,10 +688,19 @@ fn semibold() -> iced::Font {
 
 /// The strip along the top: the Now Playing tab, where the music comes
 /// from, and [-].
-fn nav<'a>(look: Look, kind: &str, tab: Tab, film: Option<String>) -> Element<'a, Message> {
-    // A film: Watching (its Library comes in step 6).
+fn nav<'a>(
+    look: Look,
+    kind: &str,
+    tab: Tab,
+    film: Option<String>,
+    videos: Option<bool>,
+) -> Element<'a, Message> {
+    // A film: Watching and Library.
     let choices = if film.is_some() {
-        vec![(Tab::NowPlaying, crate::media_watch::tab_name().to_string())]
+        vec![
+            (Tab::NowPlaying, crate::media_watch::tab_name().to_string()),
+            (Tab::Library, t("Library").to_string()),
+        ]
     } else {
         vec![
             (Tab::NowPlaying, t("Now Playing").to_string()),
@@ -645,11 +744,21 @@ fn nav<'a>(look: Look, kind: &str, tab: Tab, film: Option<String>) -> Element<'a
             },
             ..container::Style::default()
         });
+    // On the Library: the Music | Videos switch in the badge's place.
+    let right: Element<'a, Message> = match videos {
+        Some(on) => media_library::segments(
+            look,
+            vec![(false, t("Music").to_string()), (true, t("Videos").to_string())],
+            on,
+            Message::LibVideos,
+        ),
+        None => badge.into(),
+    };
     container(
         row![
             tabs,
             Space::new().width(Length::Fill),
-            badge,
+            right,
             icon_button(look, Symbol::Collapse, 24.0, 14, false, Message::Collapse),
         ]
         .spacing(10)
@@ -1067,6 +1176,9 @@ pub(crate) fn view(f: &Full) -> Element<'_, Message> {
             .into()
     };
     let body: Element<'_, Message> = match (f.tab, &f.track) {
+        (Tab::Library, _) if videos_shown(f) => {
+            crate::media_videolib::view(&f.vlib, look, f.kept.video_grid)
+        }
         (Tab::Library, _) => media_library::view(&f.lib, &f.kept, look),
         (Tab::Equalizer, _) => crate::media_eq::view(&f.kept.eq, look),
         (Tab::NowPlaying, Some(track)) if film => crate::media_watch::view(
@@ -1083,7 +1195,10 @@ pub(crate) fn view(f: &Full) -> Element<'_, Message> {
         (Tab::NowPlaying, None) => note(t("Nothing is playing. Choose an album in the Library.")),
     };
     let badge = film.then(|| crate::media_watch::badge(&f.film));
-    let strip = nav(look, &kind, f.tab, badge);
+    // The Music | Videos switch on the Library (while a film plays the
+    // Library shows films only).
+    let switch = (f.tab == Tab::Library && !film).then(|| videos_shown(f));
+    let strip = nav(look, &kind, f.tab, badge, switch);
     let mut content = if film {
         // The strip has the panel's colour; below it the panel is see-
         // through, over the film the compositor draws there.
