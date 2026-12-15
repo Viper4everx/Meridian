@@ -71,6 +71,8 @@ pub(crate) struct Full {
     /// moved (the controls fade after a few seconds).
     full_screen: bool,
     screen_h: f32,
+    /// A question to mpv is on its way (no second one meanwhile).
+    asking: bool,
     last_move: Instant,
     /// Seconds a film has played with the panel open (where it was left
     /// is noted every 15).
@@ -186,6 +188,7 @@ pub(crate) fn open(library: bool) -> (Full, Task<Message>) {
             ticks: 0,
             full_screen: false,
             screen_h: 800.0,
+            asking: false,
             last_move: Instant::now(),
             tab: if library {
                 Tab::Library
@@ -570,7 +573,8 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
         // Once a second while a film plays: the exact time from mpv (a
         // slow computer plays a little slower than the clock), and the
         // film's size once mpv knows it.
-        Message::Tick if showing_film(f) => {
+        Message::Tick if showing_film(f) && !f.asking => {
+            f.asking = true;
             let ask_film = f.film.quality.is_empty();
             f.ticks += 1;
             let note = f.ticks.is_multiple_of(15);
@@ -594,6 +598,7 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
             );
         }
         Message::Synced(at, film) => {
+            f.asking = false;
             if let (Some(seconds), Some(t)) = (at, f.track.as_mut()) {
                 t.position = (seconds * 1e6) as i64;
                 t.at = Instant::now();

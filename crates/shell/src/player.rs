@@ -92,27 +92,70 @@ pub fn queue_for(file: &Path) -> (Vec<PathBuf>, usize) {
     }
 }
 
+/// The one connection to mpv this program keeps (found while testing: a
+/// new connection for each question, many a second while a slow computer
+/// was still starting a film, left mpv with too many open files).
+static TALK: std::sync::Mutex<Option<BufReader<UnixStream>>> = std::sync::Mutex::new(None);
+
+/// Numbers the questions, so each answer is matched to its question.
+static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 /// Sends one command to mpv and returns its answer's `data` (None: mpv
-/// isn't running, or said no). Blocking; takes well under a second.
+/// isn't running, or said no). Blocking; takes well under a second. One
+/// question at a time, over one kept connection (made again if mpv
+/// restarted).
 pub fn command(args: serde_json::Value) -> Option<serde_json::Value> {
-    let mut stream = UnixStream::connect(socket()?).ok()?;
-    stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
-    let request = serde_json::json!({ "command": args, "request_id": 7 });
-    stream.write_all(format!("{request}\n").as_bytes()).ok()?;
-    // mpv also sends news ("events") on the same line; the answer is the
-    // line with our number.
-    for line in BufReader::new(stream).lines() {
-        let reply: serde_json::Value = serde_json::from_str(&line.ok()?).ok()?;
-        if reply.get("request_id").and_then(|v| v.as_i64()) == Some(7) {
-            return (reply.get("error")?.as_str()? == "success").then(|| {
+    let mut talk = TALK.lock().ok()?;
+    for _ in 0..2 {
+        if talk.is_none() {
+            let stream = UnixStream::connect(socket()?).ok()?;
+            stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
+            *talk = Some(BufReader::new(stream));
+        }
+        let reader = talk.as_mut()?;
+        match ask(reader, &args) {
+            Ok(answer) => return answer,
+            // The connection broke (mpv stopped or restarted): a new one.
+            Err(()) => *talk = None,
+        }
+    }
+    None
+}
+
+/// One question and its answer on `reader`'s connection. Err: the
+/// connection is no good any more.
+fn ask(
+    reader: &mut BufReader<UnixStream>,
+    args: &serde_json::Value,
+) -> Result<Option<serde_json::Value>, ()> {
+    let id = ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let request = serde_json::json!({ "command": args, "request_id": id });
+    reader
+        .get_mut()
+        .write_all(format!("{request}\n").as_bytes())
+        .map_err(|_| ())?;
+    // mpv also sends news ("events") on the same connection; the answer
+    // is the line with our number.
+    let mut line = String::new();
+    loop {
+        line.clear();
+        match reader.read_line(&mut line) {
+            Ok(0) | Err(_) => return Err(()),
+            Ok(_) => {}
+        }
+        let Ok(reply) = serde_json::from_str::<serde_json::Value>(&line) else {
+            continue;
+        };
+        if reply.get("request_id").and_then(|v| v.as_u64()) == Some(id) {
+            let ok = reply.get("error").and_then(|e| e.as_str()) == Some("success");
+            return Ok(ok.then(|| {
                 reply
                     .get("data")
                     .cloned()
                     .unwrap_or(serde_json::Value::Null)
-            });
+            }));
         }
     }
-    None
 }
 
 /// The list of songs, and which one plays.
