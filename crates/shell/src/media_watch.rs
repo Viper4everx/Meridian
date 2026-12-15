@@ -4,7 +4,14 @@
 //! the title at the top left, and a glass deck at the bottom: the seek
 //! bar, play/pause, −10 s / +10 s, the time, the volume, subtitles (CC)
 //! and the speed (1×, 1.25×, 1.5×, 2×). A click on the picture pauses or
-//! plays. Full screen and picture-in-picture come in step 7.
+//! plays.
+//!
+//! Step 7: the button at the deck's end makes it **full screen** (the film
+//! over everything, the top bar too; the title and the deck fade after a
+//! few seconds without the mouse moving, and come back when it moves;
+//! Escape or the same button leaves). **PiP** (top right) puts the film in
+//! a small picture in the screen's corner and closes the panel; a click on
+//! that picture opens the panel again.
 
 use iced::widget::{button, column, container, mouse_area, row, slider, stack, text, Space};
 use iced::{Alignment, Color, Element, Length, Theme};
@@ -107,10 +114,22 @@ pub(crate) fn read_film() -> Film {
 /// overtake the "show here" after it).
 static TALK: tokio::sync::Mutex<Option<zbus::Connection>> = tokio::sync::Mutex::const_new(None);
 
-/// Tells the compositor where the film shows (None: nowhere). The panel
-/// always says it once when it opens (its first answer), so nothing from
-/// before lingers.
-pub(crate) async fn show_at(area: Option<(i32, i32, i32, i32)>) {
+/// Where the film shows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Show {
+    /// Nowhere (its sound carries on).
+    Hidden,
+    /// A box in the panel (x, y, width, height in the panel's points).
+    Area(i32, i32, i32, i32),
+    /// The whole screen.
+    Full,
+    /// The screen's corner, without the panel.
+    Pip,
+}
+
+/// Tells the compositor where the film shows. The panel always says it
+/// once when it opens (its first answer), so nothing from before lingers.
+pub(crate) async fn show_at(show: Show) {
     let mut talk = TALK.lock().await;
     if talk.is_none() {
         *talk = zbus::Connection::session().await.ok();
@@ -123,15 +142,18 @@ pub(crate) async fn show_at(area: Option<(i32, i32, i32, i32)>) {
         "/org/meridian/Desktops",
         "org.meridian.Desktops1",
     );
-    let result = match area {
-        Some((x, y, w, h)) => {
+    let call = |method: &'static str| conn.call_method(Some(service), path, Some(interface), method, &());
+    let result = match show {
+        Show::Area(x, y, w, h) => {
             conn.call_method(Some(service), path, Some(interface), "VideoArea", &(x, y, w, h, false))
                 .await
         }
-        None => {
-            conn.call_method(Some(service), path, Some(interface), "HideVideo", &())
+        Show::Full => {
+            conn.call_method(Some(service), path, Some(interface), "VideoArea", &(0, 0, 0, 0, true))
                 .await
         }
+        Show::Hidden => call("HideVideo").await,
+        Show::Pip => call("VideoPip").await,
     };
     if let Err(e) = result {
         tracing::warn!("video area: {e}");
@@ -162,6 +184,8 @@ pub(crate) fn view<'a>(
     film: &Film,
     position: i64,
     scrub: Option<f32>,
+    full: bool,
+    show_controls: bool,
 ) -> Element<'a, Message> {
     let mono = iced::Font::MONOSPACE;
     let white = Color::WHITE;
@@ -181,15 +205,48 @@ pub(crate) fn view<'a>(
             }
         }
     };
+    let pip = button(
+        row![
+            iced::widget::image(symbols::handle(Symbol::Screen, 12, (255, 255, 255)))
+                .width(12)
+                .height(12),
+            text("PiP").size(11).color(white),
+        ]
+        .spacing(5)
+        .align_y(Alignment::Center),
+    )
+    .padding([3, 9])
+    .style(|_, status| button::Style {
+        background: Some(iced::Background::Color(Color {
+            a: if matches!(status, button::Status::Hovered | button::Status::Pressed) {
+                0.25
+            } else {
+                0.12
+            },
+            ..Color::WHITE
+        })),
+        border: iced::Border {
+            radius: 11.0.into(),
+            color: Color { a: 0.3, ..Color::WHITE },
+            width: 1.0,
+        },
+        ..button::Style::default()
+    })
+    .on_press(Message::Pip);
     let title = container(
-        text(track.title.clone())
-            .size(14)
-            .font(iced::Font {
-                weight: iced::font::Weight::Semibold,
-                ..crate::style::font()
-            })
-            .color(white)
-            .wrapping(iced::widget::text::Wrapping::None),
+        row![
+            text(track.title.clone())
+                .size(14)
+                .font(iced::Font {
+                    weight: iced::font::Weight::Semibold,
+                    ..crate::style::font()
+                })
+                .color(white)
+                .wrapping(iced::widget::text::Wrapping::None)
+                .width(Length::Fill),
+            pip,
+        ]
+        .align_y(Alignment::Center),
     )
     .padding([12, 16])
     .width(Length::Fill)
@@ -279,6 +336,18 @@ pub(crate) fn view<'a>(
         text(speed_text(film.speed)).size(11).font(mono).color(soft).into(),
         Message::Speed,
     ));
+    // Full screen, or back from it.
+    right.push(glass_button(
+        iced::widget::image(symbols::handle(
+            if full { Symbol::Collapse } else { Symbol::Expand },
+            14,
+            (255, 255, 255),
+        ))
+        .width(14)
+        .height(14)
+        .into(),
+        Message::FullScreen(!full),
+    ));
     let controls = row![
         play,
         skip("−10s", -10),
@@ -312,7 +381,12 @@ pub(crate) fn view<'a>(
         // through part): a click pauses or plays.
         mouse_area(Space::new().width(Length::Fill).height(Length::Fill))
             .on_press(Message::PlayPause),
-        column![title, Space::new().height(Length::Fill), lower],
+        if show_controls {
+            Element::from(column![title, Space::new().height(Length::Fill), lower])
+        } else {
+            // Full screen and the mouse resting: only the film.
+            Element::from(Space::new().width(Length::Fill).height(Length::Fill))
+        },
     ]
     .into()
 }

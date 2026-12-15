@@ -321,7 +321,24 @@ fn update(h: &mut Helper, message: Message) -> Task<Message> {
         (Message::Search(m), Open::Search(s)) => search_panel::update(s, m).map(Message::Search),
         (Message::Media(m), Open::Media(s)) => media_shelf::update(s, m).map(Message::Media),
         (Message::MediaFull(m), Open::MediaFull(s)) => {
-            media_full::update(s, m).map(Message::MediaFull)
+            // Full screen (D105, step 7): the panel also goes over the
+            // top bar (and back).
+            let over_bar = match m {
+                media_full::Message::FullScreen(on) => Some(on),
+                media_full::Message::Escape | media_full::Message::Pip => Some(false),
+                _ => None,
+            };
+            let task = media_full::update(s, m).map(Message::MediaFull);
+            match over_bar {
+                Some(on) => Task::batch([
+                    task,
+                    Task::done(Message::ExclusiveZoneChange {
+                        id: *open_id,
+                        zone_size: if on { -1 } else { 0 },
+                    }),
+                ]),
+                None => task,
+            }
         }
         (Message::MediaMenu(m), Open::MediaMenu(s)) => {
             media_shelf::update_menu(s, m).map(Message::MediaMenu)

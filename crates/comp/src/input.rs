@@ -726,6 +726,17 @@ impl Meridian {
                 }
             }
         }
+        // A click on the film's corner picture opens the media panel again
+        // (D105, step 7). The click goes no further.
+        if state == ButtonState::Pressed && !pointer.is_grabbed() {
+            if let Some(area) = self.pip_area() {
+                if area.to_f64().contains(pos) {
+                    self.pip_clicked();
+                    self.swallow_release = Some(button);
+                    return;
+                }
+            }
+        }
         if state == ButtonState::Released && self.swallow_release == Some(button) {
             self.swallow_release = None;
             return;

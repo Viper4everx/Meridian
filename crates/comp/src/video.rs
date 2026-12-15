@@ -34,6 +34,21 @@ pub struct Request {
     pub height: i32,
     /// The whole screen (step 7), not a box in the panel.
     pub full: bool,
+    /// Picture-in-picture (step 7): a small picture in the screen's
+    /// corner, shown without the panel (a click on it opens the panel).
+    pub pip: bool,
+}
+
+/// The picture-in-picture box: its size and its gap from the corner.
+pub const PIP: (i32, i32) = (360, 203);
+const PIP_GAP: i32 = 16;
+
+/// Where the corner picture goes on a screen (the screen's points).
+pub fn pip_box(screen: Size<i32, Logical>) -> Rectangle<i32, Logical> {
+    Rectangle::new(
+        (screen.w - PIP.0 - PIP_GAP, screen.h - PIP.1 - PIP_GAP).into(),
+        PIP.into(),
+    )
 }
 
 #[derive(Debug, Default)]
@@ -42,6 +57,8 @@ pub struct Video {
     pub request: Option<Request>,
     /// The picture's size, as last told to the player.
     pub size: Option<Size<i32, Logical>>,
+    /// The screen the corner picture is on.
+    pub pip_output: Option<String>,
 }
 
 /// Whether a new window is the film window.
@@ -112,6 +129,7 @@ impl crate::state::Meridian {
             width,
             height,
             full,
+            pip: false,
         };
         // The size: the box, or the screen the panel is on (else the
         // first one).
@@ -137,6 +155,60 @@ impl crate::state::Meridian {
         self.queue_redraw();
     }
 
+    /// The film in the corner of the screen the pointer is on, without
+    /// the panel (picture-in-picture).
+    pub fn set_video_pip(&mut self) {
+        let pointer = self.pointer_location;
+        let output = self
+            .space
+            .outputs()
+            .find(|o| {
+                self.space
+                    .output_geometry(o)
+                    .is_some_and(|g| g.to_f64().contains(pointer))
+            })
+            .or_else(|| self.space.outputs().next())
+            .map(|o| o.name());
+        self.video.pip_output = output;
+        self.video.request = Some(Request {
+            x: 0,
+            y: 0,
+            width: PIP.0,
+            height: PIP.1,
+            full: false,
+            pip: true,
+        });
+        let size = Size::from(PIP);
+        if self.video.size != Some(size) {
+            self.video.size = Some(size);
+            self.video.configure();
+        }
+        self.queue_redraw();
+    }
+
+    /// The corner picture's box on the whole desktop, while it shows.
+    pub fn pip_area(&self) -> Option<Rectangle<i32, Logical>> {
+        if !self.video.request.is_some_and(|r| r.pip) || self.video.window.is_none() {
+            return None;
+        }
+        let name = self.video.pip_output.as_deref()?;
+        let output = self.space.outputs().find(|o| o.name() == name)?;
+        let geo = self.space.output_geometry(output)?;
+        let local = pip_box(geo.size);
+        Some(Rectangle::new(geo.loc + local.loc, local.size))
+    }
+
+    /// A click on the corner picture: the media panel opens again (the
+    /// panels helper, D92), which puts the film back in it.
+    pub fn pip_clicked(&mut self) {
+        use std::io::Write;
+        let socket = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(|d| std::path::PathBuf::from(d).join("meridian-panels.sock"));
+        if let Some(Ok(mut stream)) = socket.map(std::os::unix::net::UnixStream::connect) {
+            let _ = stream.write_all(b"media-full\n");
+        }
+    }
+
     /// The film is not drawn (the panel closed); its sound carries on.
     pub fn set_video_hidden(&mut self) {
         if self.video.request.take().is_some() {
@@ -159,6 +231,7 @@ mod tests {
             width: 660,
             height: 324,
             full: false,
+            pip: false,
         };
         assert_eq!(
             place(asked, panel, screen),

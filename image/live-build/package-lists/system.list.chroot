@@ -43,12 +43,12 @@ brave-browser
 # top bar's media pill see it.
 mpv
 mpv-mpris
-vlc
 qpdfview
 qps
-# Older X11 apps (VLC 3 among them) run through XWayland (decision D22).
+# Older X11 apps run through XWayland (decision D22).
 xwayland
-# VLC is a Qt 5 program: Wayland support and Meridian colours for it.
+# Qt 5 programs (the installer, qpdfview): Wayland support and Meridian colours.
+# VLC was removed (D105): the desktop's own Media Player plays music and films.
 qtwayland5
 qt5ct
 wpasupplicant
@@ -156,7 +156,7 @@ qml6-module-qtquick
 qml6-module-qtquick-window
 # Word list the installer's password check needs
 cracklib-runtime
-# Lets Qt programs (the installer now, VLC later) use Meridian's colors
+# Lets Qt programs (the installer, qpdfview) use Meridian's colors
 qt6ct
 squashfs-tools
 

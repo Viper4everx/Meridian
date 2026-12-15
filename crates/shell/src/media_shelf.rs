@@ -748,10 +748,12 @@ pub(crate) fn update_menu(m: &mut Menu, message: MenuMessage) -> Task<MenuMessag
                 let ours = meridian_shell::player::is_ours(&p);
                 return Task::perform(
                     async move {
-                        // A film: where it was left is noted first.
+                        // A film: where it was left is noted first, and its
+                        // corner picture (PiP) goes.
                         if ours {
                             let _ = tokio::task::spawn_blocking(meridian_shell::player::note_where)
                                 .await;
+                            crate::media_watch::show_at(crate::media_watch::Show::Hidden).await;
                         }
                         mpris::pause(p).await;
                     },

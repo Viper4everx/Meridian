@@ -63,10 +63,15 @@ pub(crate) struct Full {
     scrub: Option<f32>,
     /// What the compositor was last told (None: nothing yet this
     /// opening, so the first answer is always sent).
-    video_area: Option<Option<(i32, i32, i32, i32)>>,
+    video_area: Option<crate::media_watch::Show>,
     /// The Video Library (step 6), and whether it was read yet.
     vlib: crate::media_videolib::VidLib,
     vlib_read: bool,
+    /// Full screen (step 7), the screen's height, and when the mouse last
+    /// moved (the controls fade after a few seconds).
+    full_screen: bool,
+    screen_h: f32,
+    last_move: Instant,
     /// Seconds a film has played with the panel open (where it was left
     /// is noted every 15).
     ticks: u32,
@@ -149,6 +154,12 @@ pub(crate) enum Message {
     VidFolder(Option<String>),
     VidGrid(bool),
     PlayFilm(PathBuf),
+    // Step 7.
+    FullScreen(bool),
+    Pip,
+    /// Escape: leaves full screen, or closes the panel.
+    Escape,
+    MouseMoved,
     Done,
 }
 
@@ -173,6 +184,9 @@ pub(crate) fn open(library: bool) -> (Full, Task<Message>) {
             vlib: crate::media_videolib::VidLib::new(),
             vlib_read: false,
             ticks: 0,
+            full_screen: false,
+            screen_h: 800.0,
+            last_move: Instant::now(),
             tab: if library {
                 Tab::Library
             } else {
@@ -211,6 +225,7 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
     match message {
         Message::Resized(size) => {
             f.screen_w = size.width;
+            f.screen_h = size.height;
             return sync_video(f);
         }
         Message::Track(track) => {
@@ -398,6 +413,27 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
             f.kept.video_grid = grid;
             f.kept.save();
         }
+        Message::FullScreen(on) => {
+            // The panels helper also lets the panel over the top bar.
+            f.full_screen = on;
+            f.last_move = Instant::now();
+            return sync_video(f);
+        }
+        Message::Pip => {
+            f.full_screen = false;
+            f.video_area = Some(crate::media_watch::Show::Pip);
+            return Task::perform(
+                crate::media_watch::show_at(crate::media_watch::Show::Pip),
+                |()| Message::Close,
+            );
+        }
+        Message::Escape => {
+            if f.full_screen {
+                return update(f, Message::FullScreen(false));
+            }
+            return Task::done(Message::Close);
+        }
+        Message::MouseMoved => f.last_move = Instant::now(),
         Message::PlayFilm(path) => {
             f.tab = Tab::NowPlaying;
             f.starting = f.track.is_none();
@@ -607,21 +643,26 @@ fn showing_film(f: &Full) -> bool {
 /// Tells the compositor where the film shows: under the tabs while
 /// Watching, nowhere otherwise.
 fn sync_video(f: &mut Full) -> Task<Message> {
-    let area = (showing_film(f) && f.tab == Tab::NowPlaying).then(|| {
+    use crate::media_watch::Show;
+    let show = if !(showing_film(f) && f.tab == Tab::NowPlaying) {
+        Show::Hidden
+    } else if f.full_screen {
+        Show::Full
+    } else {
         let x = ((f.screen_w - crate::media_watch::W) / 2.0).max(0.0) as i32;
         let top = NAV_H as i32;
-        (
+        Show::Area(
             x,
             top,
             crate::media_watch::W as i32,
             crate::media_watch::H as i32 - top,
         )
-    });
-    if f.video_area == Some(area) {
+    };
+    if f.video_area == Some(show) {
         return Task::none();
     }
-    f.video_area = Some(area);
-    Task::perform(crate::media_watch::show_at(area), |()| Message::Done)
+    f.video_area = Some(show);
+    Task::perform(crate::media_watch::show_at(show), |()| Message::Done)
 }
 
 /// The album (in the Library) of the song playing, if it is ours.
@@ -1161,6 +1202,25 @@ fn deck<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
 pub(crate) fn view(f: &Full) -> Element<'_, Message> {
     let look = f.look;
     let film = showing_film(f);
+    // Full screen (step 7): only the film and its controls, over the whole
+    // screen; the controls rest after 3 s without the mouse moving (not
+    // while paused).
+    if let (true, true, Some(track)) = (film, f.full_screen, &f.track) {
+        let resting = track.status == Status::Playing
+            && f.now.saturating_duration_since(f.last_move) > Duration::from_secs(3);
+        return container(crate::media_watch::view(
+            look,
+            track,
+            &f.film,
+            track.position_now(f.now),
+            f.scrub,
+            true,
+            !resting,
+        ))
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into();
+    }
     let (full_w, full_h) = if film {
         (crate::media_watch::W, crate::media_watch::H)
     } else {
@@ -1189,6 +1249,8 @@ pub(crate) fn view(f: &Full) -> Element<'_, Message> {
             &f.film,
             track.position_now(f.now),
             f.scrub,
+            false,
+            true,
         ),
         (Tab::NowPlaying, Some(track)) => {
             row![now_playing(f, track), rule(look, false), up_next(f)].into()
@@ -1258,7 +1320,8 @@ pub(crate) fn subscription(f: &Full) -> Subscription<Message> {
         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
             ..
-        }) => Some(Message::Close),
+        }) => Some(Message::Escape),
+        iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) => Some(Message::MouseMoved),
         iced::Event::Window(
             iced::window::Event::Resized(size) | iced::window::Event::Opened { size, .. },
         ) => Some(Message::Resized(size)),

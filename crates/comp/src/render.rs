@@ -672,6 +672,19 @@ fn video_elements(
     let (Some(window), Some(request)) = (&video.window, video.request) else {
         return;
     };
+    // Picture-in-picture: in the corner of its screen, without the panel.
+    let screen_size = output
+        .current_mode()
+        .map(|m| m.size.to_f64().to_logical(scale).to_i32_round());
+    if request.pip {
+        if video.pip_output.as_deref() != Some(output.name().as_str()) {
+            return;
+        }
+        let Some(screen) = screen_size else { return };
+        let area = crate::video::pip_box(screen);
+        film_elements(renderer, window, area, scale, elements);
+        return;
+    }
     // Only while the media panel is on this screen (a panel that stopped
     // never leaves a film on the desktop), placed from where it is now.
     let map = layer_map_for_output(output);
@@ -683,11 +696,19 @@ fn video_elements(
     let Some(panel) = panel else {
         return;
     };
-    let screen = output
-        .current_mode()
-        .map(|m| m.size.to_f64().to_logical(scale).to_i32_round())
-        .unwrap_or(panel.size);
+    let screen = screen_size.unwrap_or(panel.size);
     let area = crate::video::place(request, panel, screen);
+    film_elements(renderer, window, area, scale, elements);
+}
+
+/// The film's picture fitted into `area`, on black.
+fn film_elements(
+    renderer: &mut GlesRenderer,
+    window: &smithay::desktop::Window,
+    area: smithay::utils::Rectangle<i32, Logical>,
+    scale: Scale<f64>,
+    elements: &mut Vec<MeridianElement>,
+) {
     // The picture, made to fit the area whatever size mpv drew it (it may
     // not have caught up with a new size yet), in the middle, on black.
     let geo = window.geometry();

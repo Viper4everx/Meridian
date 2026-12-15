@@ -169,6 +169,8 @@ pub enum Request {
     /// nowhere.
     VideoArea(i32, i32, i32, i32, bool),
     HideVideo,
+    /// The film in the screen's corner, without the panel (step 7).
+    VideoPip,
     /// The screens, for the "what to share" window.
     Screens(Shareable<tokio::sync::oneshot::Sender<Vec<(String, u32, u32)>>>),
 }
@@ -441,6 +443,12 @@ impl Desktops {
         self.ask(Request::HideVideo)
     }
 
+    /// Picture-in-picture: the film in the corner of the screen, without
+    /// the panel; a click on it opens the panel again.
+    fn video_pip(&self) -> zbus::fdo::Result<()> {
+        self.ask(Request::VideoPip)
+    }
+
     #[zbus(signal)]
     async fn windows_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
@@ -511,6 +519,7 @@ pub fn start(handle: &LoopHandle<'static, Meridian>, state: &mut Meridian) {
                 Request::StopCast(id) => state.stop_cast(id),
                 Request::VideoArea(x, y, w, h, full) => state.set_video_area(x, y, w, h, full),
                 Request::HideVideo => state.set_video_hidden(),
+                Request::VideoPip => state.set_video_pip(),
                 Request::Screens(reply) => {
                     if let Some(sender) = reply.lock().ok().and_then(|mut r| r.take()) {
                         let _ = sender.send(state.cast_screens());
