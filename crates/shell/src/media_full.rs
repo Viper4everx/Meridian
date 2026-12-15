@@ -87,6 +87,9 @@ pub(crate) enum Message {
     List(Vec<Song>, Option<usize>, bool),
     Small(PathBuf, Option<image::Handle>),
     Tick,
+    /// A film's exact time (seconds) from mpv, and its details if they
+    /// were still unknown.
+    Synced(Option<f64>, Option<crate::media_watch::Film>),
     PlayPause,
     Previous,
     Next,
@@ -456,6 +459,34 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
                 },
                 done,
             );
+        }
+        // Once a second while a film plays: the exact time from mpv (a
+        // slow computer plays a little slower than the clock), and the
+        // film's size once mpv knows it.
+        Message::Tick if showing_film(f) => {
+            let ask_film = f.film.quality.is_empty();
+            return Task::perform(
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        let at = player::command(serde_json::json!(["get_property", "time-pos"]))
+                            .and_then(|v| v.as_f64());
+                        let film = ask_film.then(crate::media_watch::read_film);
+                        (at, film)
+                    })
+                    .await
+                    .unwrap_or((None, None))
+                },
+                |(at, film)| Message::Synced(at, film),
+            );
+        }
+        Message::Synced(at, film) => {
+            if let (Some(seconds), Some(t)) = (at, f.track.as_mut()) {
+                t.position = (seconds * 1e6) as i64;
+                t.at = Instant::now();
+            }
+            if let Some(film) = film {
+                f.film = film;
+            }
         }
         Message::Close | Message::Nothing | Message::Tick | Message::Collapse | Message::Done => {}
     }

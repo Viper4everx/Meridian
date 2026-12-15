@@ -230,8 +230,10 @@ fn start_mpv(list: &str, start: usize, video: bool) -> std::io::Result<()> {
             // Not held back while the panel is closed and nothing draws it.
             "--wayland-disable-vsync=yes",
             "--hwdec=auto-safe",
-            // Subtitles beside the film are used when there.
+            // Subtitles beside the film are used when there, shown above
+            // the panel's controls (they cover the film's lower part).
             "--sub-auto=fuzzy",
+            "--sub-margin-y=190",
             // At the end, the last picture stays (the panel says so).
             "--keep-open=yes",
             "--idle=no",

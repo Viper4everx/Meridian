@@ -369,7 +369,7 @@ button for them); music is built first.
 4. **Done (D105):** **Equalizer:** 10 bands, presets (Flat, Warm, Bass Boost, Vocal
    Clarity, Podcast, Electronic, Rock, Late Night), preamp, Loudness,
    Stereo Wide; it applies to music and, later, films.
-5. **Video:** **Watching** (the video edge to edge in the panel, the
+5. **Done (D105):** **Video:** **Watching** (the video edge to edge in the panel, the
    controls deck: seek, play, −10 s / +10 s, volume, subtitles, speed)
    and the pill's "Now Watching"; opening .mp4 / .mkv / .webm in Nexus
    goes straight to Watching.

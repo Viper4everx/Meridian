@@ -668,34 +668,39 @@ fn video_elements(
     scale: Scale<f64>,
     elements: &mut Vec<MeridianElement>,
 ) {
-    let (Some(window), Some(area)) = (&video.window, &video.area) else {
+    let (Some(window), Some(request)) = (&video.window, video.request) else {
         return;
     };
-    if area.output != output.name() {
-        return;
-    }
-    // Only while the media panel is there (a panel that stopped never
-    // leaves a film on the desktop).
-    let panel_open = layer_map_for_output(output)
+    // Only while the media panel is on this screen (a panel that stopped
+    // never leaves a film on the desktop), placed from where it is now.
+    let map = layer_map_for_output(output);
+    let panel = map
         .layers()
-        .any(|l| l.namespace() == crate::video::PANEL);
-    if !panel_open {
+        .find(|l| l.namespace() == crate::video::PANEL)
+        .and_then(|l| map.layer_geometry(l));
+    drop(map);
+    let Some(panel) = panel else {
         return;
-    }
+    };
+    let screen = output
+        .current_mode()
+        .map(|m| m.size.to_f64().to_logical(scale).to_i32_round())
+        .unwrap_or(panel.size);
+    let area = crate::video::place(request, panel, screen);
     // The picture's own top left (mpv draws no border or shadow), letter-
     // boxed on black.
-    let at = area.rect.loc - window.geometry().loc;
+    let at = area.loc - window.geometry().loc;
     let pictures: Vec<WaylandSurfaceRenderElement<GlesRenderer>> =
         window.render_elements(renderer, to_physical(at, scale), scale, 1.0);
     elements.extend(pictures.into_iter().map(MeridianElement::from));
     let black = smithay::backend::renderer::element::solid::SolidColorBuffer::new(
-        area.rect.size,
+        area.size,
         [0.0, 0.0, 0.0, 1.0],
     );
     elements.push(MeridianElement::Solid(
         smithay::backend::renderer::element::solid::SolidColorRenderElement::from_buffer(
             &black,
-            to_physical(area.rect.loc, scale),
+            to_physical(area.loc, scale),
             scale,
             1.0,
             Kind::Unspecified,

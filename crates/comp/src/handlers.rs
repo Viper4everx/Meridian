@@ -103,11 +103,7 @@ impl CompositorHandler for Meridian {
                     if !toplevel.is_initial_configure_sent() {
                         if film {
                             // Its first size: the panel's area, if shown.
-                            let size = self
-                                .video
-                                .area
-                                .as_ref()
-                                .map_or((640, 360).into(), |a| a.rect.size);
+                            let size = self.video.wanted_size();
                             toplevel.with_pending_state(|s| s.size = Some(size));
                         }
                         toplevel.send_configure();
@@ -115,6 +111,7 @@ impl CompositorHandler for Meridian {
                         // The media panel's film (D105): kept aside, never
                         // an ordinary window.
                         self.unmapped.remove(index);
+                        tracing::info!("the media panel's film window arrived");
                         self.video.window = Some(window);
                         self.video.configure();
                         self.queue_redraw();

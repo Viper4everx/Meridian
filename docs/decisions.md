@@ -2541,3 +2541,29 @@ corners and font:**
   desktop's own player the shuffle state is kept in mpv itself.
 - **Seen in the test computer:** the tab, Warm (mpv took the filters,
   no errors), kept after mpv restarted, Loudness, shuffle on/off.
+- **Step 5 done (2026-12-15): films in the panel (Watching).** A film
+  opened in Nexus (mp4, mkv, webm, mov...) plays in the desktop's player
+  and the big panel opens on **Watching**: the film fills the panel under
+  the tabs, its title at the top left, and a glass deck at the bottom with
+  the seek bar, play/pause, −10 s / +10 s, the time, the volume, CC
+  (shown when the film has subtitles; a .srt beside it counts) and the
+  speed (1×, 1.25×, 1.5×, 2×). A click on the picture pauses or plays.
+  The tab strip shows the film's size and kind ("720p · MP4"). The pill
+  says **Now Watching**; the shelf shows the film's folder.
+- **How:** mpv draws the film into its own window, named
+  "meridian-video". The compositor (video.rs) never treats it as an
+  ordinary window (no desktop, switcher, focus); the panel tells the
+  compositor where the film goes (`VideoArea` on D-Bus), and it is drawn
+  there on black, just under the panel's controls, only while the panel
+  is open. Closing the panel hides the picture; the film's sound carries
+  on. Full screen (step 7) uses the same route with the whole screen.
+- **Found and fixed while testing:** the panel asked for the film's place
+  before it was on screen (the compositor now keeps the request and
+  places the film each time it draws); subtitles were hidden behind the
+  controls (raised above them); the time ran ahead on a slow computer (it
+  is now taken from mpv once a second while a film plays).
+- **Not yet:** the Video Library (step 6), full screen and picture-in-
+  picture (step 7). The Library and Equalizer tabs are hidden while a
+  film plays until then (the Equalizer still applies to films).
+- **Seen in the test computer:** a 720p test film with subtitles: the
+  picture in the panel, play/pause, −10 s, speed, CC, closing the panel.
