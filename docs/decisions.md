@@ -2634,3 +2634,9 @@ corners and font:**
   the colours follow your chosen theme (your pictures use a purple
   one); the soft glow behind the cover (this drawing engine makes it a
   hard block); "Type" instead of "FMT" (plainer for beginners).
+- **Where the sound comes out (your "Studio Monitor" button, 2026-12-15):**
+  bottom left of the player, headphones and the real name of the device
+  in use (speakers, headphones, a Bluetooth speaker by its name). A
+  click lists the others; choosing one moves the sound there at once
+  (the same switch as the sound part of the status panel). The list is
+  read again each time it opens, so newly plugged-in headphones show.

@@ -132,6 +132,8 @@ pub enum Symbol {
     /// Saved albums (D105): a heart, outlined (not saved) or filled.
     Heart,
     HeartFilled,
+    /// Where the sound comes out (the media player, D105): headphones.
+    Headphones,
 }
 
 impl Symbol {
@@ -213,6 +215,7 @@ impl Symbol {
             Symbol::RepeatOne,
             Symbol::Heart,
             Symbol::HeartFilled,
+            Symbol::Headphones,
         ]);
         all
     }
@@ -1191,6 +1194,15 @@ fn draw(c: &mut Canvas, symbol: Symbol) {
                 c.stroke_path(heart, 1.0);
             }
         }
+        Symbol::Headphones => c.stroke_path(
+            |pb| {
+                // The band over the head, and two ear cups.
+                arc(pb, 12.0, 13.5, 8.0, 180.0, 360.0);
+                rounded(pb, 3.5, 13.0, 4.5, 7.0, 1.8);
+                rounded(pb, 16.0, 13.0, 4.5, 7.0, 1.8);
+            },
+            1.0,
+        ),
         Symbol::Check => c.stroke_path(
             |pb| {
                 pb.move_to(5.0, 12.5);

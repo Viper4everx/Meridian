@@ -18,7 +18,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use iced::widget::{
-    button, column, container, image, mouse_area, pin, row, scrollable, slider, stack, text, Space,
+    button, column, container, image, mouse_area, pick_list, pin, row, scrollable, slider, stack,
+    text, Space,
 };
 use iced::{Alignment, Color, Element, Length, Point, Subscription, Task, Theme};
 use meridian_config::words::{t, tf};
@@ -73,6 +74,9 @@ pub(crate) struct Full {
     screen_h: f32,
     /// A question to mpv is on its way (no second one meanwhile).
     asking: bool,
+    /// The sound devices (speakers, headphones...): the button at the
+    /// bottom left shows the one in use and switches to another.
+    outputs: crate::status::sound::Devices,
     last_move: Instant,
     /// Seconds a film has played with the panel open (where it was left
     /// is noted every 15).
@@ -112,6 +116,11 @@ pub(crate) enum Message {
     Shuffle,
     Repeat,
     Volume(f32),
+    /// The sound devices were read; one was chosen; the list was opened
+    /// (read again: headphones may have been plugged in).
+    Outputs(crate::status::sound::Devices),
+    UseOutput(u32),
+    OutputsOpened,
     PlaySong(usize),
     /// The [-] button: back to the small shelf (the panels helper does it).
     Collapse,
@@ -198,8 +207,10 @@ pub(crate) fn open(library: bool) -> (Full, Task<Message>) {
             lib: Lib::new(),
             kept: Kept::load(),
             starting: !library,
+            outputs: crate::status::sound::Devices::default(),
         },
         Task::batch([
+            Task::perform(crate::status::sound::devices(), Message::Outputs),
             media_library::read(),
             // Opened on the Library with films chosen: read them too.
             if library && Kept::load().videos {
@@ -440,6 +451,19 @@ pub(crate) fn update(f: &mut Full, message: Message) -> Task<Message> {
             return Task::done(Message::Close);
         }
         Message::MouseMoved => f.last_move = Instant::now(),
+        Message::Outputs(devices) => f.outputs = devices,
+        Message::OutputsOpened => {
+            return Task::perform(crate::status::sound::devices(), Message::Outputs);
+        }
+        Message::UseOutput(id) => {
+            return Task::perform(
+                async move {
+                    crate::status::sound::wpctl(vec!["set-default".into(), id.to_string()]).await;
+                    crate::status::sound::devices().await
+                },
+                Message::Outputs,
+            );
+        }
         Message::PlayFilm(path) => {
             f.tab = Tab::NowPlaying;
             f.starting = f.track.is_none();
@@ -963,6 +987,91 @@ fn now_playing<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
         .into()
 }
 
+/// A sound device in the list: its name (shortened) and PipeWire's id.
+#[derive(Debug, Clone, PartialEq)]
+struct OutputChoice {
+    id: u32,
+    name: String,
+}
+
+impl std::fmt::Display for OutputChoice {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(&self.name)
+    }
+}
+
+/// Bottom left (as in your pictures): headphones and the name of where
+/// the sound comes out now; a click lists the others to switch to.
+fn output_button(f: &Full) -> Element<'_, Message> {
+    let look = f.look;
+    let choices: Vec<OutputChoice> = f
+        .outputs
+        .outputs
+        .iter()
+        .map(|d| OutputChoice {
+            id: d.id,
+            name: shorten(&d.name, 22),
+        })
+        .collect();
+    if choices.is_empty() {
+        return Space::new().into();
+    }
+    let chosen = f.outputs.default_output().map(|d| OutputChoice {
+        id: d.id,
+        name: shorten(&d.name, 22),
+    });
+    let list = pick_list(choices, chosen, |c: OutputChoice| Message::UseOutput(c.id))
+        .on_open(Message::OutputsOpened)
+        .text_size(12)
+        .padding([4, 6])
+        .width(118)
+        .style(move |_, _| pick_list::Style {
+            text_color: look.text,
+            placeholder_color: look.text_2,
+            handle_color: Color::TRANSPARENT,
+            background: iced::Background::Color(Color::TRANSPARENT),
+            border: iced::Border::default(),
+        })
+        // The list of devices in the theme's colours.
+        .menu_style(move |_| iced::overlay::menu::Style {
+            background: iced::Background::Color(look.surface),
+            border: iced::Border {
+                radius: 8.0.into(),
+                color: look.line,
+                width: 1.0,
+            },
+            text_color: look.text,
+            selected_text_color: look.text,
+            selected_background: iced::Background::Color(Color { a: 0.22, ..look.accent }),
+            shadow: iced::Shadow::default(),
+        });
+    container(
+        row![
+            image(symbols::handle(
+                Symbol::Headphones,
+                16,
+                crate::style::rgb(look.accent),
+            ))
+            .width(16)
+            .height(16),
+            list,
+        ]
+        .spacing(2)
+        .align_y(Alignment::Center),
+    )
+    .padding(iced::Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 10.0 })
+    .style(move |_: &Theme| container::Style {
+        background: Some(iced::Background::Color(Color { a: 0.05, ..look.text })),
+        border: iced::Border {
+            radius: 8.0.into(),
+            color: look.line,
+            width: 1.0,
+        },
+        ..container::Style::default()
+    })
+    .into()
+}
+
 /// Words cut to `most` letters with "…" (instead of being cut off mid-
 /// letter at the edge).
 fn shorten(words: &str, most: usize) -> String {
@@ -1278,7 +1387,7 @@ fn deck<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
     .align_y(Alignment::Center);
     container(
         row![
-            Space::new().width(Length::FillPortion(1)),
+            container(output_button(f)).width(Length::FillPortion(1)),
             middle,
             container(volume)
                 .width(Length::FillPortion(1))
