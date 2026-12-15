@@ -2596,3 +2596,22 @@ corners and font:**
   Clips: list and grid, folder buttons, lengths and sizes, previews,
   playing from the Library, the progress line, Stop & Close, the Library
   over a stopped film.
+- **Step 7 done (2026-12-15): full screen, picture-in-picture, VLC
+  removed.** The button at the end of the deck makes the film fill the
+  whole screen, over the top bar; the controls fade after 3 s without
+  the mouse moving (not while paused) and come back when it moves;
+  Escape or the button again goes back to the panel. **PiP** (top right
+  of the film) closes the panel and keeps the film playing in a small
+  picture in the bottom-right corner of the screen; a click on it opens
+  the panel again. Stop & Close in the pill's menu also ends the small
+  picture. VLC is no longer in the image; Amana's player opens all
+  music and films.
+- **Found and fixed while testing:** each command to mpv opened a new
+  connection, and on a slow computer mpv ran out of open files and the
+  film never showed; now one connection is kept and a new question waits
+  for the last answer.
+- **Seen in the test computer:** full screen in and out (Escape and the
+  button), controls resting and coming back, PiP in the corner, a click
+  on it reopening the panel, Stop & Close from PiP. The test computer
+  has no hardware speed-up, so there the panel took a few seconds to
+  catch up while a film played.

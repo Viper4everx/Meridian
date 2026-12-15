@@ -377,7 +377,7 @@ button for them); music is built first.
    Movies, Shows, Clips), quality (4K HDR, 1080p), pictures made with
    ffmpeg in the background (or a poster.jpg beside the film), carry on
    where you stopped.
-7. **True full screen** for video (above the top bar; Escape leaves),
+7. **Done (D105):** **True full screen** for video (above the top bar; Escape leaves),
    then picture-in-picture. VLC removed; VM test, ISO.
 
 Each step ends usable on its own; new questions get asked when a step
