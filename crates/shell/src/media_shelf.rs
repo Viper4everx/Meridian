@@ -388,7 +388,7 @@ pub(crate) fn open() -> (Shelf, Task<Message>) {
     set_open(true);
     (
         Shelf {
-            look: Look::load(),
+            look: Look::load().solid(),
             screen_w: 1280.0,
             track: None,
             now: Instant::now(),
@@ -755,7 +755,7 @@ pub(crate) enum MenuMessage {
 
 pub(crate) fn open_menu(x: f32) -> Menu {
     Menu {
-        look: Look::load(),
+        look: Look::load().solid(),
         x,
         screen_w: 1280.0,
         player: None,

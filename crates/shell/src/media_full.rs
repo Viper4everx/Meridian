@@ -179,7 +179,7 @@ pub(crate) fn open(library: bool) -> (Full, Task<Message>) {
     crate::media_shelf::set_open(true);
     (
         Full {
-            look: Look::load(),
+            look: Look::load().solid(),
             screen_w: 1280.0,
             track: None,
             now: Instant::now(),

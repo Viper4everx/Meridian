@@ -2640,3 +2640,8 @@ corners and font:**
   click lists the others; choosing one moves the sound there at once
   (the same switch as the sound part of the status panel). The list is
   read again each time it opens, so newly plugged-in headphones show.
+- **The player is solid (your note on build25):** the shelf and the big
+  panel no longer let windows behind them show through (the theme's
+  see-through setting made a terminal readable through the songs). The
+  other top-bar panels keep the theme's setting. While a film plays in
+  the panel, the film area stays as it is.

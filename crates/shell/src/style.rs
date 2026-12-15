@@ -490,6 +490,14 @@ impl Look {
         ))
     }
 
+    /// The same look with solid panels (the media player: songs and
+    /// buttons stay readable over busy windows, as in your design).
+    pub fn solid(mut self) -> Self {
+        self.surface.a = 1.0;
+        self.surface_2.a = 1.0;
+        self
+    }
+
     /// The shared panel box: depth, the accent border, rounded corners.
     pub fn panel(self) -> impl Fn(&Theme) -> container::Style {
         move |_| container::Style {
