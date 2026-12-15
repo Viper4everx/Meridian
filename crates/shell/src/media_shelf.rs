@@ -264,7 +264,7 @@ pub(crate) fn bar_heights(track: &Track, count: usize) -> Vec<f32> {
             let random = (seed % 1000) as f32 / 1000.0;
             // A little louder in the middle, like most songs.
             let middle = 1.0 - 2.0 * ((i as f32 / (count.max(2) - 1) as f32) - 0.5).abs();
-            ((0.2 + 0.8 * random) * (0.75 + 0.25 * middle)).clamp(0.15, 1.0)
+            ((0.4 + 0.6 * random) * (0.8 + 0.2 * middle)).clamp(0.3, 1.0)
         })
         .collect()
 }
@@ -883,7 +883,7 @@ mod tests {
         assert_eq!(a, bar_heights(&song("One"), BARS));
         assert_ne!(a, bar_heights(&song("Two"), BARS));
         assert_eq!(a.len(), BARS);
-        assert!(a.iter().all(|h| (0.15..=1.0).contains(h)));
+        assert!(a.iter().all(|h| (0.3..=1.0).contains(h)));
     }
 
     #[test]

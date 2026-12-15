@@ -844,9 +844,15 @@ fn media_pill(bar: &Bar, now: Instant) -> Option<Element<'_, Message>> {
             button::Style {
                 background: Some(iced::Background::Color(Color { a, ..ink })),
                 text_color: ink,
+                // A thin ring in the theme's colour, as in your picture
+                // (on islands the island has its own edge).
                 border: iced::Border {
                     radius: 12.0.into(),
-                    ..iced::Border::default()
+                    color: Color {
+                        a: 0.45,
+                        ..look.accent
+                    },
+                    width: if islands { 0.0 } else { 1.0 },
                 },
                 ..button::Style::default()
             }

@@ -843,7 +843,11 @@ fn rule<'a>(look: Look, across: bool) -> Element<'a, Message> {
 fn now_playing<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
     let look = f.look;
     let big: Element<'a, Message> = match &f.cover {
-        Some((_, h)) => image(h.clone()).width(COVER).height(COVER).into(),
+        Some((_, h)) => image(h.clone())
+            .width(COVER)
+            .height(COVER)
+            .border_radius(14.0)
+            .into(),
         None => container(
             image(symbols::handle(
                 Symbol::Music,
@@ -885,10 +889,15 @@ fn now_playing<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
         }
     };
     let mut words = column![
-        text(state.to_uppercase())
-            .size(11)
-            .font(bold())
-            .color(look.accent),
+        row![
+            small_bars(look.accent, playing),
+            text(state.to_uppercase())
+                .size(11)
+                .font(bold())
+                .color(look.accent),
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center),
         text(track.title.clone())
             .size(22)
             .font(bold())
@@ -896,16 +905,25 @@ fn now_playing<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
             .wrapping(iced::widget::text::Wrapping::None),
         text(track.artist.clone())
             .size(14)
-            .color(look.accent_2)
+            .color(Color { a: 0.78, ..look.text })
             .wrapping(iced::widget::text::Wrapping::None),
         text(album_line)
             .size(12)
             .color(look.text_2)
             .wrapping(iced::widget::text::Wrapping::None),
     ];
+    // The two chips under the words: Saved and Equalizer.
+    let mut chips = row![].spacing(8);
     if let Some(album) = playing_album(f, track) {
-        words = words.push(heart(look, f.kept.is_saved(&album.key)));
+        chips = chips.push(heart(look, f.kept.is_saved(&album.key)));
     }
+    chips = chips.push(chip(
+        look,
+        Symbol::Sliders,
+        t("Equalizer"),
+        Message::ShowTab(Tab::Equalizer),
+    ));
+    words = words.push(Space::new().height(6)).push(chips);
     let words = words.spacing(4).width(Length::Fill).clip(true);
     let upper = row![big, words].spacing(18).align_y(Alignment::Center);
 
@@ -943,6 +961,73 @@ fn now_playing<'a>(f: &'a Full, track: &'a Track) -> Element<'a, Message> {
         .width(Length::Fill)
         .height(Length::Fill)
         .into()
+}
+
+/// Words cut to `most` letters with "…" (instead of being cut off mid-
+/// letter at the edge).
+fn shorten(words: &str, most: usize) -> String {
+    if words.chars().count() <= most {
+        return words.to_string();
+    }
+    let short: String = words.chars().take(most - 1).collect();
+    format!("{}…", short.trim_end())
+}
+
+/// Three little bars before "PLAYING" (still while paused).
+fn small_bars<'a>(ink: Color, playing: bool) -> Element<'a, Message> {
+    let bar = move |h: f32| -> Element<'a, Message> {
+        container(Space::new().width(2.5).height(h))
+            .style(move |_: &Theme| container::Style {
+                background: Some(iced::Background::Color(Color {
+                    a: if playing { 1.0 } else { 0.5 },
+                    ..ink
+                })),
+                border: iced::Border {
+                    radius: 1.0.into(),
+                    ..iced::Border::default()
+                },
+                ..container::Style::default()
+            })
+            .into()
+    };
+    row![bar(6.0), bar(10.0), bar(8.0), bar(4.0)]
+        .spacing(1.5)
+        .align_y(Alignment::End)
+        .height(10)
+        .into()
+}
+
+/// A rounded chip with a symbol and a word (like "Equalizer").
+fn chip<'a>(look: Look, symbol: Symbol, word: &str, press: Message) -> Element<'a, Message> {
+    button(
+        row![
+            image(symbols::handle(symbol, 14, crate::style::rgb(look.text_2)))
+                .width(14)
+                .height(14),
+            text(word.to_string()).size(11.5).color(look.text_2),
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center),
+    )
+    .padding([4, 10])
+    .style(move |_, status| button::Style {
+        background: Some(iced::Background::Color(Color {
+            a: if matches!(status, button::Status::Hovered | button::Status::Pressed) {
+                0.12
+            } else {
+                0.05
+            },
+            ..look.text
+        })),
+        border: iced::Border {
+            radius: 14.0.into(),
+            color: look.line,
+            width: 1.0,
+        },
+        ..button::Style::default()
+    })
+    .on_press(press)
+    .into()
 }
 
 /// The heart: "Saved" (filled) or "Save".
@@ -1039,12 +1124,12 @@ fn up_next(f: &Full) -> Element<'_, Message> {
                 .into(),
             };
             let words = column![
-                text(song.title.clone())
+                text(shorten(&song.title, 13))
                     .size(12.5)
                     .font(semibold())
                     .color(if current { look.accent } else { look.text })
                     .wrapping(iced::widget::text::Wrapping::None),
-                text(song.artist.clone())
+                text(shorten(&song.artist, 15))
                     .size(11)
                     .color(look.text_2)
                     .wrapping(iced::widget::text::Wrapping::None),

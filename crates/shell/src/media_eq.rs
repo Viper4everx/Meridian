@@ -82,6 +82,44 @@ fn slider_style(look: Look, on: bool) -> impl Fn(&Theme, slider::Status) -> slid
     }
 }
 
+/// The ten band sliders as in your picture: a wide rounded track, filled
+/// below the handle, and a flat handle across it.
+fn band_style(look: Look, on: bool) -> impl Fn(&Theme, slider::Status) -> slider::Style {
+    move |_, status| {
+        let ink = if on { look.accent } else { look.text_2 };
+        let hover = matches!(status, slider::Status::Hovered | slider::Status::Dragged);
+        slider::Style {
+            rail: slider::Rail {
+                backgrounds: (
+                    iced::Background::Color(Color {
+                        a: if on { 0.45 } else { 0.25 },
+                        ..ink
+                    }),
+                    iced::Background::Color(Color { a: 0.08, ..look.text }),
+                ),
+                width: 22.0,
+                border: iced::Border {
+                    radius: 8.0.into(),
+                    ..iced::Border::default()
+                },
+            },
+            handle: slider::Handle {
+                shape: slider::HandleShape::Rectangle {
+                    width: 8,
+                    border_radius: 3.0.into(),
+                },
+                background: iced::Background::Color(if hover {
+                    Color { a: 1.0, ..ink }
+                } else {
+                    Color { a: 0.9, ..ink }
+                }),
+                border_width: 0.0,
+                border_color: Color::TRANSPARENT,
+            },
+        }
+    }
+}
+
 /// The Equalizer tab.
 pub(crate) fn view<'a>(eq: &'a Settings, look: Look) -> Element<'a, Message> {
     let bold = iced::Font {
@@ -181,9 +219,10 @@ pub(crate) fn view<'a>(eq: &'a Settings, look: Look) -> Element<'a, Message> {
                     .color(look.accent),
                 vertical_slider(-RANGE..=RANGE, gain, move |g| Message::EqBand(i, g))
                     .step(1.0_f32)
-                    .height(56)
+                    .width(22)
+                    .height(76)
                     .on_release(Message::EqCommit)
-                    .style(slider_style(look, eq.on)),
+                    .style(band_style(look, eq.on)),
                 text(equalizer::band_label(*hz))
                     .size(10)
                     .font(mono)

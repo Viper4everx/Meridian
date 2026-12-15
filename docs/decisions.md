@@ -2624,3 +2624,13 @@ corners and font:**
     clock, the battery or the other top-bar icons.** The other panels
     still swap when the mouse glides over their icons (D103).
   - Play at the end of a film starts it again.
+- **Matched to your 16 pictures (2026-12-15):** the pill has a thin ring
+  in the theme's colour; the shelf's bars are taller; Now Playing has
+  the little bars before "PLAYING", the artist in soft white, rounded
+  cover corners, and an **Equalizer** chip beside Saved (it opens the
+  Equalizer tab); Up Next ends long names with "…"; the Library lists
+  have a thin line under the column names; the Equalizer's ten sliders
+  are wide rounded tracks, filled below a flat handle. Left as they are:
+  the colours follow your chosen theme (your pictures use a purple
+  one); the soft glow behind the cover (this drawing engine makes it a
+  hard block); "Type" instead of "FMT" (plainer for beginners).

@@ -340,6 +340,20 @@ fn list<'a>(lib: &Lib, look: Look, albums: &[&Album]) -> Element<'a, Message> {
         .spacing(8),
     )
     .padding([0, 22]);
+    // A thin line under the column names, as in your picture.
+    let header = column![
+        header,
+        container(
+            container(Space::new().width(Length::Fill).height(1)).style(move |_: &Theme| {
+                container::Style {
+                    background: Some(iced::Background::Color(look.line)),
+                    ..container::Style::default()
+                }
+            })
+        )
+        .padding([0, 16]),
+    ]
+    .spacing(6);
     let rows: Vec<Element<'a, Message>> = albums
         .iter()
         .map(|a| {
