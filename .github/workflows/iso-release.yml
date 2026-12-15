@@ -1,0 +1,26 @@
+# Glues the test ISO pieces back together and puts the one file on the
+# Releases page, so it can be downloaded with a click. Lives only on the
+# iso-test branch.
+name: Test ISO download page
+on:
+  push:
+    branches: [iso-test]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Glue the pieces and check the fingerprint
+        run: |
+          cat parts/iso.part* > amana-20261215-milestone-19-amd64.iso
+          echo "090c196a2f5433aae5de738f9cbb27c4c07ee71b5a9e3d1576123a7f30ed483a  amana-20261215-milestone-19-amd64.iso" | sha256sum -c -
+      - name: Make the download page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create test-20261215-build26 amana-20261215-milestone-19-amd64.iso \
+            --repo "$GITHUB_REPOSITORY" --target iso-test --prerelease \
+            --title "Test ISO 2026-12-15 (media player, solid panels)" \
+            --notes "Amana test version: Amana's own media player (D105). Music and films open in it (VLC is gone): the Music | Videos library, the equaliser, watching films in the panel, full screen (the button at the end of the controls; Escape leaves), picture-in-picture (PiP; click the small picture to open the panel again), carry on where you stopped. Play at a film's end starts it again. New: Media Player in the app drawer puts a pill on the top bar (click it for the Library); the media panels stay open when the mouse passes the clock or battery; the look matches the design pictures; bottom left of the player shows where the sound comes out and lets you switch. New in build26: the media player is solid, windows behind it no longer show through. To test without files: in a terminal type mpv --o=Music/Tone.ogg av://lavfi:sine=440:d=60 for a test tone. SHA-256 090c196a2f5433aae5de738f9cbb27c4c07ee71b5a9e3d1576123a7f30ed483a. Steps for the USB stick: docs/usb.md on main."
