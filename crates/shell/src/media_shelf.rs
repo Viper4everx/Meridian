@@ -35,7 +35,8 @@ const BARS_H: f32 = 20.0;
 
 /// A small folder of notes between the bar and the panels helper (two
 /// programs): `open` is there while the shelf is open (the pill then says
-/// "Now Playing"), `hidden` holds the player that Stop & Close put away.
+/// "Now Playing"), `hidden` holds the player that Stop & Close put away,
+/// `ready` is there after the Media Player was opened from the drawer.
 pub(crate) fn notes_dir() -> Option<PathBuf> {
     std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("meridian-media"))
 }
@@ -56,6 +57,22 @@ pub(crate) fn set_open(open: bool) {
 
 pub(crate) fn is_open() -> bool {
     note("open").is_some_and(|p| p.exists())
+}
+
+/// The Media Player was opened from the drawer: the pill shows even with
+/// nothing playing yet ("Media Player"), until Stop & Close.
+pub(crate) fn set_ready(ready: bool) {
+    let Some(path) = note("ready") else { return };
+    if ready {
+        let _ = std::fs::create_dir_all(path.parent().unwrap_or(&path));
+        let _ = std::fs::write(path, "");
+    } else {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+pub(crate) fn is_ready() -> bool {
+    note("ready").is_some_and(|p| p.exists())
 }
 
 /// The player put away by Stop & Close (None: none).
@@ -745,11 +762,20 @@ pub(crate) fn open_menu(x: f32) -> Menu {
     }
 }
 
+impl Menu {
+    /// Nothing is playing: Stop & Close only takes the pill away.
+    pub(crate) fn has_player(&self) -> bool {
+        self.player.is_some()
+    }
+}
+
 pub(crate) fn update_menu(m: &mut Menu, message: MenuMessage) -> Task<MenuMessage> {
     match message {
         MenuMessage::Resized(size) => m.screen_w = size.width,
         MenuMessage::Player(player) => m.player = player,
         MenuMessage::StopAndClose => {
+            // The "Media Player" pill from the drawer goes too.
+            set_ready(false);
             if let Some(p) = m.player.clone() {
                 // The pill goes away until this player plays again.
                 set_hidden(Some(&p));

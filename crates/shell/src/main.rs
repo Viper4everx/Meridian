@@ -127,13 +127,11 @@ fn main() {
                     })
                     .map_err(anyhow::Error::from)
             }
-            // From the drawer (no file): the Library.
+            // From the drawer (no file): the pill shows in the top bar
+            // ("Media Player"); a click on it opens the Library.
             None => {
-                if panels::ask("media-library") {
-                    Ok(())
-                } else {
-                    panels::run(Some(panels::Request::MediaFull(true)))
-                }
+                media_shelf::set_ready(true);
+                Ok(())
             }
         },
         Some("share") => share::run(&args[1..]),

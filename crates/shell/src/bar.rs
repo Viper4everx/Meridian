@@ -57,6 +57,9 @@ struct Bar {
     media_hidden: Option<String>,
     /// The shelf under the pill is open (the pill says "Now Playing").
     media_open: bool,
+    /// The Media Player was opened from the drawer: a "Media Player" pill
+    /// even with nothing playing.
+    media_ready: bool,
     /// The song's cover as a small circle, and the address it came from.
     media_cover: Option<(String, image::Handle)>,
     /// Settings → Display → Reduce motion: the pill's bars stand still.
@@ -104,6 +107,8 @@ enum Message {
     /// A click on the pill (the shelf), a right click (Stop & Close).
     MediaClick,
     MediaMenu,
+    /// A click on the "Media Player" pill (nothing playing): the Library.
+    MediaLibrary,
 }
 
 impl Bar {
@@ -238,6 +243,7 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
         Message::MediaCover(art, handle) => bar.media_cover = handle.map(|h| (art, h)),
         Message::MediaNotes => {
             bar.media_open = crate::media_shelf::is_open();
+            bar.media_ready = crate::media_shelf::is_ready();
             bar.media_hidden = crate::media_shelf::hidden();
             bar.reduce_motion = crate::media_shelf::reduce_motion();
         }
@@ -246,6 +252,7 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
             bar.media_open = !bar.media_open;
             bar.ask_panels("media");
         }
+        Message::MediaLibrary => bar.ask_panels("media-library"),
         Message::MediaMenu => bar.ask_panels(&format!("media-menu {:.0}", bar.pointer_x)),
         Message::Pointer(x) => bar.pointer_x = x,
         Message::Panel(kind) => bar.ask_panels(&format!("{kind} {:.0}", bar.pointer_x)),
@@ -722,15 +729,20 @@ const PILL_TITLE: usize = 32;
 fn media_pill(bar: &Bar, now: Instant) -> Option<Element<'_, Message>> {
     use meridian_shell::mpris::Status;
     use meridian_config::appearance::TopBarStyle;
-    let track = bar.media.as_ref()?;
-    if bar.media_hidden.as_deref() == Some(track.player.as_str()) {
+    // Nothing playing (or put away): the "Media Player" pill only after
+    // the Media Player was opened from the drawer.
+    let track = bar
+        .media
+        .as_ref()
+        .filter(|t| bar.media_hidden.as_deref() != Some(t.player.as_str()));
+    if track.is_none() && !bar.media_ready {
         return None;
     }
     let look = bar.look;
     let ink = look.white;
-    let playing = track.status == Status::Playing;
+    let playing = track.is_some_and(|t| t.status == Status::Playing);
 
-    let dot: Element<'_, Message> = match &bar.media_cover {
+    let dot: Element<'_, Message> = match bar.media_cover.as_ref().filter(|_| track.is_some()) {
         Some((_, h)) => image(h.clone()).width(16).height(16).into(),
         None => container(Space::new().width(16).height(16))
             .style(move |_: &Theme| container::Style {
@@ -775,7 +787,7 @@ fn media_pill(bar: &Bar, now: Instant) -> Option<Element<'_, Message>> {
     )
     .height(Length::Fill)
     .align_y(Alignment::Center);
-    let title = if bar.media_open {
+    let title = if let Some(track) = track.filter(|_| bar.media_open) {
         let film = track
             .url
             .as_deref()
@@ -785,11 +797,15 @@ fn media_pill(bar: &Bar, now: Instant) -> Option<Element<'_, Message>> {
         } else {
             meridian_config::words::t("Now Playing").to_string()
         }
-    } else if track.title.chars().count() > PILL_TITLE {
-        let short: String = track.title.chars().take(PILL_TITLE - 1).collect();
-        format!("{}…", short.trim_end())
+    } else if let Some(track) = track {
+        if track.title.chars().count() > PILL_TITLE {
+            let short: String = track.title.chars().take(PILL_TITLE - 1).collect();
+            format!("{}…", short.trim_end())
+        } else {
+            track.title.clone()
+        }
     } else {
-        track.title.clone()
+        meridian_config::words::t("Media Player").to_string()
     };
     let arrow = symbols::handle(
         if bar.media_open {
@@ -835,7 +851,12 @@ fn media_pill(bar: &Bar, now: Instant) -> Option<Element<'_, Message>> {
                 ..button::Style::default()
             }
         })
-        .on_press(Message::MediaClick)
+        // Nothing playing yet: the click opens the Library.
+        .on_press(if track.is_some() {
+            Message::MediaClick
+        } else {
+            Message::MediaLibrary
+        })
         .into();
     let pill = iced::widget::mouse_area(pill).on_right_press(Message::MediaMenu);
     Some(if islands {
@@ -1247,6 +1268,7 @@ pub fn run(screen: Option<String>) -> anyhow::Result<()> {
             media: None,
             media_hidden: crate::media_shelf::hidden(),
             media_open: false,
+            media_ready: crate::media_shelf::is_ready(),
             media_cover: None,
             reduce_motion: crate::media_shelf::reduce_motion(),
             started: Instant::now(),

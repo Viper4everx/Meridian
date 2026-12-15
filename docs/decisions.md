@@ -2615,3 +2615,12 @@ corners and font:**
   on it reopening the panel, Stop & Close from PiP. The test computer
   has no hardware speed-up, so there the panel took a few seconds to
   catch up while a film played.
+- **Your fixes after trying build24 (2026-12-15):**
+  - **Media Player from the drawer shows the pill first.** The pill
+    reads "Media Player" in the middle of the top bar, even with
+    nothing playing; a click on it opens the Library. Right-click →
+    Stop & Close takes it away.
+  - **The media panels stay open while the mouse passes over the
+    clock, the battery or the other top-bar icons.** The other panels
+    still swap when the mouse glides over their icons (D103).
+  - Play at the end of a film starts it again.

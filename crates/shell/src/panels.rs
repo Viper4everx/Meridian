@@ -188,7 +188,10 @@ impl Helper {
     fn request(&mut self, request: Request) -> Task<Message> {
         // Gliding over the bar: switch only from another open panel.
         if let Request::Hover(inner) = request {
+            // The media panels stay put: passing the clock or the
+            // battery on the way to something else must not close them.
             let switch = match &self.open {
+                Some((_, Open::Media(_) | Open::MediaFull(_) | Open::MediaMenu(_))) => false,
                 Some((_, open)) => !open.is(&inner),
                 None => false,
             };
@@ -286,7 +289,14 @@ fn update(h: &mut Helper, message: Message) -> Task<Message> {
             | Message::MediaFull(media_full::Message::Close)
             | Message::MediaMenu(media_shelf::MenuMessage::Close)
     );
-    if closes {
+    // Stop & Close with nothing playing: the pill goes and the menu closes
+    // at once (no player to pause first).
+    let idle_stop = matches!(message, Message::MediaMenu(media_shelf::MenuMessage::StopAndClose))
+        && matches!(&h.open, Some((_, Open::MediaMenu(m))) if !m.has_player());
+    if idle_stop {
+        media_shelf::set_ready(false);
+    }
+    if closes || idle_stop {
         return h.close();
     }
     if let Message::Request(r) = message {
