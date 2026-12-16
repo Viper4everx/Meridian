@@ -57,6 +57,16 @@ pub fn home_folders(home: &Path) -> Vec<(&'static str, PathBuf)> {
         .collect()
 }
 
+/// What Media shows (D109): the Music and Videos folders.
+pub fn media_folders(home: &Path) -> [PathBuf; 2] {
+    let user_dirs =
+        std::fs::read_to_string(home.join(".config/user-dirs.dirs")).unwrap_or_default();
+    [
+        user_dir(home, &user_dirs, "XDG_MUSIC_DIR", "Music"),
+        user_dir(home, &user_dirs, "XDG_VIDEOS_DIR", "Videos"),
+    ]
+}
+
 /// The Gallery folder (Pictures).
 pub fn gallery(home: &Path) -> PathBuf {
     home_folders(home)
@@ -73,6 +83,8 @@ pub enum Location {
     Folder(PathBuf),
     /// The items the person starred (decision D38).
     Starred,
+    /// Media (D109): the Music and Videos folders side by side.
+    Media,
     Trash,
     Cloud(&'static str),
 }

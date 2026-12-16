@@ -527,6 +527,7 @@ fn watched(h: &Nexus) -> Vec<PathBuf> {
                 paths.extend(t.folders());
             }
         }
+        Location::Media => paths.extend(places::media_folders(&h.home)),
         Location::Starred | Location::Cloud(_) => {}
     }
     if let Some(dir) = saved_drives::config_dir() {

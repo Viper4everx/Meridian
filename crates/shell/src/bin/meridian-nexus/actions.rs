@@ -29,6 +29,19 @@ pub(super) fn load(location: Location) -> Task<Message> {
                         .collect();
                     Ok((entries, items))
                 }
+                // Media: the Music and Videos folders (made if missing).
+                Location::Media => {
+                    let entries = std::env::var_os("HOME")
+                        .map(|home| places::media_folders(Path::new(&home)))
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|dir| {
+                            let _ = std::fs::create_dir_all(&dir);
+                            Entry::of(&dir).ok()
+                        })
+                        .collect();
+                    Ok((entries, Vec::new()))
+                }
                 Location::Starred => Ok((
                     saved_drives::config_dir()
                         .map(|d| Starred::load(&d).entries())

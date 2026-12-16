@@ -218,7 +218,10 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::Cut => {
             h.menu = None;
-            h.hold(clipboard::Mode::Cut);
+            // Media's folders can be copied but not moved away (D109).
+            if h.location != Location::Media {
+                h.hold(clipboard::Mode::Cut);
+            }
         }
         Message::Copy => {
             h.menu = None;
@@ -284,6 +287,10 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::StartRename(path) => {
             h.menu = None;
+            // Media's Music and Videos folders keep their names (D109).
+            if h.location == Location::Media {
+                return Task::none();
+            }
             let name = path
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
@@ -360,6 +367,11 @@ pub(super) fn update(h: &mut Nexus, message: Message) -> Task<Message> {
         }
         Message::Delete => {
             h.menu = None;
+            // Media's Music and Videos folders can't be deleted from there
+            // (D109): only the songs and films inside them.
+            if h.location == Location::Media {
+                return Task::none();
+            }
             let paths = h.targets();
             if paths.is_empty() {
                 return Task::none();

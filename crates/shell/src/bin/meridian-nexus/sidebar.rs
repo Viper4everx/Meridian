@@ -197,11 +197,27 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
         Some(Location::Starred),
         h.location == Location::Starred,
     ));
+    // Inside Music or Videos, Media is the place that lights up (D109).
+    let in_media = h.location == Location::Media
+        || h.current_dir().is_some_and(|here| {
+            places::media_folders(&h.home)
+                .iter()
+                .any(|m| here.starts_with(m))
+        });
     for (i, (label, path)) in h.folders.iter().enumerate() {
+        // Music shows as Media: the Music and Videos folders (D109).
+        if *label == "Music" {
+            col = col.push(entry(
+                Symbol::Music,
+                t("Media").to_string(),
+                Some(Location::Media),
+                in_media,
+            ));
+            continue;
+        }
         let sym = match *label {
             "Documents" => Symbol::Document,
             "Gallery" => Symbol::Picture,
-            "Music" => Symbol::Music,
             _ => Symbol::Download,
         };
         col = col.push(entry(
@@ -319,6 +335,7 @@ pub(super) fn title_of(h: &Nexus) -> String {
     match &h.location {
         Location::Trash => t("Trash").into(),
         Location::Starred => t("Starred").into(),
+        Location::Media => t("Media").into(),
         Location::Cloud(id) => places::CLOUD_SERVICES
             .iter()
             .find(|(k, _)| k == id)

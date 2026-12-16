@@ -2693,3 +2693,17 @@ corners and font:**
   session. The files are in `system/test-media/` (about 1.3 MB).
 - Both were made with mpv itself (a made-up tune and test pictures), so
   they are free to share.
+
+## D109. Nexus: "Music" becomes "Media" (2026-12-16)
+
+- **Your request and answer:** the sidebar's Music is now **Media**, and
+  it opens a place showing two folders, **Music** and **Videos**, so
+  films are as easy to find as songs (Videos had no sidebar entry).
+- The folders on disk stay as they are (~/Music, ~/Videos, or their
+  names in the person's language), so the media player keeps finding
+  them. Media lights up in the sidebar inside either folder too.
+- **Safe for beginners:** in Media itself the two folders can't be
+  deleted, renamed or cut away (the buttons are greyed and the keys do
+  nothing); the songs and films inside them work as usual.
+- **Seen in the test computer:** Media showing Music and Videos; the
+  Delete key leaving Music in place; Music opening on the Test Song.

@@ -227,7 +227,7 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
             (!h.entries.is_empty()).then_some(Message::EmptyTrash),
             false,
         )),
-        Location::Starred | Location::Cloud(_) => {}
+        Location::Starred | Location::Media | Location::Cloud(_) => {}
     }
     // The Trash: Restore instead of New Folder, Rename and Delete; Empty
     // Trash empties it (your request, D99). Deleting just some items
@@ -263,7 +263,8 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
         right.push(action(
             Symbol::Trash,
             t("Delete"),
-            (!h.selected.is_empty() && !matches!(h.location, Location::Cloud(_)))
+            (!h.selected.is_empty()
+                && !matches!(h.location, Location::Cloud(_) | Location::Media))
                 .then_some(Message::Delete),
             false,
         ));

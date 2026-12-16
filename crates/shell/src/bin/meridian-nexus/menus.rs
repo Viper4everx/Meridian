@@ -78,6 +78,8 @@ pub(super) fn divider<'a>(look: Look) -> Element<'a, Message> {
 pub(super) fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message> {
     let look = h.look;
     let in_trash = h.location == Location::Trash;
+    // In Media, the Music and Videos folders stay put (D109).
+    let in_media = h.location == Location::Media;
     let mut col = Column::new().spacing(2);
     match (&m.target, in_trash) {
         (Some(target), true) => {
@@ -120,14 +122,17 @@ pub(super) fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message
             };
             col = col.push(
                 row![
-                    icon(Symbol::Cut, Some(Message::Cut)),
+                    icon(Symbol::Cut, (!in_media).then_some(Message::Cut)),
                     icon(Symbol::Copy, Some(Message::Copy)),
                     icon(
                         Symbol::Paste,
                         (held && h.current_dir().is_some()).then_some(Message::Paste)
                     ),
-                    icon(Symbol::Pencil, Some(Message::StartRename(target.clone()))),
-                    icon(Symbol::Trash, Some(Message::Delete)),
+                    icon(
+                        Symbol::Pencil,
+                        (!in_media).then(|| Message::StartRename(target.clone()))
+                    ),
+                    icon(Symbol::Trash, (!in_media).then_some(Message::Delete)),
                 ]
                 .spacing(4),
             );
