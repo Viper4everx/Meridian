@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime};
 
 use iced::keyboard::{key::Named, Key, Modifiers};
 use iced::widget::{
-    button, column, container, image, mouse_area, pin, row, scrollable, stack, text, text_input,
+    button, column, container, image, mouse_area, pin, row, stack, text, text_input,
     Column, Row, Space,
 };
 use iced::{

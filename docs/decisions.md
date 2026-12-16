@@ -2645,3 +2645,20 @@ corners and font:**
   see-through setting made a terminal readable through the songs). The
   other top-bar panels keep the theme's setting. While a film plays in
   the panel, the film area stays as it is.
+
+## D106. A new scroll bar for every Meridian window and panel (2026-12-16)
+
+- **Your choice, from a picture of four options:** a mix of "thin pill,
+  pointed at" and "only when needed". Nothing shows until the mouse is
+  over a list or page. Then a thin rounded bar in the theme's colour
+  appears, with no grey track behind it. Pointing at it (or dragging it)
+  makes it twice as wide, so it is easy to grab.
+- **Where:** every scrolling area in the shell and the apps (about 30
+  places: panels, the drawer, Nexus, Settings, Calendar, Contacts, App
+  Center, the media player...). One shared style (`Look::scroller`,
+  `style::scroll`), so a later change is made once.
+- **How "wider" works:** the toolkit cannot change a scroll bar's width
+  while it is in use, so the bar is always 8 points wide and, when thin,
+  only its middle half is painted.
+- **Seen in the test computer:** Settings: no bar at first, the thin bar
+  with the mouse over the page, the wide bar when pointed at.

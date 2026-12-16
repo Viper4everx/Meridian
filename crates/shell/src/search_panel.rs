@@ -378,7 +378,7 @@ pub(crate) fn view(s: &Search) -> Element<'_, Message> {
                 .align_x(Alignment::Center),
             );
         }
-        body = body.push(scrollable(list).id(LIST_ID));
+        body = body.push(meridian_shell::style::scroll(look, list).id(LIST_ID));
     }
 
     // The accent glow along the top edge (the visual pass, D29).

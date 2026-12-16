@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use iced::widget::{
-    button, column, container, image, pick_list, row, scrollable, text, text_input, Space,
+    button, column, container, image, pick_list, row, text, text_input, Space,
 };
 use iced::{Alignment, Color, Element, Length, Task, Theme};
 use meridian_config::words::{t, tf};
@@ -417,7 +417,7 @@ fn list<'a>(lib: &Lib, look: Look, albums: &[&Album]) -> Element<'a, Message> {
         .collect();
     column![
         header,
-        scrollable(
+        meridian_shell::style::scroll(look, 
             container(iced::widget::Column::with_children(rows)).padding(iced::Padding {
                 top: 0.0,
                 right: 16.0,
@@ -485,7 +485,7 @@ fn grid<'a>(lib: &Lib, look: Look, albums: &[&Album]) -> Element<'a, Message> {
         }
         rows.push(iced::widget::Row::with_children(line).spacing(10).into());
     }
-    scrollable(container(iced::widget::Column::with_children(rows).spacing(10)).padding([4, 16]))
+    meridian_shell::style::scroll(look, container(iced::widget::Column::with_children(rows).spacing(10)).padding([4, 16]))
         .on_scroll(|v| Message::LibScrolled(v.absolute_offset().y))
         .height(Length::Fill)
         .into()

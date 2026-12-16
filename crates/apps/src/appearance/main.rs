@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 use iced::widget::{
-    button, container, image, mouse_area, pick_list, row, scrollable, slider, text,
+    button, container, image, mouse_area, pick_list, row, slider, text,
     text_input,
     Column, Row, Space,
 };
@@ -295,7 +295,7 @@ fn view(a: &App) -> Element<'_, Message> {
                 .push(heading(look, a.page.title()))
                 .push(page_body(a))
                 .push(Space::new().height(24));
-            let content: Element<'_, Message> = scrollable(
+            let content: Element<'_, Message> = meridian_shell::style::scroll(look, 
                 container(page.max_width(CONTENT_W))
                     .center_x(Length::Fill)
                     .padding(20),

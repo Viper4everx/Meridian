@@ -235,7 +235,7 @@ pub(super) fn share_view<'a>(h: &'a Nexus, sh: &'a ShareSheet) -> Element<'a, Me
     let count = sh.chosen.len();
     col = col
         .push(
-            scrollable(container(list).padding(iced::Padding {
+            meridian_shell::style::scroll(look, container(list).padding(iced::Padding {
                 right: 14.0,
                 ..iced::Padding::ZERO
             }))

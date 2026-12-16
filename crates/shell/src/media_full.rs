@@ -18,7 +18,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use iced::widget::{
-    button, column, container, image, mouse_area, pick_list, pin, row, scrollable, slider, stack,
+    button, column, container, image, mouse_area, pick_list, pin, row, slider, stack,
     text, Space,
 };
 use iced::{Alignment, Color, Element, Length, Point, Subscription, Task, Theme};
@@ -1282,7 +1282,7 @@ fn up_next(f: &Full) -> Element<'_, Message> {
     container(
         column![
             heading,
-            scrollable(iced::widget::Column::with_children(items).spacing(2)).height(Length::Fill)
+            meridian_shell::style::scroll(look, iced::widget::Column::with_children(items).spacing(2)).height(Length::Fill)
         ]
         .spacing(8),
     )

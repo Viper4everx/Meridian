@@ -8,7 +8,7 @@
 use std::time::Duration;
 
 use iced::widget::{
-    button, column, container, image, row, scrollable, text, text_input, Column, Space,
+    button, column, container, image, row, text, text_input, Column, Space,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
 
@@ -629,7 +629,7 @@ pub(crate) fn networks(p: &WifiPanel) -> Element<'_, Message> {
             }
         }
     }
-    container(scrollable(list)).max_height(360.0).into()
+    container(meridian_shell::style::scroll(look, list)).max_height(360.0).into()
 }
 
 /// The Bluetooth page's list: connected, paired and nearby devices (only
@@ -686,7 +686,7 @@ pub(crate) fn devices(p: &WifiPanel) -> Element<'_, Message> {
             Message::Device(d.address.clone()),
         ));
     }
-    container(scrollable(list)).max_height(360.0).into()
+    container(meridian_shell::style::scroll(look, list)).max_height(360.0).into()
 }
 
 /// Looks again when NetworkManager announces a change (networks appear

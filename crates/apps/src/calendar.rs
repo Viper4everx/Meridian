@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime};
 
 use iced::keyboard::{key::Named, Key};
 use iced::widget::{
-    button, checkbox, column, container, row, scrollable, text, text_input, Column, Row, Space,
+    button, checkbox, column, container, row, text, text_input, Column, Row, Space,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
 use meridian_config::words::{t, tf, word};
@@ -467,7 +467,7 @@ fn day_panel(c: &Calendar) -> Element<'_, Message> {
             }),
         );
     }
-    col = col.push(scrollable(list).height(Length::Shrink));
+    col = col.push(meridian_shell::style::scroll(look, list).height(Length::Shrink));
     match &c.form {
         None => col = col.push(primary(look, t("Add event"), Message::OpenForm)),
         Some(f) => {
@@ -526,7 +526,7 @@ fn day_panel(c: &Calendar) -> Element<'_, Message> {
 fn view(c: &Calendar) -> Element<'_, Message> {
     let look = c.look;
     let narrow = c.width < NARROW;
-    let panel = container(scrollable(day_panel(c)))
+    let panel = container(meridian_shell::style::scroll(look, day_panel(c)))
         .padding(14)
         .style(move |_: &Theme| container::Style {
             background: Some(Background::Color(solid(look.surface_2))),

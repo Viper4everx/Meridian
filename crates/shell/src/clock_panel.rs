@@ -7,7 +7,7 @@
 //! picked day's (Milestone 14, shared with Calendar).
 
 use futures_util::StreamExt;
-use iced::widget::{button, column, container, row, scrollable, text, Column, Row, Space};
+use iced::widget::{button, column, container, row, text, Column, Row, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
 
 use crate::dates::{self, Day};
@@ -262,7 +262,7 @@ fn notes_column(c: &Clock) -> Element<'_, Message> {
         list = list.push(note_view(c, n));
     }
     // As tall as the notifications need, scrolling beyond 300 px.
-    column![header, container(scrollable(list)).max_height(300.0)]
+    column![header, container(meridian_shell::style::scroll(look, list)).max_height(300.0)]
         .spacing(8)
         .width(NOTES_W)
         .into()

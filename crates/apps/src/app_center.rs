@@ -910,7 +910,7 @@ fn app_page<'a>(a: &'a App, d: &'a AppDetails) -> El<'a> {
         .push(header);
     if !d.screenshots.is_empty() {
         col = col.push(Space::new().height(18)).push(
-            scrollable(shots)
+            meridian_shell::style::scroll(look, shots)
                 .direction(scrollable::Direction::Horizontal(
                     scrollable::Scrollbar::default(),
                 ))
@@ -1119,7 +1119,7 @@ fn view(a: &App) -> El<'_> {
         page = page.push(container(line).padding(iced::Padding::from([12, 0]).bottom(0)));
     }
     page = page.push(body).push(Space::new().height(24));
-    let content = scrollable(
+    let content = meridian_shell::style::scroll(look, 
         container(page.max_width(CONTENT_W))
             .center_x(Length::Fill)
             .padding([0, 20]),

@@ -71,7 +71,7 @@ pub(super) fn sidebar(a: &App, full: bool) -> El<'_> {
     } else {
         Length::Fixed(SIDEBAR_W)
     };
-    container(scrollable(col.padding(12)).height(Length::Fill))
+    container(meridian_shell::style::scroll(look, col.padding(12)).height(Length::Fill))
         .width(width)
         .height(Length::Fill)
         .style(move |_: &Theme| container::Style {
@@ -124,7 +124,7 @@ pub(super) fn page_view(a: &App, narrow: bool) -> El<'_> {
         col = col.push(s);
     }
     col = col.push(Space::new().height(24));
-    scrollable(
+    meridian_shell::style::scroll(look, 
         container(col.max_width(CONTENT_W))
             .center_x(Length::Fill)
             .padding(20),

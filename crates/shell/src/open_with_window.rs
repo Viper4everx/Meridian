@@ -9,7 +9,7 @@
 
 use std::io::Write;
 
-use iced::widget::{button, checkbox, column, container, scrollable, text, Column, Row, Space};
+use iced::widget::{button, checkbox, column, container, text, Column, Row, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
 use iced_layershell::to_layer_message;
 
@@ -180,7 +180,7 @@ fn view(p: &Pick) -> Element<'_, Message> {
     for (id, name) in &r.apps {
         list = list.push(app_row(look, id, name, p.selected.as_ref() == Some(id)));
     }
-    card = card.push(scrollable(list).height(Length::Shrink));
+    card = card.push(meridian_shell::style::scroll(look, list).height(Length::Shrink));
     card = card.push(
         checkbox(p.always)
             .label(t("Always use this app for this kind of file"))

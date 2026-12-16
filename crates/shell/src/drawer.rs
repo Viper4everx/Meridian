@@ -472,7 +472,7 @@ fn view(d: &Drawer, _window: iced::window::Id) -> Element<'_, Message> {
     let body = column![
         // The accent glow along the top edge (the visual pass, D29).
         container(look.glow_edge()).padding([0.0, look.radius + 2.0]),
-        scrollable(list)
+        meridian_shell::style::scroll(look, list)
             .id(LIST_ID)
             .height(Length::Fill)
             .on_scroll(Message::Scrolled),

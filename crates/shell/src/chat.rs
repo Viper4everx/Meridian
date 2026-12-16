@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use iced::widget::{
-    button, column, container, image, mouse_area, row, scrollable, text, text_input, Column, Row,
+    button, column, container, image, mouse_area, row, text, text_input, Column, Row,
     Space,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Task, Theme};
@@ -1432,7 +1432,7 @@ impl Chat {
                 );
             }
         }
-        let list = scrollable(col.padding(8)).height(Length::Fill);
+        let list = crate::style::scroll(look, col.padding(8)).height(Length::Fill);
         let status = self.status_choice(s);
         let mut sidebar =
             container(column![list, status])
@@ -1780,7 +1780,7 @@ impl Chat {
             list = list.push(self.message_view(s, previous, m, now, offset));
             previous = Some(m);
         }
-        let list = scrollable(list)
+        let list = crate::style::scroll(look, list)
             .anchor_bottom()
             .height(Length::Fill)
             .width(Length::Fill);

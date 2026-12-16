@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use iced::keyboard::{key::Named, Key, Modifiers};
 use iced::widget::{
-    button, container, image, mouse_area, row, scrollable, text, text_input, Column, Space,
+    button, container, image, mouse_area, row, text, text_input, Column, Space,
 };
 use iced::{
     Alignment, Background, Border, Color, Element, Font, Length, Subscription, Task, Theme,
@@ -213,7 +213,7 @@ fn view(m: &App) -> Element<'_, Message> {
         .center_x(Length::Fill)
         .padding(20);
     mouse_area(
-        container(scrollable(page).height(Length::Fill))
+        container(meridian_shell::style::scroll(look, page).height(Length::Fill))
             .width(Length::Fill)
             .height(Length::Fill)
             .style(move |_: &Theme| container::Style {

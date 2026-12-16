@@ -54,7 +54,7 @@ use std::time::{Duration, Instant};
 
 use iced::keyboard::{key::Named, Key, Modifiers};
 use iced::widget::{
-    button, column, container, row, scrollable, text, text_input, Column, Row, Space,
+    button, column, container, row, text, text_input, Column, Row, Space,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
 use meridian_config::words::{t, tf};
@@ -951,7 +951,7 @@ fn tape(c: &Calculator) -> Element<'_, Message> {
     }
     column![
         Row::with_children(head).align_y(Alignment::Center),
-        scrollable(list).height(Length::Fill),
+        meridian_shell::style::scroll(look, list).height(Length::Fill),
     ]
     .spacing(8)
     .into()
@@ -1216,7 +1216,7 @@ fn finance(c: &Calculator) -> Element<'_, Message> {
     };
     column![
         forms,
-        scrollable(container(body).padding(iced::Padding::ZERO.right(12))).height(Length::Fill),
+        meridian_shell::style::scroll(look, container(body).padding(iced::Padding::ZERO.right(12))).height(Length::Fill),
     ]
     .spacing(14)
     .height(Length::Fill)

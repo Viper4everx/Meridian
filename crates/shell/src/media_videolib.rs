@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use iced::widget::{button, column, container, image, row, scrollable, stack, text, text_input, Space};
+use iced::widget::{button, column, container, image, row, stack, text, text_input, Space};
 use iced::{Alignment, Color, Element, Length, Task, Theme};
 use meridian_config::words::{t, tf};
 use meridian_shell::videos::{self, Film};
@@ -393,7 +393,7 @@ fn list<'a>(lib: &VidLib, look: Look, films: &[&Film]) -> Element<'a, Message> {
         .collect();
     column![
         header,
-        scrollable(
+        meridian_shell::style::scroll(look, 
             container(iced::widget::Column::with_children(rows)).padding(iced::Padding {
                 top: 0.0,
                 right: 16.0,
@@ -491,7 +491,7 @@ fn grid<'a>(lib: &VidLib, look: Look, films: &[&Film]) -> Element<'a, Message> {
         }
         rows.push(iced::widget::Row::with_children(line).spacing(10).into());
     }
-    scrollable(container(iced::widget::Column::with_children(rows).spacing(10)).padding([4, 16]))
+    meridian_shell::style::scroll(look, container(iced::widget::Column::with_children(rows).spacing(10)).padding([4, 16]))
         .height(Length::Fill)
         .into()
 }

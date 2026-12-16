@@ -1,6 +1,6 @@
 //! Colors and sizes, from theme/tokens.toml.
 
-use iced::widget::{button, container};
+use iced::widget::{button, container, scrollable};
 use iced::{Background, Border, Color, Theme};
 use meridian_config::Tokens;
 
@@ -498,6 +498,75 @@ impl Look {
         self
     }
 
+    /// Meridian's scroll bar (your choice, D106): nothing shows until the
+    /// mouse is over the list; then a thin pill in the theme's colour,
+    /// which grows to full width when pointed at or dragged. Use with
+    /// [`scroll_bar`].
+    pub fn scroller(self) -> impl Fn(&Theme, scrollable::Status) -> scrollable::Style {
+        move |_, status| {
+            use scrollable::Status;
+            // How the bar shows: 0 hidden, 1 thin, 2 wide.
+            let (vertical, horizontal) = match status {
+                Status::Active { .. } => (0, 0),
+                Status::Hovered {
+                    is_vertical_scrollbar_hovered: v,
+                    is_horizontal_scrollbar_hovered: h,
+                    ..
+                } => (if v { 2 } else { 1 }, if h { 2 } else { 1 }),
+                Status::Dragged {
+                    is_vertical_scrollbar_dragged: v,
+                    is_horizontal_scrollbar_dragged: h,
+                    ..
+                } => (if v { 2 } else { 1 }, if h { 2 } else { 1 }),
+            };
+            let accent = self.accent;
+            let rail = |how: u8, across: f32| -> scrollable::Rail {
+                let clear = Color::TRANSPARENT;
+                let background = match how {
+                    0 => Background::Color(clear),
+                    // Thin: only the middle half of the bar is painted.
+                    1 => Background::Gradient(iced::Gradient::Linear(
+                        iced::gradient::Linear::new(iced::Radians(across))
+                            .add_stop(0.0, clear)
+                            .add_stop(0.249, clear)
+                            .add_stop(0.25, accent)
+                            .add_stop(0.75, accent)
+                            .add_stop(0.751, clear)
+                            .add_stop(1.0, clear),
+                    )),
+                    _ => Background::Color(accent),
+                };
+                scrollable::Rail {
+                    background: None,
+                    border: Border::default(),
+                    scroller: scrollable::Scroller {
+                        background,
+                        border: Border {
+                            radius: (BAR / 2.0).into(),
+                            ..Border::default()
+                        },
+                    },
+                }
+            };
+            scrollable::Style {
+                container: container::Style::default(),
+                vertical_rail: rail(vertical, std::f32::consts::FRAC_PI_2),
+                horizontal_rail: rail(horizontal, std::f32::consts::PI),
+                gap: None,
+                auto_scroll: scrollable::AutoScroll {
+                    background: Background::Color(self.surface),
+                    border: Border {
+                        radius: 99.0.into(),
+                        color: self.line,
+                        width: 1.0,
+                    },
+                    shadow: iced::Shadow::default(),
+                    icon: self.text,
+                },
+            }
+        }
+    }
+
     /// The shared panel box: depth, the accent border, rounded corners.
     pub fn panel(self) -> impl Fn(&Theme) -> container::Style {
         move |_| container::Style {
@@ -699,4 +768,28 @@ mod visual_tests {
         let c = over(Color::WHITE, 0.5, Color::BLACK);
         assert!((c.r - 0.5).abs() < 1e-6 && c.a == 1.0);
     }
+}
+
+/// How wide Meridian's scroll bar is when pointed at (half that, thin).
+const BAR: f32 = 8.0;
+
+/// Meridian's scroll bar's size (D106): goes with [`Look::scroller`].
+pub fn scroll_bar() -> scrollable::Direction {
+    scrollable::Direction::Vertical(
+        scrollable::Scrollbar::new()
+            .width(BAR)
+            .scroller_width(BAR)
+            .margin(2),
+    )
+}
+
+/// A scrolling area with Meridian's scroll bar (D106), in place of iced's
+/// `scrollable(...)`.
+pub fn scroll<'a, M: 'a>(
+    look: Look,
+    content: impl Into<iced::Element<'a, M>>,
+) -> iced::widget::Scrollable<'a, M> {
+    iced::widget::scrollable(content)
+        .direction(scroll_bar())
+        .style(look.scroller())
 }

@@ -11,7 +11,7 @@
 
 use std::time::Duration;
 
-use iced::widget::{button, column, container, scrollable, text, text_input, Column, Space};
+use iced::widget::{button, column, container, text, text_input, Column, Space};
 use iced::{
     Alignment, Background, Border, Color, Element, Font, Length, Subscription, Task, Theme,
 };
@@ -496,7 +496,7 @@ fn table(a: &App) -> Element<'_, Message> {
         h
     }))
     .padding(iced::Padding::from([8, 8]));
-    container(column![header_line, scrollable(list).height(Length::Fill)])
+    container(column![header_line, meridian_shell::style::scroll(look, list).height(Length::Fill)])
         .height(Length::Fill)
         .style(move |_: &Theme| container::Style {
             background: Some(Background::Color(look.surface)),

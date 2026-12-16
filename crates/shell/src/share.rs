@@ -7,7 +7,7 @@
 //! portal. **Cancel** or Escape shares nothing (exit code 1). Nothing is
 //! chosen in advance, so Enter alone shares nothing by accident.
 
-use iced::widget::{button, column, container, row, scrollable, text, Column, Space};
+use iced::widget::{button, column, container, row, text, Column, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
 use iced_layershell::to_layer_message;
 
@@ -242,7 +242,7 @@ fn view(s: &Share) -> Element<'_, Message> {
             .color(look.text_2)
             .into()
     } else {
-        scrollable(list).height(Length::Shrink).into()
+        meridian_shell::style::scroll(look, list).height(Length::Shrink).into()
     };
     let mut buttons = vec![
         action(look, t("Cancel"), Some(Message::Cancel), false),

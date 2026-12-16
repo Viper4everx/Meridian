@@ -18,7 +18,7 @@ mod settings_sys;
 use std::collections::HashSet;
 
 use iced::widget::{
-    button, container, image, row, scrollable, text, text_input, Column, Row, Space,
+    button, container, image, row, text, text_input, Column, Row, Space,
 };
 use iced::{
     Alignment, Background, Border, Color, Element, Font, Length, Subscription, Task, Theme,

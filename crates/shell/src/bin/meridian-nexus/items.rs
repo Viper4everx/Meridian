@@ -277,7 +277,7 @@ pub(super) fn content(h: &Nexus) -> Element<'_, Message> {
             for i in count..room {
                 col = col.push(filler_row(h.look, i));
             }
-            scrollable(col.width(Length::Fill))
+            meridian_shell::style::scroll(look, col.width(Length::Fill))
                 .height(Length::Fill)
                 .width(Length::Fill)
                 .into()
@@ -293,7 +293,7 @@ pub(super) fn content(h: &Nexus) -> Element<'_, Message> {
     // Clicking the empty space below the items clears the selection; a
     // right-click there opens the folder's own menu.
     mouse_area(
-        scrollable(container(items).padding([8, 16]).width(Length::Fill))
+        meridian_shell::style::scroll(look, container(items).padding([8, 16]).width(Length::Fill))
             .height(Length::Fill)
             .width(Length::Fill),
     )

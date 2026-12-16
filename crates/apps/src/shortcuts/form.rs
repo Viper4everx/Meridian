@@ -121,7 +121,7 @@ pub(super) fn form_view<'a>(m: &'a App, form: &'a Form) -> Element<'a, Message> 
                     Message::FormApp(a.id.clone()),
                 ));
             }
-            column![filter_box, scrollable(list).height(150)]
+            column![filter_box, meridian_shell::style::scroll(look, list).height(150)]
                 .spacing(6)
                 .into()
         }
@@ -158,7 +158,7 @@ pub(super) fn form_view<'a>(m: &'a App, form: &'a Form) -> Element<'a, Message> 
                     Message::FormFile(p.clone()),
                 ));
             }
-            column![filter_box, scrollable(list).height(150)]
+            column![filter_box, meridian_shell::style::scroll(look, list).height(150)]
                 .spacing(6)
                 .into()
         }

@@ -32,7 +32,7 @@ use std::time::Duration;
 
 mod friend_qr;
 
-use iced::widget::{button, column, container, row, scrollable, text, text_input, Column, Space};
+use iced::widget::{button, column, container, row, text, text_input, Column, Space};
 use iced::{Alignment, Background, Border, Color, Element, Length, Subscription, Task, Theme};
 use meridian_homenet::book::{Book, ContactState};
 use meridian_shell::home_source::{self, Backend, WorkStatus};
@@ -852,7 +852,7 @@ fn view(c: &Contacts) -> Element<'_, Message> {
         );
     }
     page = page.push(Space::new().height(10));
-    scrollable(container(page).center_x(Length::Fill))
+    meridian_shell::style::scroll(look, container(page).center_x(Length::Fill))
         .height(Length::Fill)
         .into()
 }
