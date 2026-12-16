@@ -1,0 +1,26 @@
+# Glues the test ISO pieces back together and puts the one file on the
+# Releases page, so it can be downloaded with a click. Lives only on the
+# iso-test branch.
+name: Test ISO download page
+on:
+  push:
+    branches: [iso-test]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Glue the pieces and check the fingerprint
+        run: |
+          cat parts/iso.part* > amana-20261216-milestone-19-amd64.iso
+          echo "58726718b0bf062f0f23bd0a20d96eefc8f8c7127a39699dff3fc0841fc12b09  amana-20261216-milestone-19-amd64.iso" | sha256sum -c -
+      - name: Make the download page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create test-20261216-build27 amana-20261216-milestone-19-amd64.iso \
+            --repo "$GITHUB_REPOSITORY" --target iso-test --prerelease \
+            --title "Test ISO 2026-12-16 (scroll bar, window corners)" \
+            --notes "Amana test version. New: a thin scroll bar everywhere that only shows when the mouse is over a list and widens when pointed at (D106); Appearance Studio, Theme page, Window corners: Theme's own, Round or Square (D107). Also: Amana's media player (solid panels, matched to the design, sound output button, Media Player pill from the app drawer). To test the player without files, type in a terminal: mpv --o=Music/Tone.ogg av://lavfi:sine=440:d=60 SHA-256 58726718b0bf062f0f23bd0a20d96eefc8f8c7127a39699dff3fc0841fc12b09. Steps for the USB stick: docs/usb.md on main."
