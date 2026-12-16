@@ -1160,9 +1160,9 @@ fn frame_element(
         shadow: if style.maximized || !style.title_bar || islands {
             0.0
         } else if focused {
-            0.32
+            0.45
         } else {
-            0.2
+            0.24
         },
         shape: if style.maximized || !style.title_bar {
             crate::shaders::PLAIN
