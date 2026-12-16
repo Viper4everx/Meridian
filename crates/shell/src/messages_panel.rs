@@ -11,8 +11,8 @@
 
 use std::path::PathBuf;
 
-use iced::widget::{canvas, container, mouse_area, pin, stack, Space};
-use iced::{Border, Color, Element, Length, Point, Rectangle, Renderer, Size, Subscription, Task, Theme};
+use iced::widget::{container, image, mouse_area, pin, stack, Space};
+use iced::{Border, Color, Element, Length, Point, Size, Subscription, Task, Theme};
 use serde::{Deserialize, Serialize};
 
 use crate::panel;
@@ -230,38 +230,42 @@ pub(crate) fn update(p: &mut PanelState, message: Message) -> Task<Message> {
     Task::none()
 }
 
-/// Three crisp diagonal grip lines drawn with vector paths (replaces the
-/// generic Unicode triangle character).
-struct ResizeGrip {
-    color: Color,
-}
-
-impl canvas::Program<Message> for ResizeGrip {
-    type State = ();
-
-    fn draw(
-        &self,
-        _state: &(),
-        renderer: &Renderer,
-        _theme: &Theme,
-        bounds: Rectangle,
-        _cursor: iced::mouse::Cursor,
-    ) -> Vec<canvas::Geometry> {
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-        let stroke = canvas::Stroke::default()
-            .with_color(self.color)
-            .with_width(1.4)
-            .with_line_cap(canvas::LineCap::Round);
-        let h = bounds.height;
-        for off in [3.0_f32, 7.0, 11.0] {
-            let path = canvas::Path::line(
-                Point::new(3.0, h - 3.0 - off),
-                Point::new(3.0 + off, h - 3.0),
-            );
-            frame.stroke(&path, stroke);
-        }
-        vec![frame.into_geometry()]
+/// Draws three crisp anti-aliased diagonal grip lines with `tiny-skia`
+/// (replaces the generic Unicode triangle character without needing `canvas`).
+fn grip_handle(color: Color) -> image::Handle {
+    let size = CORNER as u32;
+    let Some(mut pixmap) = tiny_skia::Pixmap::new(size, size) else {
+        return image::Handle::from_rgba(1, 1, vec![0, 0, 0, 0]);
+    };
+    let mut pb = tiny_skia::PathBuilder::new();
+    let h = size as f32;
+    for off in [3.0_f32, 7.0, 11.0] {
+        pb.move_to(3.0, h - 3.0 - off);
+        pb.line_to(3.0 + off, h - 3.0);
     }
+    if let Some(path) = pb.finish() {
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color_rgba8(
+            (color.r.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (color.g.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (color.b.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (color.a.clamp(0.0, 1.0) * 255.0).round() as u8,
+        );
+        paint.anti_alias = true;
+        let stroke = tiny_skia::Stroke {
+            width: 1.4,
+            line_cap: tiny_skia::LineCap::Round,
+            ..Default::default()
+        };
+        pixmap.stroke_path(
+            &path,
+            &paint,
+            &stroke,
+            tiny_skia::Transform::identity(),
+            None,
+        );
+    }
+    image::Handle::from_rgba(size, size, pixmap.take())
 }
 
 /// The corner's grip: three crisp diagonal lines, at the bottom left.
@@ -274,7 +278,7 @@ fn corner<'a>(look: Look, resizing: bool) -> Element<'a, Message> {
             ..look.text_2
         }
     };
-    let grip = canvas(ResizeGrip { color }).width(CORNER).height(CORNER);
+    let grip = image(grip_handle(color)).width(CORNER).height(CORNER);
     // Presses on it are recognised from the pointer's position (update).
     mouse_area(grip)
         .interaction(iced::mouse::Interaction::ResizingDiagonallyDown)
