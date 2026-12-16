@@ -2679,3 +2679,17 @@ corners and font:**
   other look settings. Words in all 13 languages.
 - **Seen in the test computer:** the setting under the themes; Square
   made the window corners square at once; Round brought them back.
+
+## D108. A test song and film clip in test ISOs (2026-12-16)
+
+- **Your request:** the test computer has no internet and can't take
+  copy and paste, so test ISOs now come with a 20-second test song in
+  Music ("Test Song", a short made-up tune by "Amana") and a 20-second
+  film clip in Videos ("Test Clip", coloured test pictures with the same
+  tune), ready to open in Nexus or the media player.
+- **Test ISOs only:** the build tool puts them in only when asked
+  (`xtask iso --test-media`); a real release leaves them out. They go in
+  `/etc/skel`, so every new account gets a copy, including the live
+  session. The files are in `system/test-media/` (about 1.3 MB).
+- Both were made with mpv itself (a made-up tune and test pictures), so
+  they are free to share.

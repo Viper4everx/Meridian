@@ -185,6 +185,28 @@ pub struct Repo<'a> {
 }
 
 /// Builds the complete live-build `config/` folder at `config_dir`.
+/// Test ISOs only (`--test-media`): the 20-second test song and film clip
+/// from system/test-media go into every new person's Music and Videos
+/// (copied from /etc/skel when the account is made), so the media player
+/// can be tried without files or internet.
+pub fn add_test_media(root: &Path, config_dir: &Path) -> Result<()> {
+    let skel = config_dir.join("includes.chroot/etc/skel");
+    for entry in fs::read_dir(root.join("system/test-media"))? {
+        let path = entry?.path();
+        let Some(name) = path.file_name() else { continue };
+        let folder = match path.extension().and_then(|e| e.to_str()) {
+            Some("ogg" | "mp3" | "flac" | "opus") => "Music",
+            Some("mp4" | "mkv" | "webm") => "Videos",
+            _ => continue,
+        };
+        let dir = skel.join(folder);
+        fs::create_dir_all(&dir)?;
+        fs::copy(&path, dir.join(name))
+            .with_context(|| format!("copying {}", path.display()))?;
+    }
+    Ok(())
+}
+
 pub fn render(
     repo: &Repo<'_>,
     config_dir: &Path,

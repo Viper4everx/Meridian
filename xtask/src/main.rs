@@ -82,6 +82,10 @@ enum Task {
         /// them (they must have been built on Debian 13).
         #[arg(long)]
         prebuilt: Option<PathBuf>,
+        /// Test ISOs only: put a 20-second test song and film clip (from
+        /// system/test-media) in every new person's Music and Videos.
+        #[arg(long)]
+        test_media: bool,
     },
 }
 
@@ -161,6 +165,7 @@ fn main() -> Result<()> {
             security_mirror,
             brave_mirror,
             prebuilt,
+            test_media,
         } => {
             let date = match date {
                 Some(date) => date::validate(&date)?,
@@ -182,6 +187,9 @@ fn main() -> Result<()> {
                 &project.image,
                 Some(&programs),
             )?;
+            if test_media {
+                render::add_test_media(&project.root, &build_dir.join("config"))?;
+            }
 
             // Brave's repository while building (the finished system uses
             // the official address, from archives/brave.list.binary).
