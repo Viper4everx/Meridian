@@ -372,6 +372,11 @@ impl Chat {
     /// When to look for news. Home and work chat say when something
     /// changed, so nothing runs in between; the made-up source is files on
     /// this computer, looked at once a second.
+    /// Whether there are any conversations or messages to show yet.
+    pub fn is_empty(&self) -> bool {
+        self.known.is_empty()
+    }
+
     /// A height that fits the open conversation list and messages without
     /// leaving a big empty box when there are only a few.
     pub fn preferred_height(&self) -> f32 {

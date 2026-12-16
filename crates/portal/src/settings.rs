@@ -229,7 +229,7 @@ mod tests {
         let values: HashMap<_, _> = look.values().into_iter().collect();
         assert_eq!(values["color-scheme"], OwnedValue::from(1u32));
         let light = meridian_config::appearance::resolve(&tokens, |k| {
-            (k == "theme").then(|| "nordic_frost".to_string())
+            (k == "theme").then(|| "riced".to_string())
         });
         let look = Look::from_appearance(&light);
         assert!(!look.dark);

@@ -28,11 +28,13 @@ pub const LARGE: Size = Size {
     width: 900.0,
     height: 640.0,
 };
-/// Never smaller than this: text would be cut off (window-sizes.md).
+/// Never smaller than this: text wraps cleanly in single-column mode.
 pub const MIN: Size = Size {
-    width: 560.0,
-    height: 360.0,
+    width: 360.0,
+    height: 240.0,
 };
+/// Sleek width when no contacts or conversations exist yet.
+const EMPTY_W: f32 = 380.0;
 const CORNER: f32 = 18.0;
 
 pub(crate) struct PanelState {
@@ -127,9 +129,15 @@ impl PanelState {
     /// picture, so it is easy to catch).
     fn effective_size(&self) -> Size {
         if self.auto_height && !self.resizing {
-            let max_h = self.room().height.max(240.0);
+            let room = self.room();
+            let w = if self.chat.is_empty() {
+                EMPTY_W.min(room.width.max(MIN.width))
+            } else {
+                self.size.width
+            };
+            let max_h = room.height.max(MIN.height);
             let h = self.chat.preferred_height().min(max_h);
-            Size::new(self.size.width, h)
+            Size::new(w, h)
         } else {
             self.size
         }
@@ -146,18 +154,23 @@ impl PanelState {
     }
 
     fn left(&self) -> f32 {
+        let w = self.effective_size().width;
         match self.right {
-            Some(r) => (r - self.size.width).max(panel::EDGE),
-            None => self.place_left(),
+            Some(r) => (r - w).max(panel::EDGE),
+            None => self.place_left_for(w),
         }
     }
 
     /// Under the Messages icon; from the keyboard (no click), at the right.
     fn place_left(&self) -> f32 {
+        self.place_left_for(self.size.width)
+    }
+
+    fn place_left_for(&self, w: f32) -> f32 {
         if self.click_x > 0.0 {
-            panel::left(self.click_x, self.size.width, self.screen.width)
+            panel::left(self.click_x, w, self.screen.width)
         } else {
-            (self.screen.width - self.size.width - panel::EDGE).max(panel::EDGE)
+            (self.screen.width - w - panel::EDGE).max(panel::EDGE)
         }
     }
 }
@@ -179,7 +192,7 @@ pub(crate) fn update(p: &mut PanelState, message: Message) -> Task<Message> {
             p.screen = size;
             p.size = fit(p.size, p.room());
             p.right = Some(p.place_left() + p.size.width);
-            p.chat.width = p.size.width;
+            p.chat.width = p.effective_size().width;
         }
         Message::Pointer(at) => {
             p.pointer = Some(at);
@@ -379,7 +392,11 @@ pub(crate) fn open(click_x: f32, conversation: Option<String>) -> PanelState {
     let rtl = meridian_shell::style::is_rtl();
     let size = load_size();
     let mut chat = Chat::new(look, rtl, Mode::Compact, conversation);
-    chat.width = size.width;
+    if chat.is_empty() {
+        chat.width = EMPTY_W;
+    } else {
+        chat.width = size.width;
+    }
     PanelState {
         look,
         chat,
@@ -404,7 +421,7 @@ mod tests {
         assert_eq!(fit(Size::new(100.0, 100.0), room), MIN);
         assert_eq!(fit(Size::new(5000.0, 5000.0), room), room);
         assert_eq!(fit(COMPACT, room), COMPACT);
-        // A tiny screen still keeps the minimum (text is never cut off).
-        assert_eq!(fit(COMPACT, Size::new(400.0, 300.0)), MIN);
+        // A small screen clamps cleanly to the screen size.
+        assert_eq!(fit(COMPACT, Size::new(400.0, 300.0)), Size::new(400.0, 300.0));
     }
 }

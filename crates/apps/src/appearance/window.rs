@@ -16,18 +16,15 @@ pub(super) fn page_body(a: &App) -> Element<'_, Message> {
                     &[
                         "cosmic",
                         "executive_pro",
-                        "executive_light",
-                        "obsidian_glow",
                         "smoked_bento",
                         "prism_glass",
                         "grid_matte",
-                        "nordic_frost",
                         "riced",
                     ],
                 ),
                 (
                     t("Craft & Warmth"),
-                    &["paper", "swiss_ink", "espresso", "strawberry_ribbon"],
+                    &["swiss_ink", "espresso", "strawberry_ribbon"],
                 ),
                 (
                     t("Tactical & Retro"),

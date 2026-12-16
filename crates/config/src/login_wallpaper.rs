@@ -210,7 +210,7 @@ mod tests {
     fn theme_colours_go_through_a_file() {
         let tokens = crate::Tokens::installed_or_built_in();
         let look = crate::appearance::resolve(&tokens, |key| {
-            (key == "theme").then(|| "nordic_frost".to_string())
+            (key == "theme").then(|| "riced".to_string())
         });
         let colors = LoginColors::from_look(&look.colors);
         let line = colors.to_line();

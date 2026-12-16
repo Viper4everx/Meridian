@@ -12,7 +12,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 
 /// The wallpapers: file name and the name people see.
-pub const WALLPAPERS: [(&str, &str); 9] = [
+pub const WALLPAPERS: [(&str, &str); 17] = [
     ("tide", "Tide"),
     ("ridges", "Ridges"),
     ("aurora", "Aurora"),
@@ -23,6 +23,14 @@ pub const WALLPAPERS: [(&str, &str); 9] = [
     ("mist", "Mist"),
     ("cipher", "Cipher"),
     ("jade", "Jade"),
+    ("nebula", "Nebula"),
+    ("slate", "Slate"),
+    ("neon_night", "Neon Night"),
+    ("roast", "Roast"),
+    ("blush", "Blush"),
+    ("skyline", "Skyline"),
+    ("phosphor", "Phosphor"),
+    ("foundry", "Foundry"),
 ];
 
 /// The sizes written, and the preview.
@@ -90,6 +98,14 @@ fn paint(name: &str, u: f32, v: f32, aa: f32) -> Rgb {
         "mist" => layered(u, v, aa, &MIST),
         "cipher" => layered(u, v, aa, &CIPHER),
         "jade" => layered(u, v, aa, &JADE),
+        "nebula" => nebula(u, v),
+        "slate" => slate(u, v),
+        "neon_night" => neon_night(u, v, aa),
+        "roast" => roast(u, v, aa),
+        "blush" => blush(u, v),
+        "skyline" => skyline(u, v),
+        "phosphor" => phosphor(u, v),
+        "foundry" => foundry(u, v, aa),
         _ => bloom(u, v),
     }
 }
@@ -298,6 +314,136 @@ const JADE: Layered = Layered {
     rough: 0.3,
     vignette: 0.4,
 };
+/// Cosmic: deep space starfield with swirling violet-and-cyan nebula clouds.
+fn nebula(u: f32, v: f32) -> Rgb {
+    let mut c = mix(hex(0x03_01_0A), hex(0x0B_05_24), v.powf(0.85));
+    let dx = (u - 0.5) * 16.0 / 9.0;
+    let dy = v - 0.48;
+    let swirl = (dx * 1.9 + (dy * 3.2).sin() * 0.45).cos() * 0.5 + 0.5;
+    let cloud1 = (-(dx * dx * 0.9 + (dy - 0.1 * (dx * 1.5).sin()).powi(2) * 5.5)).exp();
+    let cloud2 = (-((dx - 0.35).powi(2) * 1.4 + (dy + 0.12).powi(2) * 4.5)).exp();
+    c = add(c, hex(0xC0_84_FC), cloud1 * (0.35 + 0.45 * swirl));
+    c = add(c, hex(0x38_BD_F8), cloud2 * 0.42);
+    // Crisp stars on two repeatable grids.
+    let gx = (u * 260.0) as u32;
+    let gy = (v * 146.0) as u32;
+    let fx = (u * 260.0).fract() - 0.5;
+    let fy = (v * 146.0).fract() - 0.5;
+    let h = hash(gx, gy, 42);
+    if h > 0.975 {
+        let d = (fx * fx + fy * fy).sqrt();
+        let star = (1.0 - d * 2.8).clamp(0.0, 1.0).powi(2);
+        let tint = if h > 0.992 { hex(0xC0_84_FC) } else { hex(0xFF_FF_FF) };
+        c = add(c, tint, star * 0.95);
+    }
+    c
+}
+
+/// Executive Pro: sleek diagonal glass light beams over deep slate.
+fn slate(u: f32, v: f32) -> Rgb {
+    let mut c = mix(hex(0x07_09_0F), hex(0x11_18_27), (u * 0.35 + v * 0.65).clamp(0.0, 1.0));
+    let beam1 = (-((u * 0.78 - v * 0.95 + 0.12) * 4.5).powi(2)).exp();
+    let beam2 = (-((u * 0.78 - v * 0.95 - 0.24) * 6.5).powi(2)).exp();
+    let orb = (-(((u - 0.80) * 16.0 / 9.0).powi(2) * 1.4 + (v - 0.22).powi(2) * 3.0)).exp();
+    c = add(c, hex(0x3B_82_F6), beam1 * 0.22 + orb * 0.28);
+    c = add(c, hex(0x60_A5_FA), beam2 * 0.14);
+    c
+}
+
+/// Cyberpunk: synthwave split horizon sun + cyan perspective laser grid.
+fn neon_night(u: f32, v: f32, aa: f32) -> Rgb {
+    let horizon = 0.56;
+    if v < horizon {
+        let mut c = mix(hex(0x09_05_14), hex(0x28_09_2E), (v / horizon).powf(1.4));
+        let sx = (u - 0.5) * 16.0 / 9.0;
+        let sy = v - 0.42;
+        let r = (sx * sx + sy * sy).sqrt();
+        let in_sun = 1.0 - smoothstep(0.22 - aa, 0.22 + aa, r);
+        let stripe = if v > 0.36 { ((v * 58.0).sin() > -0.25) as i32 as f32 } else { 1.0 };
+        let sun_col = mix(hex(0xFF_2A_85), hex(0xFC_EE_09), (1.0 - (v - 0.20) / 0.36).clamp(0.0, 1.0));
+        c = mix(c, sun_col, in_sun * stripe * 0.92);
+        let halo = (-r * 4.2).exp();
+        add(c, hex(0xFF_2A_85), halo * 0.45)
+    } else {
+        let d = (v - horizon).max(0.008);
+        let gx = ((u - 0.5) / d * 0.45).fract().abs();
+        let gz = (0.14 / d).fract();
+        let lx = 1.0 - smoothstep(0.03, 0.08, gx.min(1.0 - gx));
+        let lz = 1.0 - smoothstep(0.04, 0.10, gz.min(1.0 - gz));
+        let grid = (lx + lz).clamp(0.0, 1.0) * (d * 3.0).clamp(0.15, 1.0);
+        let base = mix(hex(0x1E_08_2A), hex(0x06_04_0F), (d * 2.2).clamp(0.0, 1.0));
+        add(base, hex(0x00_F0_FF), grid * 0.55)
+    }
+}
+
+/// Espresso: warm golden crema ribbons flowing over dark roast.
+fn roast(u: f32, v: f32, aa: f32) -> Rgb {
+    let mut c = mix(hex(0x12_0C_0A), hex(0x28_1A_12), v.powf(0.85));
+    for i in 0..3 {
+        let k = i as f32;
+        let ribbon_v = 0.34 + k * 0.16 + 0.10 * (TAU * (u * 0.8 + k * 0.18)).sin();
+        let dist = (v - ribbon_v).abs();
+        let band = (-dist * dist * (85.0 + k * 30.0)).exp();
+        let edge = (-((dist - 0.002) / (aa * 4.0 + 0.003)).powi(2)).exp();
+        c = add(c, hex(0xD9_77_06), band * 0.24);
+        c = add(c, hex(0xFB_BF_24), edge * 0.14);
+    }
+    c
+}
+
+/// Strawberry Ribbon: soft overlapping pastel silk orbs and rose bloom.
+fn blush(u: f32, v: f32) -> Rgb {
+    let mut c = mix(hex(0xFF_FA_FD), hex(0xFF_E4_EE), (u * 0.4 + v * 0.6).clamp(0.0, 1.0));
+    let orbs = [
+        (0.24, 0.34, 0.30, 0xFF_C4_D8, 0.48),
+        (0.72, 0.28, 0.26, 0xFD_A4_AF, 0.36),
+        (0.56, 0.72, 0.36, 0xFB_71_96, 0.24),
+        (0.82, 0.76, 0.22, 0xE1_1D_48, 0.12),
+    ];
+    for (ox, oy, rad, col, alpha) in orbs {
+        let d = (((u - ox) * 16.0 / 9.0).powi(2) + (v - oy).powi(2)).sqrt();
+        let k = smoothstep(rad + 0.08, rad - 0.08, d);
+        c = mix(c, hex(col), k * alpha);
+    }
+    c
+}
+
+/// Riced: airy sunlit pastel sky with soft drifting clouds.
+fn skyline(u: f32, v: f32) -> Rgb {
+    let mut c = mix(hex(0xF0_F9_FF), hex(0xBA_E6_FD), v.powf(0.95));
+    let puffs = [(0.26, 0.64, 0.26), (0.42, 0.60, 0.30), (0.58, 0.65, 0.24), (0.76, 0.62, 0.28)];
+    for (px, py, rad) in puffs {
+        let d = (((u - px) * 16.0 / 9.0).powi(2) + ((v - py) * 1.6).powi(2)).sqrt();
+        let k = smoothstep(rad + 0.14, rad - 0.10, d);
+        c = mix(c, hex(0xFF_FF_FF), k * 0.58);
+    }
+    let glow = (-(((u - 0.22) * 16.0 / 9.0).powi(2) + (v - 0.22).powi(2) * 2.5)).exp();
+    mix(c, hex(0xFF_FF_FF), glow * 0.45)
+}
+
+/// CRT Terminal: phosphor green cathode glow, fine scanlines, and radar ring.
+fn phosphor(u: f32, v: f32) -> Rgb {
+    let cx = (u - 0.5) * 16.0 / 9.0;
+    let cy = v - 0.5;
+    let r = (cx * cx + cy * cy).sqrt();
+    let glow = (-r * 2.4).exp();
+    let ring = (-((r - 0.34) * 55.0).powi(2)).exp() + (-((r - 0.58) * 55.0).powi(2)).exp() * 0.5;
+    let scan = 0.78 + 0.22 * (v * 360.0).sin();
+    let base = add(hex(0x02_06_02), hex(0x33_FF_66), glow * 0.16 + ring * 0.18);
+    [base[0] * scan, base[1] * scan, base[2] * scan]
+}
+
+/// Industrial: brushed steel slate with crisp diagonal hazard accent beam.
+fn foundry(u: f32, v: f32, aa: f32) -> Rgb {
+    let mut c = mix(hex(0x11_13_17), hex(0x1E_22_29), (u * 0.3 + v * 0.7).clamp(0.0, 1.0));
+    let diag = u * 0.75 + v * 0.85;
+    let stripe1 = 1.0 - smoothstep(0.025 - aa, 0.025 + aa, (diag - 1.08).abs());
+    let stripe2 = 1.0 - smoothstep(0.008 - aa, 0.008 + aa, (diag - 1.15).abs());
+    c = mix(c, hex(0xFF_5C_00), stripe1 * 0.85);
+    c = mix(c, hex(0xF5_9E_0B), stripe2 * 0.65);
+    let forge = (-(((u - 0.78) * 16.0 / 9.0).powi(2) + (v - 0.76).powi(2) * 3.0)).exp();
+    add(c, hex(0xFF_5C_00), forge * 0.18)
+}
 
 fn layered(u: f32, v: f32, aa: f32, p: &Layered) -> Rgb {
     let mut c = mix(hex(p.top), hex(p.bottom), v.powf(0.9));

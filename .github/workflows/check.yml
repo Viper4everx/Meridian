@@ -41,7 +41,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: debian-trixie-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: debian-trixie-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
             debian-trixie-cargo-
 

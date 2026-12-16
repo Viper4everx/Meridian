@@ -3,17 +3,17 @@
 # ~/.config/meridian/ and win over this file, unless IT has locked the setting.
 # See crates/config/src/appearance.rs for every value.
 
-# grid_matte (default), obsidian_glow, smoked_bento, cyberpunk, riced,
+# grid_matte (default), smoked_bento, cyberpunk, riced,
 # army_green, swiss_ink, prism_glass, strawberry_ribbon, industrial,
-# futuristic, paper, nordic_frost, espresso, crt_terminal, mecha_cockpit,
-# custom (D88).
+# futuristic, espresso, crt_terminal, mecha_cockpit, cosmic,
+# executive_pro, custom (D88).
 theme = "grid_matte"
 
 # Light, Dark or Auto (Milestone 14): "manual" uses the theme above; "light"
 # and "dark" use the themes below; "auto" uses the light one from 7:00 to
 # 19:00 and the dark one at night.
 mode = "manual"
-light_theme = "nordic_frost"
+light_theme = "riced"
 dark_theme = "grid_matte"
 
 # Accent color: selections, switches, the focused window's outline.

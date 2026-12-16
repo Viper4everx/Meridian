@@ -53,9 +53,8 @@ pub const MAX_BAR_TRANSPARENCY: u8 = 80;
 
 /// The themes, in the order Appearance Studio shows them (D88, from your
 /// theme files). Grid Matte is [`Tokens::dark`].
-pub const THEMES: [(&str, &str); 20] = [
+pub const THEMES: [(&str, &str); 16] = [
     ("grid_matte", "Grid Matte"),
-    ("obsidian_glow", "Obsidian Glow"),
     ("smoked_bento", "Smoked Bento"),
     ("cyberpunk", "Cyberpunk"),
     ("riced", "Riced"),
@@ -65,14 +64,11 @@ pub const THEMES: [(&str, &str); 20] = [
     ("strawberry_ribbon", "Strawberry Ribbon"),
     ("industrial", "Industrial"),
     ("futuristic", "Futuristic"),
-    ("paper", "Paper"),
-    ("nordic_frost", "Nordic Frost"),
     ("espresso", "Espresso"),
     ("crt_terminal", "CRT Terminal"),
     ("mecha_cockpit", "Mecha Cockpit"),
     ("cosmic", "Cosmic"),
     ("executive_pro", "Executive Pro"),
-    ("executive_light", "Executive Light"),
     ("custom", "Custom"),
 ];
 
@@ -80,7 +76,7 @@ pub const THEMES: [(&str, &str); 20] = [
 pub const WALLPAPER_DIR: &str = "/usr/share/backgrounds/meridian";
 /// The wallpapers drawn for Meridian: key, name shown. Plus "grey", the
 /// plain grey of the blueprint, drawn by the compositor itself.
-pub const WALLPAPERS: [(&str, &str); 9] = [
+pub const WALLPAPERS: [(&str, &str); 17] = [
     ("tide", "Tide"),
     ("ridges", "Ridges"),
     ("aurora", "Aurora"),
@@ -90,6 +86,14 @@ pub const WALLPAPERS: [(&str, &str); 9] = [
     ("mist", "Mist"),
     ("cipher", "Cipher"),
     ("jade", "Jade"),
+    ("nebula", "Nebula"),
+    ("slate", "Slate"),
+    ("neon_night", "Neon Night"),
+    ("roast", "Roast"),
+    ("blush", "Blush"),
+    ("skyline", "Skyline"),
+    ("phosphor", "Phosphor"),
+    ("foundry", "Foundry"),
 ];
 /// The wallpaper when nothing is chosen.
 pub const DEFAULT_WALLPAPER: &str = "tide";
@@ -263,6 +267,8 @@ pub struct Appearance {
     pub island_outline: bool,
     /// Messaging is used: the top bar shows its icon (D67, your request).
     pub messages: bool,
+    /// Put the clock in the center of the top bar and a compact media icon on the right.
+    pub clock_centered: bool,
     pub icon_pack: String,
     /// Apps from Flathub show their own icons instead of the pack's tiles.
     pub flathub_own_icons: bool,
@@ -310,7 +316,7 @@ pub fn is_light(background: Color) -> bool {
 pub fn custom_colors(tokens: &Tokens, background: Color) -> Colors {
     let light = is_light(background);
     // Start from the matching built-in theme for text and status colours.
-    let base = tokens.palette(if light { "nordic_frost" } else { "grid_matte" });
+    let base = tokens.palette(if light { "riced" } else { "grid_matte" });
     let toward = if light {
         Color::new(0, 0, 0)
     } else {
@@ -541,6 +547,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         });
     let island_outline = get("island_outline").as_deref() == Some("on");
     let messages = get("messages").as_deref() != Some("off");
+    let clock_centered = get("top_bar_center").as_deref() == Some("clock");
     let icon_pack = get("icon_pack")
         .filter(|p| {
             matches!(p.as_str(), "standard" | "outline" | "monochrome")
@@ -579,6 +586,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         top_bar_transparency,
         island_outline,
         messages,
+        clock_centered,
         icon_pack,
         flathub_own_icons,
     }
@@ -621,7 +629,7 @@ impl Appearance {
             Some(effective_theme(
                 &mode,
                 &get("theme").unwrap_or_default(),
-                &get("light_theme").unwrap_or_else(|| "nordic_frost".into()),
+                &get("light_theme").unwrap_or_else(|| "riced".into()),
                 &get("dark_theme").unwrap_or_else(|| DEFAULT_THEME.into()),
                 if mode == "auto" { local_minutes() } else { 0 },
             ))
@@ -651,7 +659,7 @@ mod tests {
         assert_eq!(t("auto", 19 * 60), "midnight");
         assert_eq!(t("auto", 3 * 60), "midnight");
         let tokens = Tokens::built_in();
-        assert!(theme_is_light(&tokens, "nordic_frost", None));
+        assert!(theme_is_light(&tokens, "riced", None));
         assert!(!theme_is_light(&tokens, "grid_matte", None));
         assert!(theme_is_light(&tokens, "custom", Some("#F0F0F0")));
     }
@@ -695,9 +703,9 @@ mod tests {
         let custom = with(&[("theme", "custom")]);
         assert_eq!(custom.style, crate::ThemeStyle::default());
         // Blur: the theme has it, and it is on unless turned off.
-        let glow = with(&[("theme", "obsidian_glow")]);
+        let glow = with(&[("theme", "smoked_bento")]);
         assert!(glow.style.blur && glow.blur);
-        assert!(!with(&[("theme", "obsidian_glow"), ("blur", "off")]).blur);
+        assert!(!with(&[("theme", "smoked_bento"), ("blur", "off")]).blur);
         assert!(!with(&[]).style.blur);
     }
 
@@ -735,8 +743,8 @@ mod tests {
                 "{key}"
             );
         }
-        assert!(with(&[("theme", "nordic_frost")]).light);
-        assert!(with(&[("theme", "obsidian_glow")]).panel_opacity < 1.0);
+        assert!(with(&[("theme", "riced")]).light);
+        assert!(with(&[("theme", "smoked_bento")]).panel_opacity < 1.0);
         // Unknown themes fall back to the default.
         assert_eq!(with(&[("theme", "vaporwave")]).theme, DEFAULT_THEME);
     }
@@ -806,7 +814,7 @@ mod tests {
             0
         );
         assert_eq!(
-            with(&[("theme", "obsidian_glow")]).top_bar_transparency,
+            with(&[("theme", "smoked_bento")]).top_bar_transparency,
             35
         );
         assert_eq!(

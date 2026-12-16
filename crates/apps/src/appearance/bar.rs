@@ -200,6 +200,34 @@ pub(super) fn bar_section(a: &App) -> Element<'_, Message> {
         col = col.push(row_edge);
     }
 
+    let can_center = a.can_change() && !a.managed("top_bar_center");
+    let clock_centered = a.appearance.clock_centered;
+    let mut row_center = Row::new().spacing(10).align_y(Alignment::Center);
+    row_center = row_center.push(
+        column![
+            text(t("Top bar layout")).size(14).color(look.text),
+            text(t(
+                "Keep the full media player centered, or center the clock with a compact media icon on the right.",
+            ))
+            .size(12)
+            .color(look.text_2),
+        ]
+        .spacing(2)
+        .width(Length::Fill),
+    );
+    for (key, name) in [
+        ("media", t("Media centered")),
+        ("clock", t("Clock centered")),
+    ] {
+        row_center = row_center.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            clock_centered == (key == "clock"),
+            can_center.then(|| Message::Set("top_bar_center", key.to_string())),
+        ));
+    }
+    col = col.push(row_center);
+
     card(look, col.into())
 }
 

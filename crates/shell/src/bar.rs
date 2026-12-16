@@ -601,7 +601,12 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     .into();
     let status: Vec<Element<'_, Message>> = vec![reach(status_button, Message::Panel("status"))];
     // The clock opens the Clock panel (notifications and calendar).
-    let clock: Element<'_, Message> = button(label(bar.clock.clone(), look))
+    let clock_label = if look.clock_centered {
+        compact_clock(&bar.clock)
+    } else {
+        bar.clock.clone()
+    };
+    let clock: Element<'_, Message> = button(label(clock_label, look))
         .padding(iced::Padding::from([3, 6]))
         .style(move |_, s| button::Style {
             background: matches!(s, button::Status::Hovered | button::Status::Pressed).then_some(
@@ -622,24 +627,35 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     let clock = reach(clock, Message::Panel("clock"));
 
     use meridian_config::appearance::{IslandShape, TopBarStyle};
+    let mut tools = tools;
+    if look.clock_centered {
+        if let Some(pill) = media_pill(bar, now, true) {
+            tools.insert(0, pill);
+        }
+    }
     let filler = Space::new().width(Length::Fill);
     let group = |items, spacing| group(bar.rtl, items, spacing);
-    let body: Element<'_, Message> = if look.top_bar == TopBarStyle::Islands {
+    let islands = look.top_bar == TopBarStyle::Islands;
+    let mut center_clock: Option<Element<'_, Message>> = None;
+    let body: Element<'_, Message> = if islands {
         // Separate islands on a see-through bar: the desktops on one side,
-        // the three groups on the other.
+        // the groups on the other.
         // The outer sides of the first and last islands on screen are
         // upright (parallelograms only; your picture).
         let (rtl, ltr) = (bar.rtl, !bar.rtl);
         let mut right = vec![
             (group(tools, 2).into(), 1),
             (group(status, 2).into(), 2),
-            (group(vec![clock], 0).into(), 3),
         ];
+        if look.clock_centered {
+            center_clock = Some(bar.islands(vec![(clock, 0)], false, false));
+        } else {
+            right.push((group(vec![clock], 0).into(), 3));
+        }
         if bar.rtl {
             right.reverse();
         }
-        // The three islands close together, like your picture (your
-        // request).
+        // The islands close together, like your picture (your request).
         let right = bar.islands(right, rtl, ltr);
         let pills = bar.islands(vec![(group(pills, 4).into(), 0)], ltr, rtl);
         let row_items: Vec<Element<'_, Message>> = if bar.rtl {
@@ -655,7 +671,11 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         let mut right = tools;
         right.push(divider);
         right.extend(status);
-        right.push(clock);
+        if look.clock_centered {
+            center_clock = Some(clock);
+        } else {
+            right.push(clock);
+        }
         let (left, right) = (group(pills, 4), group(right, 2));
         let content = if bar.rtl {
             row![right, filler, left]
@@ -712,8 +732,13 @@ fn view(bar: &Bar) -> Element<'_, Message> {
             _ => bar,
         }
     };
-    // The media pill (D104), in the middle of the screen over the rest.
-    let body: Element<'_, Message> = match media_pill(bar, now) {
+    // Centered overlay: either the compact clock or the full media pill (D104).
+    let center_overlay = if look.clock_centered {
+        center_clock
+    } else {
+        media_pill(bar, now, false)
+    };
+    let body: Element<'_, Message> = match center_overlay {
         Some(pill) => stack![
             body,
             container(pill)
@@ -738,7 +763,26 @@ const PILL_TITLE: usize = 32;
 /// The media pill (D104): the cover as a small circle, three little bars
 /// that move while the song plays, its name, and an arrow. None when
 /// nothing plays (or Stop & Close put it away).
-fn media_pill(bar: &Bar, now: Instant) -> Option<Element<'_, Message>> {
+/// Format `"Sun 13 Dec 11:25"` as `"Dec 13 - 11:25AM"` for the centered clock.
+fn compact_clock(raw: &str) -> String {
+    let parts: Vec<&str> = raw.split_whitespace().collect();
+    if parts.len() == 4 {
+        if let Some((h_str, m_str)) = parts[3].split_once(':') {
+            if let Ok(h24) = h_str.parse::<u8>() {
+                let (h12, suffix) = match h24 {
+                    0 => (12, "AM"),
+                    1..=11 => (h24, "AM"),
+                    12 => (12, "PM"),
+                    _ => (h24 - 12, "PM"),
+                };
+                return format!("{} {} - {}:{}{}", parts[2], parts[1], h12, m_str, suffix);
+            }
+        }
+    }
+    raw.to_string()
+}
+
+fn media_pill(bar: &Bar, now: Instant, compact: bool) -> Option<Element<'_, Message>> {
     use meridian_shell::mpris::Status;
     use meridian_config::appearance::TopBarStyle;
     // Nothing playing (or put away): the "Media Player" pill only after
@@ -799,51 +843,59 @@ fn media_pill(bar: &Bar, now: Instant) -> Option<Element<'_, Message>> {
     )
     .height(Length::Fill)
     .align_y(Alignment::Center);
-    let title = if let Some(track) = track.filter(|_| bar.media_open) {
-        let film = track
-            .url
-            .as_deref()
-            .is_some_and(meridian_shell::player::is_video_url);
-        if film {
-            meridian_config::words::t("Now Watching").to_string()
+    let mut items: Vec<Element<'_, Message>> = vec![dot, eq.into()];
+    if !compact {
+        let title = if let Some(track) = track.filter(|_| bar.media_open) {
+            let film = track
+                .url
+                .as_deref()
+                .is_some_and(meridian_shell::player::is_video_url);
+            if film {
+                meridian_config::words::t("Now Watching").to_string()
+            } else {
+                meridian_config::words::t("Now Playing").to_string()
+            }
+        } else if let Some(track) = track {
+            if track.title.chars().count() > PILL_TITLE {
+                let short: String = track.title.chars().take(PILL_TITLE - 1).collect();
+                format!("{}…", short.trim_end())
+            } else {
+                track.title.clone()
+            }
         } else {
-            meridian_config::words::t("Now Playing").to_string()
-        }
-    } else if let Some(track) = track {
-        if track.title.chars().count() > PILL_TITLE {
-            let short: String = track.title.chars().take(PILL_TITLE - 1).collect();
-            format!("{}…", short.trim_end())
-        } else {
-            track.title.clone()
-        }
-    } else {
-        meridian_config::words::t("Media Player").to_string()
-    };
-    let arrow = symbols::handle(
-        if bar.media_open {
-            Symbol::ChevronUp
-        } else {
-            Symbol::ChevronDown
-        },
-        12,
-        crate::style::rgb(ink),
-    );
-    let mut items: Vec<Element<'_, Message>> = vec![
-        dot,
-        eq.into(),
-        text(title).size(11).color(ink).into(),
-        image(arrow).width(12).height(12).into(),
-    ];
+            meridian_config::words::t("Media Player").to_string()
+        };
+        let arrow = symbols::handle(
+            if bar.media_open {
+                Symbol::ChevronUp
+            } else {
+                Symbol::ChevronDown
+            },
+            12,
+            crate::style::rgb(ink),
+        );
+        items.push(text(title).size(11).color(ink).into());
+        items.push(image(arrow).width(12).height(12).into());
+    }
     if bar.rtl {
         items.reverse();
     }
     let content = Row::with_children(items)
-        .spacing(7)
+        .spacing(if compact { 6 } else { 7 })
         .align_y(Alignment::Center);
     let islands = look.top_bar == TopBarStyle::Islands;
     let pill: Element<'_, Message> = button(content)
         .height(24)
-        .padding(iced::Padding::from([0, if islands { 4 } else { 10 }]))
+        .padding(iced::Padding::from([
+            0,
+            if compact {
+                7
+            } else if islands {
+                4
+            } else {
+                10
+            },
+        ]))
         .style(move |_, s| {
             let hover = matches!(s, button::Status::Hovered | button::Status::Pressed);
             // On islands the island is the pill; elsewhere a soft pill of
@@ -877,7 +929,7 @@ fn media_pill(bar: &Bar, now: Instant) -> Option<Element<'_, Message>> {
         })
         .into();
     let pill = iced::widget::mouse_area(pill).on_right_press(Message::MediaMenu);
-    Some(if islands {
+    Some(if islands && !compact {
         // Its own island (as the spec asks), upright on both sides.
         bar.islands(vec![(pill.into(), 4)], false, false)
     } else {

@@ -120,6 +120,8 @@ pub struct Look {
     pub island_outline: bool,
     /// Messaging is on: the top bar shows its icon (D67).
     pub messages: bool,
+    /// Clock centered in the top bar with a compact media icon on the right.
+    pub clock_centered: bool,
     /// The theme's second accent: outlined islands alternate between it
     /// and the accent (the Neon theme's cyan and purple).
     pub accent_2: Color,
@@ -310,6 +312,7 @@ impl Look {
             island_shape: a.island_shape,
             island_outline: a.island_outline,
             messages: a.messages,
+            clock_centered: a.clock_centered,
             accent_2: color(c.accent_2),
             bar_bottom: crate::bar_style::bottom(a.top_bar, tokens.top_bar.height_px),
         }
