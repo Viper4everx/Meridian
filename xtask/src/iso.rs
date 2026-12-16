@@ -79,6 +79,11 @@ pub fn lb_config_args(
         ("--security", "true"),
         ("--updates", "true"),
         ("--backports", "false"),
+        // The bootstrapped system has no CA certificates, so nothing in the
+        // chroot can check HTTPS sites (run 2 failed this way on Brave's
+        // repository). Waterfox comes from Flathub over HTTPS, so install
+        // them during bootstrap.
+        ("--debootstrap-options", "--include=ca-certificates"),
         ("--mirror-bootstrap", &mirrors.debian),
         ("--mirror-chroot", &mirrors.debian),
         ("--mirror-chroot-security", &mirrors.security),
@@ -242,6 +247,11 @@ mod tests {
             value_of("--mirror-binary").as_deref(),
             Some("https://deb.debian.org/debian")
         );
+        // Without CA certificates in the chroot, HTTPS sites (Flathub)
+        // cannot be reached while building.
+        assert!(value_of("--debootstrap-options")
+            .unwrap_or_default()
+            .contains("ca-certificates"));
         let boot = value_of("--bootappend-live").unwrap_or_default();
         assert!(boot.contains("username=amina"));
         assert!(boot.contains("hostname=test-os"));

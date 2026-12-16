@@ -500,7 +500,7 @@ mod tests {
             "calendar",
             "notes",
             "mail",
-            "brave",
+            "waterfox",
             "vlc",
             "calculator",
             "shortcuts",

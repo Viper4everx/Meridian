@@ -22,11 +22,27 @@ jobs:
     container:
       image: debian:trixie
       options: --privileged
+      # The runner's own folders of tools Meridian never uses (Android,
+      # .NET, Haskell, preinstalled language versions: about 25 GB). They are
+      # shared into the container only so the next step can delete them;
+      # the runner starts with 14 GB free, too little for the ISO.
+      volumes:
+        - /usr/local/lib/android:/hostfs/android
+        - /usr/share/dotnet:/hostfs/dotnet
+        - /opt/ghc:/hostfs/ghc
+        - /usr/local/.ghcup:/hostfs/ghcup
+        - /opt/hostedtoolcache:/hostfs/toolcache
+        - /usr/local/share/boost:/hostfs/boost
+        - /usr/share/swift:/hostfs/swift
 
     steps:
       - name: Free up disk space on runner
         run: |
-          df -h
+          df -h /
+          for dir in /hostfs/*; do
+            find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true
+          done
+          df -h /
 
       - name: Install Debian 13 build dependencies
         run: |

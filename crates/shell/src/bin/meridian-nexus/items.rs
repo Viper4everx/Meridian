@@ -202,7 +202,7 @@ pub(super) fn content(h: &Nexus) -> Element<'_, Message> {
             column![
                 h.symbol(Symbol::Cloud, 48, look.text_2),
                 text(name).size(22).color(look.text),
-                text(tf("{name} connects once accounts come to Settings.\nUntil then, your files there can be opened in Brave.", &[("name", &name)]))
+                text(tf("{name} connects once accounts come to Settings.\nUntil then, your files there can be opened in Waterfox.", &[("name", &name)]))
                 .size(14)
                 .color(look.text_2)
                 .align_x(iced::alignment::Horizontal::Center),

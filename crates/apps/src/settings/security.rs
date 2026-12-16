@@ -199,7 +199,7 @@ pub(super) fn security_page(a: &App) -> Vec<El<'_>> {
             look,
             vec![
                 line(a, t("Firewall"), Some(firewall_note.into()), firewall_control),
-                // D72: ClamAV checks new downloads and USB sticks; Brave,
+                // D72: ClamAV checks new downloads and USB sticks; Waterfox,
                 // the web browser, warns about dangerous and fake sites.
                 line(
                     a,
@@ -213,7 +213,7 @@ pub(super) fn security_page(a: &App) -> Vec<El<'_>> {
                     a,
                     t("Safe browsing"),
                     Some(
-                        t("Brave, the web browser, warns before dangerous sites and downloads.")
+                        t("Waterfox, the web browser, warns before dangerous sites and downloads.")
                             .into(),
                     ),
                     if org { managed_badge(look) } else { on() },
@@ -221,7 +221,7 @@ pub(super) fn security_page(a: &App) -> Vec<El<'_>> {
                 line(
                     a,
                     t("Phishing warnings"),
-                    Some(t("Brave warns about fake sites that try to steal passwords.").into()),
+                    Some(t("Waterfox warns about fake sites that try to steal passwords.").into()),
                     if org { managed_badge(look) } else { on() },
                 ),
             ],

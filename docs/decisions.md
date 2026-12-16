@@ -2707,3 +2707,23 @@ corners and font:**
   nothing); the songs and films inside them work as usual.
 - **Seen in the test computer:** Media showing Music and Videos; the
   Delete key leaving Music in place; Music opening on the Test Song.
+
+## D110. Waterfox replaces Brave as the web browser (2026-12-16)
+
+- **Your decision:** Meridian ships Waterfox instead of Brave.
+- **Where it comes from (your answer):** Flathub (`net.waterfox.waterfox`),
+  installed for the whole computer while the ISO is built
+  (`hooks/normal/9060-waterfox.hook.chroot`). Waterfox has no maintained
+  Debian package source (the old openSUSE one is abandoned).
+- **Updates:** like every Flathub app, App Center's update notice offers
+  them; the person presses Update.
+- **Web links** open in Waterfox (shortcuts, the link chooser, and
+  `/etc/xdg/mimeapps.list` for other apps). Its tile is a blue globe
+  (`waterfox = "#2F6FDB"` in theme/tokens.toml).
+- **Safe browsing and phishing warnings** in Settings now name Waterfox,
+  which has the same built-in protection as Firefox.
+- **Also fixed:** run 2 of the ISO build failed because the build system had
+  no CA certificates, so HTTPS downloads were refused; they are now installed
+  at bootstrap (needed for Flathub too).
+- **Not yet seen:** Waterfox inside a built ISO. The Brave-era notes in
+  docs/testing.md stay as the record of what was tested then.

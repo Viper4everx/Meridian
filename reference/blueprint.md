@@ -39,7 +39,7 @@ These are the only apps included. Do **not** add others.
 | Communication | Mail | Existing (for example Thunderbird), themed |
 | Communication | Calendar | **Ours**: full month view, day panel, add and delete events, opened from the top bar calendar's expand button and from the drawer; shares its events with the top bar panel |
 | Communication | Contacts | Existing or built in Rust; decide and record |
-| Internet & media | **Brave** | Existing (Brave browser), installed from Brave's official repository |
+| Internet & media | **Waterfox** | Existing (Waterfox browser), installed from Flathub (D110; replaced Brave) |
 | Internet & media | **VLC** | Existing (VLC media player) |
 | Internet & media | Image Viewer | Existing or built in Rust; opens pictures from Gallery, with next/previous and arrow keys |
 | System | Settings | **Ours** (meridian-settings, section 8) |

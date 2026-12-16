@@ -1,0 +1,25 @@
+#!/bin/sh
+# Meridian's web browser is Waterfox (your decision, 2026-12-16; it replaces
+# Brave). Waterfox has no maintained Debian package source, so it comes from
+# Flathub, the same place App Center installs apps from (D46). App Center
+# then offers its updates like any other app's.
+set -e
+
+# Flathub, from the file shipped on the image (the same one
+# meridian-flathub.service uses on first start).
+flatpak remote-add --system --if-not-exists flathub /usr/share/meridian/flathub.flatpakrepo
+
+# Installed for the whole computer, so it is in the live session and is
+# copied to the disk by the installer.
+flatpak install --system --noninteractive --assumeyes flathub net.waterfox.waterfox
+
+# Waterfox opens web pages and HTML files for apps that ask the system
+# (Meridian's own code picks it by name).
+mkdir -p /etc/xdg
+cat > /etc/xdg/mimeapps.list <<'EOF'
+[Default Applications]
+x-scheme-handler/http=net.waterfox.waterfox.desktop
+x-scheme-handler/https=net.waterfox.waterfox.desktop
+text/html=net.waterfox.waterfox.desktop
+application/xhtml+xml=net.waterfox.waterfox.desktop
+EOF

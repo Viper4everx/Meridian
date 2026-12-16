@@ -3,7 +3,7 @@
 //! sandbox opens a web link or a file, xdg-desktop-portal asks which app
 //! to use:
 //!
-//! 1. web links: Brave, Meridian's browser;
+//! 1. web links: Waterfox, Meridian's browser;
 //! 2. only one app can open it: that app;
 //! 3. the person chose "Always use this app" for this kind of file: it;
 //! 4. otherwise the "Open with" window (`meridian-shell open-with`) asks,
@@ -38,8 +38,11 @@ pub fn pick(
         )
     });
     if web {
-        if let Some(brave) = choices.iter().find(|c| c.to_lowercase().contains("brave")) {
-            return Some(brave.clone());
+        if let Some(browser) = choices
+            .iter()
+            .find(|c| c.to_lowercase().contains("waterfox"))
+        {
+            return Some(browser.clone());
         }
     }
     last_choice
@@ -62,15 +65,18 @@ fn is_web(content_type: Option<&str>) -> bool {
 }
 
 /// The app chosen without asking, if there is no choice to make: web
-/// links (Brave), a single app, or the person's "Always use this app".
+/// links (Waterfox), a single app, or the person's "Always use this app".
 pub fn no_question(
     choices: &[String],
     content_type: Option<&str>,
     always: Option<&str>,
 ) -> Option<String> {
     if is_web(content_type) {
-        if let Some(brave) = choices.iter().find(|c| c.to_lowercase().contains("brave")) {
-            return Some(brave.clone());
+        if let Some(browser) = choices
+            .iter()
+            .find(|c| c.to_lowercase().contains("waterfox"))
+        {
+            return Some(browser.clone());
         }
     }
     if let [only] = choices {
@@ -278,10 +284,10 @@ mod tests {
 
     #[test]
     fn asks_only_when_there_is_a_choice() {
-        let two = list(&["org.kde.okular", "com.brave.Browser"]);
+        let two = list(&["org.kde.okular", "net.waterfox.waterfox"]);
         assert_eq!(
             no_question(&two, Some("x-scheme-handler/https"), None).as_deref(),
-            Some("com.brave.Browser")
+            Some("net.waterfox.waterfox")
         );
         assert_eq!(no_question(&two, Some("application/pdf"), None), None);
         assert_eq!(
@@ -304,8 +310,8 @@ mod tests {
     }
 
     #[test]
-    fn web_links_open_in_brave() {
-        let choices = list(&["org.kde.kate", "com.brave.Browser", "firefox"]);
+    fn web_links_open_in_waterfox() {
+        let choices = list(&["org.kde.kate", "net.waterfox.waterfox", "firefox"]);
         assert_eq!(
             pick(
                 &choices,
@@ -314,7 +320,7 @@ mod tests {
                 None
             )
             .as_deref(),
-            Some("com.brave.Browser")
+            Some("net.waterfox.waterfox")
         );
     }
 

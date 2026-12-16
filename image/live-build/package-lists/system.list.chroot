@@ -36,9 +36,9 @@ upower
 power-profiles-daemon
 bluez
 xdg-desktop-portal
-# The apps that ship with Meridian (decision D20). Brave comes from Brave's
-# own repository (archives/brave.*).
-brave-browser
+# The apps that ship with Meridian (decision D20). The web browser,
+# Waterfox, comes from Flathub (hooks/normal/9060-waterfox.hook.chroot):
+# Waterfox has no maintained Debian package source.
 # The desktop's media player (D105): mpv plays the files, mpv-mpris lets the
 # top bar's media pill see it.
 mpv
