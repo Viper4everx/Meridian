@@ -1120,3 +1120,8 @@
 "Videos" = "ビデオ"
 "Your Videos folder has no films yet." = "ビデオフォルダにはまだ動画がありません。"
 "{count} videos" = "{count} 本のビデオ"
+"Round" = "丸い角"
+"Square" = "四角い角"
+"Theme's own" = "テーマのまま"
+"Use the theme's own corners, or make every window round or square." = "テーマの角を使うか、すべてのウィンドウを丸い角または四角い角にします。"
+"Window corners" = "ウィンドウの角"

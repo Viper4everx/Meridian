@@ -2662,3 +2662,19 @@ corners and font:**
   only its middle half is painted.
 - **Seen in the test computer:** Settings: no bar at first, the thin bar
   with the mouse over the page, the wide bar when pointed at.
+
+## D107. Window corners: the theme's own, round or square (2026-12-16)
+
+- **Your request:** some themes don't look good with rounded windows.
+  Appearance Studio → Theme now has **Window corners** under the themes:
+  **Theme's own** (the default, so no theme changes until you choose),
+  **Round** or **Square**. It applies to every window at once, on every
+  theme, and changes right away.
+- **Round** keeps a theme's own roundness when it already has some, and
+  gives nearly square themes a gentle 10-point rounding. **Square** also
+  replaces the cut (Army Green) and hand-drawn (Riced) corners.
+- **How:** a new `window_corners` setting (`theme`, `round`, `square`)
+  in `/etc/meridian/defaults/appearance.toml`; IT can lock it like the
+  other look settings. Words in all 13 languages.
+- **Seen in the test computer:** the setting under the themes; Square
+  made the window corners square at once; Round brought them back.

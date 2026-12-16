@@ -1120,3 +1120,8 @@
 "Videos" = "वीडियो"
 "Your Videos folder has no films yet." = "आपके वीडियो फ़ोल्डर में अभी कोई फ़िल्म नहीं है।"
 "{count} videos" = "{count} वीडियो"
+"Round" = "गोल"
+"Square" = "चौकोर"
+"Theme's own" = "थीम के अनुसार"
+"Use the theme's own corners, or make every window round or square." = "थीम के कोने इस्तेमाल करें, या हर विंडो को गोल या चौकोर बनाएँ।"
+"Window corners" = "विंडो के कोने"

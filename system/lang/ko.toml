@@ -1120,3 +1120,8 @@
 "Videos" = "동영상"
 "Your Videos folder has no films yet." = "동영상 폴더에 아직 영상이 없습니다."
 "{count} videos" = "동영상 {count}개"
+"Round" = "둥글게"
+"Square" = "각지게"
+"Theme's own" = "테마 기본값"
+"Use the theme's own corners, or make every window round or square." = "테마의 모서리를 사용하거나 모든 창을 둥글게 또는 각지게 만듭니다."
+"Window corners" = "창 모서리"

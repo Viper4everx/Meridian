@@ -1120,3 +1120,8 @@
 "Videos" = "视频"
 "Your Videos folder has no films yet." = "你的视频文件夹里还没有影片。"
 "{count} videos" = "{count} 个视频"
+"Round" = "圆角"
+"Square" = "直角"
+"Theme's own" = "主题默认"
+"Use the theme's own corners, or make every window round or square." = "使用主题自带的窗口角，或让所有窗口都使用圆角或直角。"
+"Window corners" = "窗口角"

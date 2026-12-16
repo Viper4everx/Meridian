@@ -14,7 +14,12 @@ pub(super) fn page_body(a: &App) -> Element<'_, Message> {
             for (key, name) in THEMES {
                 themes = themes.push(theme_card(a, key, name));
             }
-            card(look, themes.wrap().into())
+            column![
+                card(look, themes.wrap().into()),
+                heading(look, t("Window corners")),
+                corners_section(a),
+            ]
+            .into()
         }
         Page::Wallpaper => wallpaper_section(a),
         Page::Colors => {

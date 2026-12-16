@@ -34,11 +34,16 @@
 //! | icon_pack         | standard, outline, monochrome, or custom:NAME       |
 //! | flathub_icons     | amana (the pack's tiles) or own (the apps' own      |
 //! |                   | icons) for apps installed from Flathub              |
+//! | window_corners    | theme (the theme's own), round or square (D107)     |
 //!
 //! Anything unreadable or unknown falls back to the default, so a bad value
 //! can never leave the screen unusable.
 
 use crate::{Color, Tokens};
+
+/// How round windows are when "Round" corners are chosen (D107), in
+/// pixels, for themes that are less round than this.
+pub const ROUND_CORNERS: u32 = 10;
 
 /// The most see-through anything may be (percent).
 pub const MAX_TRANSPARENCY: u8 = 60;
@@ -467,11 +472,24 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         None => theme_opacity,
     };
 
-    let style = if theme == "custom" {
+    let mut style = if theme == "custom" {
         crate::ThemeStyle::default()
     } else {
         tokens.palette(&theme).style.clone()
     };
+    // Window corners (D107): the theme's own, or always round or square.
+    match get("window_corners").as_deref() {
+        Some("round") => {
+            style.corners = None;
+            // Gently round even on themes whose corners are nearly square.
+            style.radius = Some(style.radius.unwrap_or(0).max(ROUND_CORNERS));
+        }
+        Some("square") => {
+            style.corners = None;
+            style.radius = Some(0);
+        }
+        _ => {}
+    }
 
     // "auto" (or nothing chosen): the theme's own font (D88).
     let font_key = get("font")
@@ -681,6 +699,21 @@ mod tests {
         assert!(glow.style.blur && glow.blur);
         assert!(!with(&[("theme", "obsidian_glow"), ("blur", "off")]).blur);
         assert!(!with(&[]).style.blur);
+    }
+
+    #[test]
+    fn window_corners_can_be_round_or_square_on_any_theme() {
+        let cut = with(&[("theme", "army_green")]);
+        let square = with(&[("theme", "army_green"), ("window_corners", "square")]);
+        assert_eq!(square.style.radius, Some(0));
+        assert_eq!(square.style.corners, None);
+        let round = with(&[("theme", "swiss_ink"), ("window_corners", "round")]);
+        assert!(round.style.radius.unwrap_or(0) >= ROUND_CORNERS);
+        assert_eq!(round.style.corners, None);
+        // Left as the theme's own: unchanged.
+        let own = with(&[("theme", "army_green"), ("window_corners", "theme")]);
+        assert_eq!(own.style.corners, cut.style.corners);
+        assert_eq!(own.style.radius, cut.style.radius);
     }
 
     #[test]

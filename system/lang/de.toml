@@ -1122,3 +1122,8 @@
 "Videos" = "Videos"
 "Your Videos folder has no films yet." = "Dein Videos-Ordner enthält noch keine Filme."
 "{count} videos" = "{count} Videos"
+"Round" = "Rund"
+"Square" = "Eckig"
+"Theme's own" = "Wie im Design"
+"Use the theme's own corners, or make every window round or square." = "Die Ecken des Designs verwenden oder alle Fenster rund oder eckig machen."
+"Window corners" = "Fensterecken"

@@ -203,6 +203,42 @@ pub(super) fn bar_section(a: &App) -> Element<'_, Message> {
     card(look, col.into())
 }
 
+/// Window corners (D107): the theme's own shape, or always round or
+/// always square (some themes look better square).
+pub(super) fn corners_section(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let can = a.can_change() && !a.managed("window_corners");
+    let now = match a.value("window_corners").as_str() {
+        "round" => "round",
+        "square" => "square",
+        _ => "theme",
+    };
+    let mut row_corners = Row::new().spacing(10).align_y(Alignment::Center);
+    row_corners = row_corners.push(
+        column![
+            text(t("Window corners")).size(14).color(look.text),
+            text(t("Use the theme's own corners, or make every window round or square."))
+                .size(12)
+                .color(look.text_2),
+        ]
+        .spacing(2)
+        .width(Length::Fill),
+    );
+    for (key, name) in [
+        ("theme", t("Theme's own")),
+        ("round", t("Round")),
+        ("square", t("Square")),
+    ] {
+        row_corners = row_corners.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            now == key,
+            can.then(|| Message::Set("window_corners", key.to_string())),
+        ));
+    }
+    card(look, row_corners.into())
+}
+
 /// Blur behind see-through windows and the top bar (stage 3 of D88): on
 /// or off. Only some themes have blur; the others say so.
 pub(super) fn blur_section(a: &App) -> Element<'_, Message> {

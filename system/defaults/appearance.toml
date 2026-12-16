@@ -48,6 +48,10 @@ top_bar = "auto"
 island_shape = "rounded"
 island_outline = "off"
 
+# Window corners (D107): "theme" (the theme's own shape), "round" or
+# "square".
+window_corners = "theme"
+
 # Messages: on or off. Off hides the Messages icon on the top bar and its
 # keyboard shortcut does nothing.
 messages = "on"

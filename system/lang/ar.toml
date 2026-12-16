@@ -1120,3 +1120,8 @@
 "Videos" = "الفيديوهات"
 "Your Videos folder has no films yet." = "لا يحتوي مجلد الفيديو على أفلام بعد."
 "{count} videos" = "{count} فيديوهات"
+"Round" = "مستديرة"
+"Square" = "مربعة"
+"Theme's own" = "حسب السمة"
+"Use the theme's own corners, or make every window round or square." = "استخدم زوايا السمة، أو اجعل كل النوافذ مستديرة أو مربعة."
+"Window corners" = "زوايا النوافذ"
