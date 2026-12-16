@@ -1,0 +1,81 @@
+name: Build Bootable ISO (Debian 13)
+
+on:
+  workflow_dispatch:
+    inputs:
+      milestone:
+        description: "Milestone number (used in the ISO filename)"
+        required: true
+        default: "19"
+        type: string
+      test_media:
+        description: "Include 20-second test song and video clip (D108)"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  iso:
+    name: Build Debian 13 ISO
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: debian:trixie
+      options: --privileged
+
+    steps:
+      - name: Free up disk space on runner
+        run: |
+          df -h
+
+      - name: Install Debian 13 build dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config live-build apt-utils \
+            python3-pil \
+            libxkbcommon-dev libwayland-dev libinput-dev libudev-dev libseat-dev \
+            libgbm-dev libegl-dev libgles-dev libdrm-dev libpam0g-dev \
+            libfontconfig-dev libfreetype-dev libdbus-1-dev libclang-dev clang \
+            libdisplay-info-dev
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: debian-trixie-iso-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            debian-trixie-iso-cargo-
+
+      - name: Check branding and settings
+        run: cargo xtask check
+
+      - name: Build bootable ISO
+        run: |
+          if [ "${{ inputs.test_media }}" = "true" ]; then
+            cargo xtask iso --milestone "${{ inputs.milestone }}" --test-media
+          else
+            cargo xtask iso --milestone "${{ inputs.milestone }}"
+          fi
+          ls -lh out/
+
+      - name: Upload ISO and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: amana-meridian-iso
+          path: |
+            out/*.iso
+            out/*.sha256
+          retention-days: 7
+          if-no-files-found: error
