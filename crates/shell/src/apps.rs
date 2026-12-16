@@ -84,8 +84,9 @@ struct Known {
     after: &'static [&'static str],
 }
 
-/// Brave is told to draw natively on Wayland: Meridian has no X11 support
-/// (question B8), and Brave still defaults to X11. VLC 3 uses Qt 5, whose
+/// Waterfox (from Flathub) is matched by its Flathub app ID; it draws on
+/// Wayland by itself, as Meridian needs (no X11 support, question B8).
+/// VLC 3 uses Qt 5, whose
 /// colour settings come from qt5ct (Qt 6 apps use qt6ct, set for the whole
 /// session).
 const KNOWN: &[Known] = &[
@@ -99,22 +100,13 @@ const KNOWN: &[Known] = &[
         &[],
     ),
     known(
-        "brave-browser",
-        "Brave",
+        "net.waterfox.waterfox",
+        "Waterfox",
         Category::InternetMedia,
         AppSymbol::Globe,
-        "brave",
+        "waterfox",
         &[],
-        WAYLAND,
-    ),
-    known(
-        "brave-browser-stable",
-        "Brave",
-        Category::InternetMedia,
-        AppSymbol::Globe,
-        "brave",
         &[],
-        WAYLAND,
     ),
     known(
         "vlc",
@@ -239,7 +231,6 @@ const KNOWN: &[Known] = &[
     ),
 ];
 
-const WAYLAND: &[&str] = &["--ozone-platform=wayland"];
 const QT5: &[&str] = &["env", "QT_QPA_PLATFORMTHEME=qt5ct"];
 
 #[allow(clippy::too_many_arguments)]
@@ -404,6 +395,23 @@ pub fn parse_exec(exec: &str) -> Vec<String> {
         .collect()
 }
 
+/// What a known app is matched by: the program's name, or for apps from
+/// Flathub (`flatpak run [options] APP-ID`), the app ID.
+fn match_key(exec: &[String]) -> String {
+    let program = program_name(exec);
+    if program == "flatpak" {
+        if let Some(id) = exec
+            .iter()
+            .skip_while(|a| a.as_str() != "run")
+            .skip(1)
+            .find(|a| !a.starts_with('-'))
+        {
+            return id.clone();
+        }
+    }
+    program
+}
+
 fn program_name(exec: &[String]) -> String {
     exec.first()
         .and_then(|p| Path::new(p).file_name())
@@ -542,7 +550,8 @@ pub fn build_for(
         ];
         aliases.extend(entry.keywords.iter().cloned());
         aliases.retain(|a| !a.is_empty());
-        if let Some(known) = KNOWN.iter().find(|k| k.program == program) {
+        let key = match_key(&exec);
+        if let Some(known) = KNOWN.iter().find(|k| k.program == key) {
             // Extra entries that open something specific (VLC's "Open
             // DVD", with an address like dvd://) are not the app itself.
             if exec.iter().any(|a| a.contains("://")) {
@@ -805,18 +814,24 @@ mod tests {
     }
 
     #[test]
-    fn brave_is_told_to_use_wayland() {
+    fn waterfox_from_flathub_is_known() {
         let apps = build(
             vec![(
-                "brave-browser.desktop".into(),
-                entry("Brave Web Browser", "/usr/bin/brave-browser-stable %U", ""),
+                "net.waterfox.waterfox.desktop".into(),
+                entry(
+                    "Waterfox",
+                    "/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=waterfox --file-forwarding net.waterfox.waterfox @@u %u @@",
+                    "Network;WebBrowser;",
+                ),
             )],
             &tiles(),
         );
-        assert_eq!(
-            apps[0].exec,
-            ["/usr/bin/brave-browser-stable", "--ozone-platform=wayland"]
-        );
+        assert_eq!(apps.len(), 1);
+        assert_eq!(apps[0].name, "Waterfox");
+        assert_eq!(apps[0].tile_key, "waterfox");
+        assert_eq!(apps[0].category, Category::InternetMedia);
+        assert_eq!(apps[0].exec[0], "/usr/bin/flatpak");
+        assert!(apps[0].exec.contains(&"net.waterfox.waterfox".to_string()));
     }
 
     #[test]

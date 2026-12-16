@@ -16,7 +16,7 @@ pub enum AppSymbol {
     Document,
     /// Mail: an envelope.
     Envelope,
-    /// Brave (web browser): a globe.
+    /// Waterfox (web browser): a globe.
     Globe,
     /// VLC (media player): a play triangle.
     Play,
@@ -591,6 +591,6 @@ mod tests {
         assert!(wants_dark_symbol((0xD9, 0xAE, 0x2C))); // Notes
         assert!(!wants_dark_symbol((0x0E, 0x8F, 0xB8))); // Mail
         assert!(!wants_dark_symbol((0x33, 0x41, 0x55))); // Terminal
-        assert!(!wants_dark_symbol((0xFB, 0x54, 0x2B))); // Brave
+        assert!(!wants_dark_symbol((0x2F, 0x6F, 0xDB))); // Waterfox
     }
 }

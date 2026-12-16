@@ -20,13 +20,13 @@ pub fn argv_for(kind: Opens, target: &str, catalogue: &[apps::App]) -> Result<Ve
             .ok_or_else(|| tf("no app {target} is installed", &[("target", &target)])),
         // The file's usual app (from its type), as chosen on this computer.
         Opens::File => Ok(vec!["xdg-open".into(), target]),
-        // Web pages open in Brave, Meridian's browser.
+        // Web pages open in Waterfox, Meridian's browser.
         Opens::Web => {
-            let brave = catalogue
+            let browser = catalogue
                 .iter()
-                .find(|a| a.name == "Brave")
-                .ok_or(t("Brave is not installed"))?;
-            let mut argv = brave.exec.clone();
+                .find(|a| a.name == "Waterfox")
+                .ok_or(t("Waterfox is not installed"))?;
+            let mut argv = browser.exec.clone();
             argv.push(target);
             Ok(argv)
         }
@@ -73,9 +73,9 @@ mod tests {
                 &["env", "QT_QPA_PLATFORMTHEME=qt5ct", "vlc"],
             ),
             app(
-                "brave-browser.desktop",
-                "Brave",
-                &["brave-browser", "--ozone-platform=wayland"],
+                "net.waterfox.waterfox.desktop",
+                "Waterfox",
+                &["flatpak", "run", "net.waterfox.waterfox"],
             ),
         ];
         assert_eq!(
@@ -90,8 +90,9 @@ mod tests {
         assert_eq!(
             argv_for(Opens::Web, "example.org", &catalogue),
             Ok(vec![
-                "brave-browser".into(),
-                "--ozone-platform=wayland".into(),
+                "flatpak".into(),
+                "run".into(),
+                "net.waterfox.waterfox".into(),
                 "https://example.org".into()
             ])
         );

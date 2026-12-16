@@ -79,10 +79,10 @@ pub fn lb_config_args(
         ("--security", "true"),
         ("--updates", "true"),
         ("--backports", "false"),
-        // The bootstrapped system has no CA certificates, so apt in the chroot
-        // cannot check Brave's HTTPS repository and quietly skips it, which
-        // ends in "Unable to locate package brave-browser". Install them
-        // during bootstrap, before lb adds the Brave repository.
+        // The bootstrapped system has no CA certificates, so nothing in the
+        // chroot can check HTTPS sites (run 2 failed this way on Brave's
+        // repository). Waterfox comes from Flathub over HTTPS, so install
+        // them during bootstrap.
         ("--debootstrap-options", "--include=ca-certificates"),
         ("--mirror-bootstrap", &mirrors.debian),
         ("--mirror-chroot", &mirrors.debian),
@@ -247,7 +247,7 @@ mod tests {
             value_of("--mirror-binary").as_deref(),
             Some("https://deb.debian.org/debian")
         );
-        // Without CA certificates in the chroot, Brave's HTTPS repository
+        // Without CA certificates in the chroot, HTTPS sites (Flathub)
         // cannot be reached while building.
         assert!(value_of("--debootstrap-options")
             .unwrap_or_default()

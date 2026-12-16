@@ -72,12 +72,6 @@ enum Task {
         /// Debian security server to download from while building.
         #[arg(long, default_value = "http://security.debian.org/debian-security")]
         security_mirror: String,
-        /// Brave's package server to download from while building.
-        #[arg(
-            long,
-            default_value = "https://brave-browser-apt-release.s3.brave.com/"
-        )]
-        brave_mirror: String,
         /// Use already-built programs from this folder instead of compiling
         /// them (they must have been built on Debian 13).
         #[arg(long)]
@@ -163,7 +157,6 @@ fn main() -> Result<()> {
             out_dir,
             mirror,
             security_mirror,
-            brave_mirror,
             prebuilt,
             test_media,
         } => {
@@ -191,15 +184,6 @@ fn main() -> Result<()> {
                 render::add_test_media(&project.root, &build_dir.join("config"))?;
             }
 
-            // Brave's repository while building (the finished system uses
-            // the official address, from archives/brave.list.binary).
-            std::fs::write(
-                build_dir.join("config/archives/brave.list.chroot"),
-                format!(
-                    "deb {} stable main\n",
-                    brave_mirror.trim_end_matches('/').to_string() + "/"
-                ),
-            )?;
             let mirrors = iso::Mirrors {
                 debian: mirror,
                 security: security_mirror,

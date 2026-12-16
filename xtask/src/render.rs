@@ -389,9 +389,9 @@ const THEME_ICONS: &[(&str, meridian_icons::AppSymbol, Option<&str>)] = &[
         Some("pdf_reader"),
     ),
     (
-        "brave-browser",
+        "net.waterfox.waterfox",
         meridian_icons::AppSymbol::Globe,
-        Some("brave"),
+        Some("waterfox"),
     ),
     ("vlc", meridian_icons::AppSymbol::Play, Some("vlc")),
     // Amana's media player (D105): VLC's play tile, which it replaces.
