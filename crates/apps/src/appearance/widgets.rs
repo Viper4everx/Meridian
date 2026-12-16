@@ -11,8 +11,8 @@ pub(super) fn bold() -> Font {
 }
 
 pub(super) fn heading<'a>(look: Look, label: &'a str) -> Element<'a, Message> {
-    container(text(label).size(15).font(bold()).color(look.text))
-        .padding(iced::Padding::from([18, 0]).bottom(8))
+    container(text(label).size(18).font(bold()).color(look.text))
+        .padding(iced::Padding::from([20, 0]).bottom(10))
         .into()
 }
 
@@ -39,24 +39,42 @@ pub(super) fn choice<'a>(
     chosen: bool,
     press: Option<Message>,
 ) -> Element<'a, Message> {
+    let radius = (look.radius + 2.0).min(12.0);
     button(content)
         .padding(6)
         .style(move |_, status| {
             let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
             button::Style {
-                background: hover.then_some(Background::Color(Color {
-                    a: 0.06,
-                    ..look.ink
-                })),
+                background: if chosen {
+                    Some(Background::Color(Color {
+                        a: 0.10,
+                        ..look.accent
+                    }))
+                } else if hover {
+                    Some(Background::Color(Color {
+                        a: 0.06,
+                        ..look.ink
+                    }))
+                } else {
+                    Some(Background::Color(Color {
+                        a: 0.03,
+                        ..look.ink
+                    }))
+                },
                 text_color: look.text,
                 border: Border {
                     color: if chosen {
                         look.accent
+                    } else if hover {
+                        Color {
+                            a: (look.line.a * 1.6).min(0.65),
+                            ..look.line
+                        }
                     } else {
-                        Color::TRANSPARENT
+                        look.line
                     },
-                    width: 2.0,
-                    radius: (look.radius + 2.0).into(),
+                    width: if chosen { 2.0 } else { 1.0 },
+                    radius: radius.into(),
                 },
                 ..button::Style::default()
             }

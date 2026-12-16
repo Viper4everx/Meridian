@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot
+Comment=Take a picture of the screen
+Exec=meridian-shell screenshot
+Icon=camera-photo
+Categories=Utility;Graphics;
+Keywords=screenshot;capture;screen;snap;picture;
+OnlyShowIn=Meridian;

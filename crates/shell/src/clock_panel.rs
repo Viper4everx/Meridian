@@ -184,7 +184,7 @@ fn small_button<'a>(
                 })),
             text_color: look.text_2,
             border: Border {
-                radius: 6.0.into(),
+                radius: (look.radius - 4.0).clamp(0.0, 6.0).into(),
                 ..Border::default()
             },
             ..button::Style::default()
@@ -240,7 +240,7 @@ fn note_view<'a>(c: &'a Clock, n: &'a NoteRow) -> Element<'a, Message> {
             })),
             text_color: look.text,
             border: Border {
-                radius: 6.0.into(),
+                radius: (look.radius - 4.0).clamp(0.0, 6.0).into(),
                 ..Border::default()
             },
             ..button::Style::default()
@@ -341,7 +341,7 @@ fn calendar(c: &Clock) -> Element<'_, Message> {
                         .style(move |_: &Theme| container::Style {
                             background: today.then_some(Background::Color(look.accent)),
                             border: Border {
-                                radius: 13.0.into(),
+                                radius: if look.radius <= 1.0 { 0.0 } else { 13.0 }.into(),
                                 color: if picked {
                                     look.accent
                                 } else {

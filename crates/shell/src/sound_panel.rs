@@ -165,7 +165,7 @@ fn icon_button<'a>(look: Look, symbol: Symbol, on: bool, press: Message) -> Elem
             look.surface_2
         })),
         border: Border {
-            radius: 8.0.into(),
+            radius: (look.radius - 4.0).clamp(0.0, 8.0).into(),
             ..Border::default()
         },
         ..button::Style::default()
@@ -197,7 +197,7 @@ fn device_row<'a>(look: Look, d: &Device, press: Message) -> Element<'a, Message
         })),
         text_color: if on { look.text } else { look.text_2 },
         border: Border {
-            radius: 5.0.into(),
+            radius: (look.radius - 4.0).clamp(0.0, 5.0).into(),
             ..Border::default()
         },
         ..button::Style::default()
@@ -216,7 +216,7 @@ fn meter<'a>(look: Look, level: f32, muted: bool) -> Element<'a, Message> {
         .style(move |_: &Theme| container::Style {
             background: (fill > 0.0).then_some(Background::Color(look.accent)),
             border: Border {
-                radius: 3.0.into(),
+                radius: if look.radius <= 1.0 { 0.0 } else { 3.0 }.into(),
                 ..Border::default()
             },
             ..container::Style::default()
@@ -229,7 +229,7 @@ fn meter<'a>(look: Look, level: f32, muted: bool) -> Element<'a, Message> {
         .style(move |_: &Theme| container::Style {
             background: Some(Background::Color(look.surface_3)),
             border: Border {
-                radius: 3.0.into(),
+                radius: if look.radius <= 1.0 { 0.0 } else { 3.0 }.into(),
                 ..Border::default()
             },
             ..container::Style::default()

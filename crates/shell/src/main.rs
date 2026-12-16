@@ -29,6 +29,7 @@ mod camera_ask;
 mod cards;
 mod clock_panel;
 mod keyring_ask;
+mod media_deck;
 mod media_eq;
 mod media_full;
 mod media_library;

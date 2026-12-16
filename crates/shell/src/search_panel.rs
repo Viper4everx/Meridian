@@ -533,7 +533,7 @@ fn result_row(s: &Search, p: usize, hit: Hit) -> Element<'_, Message> {
                 })),
                 text_color: look.text,
                 border: Border {
-                    radius: 6.0.into(),
+                    radius: (look.radius - 4.0).clamp(0.0, 6.0).into(),
                     ..Border::default()
                 },
                 ..button::Style::default()

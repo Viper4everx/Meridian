@@ -4,7 +4,8 @@ use super::*;
 use iced::widget::column;
 use meridian_config::words::{t, tf};
 
-/// A theme card: a little window in the theme's colours.
+/// A theme card: a miniature desktop scene in the theme's real colours and
+/// corner style (top bar + pill, mini window with sidebar, text, and button).
 pub(super) fn theme_card<'a>(a: &App, key: &'static str, name: &'static str) -> Element<'a, Message> {
     let look = a.look;
     let tokens = meridian_config::Tokens::installed_or_built_in();
@@ -15,60 +16,168 @@ pub(super) fn theme_card<'a>(a: &App, key: &'static str, name: &'static str) -> 
     } else {
         appearance::resolve(&tokens, |k| (k == "theme").then(|| key.to_string())).colors
     };
-    let alpha = if key == "custom" {
-        1.0
+    let (alpha, mini_r) = if key == "custom" {
+        (1.0_f32, 6.0_f32)
     } else {
-        tokens.palette(key).panel_opacity.unwrap_or(1.0).max(0.8) as f32
+        let pal = tokens.palette(key);
+        (
+            pal.panel_opacity.unwrap_or(1.0).max(0.84) as f32,
+            pal.style.radius.unwrap_or(8).min(8) as f32,
+        )
     };
     let surface = Color {
         a: alpha,
         ..iced(colors.surface)
     };
-    let mini = container(column![
-        container(Space::new())
-            .height(10)
-            .width(Length::Fill)
-            .style(move |_: &Theme| {
-                container::Style {
-                    background: Some(Background::Color(iced(colors.title_bar))),
-                    ..container::Style::default()
-                }
-            }),
-        container(
-            column![
-                text("Aa").size(13).font(bold()).color(iced(colors.text)),
-                text(t("Text")).size(9).color(iced(colors.text_2)),
-                swatch(iced(colors.accent), 30.0, 8.0),
-            ]
-            .spacing(3)
-        )
-        .padding(6),
-    ])
-    .width(112)
-    .height(70)
-    .style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(surface)),
-        border: Border {
-            color: iced(colors.accent),
-            width: 1.0,
-            radius: 6.0.into(),
-        },
-        ..container::Style::default()
-    });
-    // The wallpaper grey behind, so see-through themes show it.
-    let backdrop = container(mini)
-        .padding(6)
-        .style(|_: &Theme| container::Style {
-            background: Some(Background::Color(Color::from_rgb8(0x5A, 0x5E, 0x65))),
+    let sidebar_bg = iced(colors.surface_2);
+    let accent = iced(colors.accent);
+    let bar_bg = iced(colors.title_bar);
+    let ink = iced(colors.text);
+    let muted = Color { a: 0.25, ..ink };
+    let border_col = Color { a: 0.50, ..accent };
+    let pill_r = if mini_r <= 1.0 { 0.0 } else { 4.0 };
+
+    // Mini top bar with centered accent pill dot.
+    let mini_bar = container(
+        container(Space::new().width(22).height(4)).style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(Color { a: 0.85, ..accent })),
             border: Border {
-                radius: 8.0.into(),
+                radius: pill_r.into(),
                 ..Border::default()
             },
             ..container::Style::default()
+        }),
+    )
+    .center_x(Length::Fill)
+    .center_y(11)
+    .width(Length::Fill)
+    .height(11)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(bar_bg)),
+        border: Border {
+            radius: pill_r.into(),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    });
+
+    // Mini window with sidebar stub + content area ("Aa" + accent button).
+    let mini_side = container(
+        column![
+            container(Space::new().width(Length::Fill).height(4)).style(move |_: &Theme| {
+                container::Style {
+                    background: Some(Background::Color(Color { a: 0.85, ..accent })),
+                    border: Border {
+                        radius: (mini_r * 0.25).into(),
+                        ..Border::default()
+                    },
+                    ..container::Style::default()
+                }
+            }),
+            container(Space::new().width(24).height(3)).style(move |_: &Theme| {
+                container::Style {
+                    background: Some(Background::Color(muted)),
+                    ..container::Style::default()
+                }
+            }),
+            container(Space::new().width(18).height(3)).style(move |_: &Theme| {
+                container::Style {
+                    background: Some(Background::Color(muted)),
+                    ..container::Style::default()
+                }
+            }),
+        ]
+        .spacing(4),
+    )
+    .width(42)
+    .height(Length::Fill)
+    .padding(6)
+    .style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(sidebar_bg)),
+        ..container::Style::default()
+    });
+
+    let mini_main = container(
+        column![
+            text("Aa").size(14).font(bold()).color(ink),
+            Space::new().height(Length::Fill),
+            row![
+                Space::new().width(Length::Fill),
+                container(Space::new().width(26).height(7)).style(move |_: &Theme| {
+                    container::Style {
+                        background: Some(Background::Color(accent)),
+                        border: Border {
+                            radius: pill_r.into(),
+                            ..Border::default()
+                        },
+                        ..container::Style::default()
+                    }
+                }),
+            ],
+        ]
+        .height(Length::Fill),
+    )
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .padding(6);
+
+    let mini_win = container(row![mini_side, mini_main])
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(surface)),
+            border: Border {
+                color: border_col,
+                width: 1.0,
+                radius: mini_r.into(),
+            },
+            ..container::Style::default()
         });
-    let content = column![backdrop, text(name).size(13).color(look.text)]
-        .spacing(6)
-        .align_x(Alignment::Center);
+
+    // Subtle tinted backdrop from the theme's own palette.
+    let backdrop = container(column![mini_bar, mini_win].spacing(5))
+        .width(138)
+        .height(82)
+        .padding(6)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(Color {
+                r: (colors.title_bar.r as f32 / 255.0) * 0.85,
+                g: (colors.title_bar.g as f32 / 255.0) * 0.85,
+                b: (colors.title_bar.b as f32 / 255.0) * 0.85,
+                a: 1.0,
+            })),
+            border: Border {
+                color: Color {
+                    a: 0.14,
+                    ..ink
+                },
+                width: 1.0,
+                radius: (mini_r + 2.0).min(8.0).into(),
+            },
+            ..container::Style::default()
+        });
+
+    let chosen = a.appearance.theme == key;
+    let mut label_row = row![
+        text(name).size(12).font(if chosen { bold() } else { Font::DEFAULT }).color(look.text),
+        Space::new().width(Length::Fill),
+    ]
+    .align_y(Alignment::Center)
+    .width(138);
+    if chosen {
+        label_row = label_row.push(
+            container(Space::new().width(7).height(7)).style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(look.accent)),
+                border: Border {
+                    radius: 4.0.into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            }),
+        );
+    }
+
+    let content = column![backdrop, label_row].spacing(6);
     let press = if !a.can_change() || a.managed("theme") {
         None
     } else if key == "custom" {
@@ -76,7 +185,7 @@ pub(super) fn theme_card<'a>(a: &App, key: &'static str, name: &'static str) -> 
     } else {
         Some(Message::Theme(key))
     };
-    choice(look, content.into(), a.appearance.theme == key, press)
+    choice(look, content.into(), chosen, press)
 }
 
 pub(super) fn wheel_editor(a: &App) -> Element<'_, Message> {

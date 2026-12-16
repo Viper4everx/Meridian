@@ -10,12 +10,63 @@ pub(super) fn page_body(a: &App) -> Element<'_, Message> {
     let look = a.look;
     match a.page {
         Page::Theme => {
-            let mut themes = Row::new().spacing(8);
-            for (key, name) in THEMES {
-                themes = themes.push(theme_card(a, key, name));
+            let groups: [(&str, &[&str]); 4] = [
+                (
+                    t("Modern & Clean"),
+                    &[
+                        "cosmic",
+                        "executive_pro",
+                        "executive_light",
+                        "obsidian_glow",
+                        "smoked_bento",
+                        "prism_glass",
+                        "grid_matte",
+                        "nordic_frost",
+                        "riced",
+                    ],
+                ),
+                (
+                    t("Craft & Warmth"),
+                    &["paper", "swiss_ink", "espresso", "strawberry_ribbon"],
+                ),
+                (
+                    t("Tactical & Retro"),
+                    &[
+                        "industrial",
+                        "army_green",
+                        "futuristic",
+                        "cyberpunk",
+                        "crt_terminal",
+                        "mecha_cockpit",
+                    ],
+                ),
+                (t("Custom"), &["custom"]),
+            ];
+            let mut gallery = Column::new().spacing(14);
+            for (title, keys) in groups {
+                let mut cards = Row::new().spacing(10);
+                let mut count = 0;
+                for &key in keys {
+                    if let Some(&(k, name)) = THEMES.iter().find(|(k, _)| *k == key) {
+                        cards = cards.push(theme_card(a, k, name));
+                        count += 1;
+                    }
+                }
+                if count > 0 {
+                    gallery = gallery.push(
+                        column![
+                            text(title.to_uppercase())
+                                .size(11)
+                                .font(bold())
+                                .color(look.text_2),
+                            cards.wrap(),
+                        ]
+                        .spacing(8),
+                    );
+                }
             }
             column![
-                card(look, themes.wrap().into()),
+                card(look, gallery.into()),
                 heading(look, t("Window corners")),
                 corners_section(a),
             ]
@@ -93,7 +144,7 @@ pub(super) fn side_list(a: &App) -> Element<'_, Message> {
                         },
                         text_color: if chosen { look.on_accent } else { look.text },
                         border: Border {
-                            radius: 6.0.into(),
+                            radius: (look.radius - 4.0).clamp(0.0, 8.0).into(),
                             ..Border::default()
                         },
                         ..button::Style::default()

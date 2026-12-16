@@ -11,8 +11,8 @@
 
 use std::path::PathBuf;
 
-use iced::widget::{container, mouse_area, pin, stack, text, Space};
-use iced::{Border, Element, Length, Point, Size, Subscription, Task, Theme};
+use iced::widget::{canvas, container, mouse_area, pin, stack, Space};
+use iced::{Border, Color, Element, Length, Point, Rectangle, Renderer, Size, Subscription, Task, Theme};
 use serde::{Deserialize, Serialize};
 
 use crate::panel;
@@ -44,6 +44,8 @@ pub(crate) struct PanelState {
     /// The panel's right edge, kept while resizing from the left.
     right: Option<f32>,
     resizing: bool,
+    /// Whether the panel grows automatically with the conversation/message count.
+    auto_height: bool,
     /// Where the pointer is (the corner is found from this, not from what
     /// the toolkit thinks is under the pointer, so a press on it always
     /// counts). None until the pointer first moves over the panel: the
@@ -123,10 +125,20 @@ impl PanelState {
 
     /// The resize corner's area on screen (a little larger than its
     /// picture, so it is easy to catch).
+    fn effective_size(&self) -> Size {
+        if self.auto_height && !self.resizing {
+            let max_h = self.room().height.max(240.0);
+            let h = self.chat.preferred_height().min(max_h);
+            Size::new(self.size.width, h)
+        } else {
+            self.size
+        }
+    }
+
     fn on_corner(&self, at: Option<Point>) -> bool {
         let Some(at) = at else { return false };
         let left = self.left();
-        let bottom = self.top() + self.size.height;
+        let bottom = self.top() + self.effective_size().height;
         at.x >= left - 2.0
             && at.x <= left + CORNER + 6.0
             && at.y >= bottom - CORNER - 8.0
@@ -197,6 +209,8 @@ pub(crate) fn update(p: &mut PanelState, message: Message) -> Task<Message> {
                 save_size(p.size);
             } else {
                 p.last_corner_press = Some(now);
+                p.size = p.effective_size();
+                p.auto_height = false;
                 p.resizing = true;
             }
         }
@@ -216,13 +230,51 @@ pub(crate) fn update(p: &mut PanelState, message: Message) -> Task<Message> {
     Task::none()
 }
 
-/// The corner's grip: three short diagonal lines, at the bottom left.
-fn corner<'a>(look: Look) -> Element<'a, Message> {
-    let grip = container(text("\u{25E3}").size(12).color(look.text_2))
-        .width(CORNER)
-        .height(CORNER)
-        .center_x(CORNER)
-        .center_y(CORNER);
+/// Three crisp diagonal grip lines drawn with vector paths (replaces the
+/// generic Unicode triangle character).
+struct ResizeGrip {
+    color: Color,
+}
+
+impl canvas::Program<Message> for ResizeGrip {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &(),
+        renderer: &Renderer,
+        _theme: &Theme,
+        bounds: Rectangle,
+        _cursor: iced::mouse::Cursor,
+    ) -> Vec<canvas::Geometry> {
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let stroke = canvas::Stroke::default()
+            .with_color(self.color)
+            .with_width(1.4)
+            .with_line_cap(canvas::LineCap::Round);
+        let h = bounds.height;
+        for off in [3.0_f32, 7.0, 11.0] {
+            let path = canvas::Path::line(
+                Point::new(3.0, h - 3.0 - off),
+                Point::new(3.0 + off, h - 3.0),
+            );
+            frame.stroke(&path, stroke);
+        }
+        vec![frame.into_geometry()]
+    }
+}
+
+/// The corner's grip: three crisp diagonal lines, at the bottom left.
+fn corner<'a>(look: Look, resizing: bool) -> Element<'a, Message> {
+    let color = if resizing {
+        look.accent
+    } else {
+        Color {
+            a: 0.55,
+            ..look.text_2
+        }
+    };
+    let grip = canvas(ResizeGrip { color }).width(CORNER).height(CORNER);
     // Presses on it are recognised from the pointer's position (update).
     mouse_area(grip)
         .interaction(iced::mouse::Interaction::ResizingDiagonallyDown)
@@ -233,25 +285,30 @@ pub(crate) fn view(p: &PanelState) -> Element<'_, Message> {
     let look = p.look;
     let content = p.chat.view().map(Message::Chat);
     // The border is drawn last, over the sidebar and the conversation, so
-    // it shows all the way round (your request).
+    // it shows all the way round (crisp 1.0px on modern themes, 1.5px on
+    // sharp stationery/retro themes).
+    let border_w = if look.radius <= 3.0 { 1.5 } else { 1.0 };
     let border =
         container(Space::new().width(Length::Fill).height(Length::Fill)).style(move |_: &Theme| {
             container::Style {
                 border: Border {
                     color: meridian_shell::style::strong_line(look),
-                    width: 1.5,
+                    width: border_w,
                     radius: look.radius.into(),
                 },
                 ..container::Style::default()
             }
         });
+    let top_glow = container(look.glow_edge()).padding([0.0, look.radius]);
+    let cur_size = p.effective_size();
     let framed = container(stack![
         content,
-        pin(corner(look)).position(Point::new(0.0, p.size.height - CORNER - 2.0)),
+        pin(top_glow).position(Point::new(0.0, 0.0)),
+        pin(corner(look, p.resizing)).position(Point::new(2.0, cur_size.height - CORNER - 2.0)),
         border,
     ])
-    .width(p.size.width)
-    .height(p.size.height)
+    .width(cur_size.width)
+    .height(cur_size.height)
     .clip(true)
     .style(move |_: &Theme| container::Style {
         background: Some(look.depth()),
@@ -327,6 +384,7 @@ pub(crate) fn open(click_x: f32, conversation: Option<String>) -> PanelState {
         size,
         right: None,
         resizing: false,
+        auto_height: true,
         pointer: None,
         last_corner_press: None,
     }

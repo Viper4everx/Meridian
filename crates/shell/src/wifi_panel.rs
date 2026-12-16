@@ -496,7 +496,7 @@ fn list_row<'a>(
             )),
             text_color: look.text,
             border: Border {
-                radius: 5.0.into(),
+                radius: (look.radius - 4.0).clamp(0.0, 5.0).into(),
                 ..Border::default()
             },
             ..button::Style::default()
@@ -518,7 +518,7 @@ fn small(look: Look, label: &str, press: Message) -> Element<'_, Message> {
             border: Border {
                 color: look.line,
                 width: 1.0,
-                radius: 6.0.into(),
+                radius: (look.radius - 4.0).clamp(0.0, 6.0).into(),
             },
             ..button::Style::default()
         })

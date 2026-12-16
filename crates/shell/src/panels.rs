@@ -238,8 +238,9 @@ impl Helper {
                 (Open::Search(s), t.map(Message::Search))
             }
             Request::Media => {
-                let (s, t) = media_shelf::open();
-                (Open::Media(s), t.map(Message::Media))
+                // Open the full media player directly (no small shelf step).
+                let (s, t) = media_full::open(false);
+                (Open::MediaFull(s), t.map(Message::MediaFull))
             }
             Request::MediaFull(library) => {
                 let (s, t) = media_full::open(library);
@@ -305,7 +306,7 @@ fn update(h: &mut Helper, message: Message) -> Task<Message> {
     // The shelf's [ ] and the big panel's [-]: one swaps for the other.
     let swap = match &message {
         Message::Media(media_shelf::Message::Expand) => Some(Request::MediaFull(false)),
-        Message::MediaFull(media_full::Message::Collapse) => Some(Request::Media),
+        Message::MediaFull(media_full::Message::Collapse) => None,
         _ => None,
     };
     if let Some(next) = swap {

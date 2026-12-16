@@ -93,8 +93,6 @@ enum Message {
     Search,
     /// Appearance Studio changed the look: redraw in it.
     Restyle,
-    /// The camera: the screenshot tool.
-    Screenshot,
     /// Unread direct messages (Milestone 12), and my status.
     Unread(usize, meridian_messages::Presence),
     /// Remote help changed (Milestone 13).
@@ -141,13 +139,16 @@ impl Bar {
     }
 
     fn icon(&self, symbol: Symbol) -> Element<'_, Message> {
+        self.icon_color(symbol, self.look.white)
+    }
+
+    fn icon_color(&self, symbol: Symbol, color: Color) -> Element<'_, Message> {
+        let rgb = crate::style::rgb(color);
         let handle = self
             .icons
             .borrow_mut()
-            .entry((symbol, crate::style::rgb(self.look.white)))
-            .or_insert_with(|| {
-                symbols::handle(symbol, SYMBOL_PX, crate::style::rgb(self.look.white))
-            })
+            .entry((symbol, rgb))
+            .or_insert_with(|| symbols::handle(symbol, SYMBOL_PX, rgb))
             .clone();
         image(handle)
             .width(Length::Fixed(SYMBOL_PX as f32))
@@ -260,16 +261,6 @@ fn update(bar: &mut Bar, message: Message) -> Task<Message> {
             // Only the running helper is asked; nothing starts for a hover.
             crate::panels::ask(&format!("hover {kind} {:.0}", bar.pointer_x));
         }
-        Message::Screenshot => {
-            // A panel left open would be in the picture.
-            crate::panels::ask("close");
-            if let Err(err) = std::process::Command::new("/proc/self/exe")
-                .arg("screenshot")
-                .spawn()
-            {
-                tracing::warn!("screenshot: {err}");
-            }
-        }
         // A second click on the magnifier closes the search box (the
         // helper sees to that).
         Message::Search => bar.ask_panels("search"),
@@ -314,21 +305,31 @@ fn bar_button_only<'a>(
     content: Element<'a, Message>,
     press: Message,
 ) -> Element<'a, Message> {
+    let radius = (look.radius - 4.0).clamp(0.0, 8.0);
     button(content)
-        .padding(iced::Padding::from([3, 5]))
-        .style(move |_, s| button::Style {
-            background: matches!(s, button::Status::Hovered | button::Status::Pressed).then_some(
-                iced::Background::Color(Color {
-                    a: 0.14,
+        .padding(iced::Padding::from([4, 7]))
+        .style(move |_, s| {
+            let (alpha, ring) = match s {
+                button::Status::Pressed => (0.20, 0.16),
+                button::Status::Hovered => (0.11, 0.10),
+                _ => (0.0, 0.0),
+            };
+            button::Style {
+                background: (alpha > 0.0).then_some(iced::Background::Color(Color {
+                    a: alpha,
                     ..look.white
-                }),
-            ),
-            text_color: look.white,
-            border: iced::Border {
-                radius: 6.0.into(),
-                ..iced::Border::default()
-            },
-            ..button::Style::default()
+                })),
+                text_color: look.white,
+                border: iced::Border {
+                    color: Color {
+                        a: ring,
+                        ..look.white
+                    },
+                    width: if ring > 0.0 { 1.0 } else { 0.0 },
+                    radius: radius.into(),
+                },
+                ..button::Style::default()
+            }
         })
         .on_press(press)
         .into()
@@ -523,18 +524,15 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     if look.messages {
         tools.push(messages);
     }
-    tools.extend([
-        bar_button(look, bar.icon(Symbol::Search), Message::Search),
-        bar_button(look, bar.icon(Symbol::Camera), Message::Screenshot),
-    ]);
+    tools.push(bar_button(look, bar.icon(Symbol::Search), Message::Search));
     // Network, sound and battery: their three icons side by side in one
     // button, which opens the one status panel (D84, your request).
     let mut icons: Vec<Element<'_, Message>> = Vec::new();
-    icons.push(bar.icon(match bar.net {
-        NetState::Wifi(level) => Symbol::Wifi(level),
-        NetState::Wired => Symbol::Wired,
-        NetState::Offline => Symbol::WifiOff,
-    }));
+    icons.push(match bar.net {
+        NetState::Wifi(level) => bar.icon_color(Symbol::Wifi(level), look.accent),
+        NetState::Wired => bar.icon_color(Symbol::Wired, look.accent),
+        NetState::Offline => bar.icon(Symbol::WifiOff),
+    });
     if let Some(s) = bar.sound {
         icons.push(bar.icon(if s.muted {
             Symbol::SpeakerMuted
@@ -544,13 +542,27 @@ fn view(bar: &Bar) -> Element<'_, Message> {
     }
     // The battery, always present (D21). Without a battery it shows a plug.
     let mut battery: Vec<Element<'_, Message>> = match bar.battery {
-        Some(b) => vec![
-            bar.icon(Symbol::Battery {
-                percent: b.percent,
-                charging: b.charging,
-            }),
-            label(format!("{}%", b.percent), look),
-        ],
+        Some(b) => {
+            let bat_col = if b.charging {
+                look.green
+            } else if b.percent <= 10 {
+                look.red
+            } else if b.percent <= 20 {
+                look.amber
+            } else {
+                look.white
+            };
+            vec![
+                bar.icon_color(
+                    Symbol::Battery {
+                        percent: b.percent,
+                        charging: b.charging,
+                    },
+                    bat_col,
+                ),
+                label(format!("{}%", b.percent), look),
+            ]
+        }
         None => vec![bar.icon(Symbol::Plug)],
     };
     if bar.rtl {

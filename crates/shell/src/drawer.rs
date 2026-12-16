@@ -321,17 +321,28 @@ fn update(d: &mut Drawer, message: Message) -> Task<Message> {
 }
 
 fn row_style(look: Look, highlighted: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |_, _| button::Style {
-        background: highlighted.then_some(Background::Color(Color {
-            a: 0.10,
-            ..look.ink
-        })),
-        text_color: look.text,
-        border: Border {
-            radius: 0.0.into(),
-            ..Border::default()
-        },
-        ..button::Style::default()
+    let radius = (look.radius - 4.0).clamp(0.0, 10.0);
+    move |_, status| {
+        let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        let alpha = if highlighted {
+            0.13
+        } else if hovered {
+            0.06
+        } else {
+            0.0
+        };
+        button::Style {
+            background: (alpha > 0.0).then_some(Background::Color(Color {
+                a: alpha,
+                ..look.ink
+            })),
+            text_color: look.text,
+            border: Border {
+                radius: radius.into(),
+                ..Border::default()
+            },
+            ..button::Style::default()
+        }
     }
 }
 

@@ -647,14 +647,13 @@ pub(crate) fn view(s: &Shelf) -> Element<'_, Message> {
             let base = look.panel()(t);
             container::Style {
                 border: iced::Border {
-                    // Flush under the bar: only the bottom corners round.
+                    // Flush under the bar: only the bottom corners follow the theme.
                     radius: iced::border::Radius {
                         top_left: 0.0,
                         top_right: 0.0,
-                        bottom_right: 14.0,
-                        bottom_left: 14.0,
+                        bottom_right: look.radius,
+                        bottom_left: look.radius,
                     },
-                    width: 0.0,
                     ..base.border
                 },
                 ..base

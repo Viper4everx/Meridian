@@ -144,7 +144,7 @@ fn arrow<'a>(look: Look, symbol: Symbol, press: Message) -> Element<'a, Message>
         background: matches!(status, button::Status::Hovered | button::Status::Pressed)
             .then_some(Background::Color(look.surface_3)),
         border: Border {
-            radius: 6.0.into(),
+            radius: ((look.radius - 6.0).clamp(0.0, 6.0)).into(),
             ..Border::default()
         },
         ..button::Style::default()
@@ -153,15 +153,28 @@ fn arrow<'a>(look: Look, symbol: Symbol, press: Message) -> Element<'a, Message>
     .into()
 }
 
-/// How round the cards and tiles are.
-const RADIUS: f32 = 12.0;
 /// Height of a tile (Wi-Fi, Bluetooth, Airplane, Do Not Disturb).
 const TILE_H: f32 = 58.0;
 /// Size of a tile's round icon.
 const ICON_CIRCLE: f32 = 32.0;
 
+/// Inner corner rounding that follows the theme (square when corners are 0).
+fn inner_radius(look: Look) -> f32 {
+    (look.radius - 2.0).clamp(0.0, 12.0)
+}
+
+/// Pill corner rounding that stays sharp when the theme uses square corners.
+fn pill_radius(look: Look, max: f32) -> f32 {
+    if look.radius <= 1.0 {
+        0.0
+    } else {
+        (look.radius + 4.0).min(max)
+    }
+}
+
 /// A rounded card: the slider rows sit in these.
 fn card<'a>(look: Look, content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+    let radius = inner_radius(look);
     container(content)
         .width(Length::Fill)
         .padding(iced::Padding::from([6, 12]))
@@ -170,7 +183,7 @@ fn card<'a>(look: Look, content: impl Into<Element<'a, Message>>) -> Element<'a,
             border: Border {
                 color: look.line,
                 width: 1.0,
-                radius: RADIUS.into(),
+                radius: radius.into(),
             },
             ..container::Style::default()
         })
@@ -204,7 +217,7 @@ fn charge_pill(p: &StatusPanel) -> Option<Element<'_, Message>> {
                 border: Border {
                     color: look.line,
                     width: 1.0,
-                    radius: 16.0.into(),
+                    radius: pill_radius(look, 16.0).into(),
                 },
                 ..button::Style::default()
             })
@@ -317,7 +330,7 @@ fn tile<'a>(
         border: Border {
             color: if on { look.accent } else { look.line },
             width: 1.0,
-            radius: RADIUS.into(),
+            radius: inner_radius(look).into(),
         },
         ..container::Style::default()
     })
@@ -359,7 +372,7 @@ fn power_mode(p: &StatusPanel) -> Option<Element<'_, Message>> {
                 },
                 text_color: if on { look.on_accent } else { look.text },
                 border: Border {
-                    radius: 16.0.into(),
+                    radius: pill_radius(look, 16.0).into(),
                     ..Border::default()
                 },
                 ..button::Style::default()
@@ -376,7 +389,7 @@ fn power_mode(p: &StatusPanel) -> Option<Element<'_, Message>> {
             border: Border {
                 color: look.line,
                 width: 1.0,
-                radius: 20.0.into(),
+                radius: pill_radius(look, 20.0).into(),
             },
             ..container::Style::default()
         });

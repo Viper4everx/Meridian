@@ -372,6 +372,16 @@ impl Chat {
     /// When to look for news. Home and work chat say when something
     /// changed, so nothing runs in between; the made-up source is files on
     /// this computer, looked at once a second.
+    /// A height that fits the open conversation list and messages without
+    /// leaving a big empty box when there are only a few.
+    pub fn preferred_height(&self) -> f32 {
+        let base = 132.0_f32;
+        let conv_rows = self.known.len() as f32 * 44.0;
+        let msg_count = self.known.get(&self.selected).copied().unwrap_or(0) as f32;
+        let msg_rows = msg_count * 52.0;
+        (base + conv_rows.max(msg_rows)).max(240.0)
+    }
+
     pub fn news(&self) -> iced::Subscription<Msg> {
         match self.source {
             Some(Source::Home(_)) => iced::Subscription::batch([
