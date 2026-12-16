@@ -23,7 +23,8 @@ jobs:
             libxkbcommon-dev libwayland-dev libinput-dev libudev-dev libseat-dev \
             libgbm-dev libegl-dev libgles-dev libdrm-dev libpam0g-dev \
             libfontconfig-dev libfreetype-dev libdbus-1-dev libclang-dev clang \
-            libdisplay-info-dev
+            libdisplay-info-dev libpipewire-0.3-dev libspa-0.2-dev liblzma-dev \
+            libsqlite3-dev cmake
 
       - name: Check out repository
         uses: actions/checkout@v4
