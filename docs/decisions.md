@@ -2672,7 +2672,8 @@ corners and font:**
   theme, and changes right away.
 - **Round** keeps a theme's own roundness when it already has some, and
   gives nearly square themes a gentle 10-point rounding. **Square** also
-  replaces the cut (Army Green) and hand-drawn (Riced) corners.
+  replaces the cut corners (Army Green, Futuristic, Mecha Cockpit) and
+  the hand-drawn ones (Swiss Ink).
 - **How:** a new `window_corners` setting (`theme`, `round`, `square`)
   in `/etc/meridian/defaults/appearance.toml`; IT can lock it like the
   other look settings. Words in all 13 languages.
