@@ -28,13 +28,14 @@ pub const LARGE: Size = Size {
     width: 900.0,
     height: 640.0,
 };
-/// Never smaller than this: text wraps cleanly in single-column mode.
+/// Never smaller than this: text would be cut off (window-sizes.md).
 pub const MIN: Size = Size {
-    width: 360.0,
-    height: 240.0,
+    width: 560.0,
+    height: 360.0,
 };
-/// Sleek width when no contacts or conversations exist yet.
-const EMPTY_W: f32 = 380.0;
+/// Narrower width when no contacts or conversations exist yet (still keeps
+/// the two-column layout, since NARROW is 560).
+const EMPTY_W: f32 = 560.0;
 const CORNER: f32 = 18.0;
 
 pub(crate) struct PanelState {
@@ -421,7 +422,7 @@ mod tests {
         assert_eq!(fit(Size::new(100.0, 100.0), room), MIN);
         assert_eq!(fit(Size::new(5000.0, 5000.0), room), room);
         assert_eq!(fit(COMPACT, room), COMPACT);
-        // A small screen clamps cleanly to the screen size.
-        assert_eq!(fit(COMPACT, Size::new(400.0, 300.0)), Size::new(400.0, 300.0));
+        // A tiny screen still keeps the minimum (text is never cut off).
+        assert_eq!(fit(COMPACT, Size::new(400.0, 300.0)), MIN);
     }
 }

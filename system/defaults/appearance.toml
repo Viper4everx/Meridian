@@ -47,6 +47,7 @@ font = "auto"
 top_bar = "auto"
 island_shape = "rounded"
 island_outline = "off"
+top_bar_center = "media"
 
 # Window corners (D107): "theme" (the theme's own shape), "round" or
 # "square".

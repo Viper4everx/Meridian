@@ -21,7 +21,7 @@ pub const SHADOW: i32 = 24;
 /// room between the last one and the window's edge: spread out as in your
 /// theme pictures (D95).
 pub const BUTTON_W: i32 = 28;
-pub const BUTTON_END: i32 = 10;
+pub const BUTTON_END: i32 = 0;
 
 /// The minimize button was hidden until the floating window switcher
 /// existed (Milestone 7), which brings minimized windows back.
@@ -322,7 +322,7 @@ mod tests {
     fn regions() {
         assert_eq!(hit(400, 300), Some(Hit::Client));
         assert_eq!(hit(300, 110), Some(Hit::TitleBar));
-        assert_eq!(hit(690, 110), Some(Hit::TitleBar));
+        assert_eq!(hit(690, 110), Some(Hit::Button(Button::Close)));
         assert_eq!(hit(675, 110), Some(Hit::Button(Button::Close)));
         assert_eq!(hit(650, 110), Some(Hit::Button(Button::Maximize)));
         let third = if MINIMIZE_BUTTON {
