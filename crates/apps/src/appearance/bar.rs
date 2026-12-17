@@ -207,7 +207,7 @@ pub(super) fn bar_section(a: &App) -> Element<'_, Message> {
         column![
             text(t("Top bar layout")).size(14).color(look.text),
             text(t(
-                "Keep the full media player centered, or center the clock with a compact media icon on the right.",
+                "Keep the media icon centered, or center the clock with the media icon on the right.",
             ))
             .size(12)
             .color(look.text_2),

@@ -502,59 +502,66 @@ impl Look {
     }
 
     /// Meridian's scroll bar (your choice, D106): nothing shows until the
-    /// mouse is over the list; then a thin pill in the theme's colour,
-    /// which grows to full width when pointed at or dragged. Use with
-    /// [`scroll_bar`].
+    /// Meridian's scroll bar: a crisp bordered track rail and edged thumb
+    /// (`2px` corners) that highlights in the theme's accent when hovered or
+    /// dragged. Use with [`scroll_bar`].
     pub fn scroller(self) -> impl Fn(&Theme, scrollable::Status) -> scrollable::Style {
         move |_, status| {
             use scrollable::Status;
-            // How the bar shows: 0 hidden, 1 thin, 2 wide.
-            let (vertical, horizontal) = match status {
-                Status::Active { .. } => (0, 0),
+            let (v_hot, h_hot) = match status {
+                Status::Active { .. } => (false, false),
                 Status::Hovered {
                     is_vertical_scrollbar_hovered: v,
                     is_horizontal_scrollbar_hovered: h,
                     ..
-                } => (if v { 2 } else { 1 }, if h { 2 } else { 1 }),
+                } => (v, h),
                 Status::Dragged {
                     is_vertical_scrollbar_dragged: v,
                     is_horizontal_scrollbar_dragged: h,
                     ..
-                } => (if v { 2 } else { 1 }, if h { 2 } else { 1 }),
+                } => (v, h),
             };
-            let accent = self.accent;
-            let rail = |how: u8, across: f32| -> scrollable::Rail {
-                let clear = Color::TRANSPARENT;
-                let background = match how {
-                    0 => Background::Color(clear),
-                    // Thin: only the middle half of the bar is painted.
-                    1 => Background::Gradient(iced::Gradient::Linear(
-                        iced::gradient::Linear::new(iced::Radians(across))
-                            .add_stop(0.0, clear)
-                            .add_stop(0.249, clear)
-                            .add_stop(0.25, accent)
-                            .add_stop(0.75, accent)
-                            .add_stop(0.751, clear)
-                            .add_stop(1.0, clear),
-                    )),
-                    _ => Background::Color(accent),
+            let rail = |hot: bool| -> scrollable::Rail {
+                let thumb_bg = if hot {
+                    self.accent
+                } else {
+                    Color {
+                        a: 0.30,
+                        ..self.text_2
+                    }
+                };
+                let thumb_border = if hot {
+                    Color {
+                        a: 0.55,
+                        ..self.text
+                    }
+                } else {
+                    Color {
+                        a: 0.28,
+                        ..self.text_2
+                    }
                 };
                 scrollable::Rail {
-                    background: None,
-                    border: Border::default(),
+                    background: Some(Background::Color(self.surface_2)),
+                    border: Border {
+                        radius: 3.0.into(),
+                        color: self.line,
+                        width: 1.0,
+                    },
                     scroller: scrollable::Scroller {
-                        background,
+                        background: Background::Color(thumb_bg),
                         border: Border {
-                            radius: (BAR / 2.0).into(),
-                            ..Border::default()
+                            radius: 2.0.into(),
+                            color: thumb_border,
+                            width: 1.0,
                         },
                     },
                 }
             };
             scrollable::Style {
                 container: container::Style::default(),
-                vertical_rail: rail(vertical, std::f32::consts::FRAC_PI_2),
-                horizontal_rail: rail(horizontal, std::f32::consts::PI),
+                vertical_rail: rail(v_hot),
+                horizontal_rail: rail(h_hot),
                 gap: None,
                 auto_scroll: scrollable::AutoScroll {
                     background: Background::Color(self.surface),
