@@ -214,7 +214,7 @@ impl Look {
             pill_idle: s.pill_idle.map(color),
             pill_radius: s.pill_radius.unwrap_or(10.0),
             pill_slant: s.pill_shape.as_deref() == Some("slant"),
-            pill_sketch: s.pill_shape.as_deref() == Some("sketch"),
+            pill_sketch: s.pill_shape.as_deref() != Some("slant"),
             bar_line: s.top_bar_line.map(|l| Color {
                 a: s.top_bar_line_opacity.unwrap_or(1.0) as f32,
                 ..color(l)

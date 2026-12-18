@@ -54,11 +54,16 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
             .spacing(3)
             .push(h.symbol(s, 18, colour));
         if !compact {
-            inner = inner.push(text(name).size(11).color(colour));
+            inner = inner.width(78).push(
+                text(name)
+                    .size(11)
+                    .color(colour)
+                    .wrapping(iced::widget::text::Wrapping::None),
+            );
         }
         Element::from(
             plain_button(look, inner.into(), active)
-                .padding(if compact { [7, 7] } else { [4, 8] })
+                .padding(if compact { [7, 7] } else { [4, 4] })
                 .on_press_maybe(msg),
         )
     };
@@ -349,5 +354,5 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
     }
     // A line between the toolbar and the window below it, in the window
     // outline's colour.
-    column![bar, outline_line(h, Length::Fill, Length::Fixed(2.0))].into()
+    column![bar, outline_line(h, Length::Fill, Length::Fixed(1.0))].into()
 }

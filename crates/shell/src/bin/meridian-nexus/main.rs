@@ -442,7 +442,7 @@ fn view(h: &Nexus) -> Element<'_, Message> {
     } else {
         if !narrow {
             parts.push(sidebar(h));
-            parts.push(outline_line(h, Length::Fixed(2.0), Length::Fill));
+            parts.push(outline_line(h, Length::Fixed(1.0), Length::Fill));
         }
         parts.push(main.into());
     }

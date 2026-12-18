@@ -41,14 +41,15 @@ pub(super) fn island<'a>(
         .into()
 }
 
-/// A dividing line in the window outline's colour: under the toolbar,
-/// above the bottom bar and between the sidebar and the files.
+/// A subtle dividing line inside the window: under the toolbar, above the
+/// bottom bar, and between the sidebar and files.
 pub(super) fn outline_line<'a>(h: &Nexus, width: Length, height: Length) -> Element<'a, Message> {
-    let colour = meridian_shell::style::outline(h.look, h.focused);
     if h.look.dashed {
-        // Swiss Ink (D88): a dashed pen line.
+        // Story Book (D88): a dashed pen line.
+        let colour = meridian_shell::style::outline(h.look, h.focused);
         return meridian_shell::pattern::dashes(colour, width == Length::Fill).into();
     }
+    let colour = h.look.line;
     container(Space::new())
         .width(width)
         .height(height)
@@ -447,5 +448,5 @@ pub(super) fn footer(h: &Nexus) -> Element<'_, Message> {
         return column![sep, bar].into();
     }
     // A clear line between the files and the folder path (your request).
-    column![outline_line(h, Length::Fill, Length::Fixed(2.0)), bar].into()
+    column![outline_line(h, Length::Fill, Length::Fixed(1.0)), bar].into()
 }

@@ -335,7 +335,7 @@ impl Tokens {
                     top_bar: Some(c(0x0D, 0x0F, 0x13)),
                     top_bar_line: Some(c(0x23, 0x27, 0x30)),
                     top_bar_opacity: Some(0.45),
-                    radius: Some(14),
+                    radius: Some(0),
                     sheen: Some(0.18),
                     title_fx: Some("fade".into()),
                     title_fx_color: Some(c(0x22, 0xD3, 0xEE)),
