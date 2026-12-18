@@ -41,7 +41,10 @@ pub(super) fn bar_preview<'a>(
         }
     };
     let bar: Element<'a, Message> = match design {
-        "floating" => container(block(Length::Fill, 6.0, None)).padding(4).into(),
+        "floating" => {
+            let edge = edges.map(|(a, _)| a);
+            container(block(Length::Fill, 6.0, edge)).padding(4).into()
+        }
         "islands" => container(
             row![
                 island(32, 0),
@@ -54,7 +57,22 @@ pub(super) fn bar_preview<'a>(
         )
         .padding(4)
         .into(),
-        _ => block(Length::Fill, 0.0, None),
+        _ => {
+            let line = edges.map(|(a, _)| {
+                container(Space::new())
+                    .width(Length::Fill)
+                    .height(2)
+                    .style(move |_: &Theme| container::Style {
+                        background: Some(Background::Color(a)),
+                        ..container::Style::default()
+                    })
+            });
+            let mut b = column![block(Length::Fill, 0.0, None)];
+            if let Some(l) = line {
+                b = b.push(l);
+            }
+            b.into()
+        }
     };
     container(column![bar, Space::new().height(Length::Fill)])
         .width(150)
@@ -145,12 +163,14 @@ pub(super) fn bar_section(a: &App) -> Element<'_, Message> {
         TopBarStyle::Floating => ("floating", ""),
         TopBarStyle::Islands => ("islands", current_shape),
     };
-    let islands = current.0 == "islands";
     let c = a.appearance.colors;
-    let edges = a
-        .appearance
-        .island_outline
-        .then(|| (iced(c.accent), iced(c.accent_2)));
+    let edges = a.appearance.island_outline.then(|| {
+        a.appearance
+            .island_outline_color
+            .map(iced)
+            .map(|col| (col, col))
+            .unwrap_or((iced(c.accent), iced(c.accent_2)))
+    });
     // Every design as its own picture (your answer after D34).
     let mut designs = Row::new().spacing(10);
     for (design, shape, name) in [
@@ -174,15 +194,16 @@ pub(super) fn bar_section(a: &App) -> Element<'_, Message> {
     }
     let mut col = column![designs.wrap()].spacing(14);
 
-    // Glowing edges on islands (your answer after D34).
-    if islands {
+    // Glowing outline for all top bar styles (bottom line on full width,
+    // border all round on floating, edges on islands).
+    {
         let can_edge = a.can_change() && !a.managed("island_outline");
         let on = a.appearance.island_outline;
         let mut row_edge = Row::new().spacing(10).align_y(Alignment::Center);
         row_edge = row_edge.push(
             column![
                 text(t("Glowing outline")).size(14).color(look.text),
-                text(t("Islands get coloured edges in the theme's accent colours."))
+                text(t("Add a glowing coloured edge to the top bar."))
                     .size(12)
                     .color(look.text_2),
             ]
@@ -198,6 +219,50 @@ pub(super) fn bar_section(a: &App) -> Element<'_, Message> {
             ));
         }
         col = col.push(row_edge);
+
+        // Let users choose a custom color for the glowing outline right below it.
+        let can_edge_color = a.can_change() && !a.managed("island_outline_color");
+        let raw_color = a.value("island_outline_color");
+        let auto_color = raw_color == "auto" || raw_color.is_empty();
+        let current_edge = a
+            .appearance
+            .island_outline_color
+            .unwrap_or(a.appearance.colors.accent);
+        let state_label = if a.managed("island_outline_color") {
+            t("Managed").to_string()
+        } else if auto_color {
+            t("Automatic").to_string()
+        } else {
+            current_edge.hex()
+        };
+        let mut row_color = Row::new().spacing(10).align_y(Alignment::Center);
+        row_color = row_color.push(
+            text(t("Outline color"))
+                .size(14)
+                .color(look.text)
+                .width(Length::Fill),
+        );
+        row_color = row_color.push(text(state_label).size(12).color(look.text_2));
+        row_color = row_color.push(
+            button(swatch(iced(current_edge), 44.0, 22.0))
+                .padding(0)
+                .style(|_, _| button::Style::default())
+                .on_press_maybe(
+                    can_edge_color.then_some(Message::Edit("island_outline_color")),
+                ),
+        );
+        row_color = row_color.push(small_button(
+            look,
+            t("Reset"),
+            (can_edge_color && !auto_color).then_some(Message::Reset("island_outline_color")),
+        ));
+        col = col.push(row_color);
+        if a.editing
+            .as_ref()
+            .is_some_and(|e| e.key == "island_outline_color")
+        {
+            col = col.push(wheel_editor(a));
+        }
     }
 
     let can_center = a.can_change() && !a.managed("top_bar_center");

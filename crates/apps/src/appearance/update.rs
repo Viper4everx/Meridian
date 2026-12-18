@@ -215,6 +215,10 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
                 "title_bar" => a.appearance.colors.title_bar,
                 "window_highlight" => a.appearance.colors.highlight,
                 "text_color" => a.appearance.colors.text,
+                "island_outline_color" => a
+                    .appearance
+                    .island_outline_color
+                    .unwrap_or(a.appearance.colors.accent),
                 _ => a.appearance.colors.surface,
             };
             let rgb = match key {

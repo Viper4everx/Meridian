@@ -459,9 +459,15 @@ pub(crate) fn view(c: &Clock) -> Element<'_, Message> {
     };
     let content = column![top, body].spacing(12).into();
     let w = width(c);
-    // Flush with the screen's edge on the clock's side (your request): the
-    // right edge, or the left one in right-to-left languages.
-    let x = if c.rtl { 0.0 } else { (c.screen_w - w).max(0.0) };
+    // Centered under the clock when Clock centered is on; otherwise flush
+    // with the screen's edge on the clock's side.
+    let x = if c.look.clock_centered {
+        ((c.screen_w - w) / 2.0).max(0.0)
+    } else if c.rtl {
+        0.0
+    } else {
+        (c.screen_w - w).max(0.0)
+    };
     panel::layer(
         look,
         panel::frame(look, content, w),

@@ -118,6 +118,8 @@ pub struct Look {
     pub island_shape: meridian_config::appearance::IslandShape,
     /// Islands with glowing coloured edges (your request after D34).
     pub island_outline: bool,
+    /// Custom colour for glowing island outlines (None = theme accents).
+    pub island_outline_color: Option<Color>,
     /// Messaging is on: the top bar shows its icon (D67).
     pub messages: bool,
     /// Clock centered in the top bar with a compact media icon on the right.
@@ -311,6 +313,7 @@ impl Look {
             top_bar: a.top_bar,
             island_shape: a.island_shape,
             island_outline: a.island_outline,
+            island_outline_color: a.island_outline_color.map(color),
             messages: a.messages,
             clock_centered: a.clock_centered,
             accent_2: color(c.accent_2),

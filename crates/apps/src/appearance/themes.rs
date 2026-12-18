@@ -217,12 +217,16 @@ pub(super) fn wheel_editor(a: &App) -> Element<'_, Message> {
     .on_exit(Message::WheelUp)
     .interaction(iced::mouse::Interaction::Crosshair);
     let (r, g, b) = e.rgb();
-    let title = COLOR_KEYS
-        .iter()
-        .chain(SWITCHER_KEYS.iter())
-        .find(|(k, _)| *k == e.key)
-        .map(|(_, n)| t(n))
-        .unwrap_or(t("Custom theme color"));
+    let title = if e.key == "island_outline_color" {
+        t("Glowing outline color")
+    } else {
+        COLOR_KEYS
+            .iter()
+            .chain(SWITCHER_KEYS.iter())
+            .find(|(k, _)| *k == e.key)
+            .map(|(_, n)| t(n))
+            .unwrap_or(t("Custom theme color"))
+    };
     let readable = if e.key == "text_color" {
         let surface = a.appearance.colors.surface;
         let ratio = meridian_config::Color::new(r, g, b).contrast(surface);

@@ -684,6 +684,15 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         };
         let radius = crate::bar_style::radius(look.top_bar, IslandShape::Rounded);
         let floating = look.top_bar == TopBarStyle::Floating;
+        let outline_color = look
+            .island_outline
+            .then(|| look.island_outline_color.unwrap_or(look.accent))
+            .or(look.bar_line);
+        let outline_w = if look.island_outline {
+            crate::bar_style::OUTLINE
+        } else {
+            look.bar_line_w
+        };
         let bar: Element<'_, Message> =
             container(content.align_y(Alignment::Center).height(Length::Fill))
                 .padding(iced::Padding::from([0, 10]))
@@ -692,14 +701,14 @@ fn view(bar: &Bar) -> Element<'_, Message> {
                 .style(move |t: &Theme| container::Style {
                     border: iced::Border {
                         radius: radius.into(),
-                        // A floating bar: the theme's line all round (D88).
+                        // A floating bar: the outline or theme line all round (D88).
                         color: if floating {
-                            look.bar_line.unwrap_or(Color::TRANSPARENT)
+                            outline_color.unwrap_or(Color::TRANSPARENT)
                         } else {
                             Color::TRANSPARENT
                         },
-                        width: if floating && look.bar_line.is_some() {
-                            look.bar_line_w
+                        width: if floating && outline_color.is_some() {
+                            outline_w
                         } else {
                             0.0
                         },
@@ -707,9 +716,8 @@ fn view(bar: &Bar) -> Element<'_, Message> {
                     ..look.bar()(t)
                 })
                 .into();
-        match look.bar_line {
-            // Full width: the theme's line along the bottom (D88), with
-            // Mecha Cockpit's glowing gold line under it.
+        match outline_color {
+            // Full width: the glowing outline or theme line along the bottom.
             Some(line) if !floating => {
                 let strip = |c: Color, h: f32| -> Element<'_, Message> {
                     container(Space::new())
@@ -723,9 +731,12 @@ fn view(bar: &Bar) -> Element<'_, Message> {
                 };
                 let mut col = iced::widget::Column::new()
                     .push(bar)
-                    .push(strip(line, look.bar_line_w));
-                if let Some(glow) = look.bar_glow {
-                    col = col.push(strip(Color { a: 0.55, ..glow }, look.bar_line_w));
+                    .push(strip(line, outline_w));
+                let glow = look.bar_glow.or_else(|| {
+                    look.island_outline.then_some(Color { a: 0.45, ..line })
+                });
+                if let Some(glow) = glow {
+                    col = col.push(strip(Color { a: 0.45, ..glow }, outline_w));
                 }
                 col.into()
             }
@@ -757,9 +768,12 @@ fn view(bar: &Bar) -> Element<'_, Message> {
         .into()
 }
 
-/// Format `"Sun 13 Dec 11:25"` as `"Dec 13 - 11:25AM"` for the centered clock.
+/// Format `"Fri 18 Dec 19:27"` or `"Fri 18 Dec 7:27 PM"` as `"Dec 18 - 7:27PM"`.
 fn compact_clock(raw: &str) -> String {
     let parts: Vec<&str> = raw.split_whitespace().collect();
+    if parts.len() == 5 {
+        return format!("{} {} - {}{}", parts[2], parts[1], parts[3], parts[4]);
+    }
     if parts.len() == 4 {
         if let Some((h_str, m_str)) = parts[3].split_once(':') {
             if let Ok(h24) = h_str.parse::<u8>() {
@@ -907,10 +921,14 @@ impl Bar {
     /// Outlined islands alternate the theme's two accents.
     fn island_edge(&self, index: usize) -> Option<Color> {
         let look = self.look;
-        look.island_outline.then_some(if index.is_multiple_of(2) {
-            look.accent
-        } else {
-            look.accent_2
+        look.island_outline.then(|| {
+            look.island_outline_color.unwrap_or_else(|| {
+                if index.is_multiple_of(2) {
+                    look.accent
+                } else {
+                    look.accent_2
+                }
+            })
         })
     }
 

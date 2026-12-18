@@ -291,6 +291,8 @@ pub struct Appearance {
     pub top_bar_transparency: u8,
     /// Islands drawn with glowing coloured edges (your request).
     pub island_outline: bool,
+    /// Custom color for glowing island outlines (None = theme accents).
+    pub island_outline_color: Option<Color>,
     /// Messaging is used: the top bar shows its icon (D67, your request).
     pub messages: bool,
     /// Put the clock in the center of the top bar and a compact media icon on the right.
@@ -587,6 +589,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
             standard_bar.min(MAX_BAR_TRANSPARENCY)
         });
     let island_outline = get("island_outline").as_deref() == Some("on");
+    let island_outline_color = color_setting(get("island_outline_color").as_deref());
     let messages = get("messages").as_deref() != Some("off");
     let clock_centered = get("top_bar_center").as_deref() == Some("clock");
     let title_bar_height = match get("title_bar_height").as_deref() {
@@ -652,6 +655,7 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         island_shape,
         top_bar_transparency,
         island_outline,
+        island_outline_color,
         messages,
         clock_centered,
         title_bar_height,
