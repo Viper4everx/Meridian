@@ -874,7 +874,7 @@ mod tests {
 
     #[test]
     fn top_bar_transparency_is_chosen_and_limited() {
-        // Grid Matte's bar is 55 % transparent; Smoked Bento's is 35 %; Story Book is solid.
+        // Grid Matte's bar is 55 % transparent; Smoked Bento's is 65 %; Story Book is solid.
         assert_eq!(with(&[]).top_bar_transparency, 55);
         assert_eq!(
             with(&[("top_bar_transparency", "auto")]).top_bar_transparency,
@@ -886,7 +886,7 @@ mod tests {
         );
         assert_eq!(
             with(&[("theme", "smoked_bento")]).top_bar_transparency,
-            35
+            65
         );
         assert_eq!(
             with(&[("top_bar_transparency", "0")]).top_bar_transparency,
