@@ -247,11 +247,20 @@ fn window_preview(a: &App) -> Element<'_, Message> {
     };
 
     let btn_box = |sym: &'static str| -> Element<'_, Message> {
+        let btn_r: f32 = if radius > 0.0 { 9.0 } else { 2.0 };
         container(text(sym).size(11).color(look.text_2))
             .width(18)
             .height(18)
             .align_x(iced::alignment::Horizontal::Center)
             .align_y(Alignment::Center)
+            .style(move |_: &Theme| container::Style {
+                border: Border {
+                    radius: btn_r.into(),
+                    color: look.line,
+                    width: 1.0,
+                },
+                ..container::Style::default()
+            })
             .into()
     };
     let make_btns = || -> Element<'_, Message> {

@@ -75,7 +75,10 @@ pub(super) fn list_header(h: &Nexus) -> Element<'_, Message> {
                 .on_press(Message::Sort(b))
                 .width(Length::FillPortion(share))
                 .into(),
-            None => container(label).width(Length::FillPortion(share)).into(),
+            None => container(label)
+                .width(Length::FillPortion(share))
+                .align_y(Alignment::Center)
+                .into(),
         }
     };
     // The disclosure mark's and the picture's room, then the columns:
@@ -110,8 +113,9 @@ pub(super) fn list_header(h: &Nexus) -> Element<'_, Message> {
             .spacing(12)
             .align_y(Alignment::Center),
     )
-    // A shaded header row, 24 points tall (D94).
+    // A shaded header row, centered vertically.
     .height(LIST_ROW_H)
+    .align_y(Alignment::Center)
     .padding([0, 10])
     .width(Length::Fill)
     .style(move |_: &Theme| container::Style {

@@ -172,7 +172,7 @@ pub fn corner_inset(tokens: &meridian_config::Tokens, maximized: bool) -> i32 {
     let s = &tokens.dark.style;
     match s.corners.as_deref() {
         Some("cut") => s.cut.unwrap_or(0) as i32,
-        _ => (tokens.window.radius_px as i32 - 8).max(0),
+        _ => 0,
     }
 }
 
@@ -332,7 +332,7 @@ mod tests {
         tokens.window.radius_px = 6;
         assert_eq!(corner_inset(&tokens, false), 0);
         tokens.window.radius_px = 18;
-        assert_eq!(corner_inset(&tokens, false), 10);
+        assert_eq!(corner_inset(&tokens, false), 0);
         tokens.dark.style.corners = Some("cut".into());
         tokens.dark.style.cut = Some(22);
         assert_eq!(corner_inset(&tokens, false), 22);

@@ -234,40 +234,22 @@ pub(super) fn context_menu<'a>(h: &'a Nexus, m: &'a Menu) -> Element<'a, Message
                 .is_some();
             // Starred is a list, not a folder: nothing can be made or
             // pasted there.
-            if h.current_dir().is_some() {
-                col = col
-                    .push(menu_item(
-                        h,
-                        Symbol::Plus,
-                        t("New folder"),
-                        Some(Message::NewFolder),
-                    ))
-                    .push(menu_item(
-                        h,
-                        Symbol::Paste,
-                        t("Paste"),
-                        held.then_some(Message::Paste),
-                    ))
-                    .push(divider(look));
+            if h.current_dir().is_none() {
+                return Space::new().into();
             }
-            col = col.push(menu_item(
-                h,
-                if h.shown_view() == View::Icons {
-                    Symbol::List
-                } else {
-                    Symbol::Grid
-                },
-                if h.shown_view() == View::Icons {
-                    t("Show as list")
-                } else {
-                    t("Show as icons")
-                },
-                Some(Message::SetView(if h.shown_view() == View::Icons {
-                    View::List
-                } else {
-                    View::Icons
-                })),
-            ));
+            col = col
+                .push(menu_item(
+                    h,
+                    Symbol::Plus,
+                    t("New folder"),
+                    Some(Message::NewFolder),
+                ))
+                .push(menu_item(
+                    h,
+                    Symbol::Paste,
+                    t("Paste"),
+                    held.then_some(Message::Paste),
+                ));
         }
     }
     menu_card(look, col.into())
