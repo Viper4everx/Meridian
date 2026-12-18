@@ -94,6 +94,8 @@ enum Message {
     LookChanged,
     /// The panel is on screen: the search box gets the typing.
     Opened,
+    /// Background refresh of installed apps finished.
+    AppsLoaded(Vec<App>),
 }
 
 impl Drawer {
@@ -180,16 +182,11 @@ impl Drawer {
 }
 
 impl Drawer {
-    /// Shows the drawer: fresh search, the list at the top, the apps read
-    /// again (an app may have been installed), the panel made.
+    /// Shows the drawer immediately using cached apps, then refreshes the
+    /// installed app list in the background.
     fn show(&mut self) -> Task<Message> {
         if self.window.is_some() {
             return Task::none();
-        }
-        let apps = crate::apps::load();
-        if apps != self.apps {
-            self.tiles = tiles_for(&apps);
-            self.apps = apps;
         }
         self.query.clear();
         self.selected = 0;
@@ -215,6 +212,14 @@ impl Drawer {
                 id,
             }),
             Task::perform(crate::desktops::count(), Message::Desktops),
+            Task::perform(
+                async {
+                    tokio::task::spawn_blocking(crate::apps::load)
+                        .await
+                        .unwrap_or_default()
+                },
+                Message::AppsLoaded,
+            ),
         ])
     }
 
@@ -258,6 +263,12 @@ fn update(d: &mut Drawer, message: Message) -> Task<Message> {
         Message::LookChanged => {
             d.look = Look::load();
             d.tiles = tiles_for(&d.apps);
+        }
+        Message::AppsLoaded(apps) => {
+            if apps != d.apps {
+                d.tiles = tiles_for(&apps);
+                d.apps = apps;
+            }
         }
         Message::Query(q) => {
             d.query = q;
