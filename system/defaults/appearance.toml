@@ -53,6 +53,17 @@ top_bar_center = "media"
 # "square".
 window_corners = "theme"
 
+# Window title bar layout:
+# title_bar_height: "compact" (24px), "standard" (28px), "tall" (36px).
+# window_buttons_side: "left" or "right".
+# send_to_pos: "left", "center", or "right".
+# window_title_pos: "left", "center", or "right".
+title_bar_height = "standard"
+window_buttons_side = "right"
+send_to_pos = "center"
+window_title_pos = "left"
+switcher_shape = "theme"
+
 # Messages: on or off. Off hides the Messages icon on the top bar and its
 # keyboard shortcut does nothing.
 messages = "on"

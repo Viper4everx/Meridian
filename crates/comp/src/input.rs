@@ -862,10 +862,28 @@ impl Meridian {
             }
             Button::SendTo => {
                 // The menu opens under the button.
+                let style = self.managed(id).map(|m| self.style_of(m));
                 let at = self.layout.get(id).map(|r| r.frame).map(|f| {
+                    let (sx, th) = match style {
+                        Some(s) => (
+                            crate::deco::send_to_x(
+                                f.w,
+                                s.border(),
+                                s.button_inset,
+                                s.minimize_only,
+                                s.rtl,
+                                s.layout,
+                            ),
+                            s.title_h(),
+                        ),
+                        None => (
+                            (f.w - crate::deco::BUTTON_W) / 2,
+                            self.window_layout.title_h,
+                        ),
+                    };
                     SPoint::<f64, Logical>::from((
-                        f64::from(f.x + f.w / 2 - 90),
-                        f64::from(f.y + crate::deco::TITLE_H),
+                        f64::from(f.x + sx + crate::deco::BUTTON_W / 2 - 90),
+                        f64::from(f.y + th),
                     ))
                 });
                 if let Some(at) = at {

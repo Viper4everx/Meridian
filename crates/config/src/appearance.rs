@@ -51,22 +51,21 @@ pub const MAX_TRANSPARENCY: u8 = 60;
 /// menus: the bar only holds white symbols and the clock.
 pub const MAX_BAR_TRANSPARENCY: u8 = 80;
 
+/// Sensible bounds for window title bar height in pixels.
+pub const MIN_TITLE_BAR_HEIGHT: i32 = 22;
+pub const MAX_TITLE_BAR_HEIGHT: i32 = 40;
+
 /// The themes, in the order Appearance Studio shows them (D88, from your
 /// theme files). Grid Matte is [`Tokens::dark`].
-pub const THEMES: [(&str, &str); 16] = [
+pub const THEMES: [(&str, &str); 11] = [
     ("grid_matte", "Grid Matte"),
     ("smoked_bento", "Smoked Bento"),
     ("cyberpunk", "Cyberpunk"),
     ("riced", "Riced"),
-    ("army_green", "Army Green"),
-    ("swiss_ink", "Swiss Ink"),
-    ("prism_glass", "Prism Glass"),
+    ("swiss_ink", "Story Book"),
     ("strawberry_ribbon", "Strawberry Ribbon"),
     ("industrial", "Industrial"),
-    ("futuristic", "Futuristic"),
-    ("espresso", "Espresso"),
     ("crt_terminal", "CRT Terminal"),
-    ("mecha_cockpit", "Mecha Cockpit"),
     ("cosmic", "Cosmic"),
     ("executive_pro", "Executive Pro"),
     ("custom", "Custom"),
@@ -250,6 +249,33 @@ pub struct Colors {
 
 /// The whole resolved look.
 #[derive(Debug, Clone, PartialEq)]
+/// Horizontal alignment for items inside a window title bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TitlePos {
+    Left,
+    Center,
+    Right,
+}
+
+impl TitlePos {
+    pub fn parse(s: &str) -> Self {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "left" => Self::Left,
+            "center" => Self::Center,
+            "right" => Self::Right,
+            _ => Self::Left,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Center => "center",
+            Self::Right => "right",
+        }
+    }
+}
+
 pub struct Appearance {
     pub theme: String,
     pub colors: Colors,
@@ -269,6 +295,16 @@ pub struct Appearance {
     pub messages: bool,
     /// Put the clock in the center of the top bar and a compact media icon on the right.
     pub clock_centered: bool,
+    /// Window title bar height in pixels (24, 28, or 36).
+    pub title_bar_height: i32,
+    /// Whether close/maximize/minimize sit on the left side of the title bar.
+    pub window_buttons_left: bool,
+    /// Where the Send to desktop button sits in the title bar.
+    pub send_to_pos: TitlePos,
+    /// Where the window title sits in the title bar.
+    pub window_title_pos: TitlePos,
+    /// Window switcher orb shape override (None = theme default).
+    pub switcher_shape: Option<String>,
     pub icon_pack: String,
     /// Apps from Flathub show their own icons instead of the pack's tiles.
     pub flathub_own_icons: bool,
@@ -548,6 +584,32 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
     let island_outline = get("island_outline").as_deref() == Some("on");
     let messages = get("messages").as_deref() != Some("off");
     let clock_centered = get("top_bar_center").as_deref() == Some("clock");
+    let title_bar_height = match get("title_bar_height").as_deref() {
+        Some("compact") => 24,
+        Some("tall") => 36,
+        Some("standard") | None => 28,
+        Some(other) => other
+            .trim()
+            .parse::<i32>()
+            .map(|h| h.clamp(MIN_TITLE_BAR_HEIGHT, MAX_TITLE_BAR_HEIGHT))
+            .unwrap_or(28),
+    };
+    let window_buttons_left = get("window_buttons_side").as_deref() == Some("left");
+    let send_to_pos = match get("send_to_pos").as_deref() {
+        Some("left") => TitlePos::Left,
+        Some("right") => TitlePos::Right,
+        _ => TitlePos::Center,
+    };
+    let window_title_pos = match get("window_title_pos").as_deref() {
+        Some(s) => TitlePos::parse(s),
+        None => TitlePos::Left,
+    };
+    let switcher_shape = get("switcher_shape").filter(|s| {
+        matches!(
+            s.as_str(),
+            "circle" | "square" | "rounded_square" | "hexagon" | "octagon" | "diamond"
+        )
+    });
     let icon_pack = get("icon_pack")
         .filter(|p| {
             matches!(p.as_str(), "standard" | "outline" | "monochrome")
@@ -587,6 +649,11 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
         island_outline,
         messages,
         clock_centered,
+        title_bar_height,
+        window_buttons_left,
+        send_to_pos,
+        window_title_pos,
+        switcher_shape,
         icon_pack,
         flathub_own_icons,
     }

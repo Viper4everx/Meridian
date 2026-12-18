@@ -192,6 +192,7 @@ pub struct Meridian {
 
     // Looks.
     pub tokens: Tokens,
+    pub window_layout: crate::deco::WindowLayout,
     pub rtl: bool,
     /// The keyboard layouts in use.
     pub keyboard_layout: crate::keyboard::Layout,
@@ -360,6 +361,9 @@ impl Meridian {
 
         let socket_name = Self::listen(display, &loop_handle)?;
         let tokens = crate::state::themed_tokens(true);
+        let window_layout = crate::deco::WindowLayout::from_appearance(
+            &meridian_config::appearance::Appearance::load(true),
+        );
         let rtl = is_rtl_language();
         let live_session = std::fs::read_to_string("/proc/cmdline")
             .map(|c| c.split_whitespace().any(|w| w == "boot=live"))
@@ -417,6 +421,7 @@ impl Meridian {
             pressed_button: None,
             last_title_click: None,
             tokens,
+            window_layout,
             rtl,
             keyboard_layout: kb,
             language_now: None,
@@ -592,6 +597,7 @@ impl Meridian {
             send_to: self.layout.desktop_count() > 1,
             minimize_only: crate::deco::is_messages(&m.app),
             button_inset: crate::deco::corner_inset(&self.tokens, maximized),
+            layout: self.window_layout,
         }
     }
 
@@ -675,6 +681,7 @@ impl Meridian {
             send_to: self.layout.desktop_count() > 1,
             minimize_only: crate::deco::is_messages(&app),
             button_inset: crate::deco::corner_inset(&self.tokens, false),
+            layout: self.window_layout,
         };
         let (fw, fh) = style.frame_size(geo.size.w.max(1), geo.size.h.max(1));
         let (mw, mh) = style.frame_size(min.w, min.h);
@@ -837,11 +844,12 @@ impl Meridian {
 
     pub fn restyle(&mut self) {
         self.tokens = themed_tokens(true);
+        let a = meridian_config::appearance::Appearance::load(true);
+        self.window_layout = crate::deco::WindowLayout::from_appearance(&a);
         // The plain background is made again in the new colours (a theme's
         // own desktop, D95).
         self.wallpapers.clear();
-        self.wallpaper
-            .choose(meridian_config::appearance::Appearance::load(true).wallpaper);
+        self.wallpaper.choose(a.wallpaper);
         for m in &mut self.windows {
             m.title_buffer = None;
             m.frame_element = None;

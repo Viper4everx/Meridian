@@ -5,6 +5,7 @@
 //! measurements and answers "which part of the frame is the pointer on?".
 //! Drawing happens in `render.rs` and `title.rs`.
 
+use meridian_config::appearance::TitlePos;
 use meridian_wm::{Edges, Point, Rect};
 
 /// Height of the title bar: 28 points (D94, your choice; it was 36).
@@ -88,6 +89,78 @@ pub struct FrameStyle {
     /// title bar, so the theme's cut or very round corners don't clip
     /// them (D88, your request).
     pub button_inset: i32,
+    /// User-chosen title bar height, button side, Send-to-desktop & title placement.
+    pub layout: WindowLayout,
+}
+
+/// User-customizable title bar layout from Appearance Studio → Windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowLayout {
+    pub title_h: i32,
+    pub buttons_left: bool,
+    pub send_to_pos: TitlePos,
+    pub title_pos: TitlePos,
+}
+
+impl WindowLayout {
+    pub const DEFAULT: Self = Self {
+        title_h: TITLE_H,
+        buttons_left: false,
+        send_to_pos: TitlePos::Center,
+        title_pos: TitlePos::Left,
+    };
+
+    pub fn from_appearance(a: &meridian_config::appearance::Appearance) -> Self {
+        Self {
+            title_h: a.title_bar_height,
+            buttons_left: a.window_buttons_left,
+            send_to_pos: a.send_to_pos,
+            title_pos: a.window_title_pos,
+        }
+    }
+}
+
+impl Default for WindowLayout {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+pub fn effective_buttons_left(buttons_left: bool, rtl: bool) -> bool {
+    buttons_left ^ rtl
+}
+
+pub fn buttons_span(border: i32, inset: i32, minimize_only: bool) -> i32 {
+    let count = if minimize_only { 1 } else { button_count() };
+    border + inset + BUTTON_END + count * BUTTON_W
+}
+
+pub fn send_to_x(
+    bar_w: i32,
+    border: i32,
+    inset: i32,
+    minimize_only: bool,
+    rtl: bool,
+    layout: WindowLayout,
+) -> i32 {
+    let btns_left = effective_buttons_left(layout.buttons_left, rtl);
+    match layout.send_to_pos {
+        TitlePos::Center => (bar_w - BUTTON_W) / 2,
+        TitlePos::Left => {
+            if btns_left {
+                buttons_span(border, inset, minimize_only) + 4
+            } else {
+                border + inset + BUTTON_END
+            }
+        }
+        TitlePos::Right => {
+            if !btns_left {
+                bar_w - buttons_span(border, inset, minimize_only) - 4 - BUTTON_W
+            } else {
+                bar_w - border - inset - BUTTON_END - BUTTON_W
+            }
+        }
+    }
 }
 
 /// The inset for a theme's corners: the cut size for cut corners, or how
@@ -106,7 +179,7 @@ pub fn corner_inset(tokens: &meridian_config::Tokens, maximized: bool) -> i32 {
 impl FrameStyle {
     pub fn title_h(self) -> i32 {
         if self.title_bar {
-            TITLE_H
+            self.layout.title_h
         } else {
             0
         }
@@ -168,12 +241,22 @@ pub fn hit_test(frame: Rect, style: FrameStyle, p: Point) -> Option<Hit> {
     }
 
     if style.title_bar && p.y < frame.y + style.title_h() {
-        if style.send_to && (p.x - (frame.x + frame.w / 2)).abs() < BUTTON_W / 2 {
-            return Some(Hit::Button(Button::SendTo));
+        if style.send_to {
+            let sx = frame.x
+                + send_to_x(
+                    frame.w,
+                    style.border(),
+                    style.button_inset,
+                    style.minimize_only,
+                    style.rtl,
+                    style.layout,
+                );
+            if p.x >= sx && p.x < sx + BUTTON_W {
+                return Some(Hit::Button(Button::SendTo));
+            }
         }
-        // Buttons sit at the end of the title bar: the right end, or the
-        // left end in right-to-left languages.
-        let from_end = if style.rtl {
+        // Buttons sit on the chosen side (default right, mirrored for RTL).
+        let from_end = if effective_buttons_left(style.layout.buttons_left, style.rtl) {
             p.x - frame.x - style.border() - style.button_inset - BUTTON_END
         } else {
             frame.right() - style.border() - style.button_inset - BUTTON_END - p.x
@@ -225,6 +308,7 @@ mod tests {
         send_to: false,
         minimize_only: false,
         button_inset: 0,
+        layout: WindowLayout::DEFAULT,
     };
 
     fn hit(x: i32, y: i32) -> Option<Hit> {

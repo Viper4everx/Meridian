@@ -62,6 +62,7 @@ pub struct Scene<'a> {
     pub layout: &'a Layout,
     pub windows: &'a mut Vec<Managed>,
     pub tokens: &'a Tokens,
+    pub window_layout: crate::deco::WindowLayout,
     pub titles: &'a mut TitleRenderer,
     pub shaders: &'a Option<Shaders>,
     pub wallpapers: &'a mut HashMap<String, PixelShaderElement>,
@@ -255,6 +256,7 @@ impl Meridian {
             pointer_location,
             mode,
             rtl,
+            window_layout,
             hover,
             pressed_button,
             x11_popups,
@@ -274,6 +276,7 @@ impl Meridian {
                 layout,
                 windows,
                 tokens,
+                window_layout: *window_layout,
                 titles,
                 shaders,
                 wallpapers,
@@ -508,6 +511,7 @@ pub fn output_elements(
                 scene.tokens,
                 full || record.placement == Placement::Maximized,
             ),
+            layout: scene.window_layout,
         };
         let client = style.client_rect(record.frame);
         // Opening: faded in over 0.15 s (your request).
@@ -975,6 +979,7 @@ fn title_element(
         send_to: style.send_to,
         minimize_only: style.minimize_only,
         inset: style.button_inset,
+        layout: style.layout,
     };
     let stale = m.title_buffer.as_ref().is_none_or(|(old, _)| old != &key);
     if stale {
@@ -1118,13 +1123,14 @@ fn frame_element(
     let ts = &tokens.dark.style;
     // Glow and sheen only on framed, unmaximized windows.
     let plain_frame = style.title_bar && !style.maximized;
-    let frame_h = if islands {
-        crate::deco::TITLE_H.min(frame.h)
+    let (frame_x, frame_w, frame_h) = if islands {
+        let b = style.border();
+        (SHADOW + b, (frame.w - 2 * b).max(1), style.title_h().min(frame.h))
     } else {
-        frame.h
+        (SHADOW, frame.w, frame.h)
     };
     let mut look = FrameLook {
-        rect: [SHADOW as f32, SHADOW as f32, frame.w as f32, frame_h as f32],
+        rect: [frame_x as f32, SHADOW as f32, frame_w as f32, frame_h as f32],
         radius: if style.maximized {
             0.0
         } else {
@@ -1183,7 +1189,7 @@ fn frame_element(
             },
         ),
         fill_h: if blur {
-            crate::deco::TITLE_H as f32
+            style.title_h() as f32
         } else {
             crate::shaders::FILL_ALL
         },
@@ -1207,7 +1213,7 @@ fn frame_element(
                 (Some("stripes"), true) => 2.0,
                 _ => 0.0,
             },
-            crate::deco::TITLE_H as f32,
+            style.title_h() as f32,
             0.0,
             0.0,
         ],

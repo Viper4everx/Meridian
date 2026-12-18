@@ -231,6 +231,314 @@ pub(super) fn bar_section(a: &App) -> Element<'_, Message> {
     card(look, col.into())
 }
 
+/// Live mini window preview for the Windows tab.
+fn window_preview(a: &App) -> Element<'_, Message> {
+    use appearance::TitlePos;
+    let look = a.look;
+    let th = a.title_bar_height.round().clamp(22.0, 40.0);
+    let btns_left = a.appearance.window_buttons_left;
+    let send_pos = a.appearance.send_to_pos;
+    let title_pos = a.appearance.window_title_pos;
+
+    let radius: f32 = match a.value("window_corners").as_str() {
+        "round" => 12.0,
+        "square" => 0.0,
+        _ => a.appearance.style.radius.unwrap_or(10) as f32,
+    };
+
+    let btn_box = |sym: &'static str| -> Element<'_, Message> {
+        container(text(sym).size(11).color(look.text_2))
+            .width(18)
+            .height(18)
+            .align_x(iced::alignment::Horizontal::Center)
+            .align_y(Alignment::Center)
+            .into()
+    };
+    let btns = row![btn_box("−"), btn_box("□"), btn_box("×")]
+        .spacing(2)
+        .align_y(Alignment::Center);
+    let send_icon: Element<'_, Message> = container(text("↗").size(11).color(look.accent))
+        .width(20)
+        .height(18)
+        .align_x(iced::alignment::Horizontal::Center)
+        .align_y(Alignment::Center)
+        .into();
+    let title_el: Element<'_, Message> = text(t("Nexus — Home"))
+        .size(12)
+        .color(look.text)
+        .into();
+
+    let mut left_items: Vec<Element<'_, Message>> = Vec::new();
+    let mut center_items: Vec<Element<'_, Message>> = Vec::new();
+    let mut right_items: Vec<Element<'_, Message>> = Vec::new();
+
+    if btns_left {
+        left_items.push(btns.into());
+    }
+    match send_pos {
+        TitlePos::Left => left_items.push(send_icon),
+        TitlePos::Center => center_items.push(send_icon),
+        TitlePos::Right => right_items.push(send_icon),
+    }
+    if !btns_left {
+        right_items.push(btns.into());
+    }
+
+    match title_pos {
+        TitlePos::Left => left_items.push(title_el),
+        TitlePos::Right => {
+            if !btns_left || send_pos == TitlePos::Right {
+                right_items.insert(0, title_el);
+            } else {
+                right_items.push(title_el);
+            }
+        }
+        TitlePos::Center => {
+            if send_pos == TitlePos::Center {
+                center_items.insert(0, title_el);
+            } else {
+                center_items.push(title_el);
+            }
+        }
+    }
+
+    let left_row = Row::with_children(left_items)
+        .spacing(6)
+        .align_y(Alignment::Center);
+    let center_row = Row::with_children(center_items)
+        .spacing(6)
+        .align_y(Alignment::Center);
+    let right_row = Row::with_children(right_items)
+        .spacing(6)
+        .align_y(Alignment::Center);
+
+    let bar_row = row![
+        container(left_row)
+            .width(Length::FillPortion(1))
+            .align_x(iced::alignment::Horizontal::Left)
+            .align_y(Alignment::Center),
+        container(center_row)
+            .align_x(iced::alignment::Horizontal::Center)
+            .align_y(Alignment::Center),
+        container(right_row)
+            .width(Length::FillPortion(1))
+            .align_x(iced::alignment::Horizontal::Right)
+            .align_y(Alignment::Center),
+    ]
+    .height(th)
+    .padding(iced::Padding::from([0, 8]))
+    .align_y(Alignment::Center);
+
+    let title_bar = container(bar_row)
+        .width(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface_2)),
+            ..container::Style::default()
+        });
+    let divider = container(Space::new())
+        .width(Length::Fill)
+        .height(1)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.accent)),
+            ..container::Style::default()
+        });
+    let body = container(Space::new().height(34)).width(Length::Fill);
+
+    container(column![title_bar, divider, body])
+        .width(Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.surface)),
+            border: Border {
+                radius: radius.into(),
+                color: look.accent,
+                width: 1.0,
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// Windows tab: live preview, title bar height, window button side,
+/// Send to desktop button placement, window title alignment, and switcher shape.
+pub(super) fn windows_section(a: &App) -> Element<'_, Message> {
+    let look = a.look;
+    let mut col = column![].spacing(16);
+
+    // Live preview + Reset all
+    let can_reset = a.can_change();
+    col = col.push(
+        column![
+            row![
+                text(t("Preview")).size(14).color(look.text).width(Length::Fill),
+                small_button(
+                    look,
+                    t("Reset all"),
+                    can_reset.then_some(Message::ResetWindows),
+                ),
+            ]
+            .align_y(Alignment::Center),
+            window_preview(a),
+        ]
+        .spacing(8),
+    );
+
+    // 1. Title bar height (bounded 22–40 px so it stays reasonable)
+    let can_height = a.can_change() && !a.managed("title_bar_height");
+    let standard_h = a.value("title_bar_height") == "standard";
+    let h_px = a.title_bar_height.round() as i32;
+    let h_slider: Element<'_, Message> = if can_height {
+        slider(
+            appearance::MIN_TITLE_BAR_HEIGHT as f32..=appearance::MAX_TITLE_BAR_HEIGHT as f32,
+            a.title_bar_height,
+            Message::TitleBarHeight,
+        )
+        .step(1.0_f32)
+        .on_release(Message::TitleBarHeightDone)
+        .into()
+    } else {
+        text(t("Managed")).size(12).color(look.text_2).into()
+    };
+    col = col.push(
+        column![
+            row![
+                text(t("Title bar height"))
+                    .size(14)
+                    .color(look.text)
+                    .width(Length::Fill),
+                text(if standard_h {
+                    format!("{h_px} px (standard)")
+                } else {
+                    format!("{h_px} px")
+                })
+                .size(12)
+                .color(look.text_2),
+                small_button(
+                    look,
+                    t("Standard"),
+                    (can_height && !standard_h).then_some(Message::Reset("title_bar_height")),
+                ),
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center),
+            h_slider,
+        ]
+        .spacing(8),
+    );
+
+    // 2. Close / Maximize / Minimize side
+    let can_side = a.can_change() && !a.managed("window_buttons_side");
+    let btns_left = a.appearance.window_buttons_left;
+    let mut row_side = Row::new().spacing(10).align_y(Alignment::Center);
+    row_side = row_side.push(
+        column![
+            text(t("Window buttons")).size(14).color(look.text),
+            text(t("Which side holds the close, maximize, and minimize buttons."))
+                .size(12)
+                .color(look.text_2),
+        ]
+        .spacing(2)
+        .width(Length::Fill),
+    );
+    for (key, name) in [("left", t("Left")), ("right", t("Right"))] {
+        row_side = row_side.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            btns_left == (key == "left"),
+            can_side.then(|| Message::Set("window_buttons_side", key.to_string())),
+        ));
+    }
+    col = col.push(row_side);
+
+    // 3. Send to desktop button position
+    let can_send = a.can_change() && !a.managed("send_to_pos");
+    let now_send = a.appearance.send_to_pos.as_str();
+    let mut row_send = Row::new().spacing(10).align_y(Alignment::Center);
+    row_send = row_send.push(
+        column![
+            text(t("Send to desktop button")).size(14).color(look.text),
+            text(t("Where the Send to desktop icon sits on the title bar."))
+                .size(12)
+                .color(look.text_2),
+        ]
+        .spacing(2)
+        .width(Length::Fill),
+    );
+    for (key, name) in [
+        ("left", t("Left")),
+        ("center", t("Center")),
+        ("right", t("Right")),
+    ] {
+        row_send = row_send.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            now_send == key,
+            can_send.then(|| Message::Set("send_to_pos", key.to_string())),
+        ));
+    }
+    col = col.push(row_send);
+
+    // 4. Window title position
+    let can_title = a.can_change() && !a.managed("window_title_pos");
+    let now_title = a.appearance.window_title_pos.as_str();
+    let mut row_title = Row::new().spacing(10).align_y(Alignment::Center);
+    row_title = row_title.push(
+        column![
+            text(t("Window title")).size(14).color(look.text),
+            text(t("Where the window title appears (never overlaps buttons or icons)."))
+                .size(12)
+                .color(look.text_2),
+        ]
+        .spacing(2)
+        .width(Length::Fill),
+    );
+    for (key, name) in [
+        ("left", t("Left")),
+        ("center", t("Center")),
+        ("right", t("Right")),
+    ] {
+        row_title = row_title.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            now_title == key,
+            can_title.then(|| Message::Set("window_title_pos", key.to_string())),
+        ));
+    }
+    col = col.push(row_title);
+
+    // 5. Window switcher shape
+    let can_orb = a.can_change() && !a.managed("switcher_shape");
+    let now_orb = a.appearance.switcher_shape.as_deref().unwrap_or("theme");
+    let mut orb_choices = Row::new().spacing(8);
+    for (key, name) in [
+        ("theme", t("Theme default")),
+        ("circle", t("Circle")),
+        ("rounded_square", t("Rounded square")),
+        ("square", t("Square")),
+        ("hexagon", t("Hexagon")),
+        ("octagon", t("Octagon")),
+        ("diamond", t("Diamond")),
+    ] {
+        orb_choices = orb_choices.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            now_orb == key,
+            can_orb.then(|| Message::Set("switcher_shape", key.to_string())),
+        ));
+    }
+    col = col.push(
+        column![
+            text(t("Window switcher shape")).size(14).color(look.text),
+            text(t("The shape of the floating window switcher button."))
+                .size(12)
+                .color(look.text_2),
+            orb_choices.wrap(),
+        ]
+        .spacing(6),
+    );
+
+    card(look, col.into())
+}
+
 /// Window corners (D107): the theme's own shape, or always round or
 /// always square (some themes look better square).
 pub(super) fn corners_section(a: &App) -> Element<'_, Message> {
@@ -245,7 +553,7 @@ pub(super) fn corners_section(a: &App) -> Element<'_, Message> {
     row_corners = row_corners.push(
         column![
             text(t("Window corners")).size(14).color(look.text),
-            text(t("Use the theme's own corners, or make every window round or square."))
+            text(t("Use the theme's default corners, or make every window rounded or square."))
                 .size(12)
                 .color(look.text_2),
         ]
@@ -253,7 +561,7 @@ pub(super) fn corners_section(a: &App) -> Element<'_, Message> {
         .width(Length::Fill),
     );
     for (key, name) in [
-        ("theme", t("Theme's own")),
+        ("theme", t("Theme default")),
         ("round", t("Round")),
         ("square", t("Square")),
     ] {
@@ -275,9 +583,9 @@ pub(super) fn blur_section(a: &App) -> Element<'_, Message> {
     let on = a.appearance.blur;
     let has = a.appearance.style.blur;
     let note = if has {
-        t("The desktop shows softly blurred behind see-through windows and the top bar. Turning it off can make an older computer faster.")
+        t("The desktop shows softly blurred behind translucent windows and the top bar. Turning it off can improve performance on older hardware.")
     } else {
-        t("This theme has no blur. Obsidian Glow, Smoked Bento, Riced, Cyberpunk and Prism Glass do.")
+        t("This theme has no blur. Smoked Bento, Riced, Cyberpunk, and Cosmic do.")
     };
     let mut row_blur = Row::new().spacing(10).align_y(Alignment::Center);
     row_blur = row_blur.push(

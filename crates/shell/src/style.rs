@@ -240,7 +240,7 @@ impl Look {
                 .as_deref()
                 .map(|f| iced::Font::with_name(meridian_config::appearance::intern(f))),
             caps: s.caps,
-            orb: OrbShape::parse(s.orb.as_deref()),
+            orb: OrbShape::parse(a.switcher_shape.as_deref().or(s.orb.as_deref())),
             islands: s.islands,
             pattern: Pattern::parse(s.pattern.as_deref()),
             pattern_color: Color {

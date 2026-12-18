@@ -17,24 +17,20 @@ pub(super) fn page_body(a: &App) -> Element<'_, Message> {
                         "cosmic",
                         "executive_pro",
                         "smoked_bento",
-                        "prism_glass",
                         "grid_matte",
                         "riced",
                     ],
                 ),
                 (
                     t("Craft & Warmth"),
-                    &["swiss_ink", "espresso", "strawberry_ribbon"],
+                    &["swiss_ink", "strawberry_ribbon"],
                 ),
                 (
                     t("Tactical & Retro"),
                     &[
                         "industrial",
-                        "army_green",
-                        "futuristic",
                         "cyberpunk",
                         "crt_terminal",
-                        "mecha_cockpit",
                     ],
                 ),
                 (t("Custom"), &["custom"]),
@@ -62,12 +58,7 @@ pub(super) fn page_body(a: &App) -> Element<'_, Message> {
                     );
                 }
             }
-            column![
-                card(look, gallery.into()),
-                heading(look, t("Window corners")),
-                corners_section(a),
-            ]
-            .into()
+            card(look, gallery.into()).into()
         }
         Page::Wallpaper => wallpaper_section(a),
         Page::Colors => {
@@ -88,6 +79,12 @@ pub(super) fn page_body(a: &App) -> Element<'_, Message> {
             col.into()
         }
         Page::TopBar => bar_section(a),
+        Page::Windows => column![
+            windows_section(a),
+            heading(look, t("Window corners")),
+            corners_section(a),
+        ]
+        .into(),
         Page::FontAndTransparency => column![
             fonts_section(a),
             heading(look, t("Transparency")),

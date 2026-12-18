@@ -31,6 +31,7 @@ impl App {
         self.layers = Layers::load(&SettingsDirs::installed(true), purpose);
         self.transparency = ((1.0 - self.appearance.panel_opacity) * 100.0) as f32;
         self.bar_transparency = f32::from(self.appearance.top_bar_transparency);
+        self.title_bar_height = self.appearance.title_bar_height as f32;
         self.previews.clear();
     }
 
@@ -159,6 +160,27 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
                     async move { settings_call("Reset", (section_of(key), key)).await },
                     Message::Saved,
                 );
+            }
+        }
+        Message::ResetWindows => {
+            if a.can_change() {
+                let tasks: Vec<Task<Message>> = [
+                    "title_bar_height",
+                    "window_buttons_side",
+                    "send_to_pos",
+                    "window_title_pos",
+                    "window_corners",
+                    "switcher_shape",
+                ]
+                .into_iter()
+                .map(|key| {
+                    Task::perform(
+                        async move { settings_call("Reset", (section_of(key), key)).await },
+                        Message::Saved,
+                    )
+                })
+                .collect();
+                return Task::batch(tasks);
             }
         }
         Message::Saved(Ok(())) => {
@@ -293,6 +315,13 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
             return save(
                 "top_bar_transparency",
                 format!("{}", a.bar_transparency.round() as u8),
+            );
+        }
+        Message::TitleBarHeight(v) => a.title_bar_height = v,
+        Message::TitleBarHeightDone => {
+            return save(
+                "title_bar_height",
+                format!("{}", a.title_bar_height.round() as i32),
             );
         }
         Message::PackFolder(t) => a.pack_folder = t,

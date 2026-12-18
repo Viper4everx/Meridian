@@ -94,7 +94,7 @@ pub(super) fn transparency_section(a: &App) -> Element<'_, Message> {
                     .color(look.text)
                     .width(Length::Fill),
                 text(if auto {
-                    format!("{percent}% (the theme's own)")
+                    format!("{percent}% (theme default)")
                 } else {
                     format!("{percent}%")
                 })
@@ -102,7 +102,7 @@ pub(super) fn transparency_section(a: &App) -> Element<'_, Message> {
                 .color(look.text_2),
                 small_button(
                     look,
-                    t("Use the theme's own"),
+                    t("Reset to theme default"),
                     (can && !auto).then_some(Message::Reset("transparency"))
                 ),
             ]
@@ -139,7 +139,7 @@ pub(super) fn slider_legend<'a>(look: Look, shown: bool, max: u8) -> Element<'a,
     row![
         mark(t("0% Solid").to_string(), Horizontal::Left),
         mark(format!("{}%", max / 2), Horizontal::Center),
-        mark(format!("{max}% See-through"), Horizontal::Right),
+        mark(format!("{max}% Transparent"), Horizontal::Right),
     ]
     .into()
 }

@@ -14,8 +14,11 @@ use cosmic_text::{
 };
 use tiny_skia::{LineCap, LineJoin, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
 
-use crate::deco::{button_count, Button, BORDER, BUTTON_END, BUTTON_W, MINIMIZE_BUTTON, TITLE_H};
-use meridian_config::{Color, Tokens};
+use crate::deco::{
+    buttons_span, effective_buttons_left, send_to_x, Button, WindowLayout, BORDER, BUTTON_END,
+    BUTTON_W, MINIMIZE_BUTTON,
+};
+use meridian_config::{appearance::TitlePos, Color, Tokens};
 
 /// Everything that decides what a title bar looks like. If none of this
 /// changed, the old picture is reused.
@@ -36,6 +39,8 @@ pub struct TitleKey {
     /// How far the buttons and title sit in from the ends (the theme's
     /// corners, D88).
     pub inset: i32,
+    /// User-chosen title bar height, button side, Send-to-desktop & title alignment.
+    pub layout: WindowLayout,
 }
 
 /// Keeps the loaded fonts, which are slow to load, for the whole session.
@@ -68,11 +73,12 @@ impl TitleRenderer {
     }
 
     /// Draws a title bar's contents. Returns premultiplied RGBA pixels of
-    /// size `key.width * scale` by `TITLE_H * scale`.
+    /// size `key.width * scale` by `key.layout.title_h * scale`.
     pub fn draw(&mut self, key: &TitleKey, tokens: &Tokens) -> Option<(Vec<u8>, i32, i32)> {
         let scale = key.scale.max(1);
+        let title_h = key.layout.title_h.max(1);
         let w = key.width.max(1) * scale;
-        let h = TITLE_H * scale;
+        let h = title_h * scale;
         let mut pixmap = Pixmap::new(u32::try_from(w).ok()?, u32::try_from(h).ok()?)?;
         let s = scale as f32;
         let palette = &tokens.dark;
@@ -106,17 +112,18 @@ impl TitleRenderer {
             &[Button::Close, Button::Maximize]
         };
         let bar_w = key.width as f32;
+        let btns_left = effective_buttons_left(key.layout.buttons_left, key.rtl);
         for (i, button) in order.iter().enumerate() {
             let offset = border as f32
                 + key.inset as f32
                 + BUTTON_END as f32
                 + (i as f32) * BUTTON_W as f32;
-            let x = if key.rtl {
+            let x = if btns_left {
                 offset
             } else {
                 bar_w - offset - BUTTON_W as f32
             };
-            let area = Rect::from_xywh(x * s, 0.0, BUTTON_W as f32 * s, TITLE_H as f32 * s)?;
+            let area = Rect::from_xywh(x * s, 0.0, BUTTON_W as f32 * s, title_h as f32 * s)?;
 
             // Hover and press feedback: a soft highlight; red for close.
             let active = key.hover == Some(*button) || key.pressed == Some(*button);
@@ -197,10 +204,17 @@ impl TitleRenderer {
             }
         }
 
-        // --- Send to desktop, in the middle
+        // --- Send to desktop
+        let sx = send_to_x(
+            key.width,
+            border,
+            key.inset,
+            key.minimize_only,
+            key.rtl,
+            key.layout,
+        ) as f32;
         if key.send_to {
-            let x = (bar_w - BUTTON_W as f32) / 2.0;
-            let area = Rect::from_xywh(x * s, 0.0, BUTTON_W as f32 * s, TITLE_H as f32 * s)?;
+            let area = Rect::from_xywh(sx * s, 0.0, BUTTON_W as f32 * s, title_h as f32 * s)?;
             let button = Button::SendTo;
             let active = key.hover == Some(button) || key.pressed == Some(button);
             if active {
@@ -219,18 +233,51 @@ impl TitleRenderer {
             draw_icon(&mut pixmap, button, key.maximized, area, s, send_color);
         }
 
-        // --- title text, from the start of the bar up to the buttons, or
-        // up to the Send to desktop button in the middle
-        let buttons = if key.minimize_only { 1 } else { button_count() };
-        // Clear of the theme's corners (D88, your request).
+        // --- title text: strictly clamped away from window buttons and Send to desktop.
         let pad = TITLE_PAD + key.inset as f32;
-        let to_buttons = bar_w - pad * 2.0 - (buttons * BUTTON_W + BUTTON_END) as f32;
-        let to_middle = (bar_w - BUTTON_W as f32) / 2.0 - pad * 1.5;
-        let text_w = if key.send_to {
-            to_buttons.min(to_middle)
+        let btns_span = buttons_span(border, key.inset, key.minimize_only) as f32;
+        let mut left_limit = border as f32 + pad;
+        let mut right_limit = bar_w - border as f32 - pad;
+        if btns_left {
+            left_limit = left_limit.max(btns_span + 8.0);
         } else {
-            to_buttons
+            right_limit = right_limit.min(bar_w - btns_span - 8.0);
+        }
+        if key.send_to {
+            match key.layout.send_to_pos {
+                TitlePos::Left => left_limit = left_limit.max(sx + BUTTON_W as f32 + 8.0),
+                TitlePos::Right => right_limit = right_limit.min(sx - 8.0),
+                TitlePos::Center => {}
+            }
+        }
+        let effective_pos = if key.rtl {
+            match key.layout.title_pos {
+                TitlePos::Left => TitlePos::Right,
+                TitlePos::Right => TitlePos::Left,
+                TitlePos::Center => TitlePos::Center,
+            }
+        } else {
+            key.layout.title_pos
         };
+        let (zone_start, zone_end, align) =
+            if key.send_to && key.layout.send_to_pos == TitlePos::Center {
+                let c_left = (sx - 8.0).min(right_limit);
+                let c_right = (sx + BUTTON_W as f32 + 8.0).max(left_limit);
+                match effective_pos {
+                    TitlePos::Left => (left_limit, c_left, TitlePos::Left),
+                    TitlePos::Right => (c_right, right_limit, TitlePos::Right),
+                    TitlePos::Center => {
+                        if (c_left - left_limit) >= (right_limit - c_right) {
+                            (left_limit, c_left, TitlePos::Right)
+                        } else {
+                            (c_right, right_limit, TitlePos::Left)
+                        }
+                    }
+                }
+            } else {
+                (left_limit, right_limit, effective_pos)
+            };
+        let text_w = (zone_end - zone_start).max(0.0);
         if text_w > 8.0 && !key.title.is_empty() {
             let metrics = Metrics::new(TITLE_FONT * s, TITLE_FONT * 1.4 * s);
             // The theme's own font (D88), or the standard one.
@@ -261,7 +308,7 @@ impl TitleRenderer {
             let shown = fit_text(&mut self.fonts, metrics, &attrs, &key.title, text_w * s);
             let mut buffer = Buffer::new(&mut self.fonts, metrics);
             buffer.set_wrap(&mut self.fonts, Wrap::None);
-            buffer.set_size(&mut self.fonts, None, Some(TITLE_H as f32 * s));
+            buffer.set_size(&mut self.fonts, None, Some(title_h as f32 * s));
             buffer.set_text(&mut self.fonts, &shown, &attrs, Shaping::Advanced, None);
             buffer.shape_until_scroll(&mut self.fonts, false);
 
@@ -288,14 +335,15 @@ impl TitleRenderer {
                     (run.line_w, run.line_y, cap)
                 })
                 .unwrap_or((0.0, TITLE_FONT * s, TITLE_FONT * 0.7 * s));
-            let x0 = if key.rtl {
-                bar_w * s - pad * s - line_w
-            } else {
-                pad * s
+            let x0 = match align {
+                TitlePos::Left => zone_start * s,
+                TitlePos::Right => zone_end * s - line_w,
+                TitlePos::Center => ((bar_w * s - line_w) / 2.0)
+                    .clamp(zone_start * s, (zone_end * s - line_w).max(zone_start * s)),
             };
             // The baseline goes half a capital's height below the bar's
             // middle.
-            let y0 = ((TITLE_H as f32 * s + cap_h) / 2.0 - baseline).round();
+            let y0 = ((title_h as f32 * s + cap_h) / 2.0 - baseline).round();
             let base = text_color;
             let width = pixmap.width() as i32;
             let height = pixmap.height() as i32;

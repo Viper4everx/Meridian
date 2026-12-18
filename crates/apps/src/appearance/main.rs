@@ -64,16 +64,18 @@ enum Page {
     Wallpaper,
     Colors,
     TopBar,
+    Windows,
     FontAndTransparency,
     Icons,
 }
 
 impl Page {
-    const ALL: [Page; 6] = [
+    const ALL: [Page; 7] = [
         Page::Theme,
         Page::Wallpaper,
         Page::Colors,
         Page::TopBar,
+        Page::Windows,
         Page::FontAndTransparency,
         Page::Icons,
     ];
@@ -84,6 +86,7 @@ impl Page {
             Page::Wallpaper => t("Wallpaper"),
             Page::Colors => t("Colors"),
             Page::TopBar => t("Top bar"),
+            Page::Windows => t("Windows"),
             Page::FontAndTransparency => t("Font & transparency"),
             Page::Icons => "Icons",
         }
@@ -96,6 +99,7 @@ impl Page {
             Page::Wallpaper => Symbol::Picture,
             Page::Colors => Symbol::Pencil,
             Page::TopBar => Symbol::Screen,
+            Page::Windows => Symbol::Layers,
             Page::FontAndTransparency => Symbol::Document,
             Page::Icons => Symbol::Apps,
         }
@@ -199,6 +203,8 @@ struct App {
     transparency: f32,
     /// The top bar slider while it is dragged (saved when let go).
     bar_transparency: f32,
+    /// The window title bar height slider while it is dragged (saved when let go).
+    title_bar_height: f32,
     pack_folder: String,
     pack_name: String,
     report: Option<Result<Report, String>>,
@@ -246,6 +252,9 @@ enum Message {
     TransparencyDone,
     BarTransparency(f32),
     BarTransparencyDone,
+    TitleBarHeight(f32),
+    TitleBarHeightDone,
+    ResetWindows,
     PackFolder(String),
     PackName(String),
     MakePack,
@@ -360,6 +369,7 @@ fn main() -> iced::Result {
                 page: Page::Theme,
                 transparency: 0.0,
                 bar_transparency: 0.0,
+                title_bar_height: 28.0,
                 pack_folder: format!("{home}/Pictures"),
                 pack_name: String::new(),
                 report: None,

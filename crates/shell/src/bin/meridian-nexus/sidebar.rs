@@ -124,8 +124,8 @@ pub(super) fn sidebar(h: &Nexus) -> Element<'_, Message> {
                 .wrapping(iced::widget::text::Wrapping::None),
         )
         .padding(iced::Padding {
-            top: 14.0,
-            bottom: 4.0,
+            top: 8.0,
+            bottom: 2.0,
             left: 10.0,
             right: 10.0,
         })

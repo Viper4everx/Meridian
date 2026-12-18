@@ -8,7 +8,7 @@ use meridian_config::words::{t, tf};
 /// How round floating islands are (Smoked Bento, D88).
 pub(super) const ISLAND_RADIUS: f32 = 12.0;
 /// The gap between islands.
-pub(super) const ISLAND_GAP: f32 = 8.0;
+pub(super) const ISLAND_GAP: f32 = 4.0;
 
 /// Rounded bottom corners only (an island's lower part).
 pub(super) fn island_bottom() -> iced::border::Radius {
@@ -231,10 +231,24 @@ pub(super) fn content(h: &Nexus) -> Element<'_, Message> {
             }
             .to_string()
         };
-        return mouse_area(container(text(note).size(15).color(look.text_2)).center(Length::Fill))
+        let empty = mouse_area(container(text(note).size(15).color(look.text_2)).center(Length::Fill))
             .on_press(Message::BackgroundClick)
-            .on_right_press(Message::RightClick(None))
-            .into();
+            .on_right_press(Message::RightClick(None));
+        if h.shown_view() == View::List {
+            let rows = iced::widget::responsive(move |size| {
+                let room = (size.height / LIST_ROW_H).floor() as usize;
+                let mut col = Column::new().width(Length::Fill);
+                for i in 0..room {
+                    col = col.push(filler_row(look, i));
+                }
+                col.into()
+            });
+            return stack![rows, empty]
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into();
+        }
+        return empty.into();
     }
     let offset = meridian_shell::dates::local_offset();
     let items: Element<'_, Message> = match h.shown_view() {
@@ -401,17 +415,19 @@ pub(super) fn footer(h: &Nexus) -> Element<'_, Message> {
     .padding([6, 12])
     .width(Length::Fill)
     .style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(look.surface_2)),
-        border: if look.islands {
-            Border {
-                radius: island_bottom(),
-                ..Border::default()
-            }
-        } else {
-            Border::default()
-        },
+        background: (!look.islands).then_some(Background::Color(look.surface_2)),
         ..container::Style::default()
     });
+    if look.islands {
+        let sep = container(Space::new())
+            .width(Length::Fill)
+            .height(1)
+            .style(move |_: &Theme| container::Style {
+                background: Some(Background::Color(look.line)),
+                ..container::Style::default()
+            });
+        return column![sep, bar].into();
+    }
     // A clear line between the files and the folder path (your request).
     column![outline_line(h, Length::Fill, Length::Fixed(2.0)), bar].into()
 }

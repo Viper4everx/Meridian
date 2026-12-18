@@ -176,8 +176,6 @@ panel_opacity = 0.80
 
 [themes.smoked_bento.style]
 sheen = 0.18
-glow = "#22D3EE"
-glow_opacity = 0.14
 title_fx = "fade"
 title_fx_color = "#22D3EE"
 title_fx_opacity = 0.10
