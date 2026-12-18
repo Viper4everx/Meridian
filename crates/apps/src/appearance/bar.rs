@@ -254,9 +254,12 @@ fn window_preview(a: &App) -> Element<'_, Message> {
             .align_y(Alignment::Center)
             .into()
     };
-    let btns = row![btn_box("−"), btn_box("□"), btn_box("×")]
-        .spacing(2)
-        .align_y(Alignment::Center);
+    let make_btns = || -> Element<'_, Message> {
+        row![btn_box("−"), btn_box("□"), btn_box("×")]
+            .spacing(2)
+            .align_y(Alignment::Center)
+            .into()
+    };
     let send_icon: Element<'_, Message> = container(text("↗").size(11).color(look.accent))
         .width(20)
         .height(18)
@@ -273,7 +276,7 @@ fn window_preview(a: &App) -> Element<'_, Message> {
     let mut right_items: Vec<Element<'_, Message>> = Vec::new();
 
     if btns_left {
-        left_items.push(btns.into());
+        left_items.push(make_btns());
     }
     match send_pos {
         TitlePos::Left => left_items.push(send_icon),
@@ -281,7 +284,7 @@ fn window_preview(a: &App) -> Element<'_, Message> {
         TitlePos::Right => right_items.push(send_icon),
     }
     if !btns_left {
-        right_items.push(btns.into());
+        right_items.push(make_btns());
     }
 
     match title_pos {
