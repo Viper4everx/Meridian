@@ -247,8 +247,6 @@ pub struct Colors {
     pub accent_2: Color,
 }
 
-/// The whole resolved look.
-#[derive(Debug, Clone, PartialEq)]
 /// Horizontal alignment for items inside a window title bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TitlePos {
@@ -276,6 +274,8 @@ impl TitlePos {
     }
 }
 
+/// The whole resolved look.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Appearance {
     pub theme: String,
     pub colors: Colors,
