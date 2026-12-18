@@ -585,7 +585,7 @@ pub(super) fn blur_section(a: &App) -> Element<'_, Message> {
     let note = if has {
         t("The desktop shows softly blurred behind translucent windows and the top bar. Turning it off can improve performance on older hardware.")
     } else {
-        t("This theme has no blur. Smoked Bento, Riced, Cyberpunk, and Cosmic do.")
+        t("This theme has no blur. Story Book is solid paper by design.")
     };
     let mut row_blur = Row::new().spacing(10).align_y(Alignment::Center);
     row_blur = row_blur.push(

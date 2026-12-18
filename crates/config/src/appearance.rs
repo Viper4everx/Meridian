@@ -748,9 +748,9 @@ mod tests {
         // The window outline from the Grid Matte picture (D95).
         assert_eq!(Some(a.colors.highlight), t.dark.style.highlight);
         assert_eq!(Some(a.colors.title_bar), t.dark.title_bar);
-        assert_eq!(a.panel_opacity, 1.0);
+        assert!((a.panel_opacity - 0.80).abs() < 0.01);
         assert_eq!(a.top_bar, TopBarStyle::Full);
-        assert_eq!(a.top_bar_transparency, 0);
+        assert_eq!(a.top_bar_transparency, 55);
         assert_eq!(a.font_family, "Inter Variable");
         assert_eq!(a.style.pattern.as_deref(), Some("dots"));
         assert!(!a.light);
@@ -773,7 +773,7 @@ mod tests {
         let glow = with(&[("theme", "smoked_bento")]);
         assert!(glow.style.blur && glow.blur);
         assert!(!with(&[("theme", "smoked_bento"), ("blur", "off")]).blur);
-        assert!(!with(&[]).style.blur);
+        assert!(!with(&[("theme", "swiss_ink")]).style.blur);
     }
 
     #[test]
@@ -874,10 +874,14 @@ mod tests {
 
     #[test]
     fn top_bar_transparency_is_chosen_and_limited() {
-        // Grid Matte's bar is solid; Obsidian Glow's is 35 % see-through.
-        assert_eq!(with(&[]).top_bar_transparency, 0);
+        // Grid Matte's bar is 55 % transparent; Smoked Bento's is 35 %; Story Book is solid.
+        assert_eq!(with(&[]).top_bar_transparency, 55);
         assert_eq!(
             with(&[("top_bar_transparency", "auto")]).top_bar_transparency,
+            55
+        );
+        assert_eq!(
+            with(&[("theme", "swiss_ink")]).top_bar_transparency,
             0
         );
         assert_eq!(
@@ -902,7 +906,7 @@ mod tests {
         );
         assert_eq!(
             with(&[("top_bar_transparency", "lots")]).top_bar_transparency,
-            0
+            55
         );
     }
 
