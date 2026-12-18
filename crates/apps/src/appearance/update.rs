@@ -167,6 +167,7 @@ pub(super) fn update(a: &mut App, message: Message) -> Task<Message> {
                 let tasks: Vec<Task<Message>> = [
                     "title_bar_height",
                     "window_buttons_side",
+                    "window_buttons_shape",
                     "send_to_pos",
                     "window_title_pos",
                     "window_corners",

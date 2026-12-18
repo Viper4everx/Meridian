@@ -58,7 +58,7 @@ pub(super) fn page_body(a: &App) -> Element<'_, Message> {
                     );
                 }
             }
-            card(look, gallery.into()).into()
+            card(look, gallery.into())
         }
         Page::Wallpaper => wallpaper_section(a),
         Page::Colors => {

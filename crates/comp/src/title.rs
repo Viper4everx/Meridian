@@ -125,21 +125,30 @@ impl TitleRenderer {
             };
             let area = Rect::from_xywh(x * s, 0.0, BUTTON_W as f32 * s, title_h as f32 * s)?;
 
-            let round_btns =
-                tokens.window.radius_px > 0 && palette.style.corners.as_deref() != Some("cut");
             let size = 21.0 * s;
             let (cx, cy) = (area.x() + area.width() / 2.0, area.y() + area.height() / 2.0);
 
             // Hover and press feedback: a soft highlight; red for close.
             let active = key.hover == Some(*button) || key.pressed == Some(*button);
-            if active {
-                let (color, opacity) = match (button, key.pressed == Some(*button)) {
-                    (Button::Close, _) => (palette.red, 1.0),
-                    (_, true) => (palette.text, 0.16),
-                    (_, false) => (palette.text, 0.09),
-                };
-                if round_btns {
-                    if let Some(circle) = PathBuilder::from_circle(cx, cy, size / 2.0) {
+            let line = palette
+                .line
+                .unwrap_or(meridian_config::Color::new(255, 255, 255));
+            let box_style = palette.style.button_boxes.as_deref();
+            let draw_circle = box_style == Some("circle");
+            let slant = match box_style {
+                Some("box") => Some(0.0),
+                Some("slant") => Some(0.21),
+                _ => None,
+            };
+
+            if draw_circle {
+                if let Some(circle) = PathBuilder::from_circle(cx, cy, size / 2.0) {
+                    if active {
+                        let (color, opacity) = match (button, key.pressed == Some(*button)) {
+                            (Button::Close, _) => (palette.red, 1.0),
+                            (_, true) => (palette.text, 0.24),
+                            (_, false) => (palette.text, 0.14),
+                        };
                         pixmap.fill_path(
                             &circle,
                             &paint(color, opacity),
@@ -147,47 +156,65 @@ impl TitleRenderer {
                             Transform::identity(),
                             None,
                         );
+                    } else {
+                        pixmap.fill_path(
+                            &circle,
+                            &paint(line, 0.08),
+                            FillRule::Winding,
+                            Transform::identity(),
+                            None,
+                        );
                     }
-                } else {
-                    pixmap.fill_rect(area, &paint(color, opacity), Transform::identity(), None);
-                }
-            }
-            // The theme's button boxes (D88): circles on rounded windows,
-            // square or leaning boxes on sharp/cut corners.
-            if let Some(slant) = match palette.style.button_boxes.as_deref() {
-                Some("box") => Some(0.0),
-                Some("slant") => Some(0.21),
-                _ => None,
-            } {
-                let line = palette
-                    .line
-                    .unwrap_or(meridian_config::Color::new(255, 255, 255));
-                let path = if round_btns && slant == 0.0 {
-                    PathBuilder::from_circle(cx, cy, size / 2.0)
-                } else {
-                    let lean = size * slant / 2.0;
-                    let mut pb = PathBuilder::new();
-                    let (l, r, top, bot) = (cx - size / 2.0, cx + size / 2.0, cy - size / 2.0, cy + size / 2.0);
-                    pb.move_to(l + lean, top);
-                    pb.line_to(r + lean, top);
-                    pb.line_to(r - lean, bot);
-                    pb.line_to(l - lean, bot);
-                    pb.close();
-                    pb.finish()
-                };
-                if let Some(path) = path {
                     let stroke = Stroke {
                         width: s.max(1.0),
                         line_join: LineJoin::Round,
                         ..Stroke::default()
                     };
                     pixmap.stroke_path(
-                        &path,
-                        &paint(line, palette.line_strong_opacity as f32),
+                        &circle,
+                        &paint(line, (palette.line_strong_opacity as f32).max(0.28)),
                         &stroke,
                         Transform::identity(),
                         None,
                     );
+                }
+            } else {
+                if active {
+                    let (color, opacity) = match (button, key.pressed == Some(*button)) {
+                        (Button::Close, _) => (palette.red, 1.0),
+                        (_, true) => (palette.text, 0.16),
+                        (_, false) => (palette.text, 0.09),
+                    };
+                    pixmap.fill_rect(area, &paint(color, opacity), Transform::identity(), None);
+                }
+                if let Some(slant) = slant {
+                    let lean = size * slant / 2.0;
+                    let mut pb = PathBuilder::new();
+                    let (l, r, top, bot) = (
+                        cx - size / 2.0,
+                        cx + size / 2.0,
+                        cy - size / 2.0,
+                        cy + size / 2.0,
+                    );
+                    pb.move_to(l + lean, top);
+                    pb.line_to(r + lean, top);
+                    pb.line_to(r - lean, bot);
+                    pb.line_to(l - lean, bot);
+                    pb.close();
+                    if let Some(path) = pb.finish() {
+                        let stroke = Stroke {
+                            width: s.max(1.0),
+                            line_join: LineJoin::Round,
+                            ..Stroke::default()
+                        };
+                        pixmap.stroke_path(
+                            &path,
+                            &paint(line, palette.line_strong_opacity as f32),
+                            &stroke,
+                            Transform::identity(),
+                            None,
+                        );
+                    }
                 }
             }
             let color = if active && *button == Button::Close {

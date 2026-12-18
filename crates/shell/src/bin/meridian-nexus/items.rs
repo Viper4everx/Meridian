@@ -231,9 +231,27 @@ pub(super) fn content(h: &Nexus) -> Element<'_, Message> {
             }
             .to_string()
         };
-        let empty = mouse_area(container(text(note).size(15).color(look.text_2)).center(Length::Fill))
-            .on_press(Message::BackgroundClick)
-            .on_right_press(Message::RightClick(None));
+        let icon = match h.location {
+            Location::Trash => Symbol::Trash,
+            Location::Starred => Symbol::Star,
+            _ => Symbol::Folder,
+        };
+        let empty = mouse_area(
+            container(
+                column![
+                    h.symbol(icon, 36, look.text_2),
+                    text(note)
+                        .size(14)
+                        .color(look.text_2)
+                        .align_x(iced::alignment::Horizontal::Center),
+                ]
+                .spacing(10)
+                .align_x(Alignment::Center),
+            )
+            .center(Length::Fill),
+        )
+        .on_press(Message::BackgroundClick)
+        .on_right_press(Message::RightClick(None));
         if h.shown_view() == View::List {
             let rows = iced::widget::responsive(move |size| {
                 let room = (size.height / LIST_ROW_H).floor() as usize;

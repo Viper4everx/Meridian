@@ -60,6 +60,7 @@ window_corners = "theme"
 # window_title_pos: "left", "center", or "right".
 title_bar_height = "standard"
 window_buttons_side = "right"
+window_buttons_shape = "theme"
 send_to_pos = "center"
 window_title_pos = "left"
 switcher_shape = "theme"

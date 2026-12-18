@@ -268,7 +268,61 @@ pub(super) fn wheel_editor(a: &App) -> Element<'_, Message> {
         ]
         .spacing(8),
     );
-    card(look, row![wheel, side].spacing(20).into())
+    const PASTEL_PALETTE: [&str; 8] = [
+        "#FDA4AF", "#FDBA74", "#FDE68A", "#A7F3D0", "#7DD3FC", "#A5B4FC", "#D8B4FE", "#F9A8D4",
+    ];
+    const NEON_PALETTE: [&str; 8] = [
+        "#FF2A85", "#E879F9", "#00F0FF", "#38BDF8", "#39FF14", "#33FF66", "#FCEE09", "#FF5C00",
+    ];
+    let palette_row = |label: &'static str, hexes: [&'static str; 8]| -> Element<'_, Message> {
+        let mut swatches = Row::new().spacing(6).align_y(Alignment::Center);
+        for hex in hexes {
+            let selected = e.hex.eq_ignore_ascii_case(hex);
+            let rgb = parse_hex(hex).unwrap_or((128, 128, 128));
+            let fill = Color::from_rgb8(rgb.0, rgb.1, rgb.2);
+            swatches = swatches.push(
+                button(Space::new().width(24).height(24))
+                    .padding(0)
+                    .style(move |_, status| {
+                        let hover = matches!(status, button::Status::Hovered | button::Status::Pressed);
+                        button::Style {
+                            background: Some(Background::Color(fill)),
+                            border: Border {
+                                radius: 6.0.into(),
+                                color: if selected {
+                                    look.accent
+                                } else if hover {
+                                    look.text
+                                } else {
+                                    look.line
+                                },
+                                width: if selected { 2.0 } else { 1.0 },
+                            },
+                            ..button::Style::default()
+                        }
+                    })
+                    .on_press(Message::Hex(hex.to_string())),
+            );
+        }
+        row![
+            text(t(label)).size(12).color(look.text_2).width(64),
+            swatches.wrap(),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .into()
+    };
+
+    card(
+        look,
+        column![
+            row![wheel, side].spacing(20),
+            palette_row("Pastel", PASTEL_PALETTE),
+            palette_row("Neon", NEON_PALETTE),
+        ]
+        .spacing(12)
+        .into(),
+    )
 }
 
 pub(super) fn colors_section(a: &App) -> Element<'_, Message> {

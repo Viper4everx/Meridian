@@ -280,7 +280,7 @@ sheen = 0.28
 title_fx = "fade"
 title_fx_color = "#38BDF8"
 title_fx_opacity = 0.12
-button_boxes = "box"
+button_boxes = "circle"
 blur = true
 top_bar = "#E0F2FE"
 top_bar_opacity = 0.72
@@ -399,6 +399,7 @@ line_strong_opacity = 0.90
 
 [themes.swiss_ink.style]
 heading_weight = "regular"
+button_boxes = "circle"
 highlight = "#141414"
 corners = "sketch"
 ink_shadow = true
@@ -423,7 +424,6 @@ dashed_lines = true
 pill_shape = "sketch"
 crumb = "#FEF08A"
 crumb_text = "#141414"
-button_boxes = "box"
 # From your theme picture (D95).
 side_fill = "#F3D5CC"
 side_box = "#141414"
@@ -518,7 +518,7 @@ sheen = 0.28
 title_fx = "fade"
 title_fx_color = "#FB7185"
 title_fx_opacity = 0.12
-button_boxes = "box"
+button_boxes = "circle"
 pattern = "dots"
 pattern_color = "#F43F5E"
 pattern_opacity = 0.14

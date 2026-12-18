@@ -246,8 +246,9 @@ fn window_preview(a: &App) -> Element<'_, Message> {
         _ => a.appearance.style.radius.unwrap_or(10) as f32,
     };
 
+    let circle_btns = a.appearance.style.button_boxes.as_deref() == Some("circle");
     let btn_box = |sym: &'static str| -> Element<'_, Message> {
-        let btn_r: f32 = if radius > 0.0 { 9.0 } else { 2.0 };
+        let btn_r: f32 = if circle_btns { 9.0 } else { 2.0 };
         container(text(sym).size(11).color(look.text_2))
             .width(18)
             .height(18)
@@ -461,6 +462,38 @@ pub(super) fn windows_section(a: &App) -> Element<'_, Message> {
     }
     col = col.push(row_side);
 
+    // 2b. Window button shape (Theme default, Circle, Square)
+    let can_btn_shape = a.can_change() && !a.managed("window_buttons_shape");
+    let now_btn_shape = match a.value("window_buttons_shape").as_str() {
+        "circle" => "circle",
+        "box" => "box",
+        _ => "theme",
+    };
+    let mut row_bshape = Row::new().spacing(10).align_y(Alignment::Center);
+    row_bshape = row_bshape.push(
+        column![
+            text(t("Button shape")).size(14).color(look.text),
+            text(t("Use the theme default, or force circular or square buttons."))
+                .size(12)
+                .color(look.text_2),
+        ]
+        .spacing(2)
+        .width(Length::Fill),
+    );
+    for (key, name) in [
+        ("theme", t("Theme default")),
+        ("circle", t("Circle")),
+        ("box", t("Square")),
+    ] {
+        row_bshape = row_bshape.push(choice(
+            look,
+            text(name).size(13).color(look.text).into(),
+            now_btn_shape == key,
+            can_btn_shape.then(|| Message::Set("window_buttons_shape", key.to_string())),
+        ));
+    }
+    col = col.push(row_bshape);
+
     // 3. Send to desktop button position
     let can_send = a.can_change() && !a.managed("send_to_pos");
     let now_send = a.appearance.send_to_pos.as_str();
@@ -574,7 +607,7 @@ pub(super) fn corners_section(a: &App) -> Element<'_, Message> {
     );
     for (key, name) in [
         ("theme", t("Theme default")),
-        ("round", t("Round")),
+        ("round", t("Rounded")),
         ("square", t("Square")),
     ] {
         row_corners = row_corners.push(choice(

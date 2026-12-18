@@ -519,6 +519,11 @@ pub fn resolve(tokens: &Tokens, get: impl Fn(&str) -> Option<String>) -> Appeara
     } else {
         tokens.palette(&theme).style.clone()
     };
+    if let Some(shape) =
+        get("window_buttons_shape").filter(|s| matches!(s.as_str(), "circle" | "box"))
+    {
+        style.button_boxes = Some(shape);
+    }
     // Window corners (D107): the theme's own, or always round or square.
     match get("window_corners").as_deref() {
         Some("round") => {

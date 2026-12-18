@@ -93,9 +93,11 @@ void main() {
         float di = shape(pos - centre - vec2(5.0, 6.0), half_size, u_radius, u_shape);
         color = u_ink * clamp(0.5 - di, 0.0, 1.0);
     } else {
-        // A soft shadow, slightly lower than the window.
-        float ds = shape(pos - centre - vec2(0.0, 4.0), half_size, u_radius, u_shape);
-        color = vec4(0.0, 0.0, 0.0, u_shadow * (1.0 - smoothstep(-6.0, 18.0, ds)));
+        // Two-layer elevation: a tight contact shadow + a wide soft ambient shadow.
+        float contact = u_shadow * 0.45 * (1.0 - smoothstep(-1.0, 5.0, d));
+        float ds = shape(pos - centre - vec2(0.0, 6.0), half_size, u_radius, u_shape);
+        float ambient = u_shadow * 0.85 * (1.0 - smoothstep(-4.0, 22.0, ds));
+        color = vec4(0.0, 0.0, 0.0, clamp(contact + ambient, 0.0, 1.0));
     }
     // A coloured glow fading out from the edge (in front windows' only).
     float outside = clamp(d, 0.0, 1.0);
@@ -124,10 +126,12 @@ void main() {
     }
     color = over(u_border * border_band, color);
     color = over(u_ring * ring_band, color);
-    // Glass: a thin light line just inside the top edge.
-    float top = pos.y - u_rect.y - max(u_shape.z, 1.0);
+    // Glass: a crisp light line inside the top edge and a subtle inner rim.
+    float bw = max(u_shape.z, 1.0);
+    float top = pos.y - u_rect.y - bw;
     float sheen_band = inside * step(0.0, top) * step(top, 1.0);
-    color = over(vec4(u_sheen) * sheen_band, color);
+    float inner_rim = inside * step(-(bw + 1.0), d) * step(d, -bw);
+    color = over(vec4(u_sheen) * max(sheen_band, inner_rim * 0.35), color);
 
 #if defined(DEBUG_FLAGS)
     if (tint == 1.0)
