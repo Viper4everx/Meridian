@@ -54,7 +54,7 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
             .spacing(3)
             .push(h.symbol(s, 18, colour));
         if !compact {
-            inner = inner.width(66).push(
+            inner = inner.push(
                 text(name)
                     .size(11)
                     .color(colour)
@@ -63,7 +63,7 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
         }
         Element::from(
             plain_button(look, inner.into(), active)
-                .padding(if compact { [7, 7] } else { [4, 2] })
+                .padding(if compact { [7, 7] } else { [4, 6] })
                 .on_press_maybe(msg),
         )
     };
@@ -308,7 +308,7 @@ pub(super) fn toolbar(h: &Nexus) -> Element<'_, Message> {
     });
     let right = container(
         Row::with_children(right)
-            .spacing(2)
+            .spacing(if compact { 2 } else { 8 })
             .align_y(Alignment::Center),
     )
     .width(Length::Fill)
