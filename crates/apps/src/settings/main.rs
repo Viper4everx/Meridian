@@ -408,7 +408,11 @@ fn view(a: &App) -> El<'_> {
             page_view(a, true)
         }
     } else {
-        let mut items: Vec<El<'_>> = vec![sidebar(a, false), divider(a), page_view(a, false)];
+        let mut items: Vec<El<'_>> = vec![
+            sidebar(a, false),
+            meridian_shell::style::divider(look, a.focused),
+            page_view(a, false),
+        ];
         if a.rtl {
             items.reverse();
         }
@@ -418,7 +422,7 @@ fn view(a: &App) -> El<'_> {
         .width(Length::Fill)
         .height(Length::Fill)
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.dark)),
+            background: (!look.islands).then_some(Background::Color(look.dark)),
             text_color: Some(look.text),
             ..container::Style::default()
         })

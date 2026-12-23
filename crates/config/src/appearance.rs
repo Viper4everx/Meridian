@@ -57,16 +57,11 @@ pub const MAX_TITLE_BAR_HEIGHT: i32 = 40;
 
 /// The themes, in the order Appearance Studio shows them (D88, from your
 /// theme files). Grid Matte is [`Tokens::dark`].
-pub const THEMES: [(&str, &str); 11] = [
-    ("grid_matte", "Grid Matte"),
+pub const THEMES: [(&str, &str); 6] = [
     ("smoked_bento", "Smoked Bento"),
-    ("cyberpunk", "Cyberpunk"),
     ("riced", "Riced"),
     ("swiss_ink", "Story Book"),
     ("strawberry_ribbon", "Strawberry Ribbon"),
-    ("industrial", "Industrial"),
-    ("crt_terminal", "CRT Terminal"),
-    ("cosmic", "Cosmic"),
     ("executive_pro", "Executive Pro"),
     ("custom", "Custom"),
 ];
@@ -190,7 +185,7 @@ pub fn intern(name: &str) -> &'static str {
 }
 
 /// The theme when nothing is chosen (D88).
-pub const DEFAULT_THEME: &str = "grid_matte";
+pub const DEFAULT_THEME: &str = "executive_pro";
 
 /// The fonts people may choose (D33): key, name shown, font family. The
 /// first is the default: Inter since the visual pass (D29).
@@ -749,28 +744,26 @@ mod tests {
     }
 
     #[test]
-    fn defaults_are_grid_matte() {
+    fn defaults_are_executive_pro() {
         let a = with(&[]);
         let t = Tokens::built_in();
-        assert_eq!(a.theme, "grid_matte");
-        assert_eq!(a.colors.surface, t.dark.surface);
-        // The window outline from the Grid Matte picture (D95).
-        assert_eq!(Some(a.colors.highlight), t.dark.style.highlight);
-        assert_eq!(Some(a.colors.title_bar), t.dark.title_bar);
+        let pal = t.palette("executive_pro");
+        assert_eq!(a.theme, "executive_pro");
+        assert_eq!(a.colors.surface, pal.surface);
+        assert_eq!(Some(a.colors.highlight), pal.style.highlight);
+        assert_eq!(Some(a.colors.title_bar), pal.title_bar);
         assert!((a.panel_opacity - 0.80).abs() < 0.01);
         assert_eq!(a.top_bar, TopBarStyle::Full);
         assert_eq!(a.top_bar_transparency, 55);
         assert_eq!(a.font_family, "Inter Variable");
-        assert_eq!(a.style.pattern.as_deref(), Some("dots"));
         assert!(!a.light);
     }
 
     #[test]
     fn a_theme_brings_its_font_and_bar_shape_unless_chosen() {
-        let crt = with(&[("theme", "crt_terminal")]);
-        assert_eq!(crt.font_family, "DejaVu Sans Mono");
-        assert!(crt.style.caps);
-        let chosen = with(&[("theme", "crt_terminal"), ("font", "inter")]);
+        let story = with(&[("theme", "swiss_ink")]);
+        assert_eq!(story.font_family, "Kalam");
+        let chosen = with(&[("theme", "swiss_ink"), ("font", "inter")]);
         assert_eq!(chosen.font_family, "Inter Variable");
         assert_eq!(with(&[("theme", "riced")]).top_bar, TopBarStyle::Floating);
         let full = with(&[("theme", "riced"), ("top_bar", "full")]);
@@ -864,16 +857,16 @@ mod tests {
     }
 
     #[test]
-    fn cyberpunk_has_two_accents_and_outlines_are_a_choice() {
-        let n = with(&[("theme", "cyberpunk")]);
+    fn executive_pro_has_two_accents_and_outlines_are_a_choice() {
+        let n = with(&[("theme", "executive_pro")]);
         assert_ne!(n.colors.accent, n.colors.accent_2);
-        let g = with(&[("theme", "grid_matte")]);
+        let g = with(&[("theme", "smoked_bento")]);
         assert_eq!(g.colors.accent, g.colors.accent_2);
-        // Choosing an accent: one-accent themes follow it; Cyberpunk keeps cyan.
+        // Choosing an accent: one-accent themes follow it; Executive Pro keeps its second accent.
         let red = Some(Color::new(0xE0, 0x40, 0x40));
-        let g2 = with(&[("theme", "grid_matte"), ("accent", "#E04040")]);
+        let g2 = with(&[("theme", "smoked_bento"), ("accent", "#E04040")]);
         assert_eq!(Some(g2.colors.accent_2), red);
-        let n2 = with(&[("theme", "cyberpunk"), ("accent", "#E04040")]);
+        let n2 = with(&[("theme", "executive_pro"), ("accent", "#E04040")]);
         assert_eq!(n2.colors.accent_2, n.colors.accent_2);
         assert!(!with(&[]).island_outline);
         assert!(with(&[("island_outline", "on")]).island_outline);
@@ -964,7 +957,10 @@ mod tests {
 
     #[test]
     fn wallpaper_choices() {
-        assert_eq!(with(&[]).wallpaper, Wallpaper::Named("tide"));
+        assert_eq!(
+            with(&[("theme", "smoked_bento")]).wallpaper,
+            Wallpaper::Named("tide")
+        );
         assert_eq!(Wallpaper::parse("aurora"), Wallpaper::Named("aurora"));
         assert_eq!(Wallpaper::parse("grey"), Wallpaper::Grey);
         assert_eq!(

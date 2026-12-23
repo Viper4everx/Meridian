@@ -312,8 +312,17 @@ fn window_preview(a: &App) -> Element<'_, Message> {
     };
 
     let circle_btns = a.appearance.style.button_boxes.as_deref() == Some("circle");
+    let round_box_btns = a.appearance.style.button_boxes.as_deref() == Some("box")
+        && radius > 0.0
+        && a.appearance.style.corners.as_deref() != Some("cut");
     let btn_box = |sym: &'static str| -> Element<'_, Message> {
-        let btn_r: f32 = if circle_btns { 9.0 } else { 2.0 };
+        let btn_r: f32 = if circle_btns {
+            9.0
+        } else if round_box_btns {
+            5.0
+        } else {
+            2.0
+        };
         container(text(sym).size(11).color(look.text_2))
             .width(18)
             .height(18)

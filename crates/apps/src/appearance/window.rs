@@ -10,55 +10,11 @@ pub(super) fn page_body(a: &App) -> Element<'_, Message> {
     let look = a.look;
     match a.page {
         Page::Theme => {
-            let groups: [(&str, &[&str]); 4] = [
-                (
-                    t("Modern & Clean"),
-                    &[
-                        "cosmic",
-                        "executive_pro",
-                        "smoked_bento",
-                        "grid_matte",
-                        "riced",
-                    ],
-                ),
-                (
-                    t("Craft & Warmth"),
-                    &["swiss_ink", "strawberry_ribbon"],
-                ),
-                (
-                    t("Tactical & Retro"),
-                    &[
-                        "industrial",
-                        "cyberpunk",
-                        "crt_terminal",
-                    ],
-                ),
-                (t("Custom"), &["custom"]),
-            ];
-            let mut gallery = Column::new().spacing(14);
-            for (title, keys) in groups {
-                let mut cards = Row::new().spacing(10);
-                let mut count = 0;
-                for &key in keys {
-                    if let Some(&(k, name)) = THEMES.iter().find(|(k, _)| *k == key) {
-                        cards = cards.push(theme_card(a, k, name));
-                        count += 1;
-                    }
-                }
-                if count > 0 {
-                    gallery = gallery.push(
-                        column![
-                            text(title.to_uppercase())
-                                .size(11)
-                                .font(bold())
-                                .color(look.text_2),
-                            cards.wrap(),
-                        ]
-                        .spacing(8),
-                    );
-                }
+            let mut cards = Row::new().spacing(10);
+            for &(k, name) in THEMES.iter() {
+                cards = cards.push(theme_card(a, k, name));
             }
-            card(look, gallery.into())
+            card(look, cards.wrap().into())
         }
         Page::Wallpaper => wallpaper_section(a),
         Page::Colors => {
@@ -138,7 +94,7 @@ pub(super) fn side_list(a: &App) -> Element<'_, Message> {
                         },
                         text_color: if chosen { look.on_accent } else { look.text },
                         border: Border {
-                            radius: (look.radius - 4.0).clamp(0.0, 8.0).into(),
+                            radius: look.item_radius().into(),
                             ..Border::default()
                         },
                         ..button::Style::default()
@@ -151,10 +107,7 @@ pub(super) fn side_list(a: &App) -> Element<'_, Message> {
         .width(SIDEBAR_W)
         .height(Length::Fill)
         .padding(12)
-        .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.surface)),
-            ..container::Style::default()
-        })
+        .style(look.pane(look.surface))
         .into()
 }
 
@@ -193,18 +146,4 @@ pub(super) fn locked_view(a: &App) -> Element<'_, Message> {
         );
     }
     container(col).center(Length::Fill).into()
-}
-
-/// The line between the side list and the page, in the window outline's
-/// colour (your request, as in Nexus).
-pub(super) fn divider<'a>(a: &App) -> Element<'a, Message> {
-    let colour = meridian_shell::style::outline(a.look, a.focused);
-    container(Space::new())
-        .width(2)
-        .height(Length::Fill)
-        .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(colour)),
-            ..container::Style::default()
-        })
-        .into()
 }

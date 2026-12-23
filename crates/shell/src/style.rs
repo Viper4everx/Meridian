@@ -188,6 +188,30 @@ impl Pattern {
     }
 }
 
+/// Corner radius for floating islands (Smoked Bento).
+pub const ISLAND_RADIUS: f32 = 14.0;
+/// Gap between floating islands.
+pub const ISLAND_GAP: f32 = 4.0;
+
+/// Vertical separator between a sidebar and main pane: an island gap, a
+/// Story Book dashed line, or a subtle 1px line.
+pub fn divider<'a, M: 'a>(look: Look, focused: bool) -> iced::Element<'a, M> {
+    if look.islands {
+        return iced::widget::Space::new().width(ISLAND_GAP).into();
+    }
+    if look.dashed {
+        return crate::pattern::dashes(outline(look, focused), false).into();
+    }
+    iced::widget::container(iced::widget::Space::new())
+        .width(1)
+        .height(iced::Length::Fill)
+        .style(move |_: &Theme| container::Style {
+            background: Some(Background::Color(look.line)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
 impl Look {
     /// The look chosen in Appearance Studio (decisions D32, D33).
     pub fn load() -> Self {
@@ -426,6 +450,29 @@ impl Look {
             text_color: Some(self.text),
             ..container::Style::default()
         }
+    }
+
+    /// A sidebar or main pane style: a rounded floating island when `islands`
+    /// is active, or a flat `fill` otherwise.
+    pub fn pane(self, fill: Color) -> impl Fn(&Theme) -> container::Style {
+        move |_| container::Style {
+            background: Some(Background::Color(fill)),
+            border: if self.islands {
+                Border {
+                    radius: ISLAND_RADIUS.into(),
+                    color: self.line,
+                    width: 1.0,
+                }
+            } else {
+                Border::default()
+            },
+            ..container::Style::default()
+        }
+    }
+
+    /// Sidebar item corner radius scaled to the theme's window radius.
+    pub fn item_radius(self) -> f32 {
+        (self.radius - 4.0).clamp(0.0, 8.0)
     }
 
     pub fn primary(self) -> impl Fn(&Theme, button::Status) -> button::Style {

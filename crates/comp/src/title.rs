@@ -135,31 +135,74 @@ impl TitleRenderer {
                 .unwrap_or(meridian_config::Color::new(255, 255, 255));
             let box_style = palette.style.button_boxes.as_deref();
             let draw_circle = box_style == Some("circle");
+            let round_box = box_style == Some("box")
+                && tokens.window.radius_px > 0
+                && palette.style.corners.as_deref() != Some("cut");
             let slant = match box_style {
                 Some("box") => Some(0.0),
                 Some("slant") => Some(0.21),
                 _ => None,
             };
 
+            let button_fill = |btn: Button, pressed: bool| -> (meridian_config::Color, f32) {
+                match (btn, pressed) {
+                    (Button::Close, _) => (palette.red, 1.0),
+                    (_, true) => (palette.text, 0.24),
+                    (_, false) => (palette.text, 0.14),
+                }
+            };
             if draw_circle {
                 if let Some(circle) = PathBuilder::from_circle(cx, cy, size / 2.0) {
-                    if active {
-                        let (color, opacity) = match (button, key.pressed == Some(*button)) {
-                            (Button::Close, _) => (palette.red, 1.0),
-                            (_, true) => (palette.text, 0.24),
-                            (_, false) => (palette.text, 0.14),
-                        };
-                        pixmap.fill_path(
-                            &circle,
-                            &paint(color, opacity),
-                            FillRule::Winding,
-                            Transform::identity(),
-                            None,
-                        );
+                    let (color, opacity) = if active {
+                        button_fill(*button, key.pressed == Some(*button))
                     } else {
+                        (line, 0.08)
+                    };
+                    pixmap.fill_path(
+                        &circle,
+                        &paint(color, opacity),
+                        FillRule::Winding,
+                        Transform::identity(),
+                        None,
+                    );
+                    let stroke = Stroke {
+                        width: s.max(1.0),
+                        line_join: LineJoin::Round,
+                        ..Stroke::default()
+                    };
+                    pixmap.stroke_path(
+                        &circle,
+                        &paint(line, (palette.line_strong_opacity as f32).max(0.28)),
+                        &stroke,
+                        Transform::identity(),
+                        None,
+                    );
+                }
+            } else if round_box {
+                let (l, r, top, bot) = (
+                    cx - size / 2.0,
+                    cx + size / 2.0,
+                    cy - size / 2.0,
+                    cy + size / 2.0,
+                );
+                let rad = 5.0 * s;
+                let mut pb = PathBuilder::new();
+                pb.move_to(l + rad, top);
+                pb.line_to(r - rad, top);
+                pb.quad_to(r, top, r, top + rad);
+                pb.line_to(r, bot - rad);
+                pb.quad_to(r, bot, r - rad, bot);
+                pb.line_to(l + rad, bot);
+                pb.quad_to(l, bot, l, bot - rad);
+                pb.line_to(l, top + rad);
+                pb.quad_to(l, top, l + rad, top);
+                pb.close();
+                if let Some(path) = pb.finish() {
+                    if active {
+                        let (color, opacity) = button_fill(*button, key.pressed == Some(*button));
                         pixmap.fill_path(
-                            &circle,
-                            &paint(line, 0.08),
+                            &path,
+                            &paint(color, opacity),
                             FillRule::Winding,
                             Transform::identity(),
                             None,
@@ -171,8 +214,8 @@ impl TitleRenderer {
                         ..Stroke::default()
                     };
                     pixmap.stroke_path(
-                        &circle,
-                        &paint(line, (palette.line_strong_opacity as f32).max(0.28)),
+                        &path,
+                        &paint(line, palette.line_strong_opacity as f32),
                         &stroke,
                         Transform::identity(),
                         None,

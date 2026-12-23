@@ -20,15 +20,7 @@ pub(super) fn card<'a>(look: Look, content: Element<'a, Message>) -> Element<'a,
     container(content)
         .padding(14)
         .width(Length::Fill)
-        .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.surface)),
-            border: Border {
-                color: look.line,
-                width: 1.0,
-                radius: look.radius.into(),
-            },
-            ..container::Style::default()
-        })
+        .style(look.card())
         .into()
 }
 

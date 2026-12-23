@@ -57,7 +57,7 @@ pub(super) fn sidebar(a: &App, full: bool) -> El<'_> {
                     },
                     text_color: if chosen { look.on_accent } else { look.text },
                     border: Border {
-                        radius: 6.0.into(),
+                        radius: look.item_radius().into(),
                         ..Border::default()
                     },
                     ..button::Style::default()
@@ -74,10 +74,7 @@ pub(super) fn sidebar(a: &App, full: bool) -> El<'_> {
     container(meridian_shell::style::scroll(look, col.padding(12)).height(Length::Fill))
         .width(width)
         .height(Length::Fill)
-        .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.surface)),
-            ..container::Style::default()
-        })
+        .style(look.pane(look.surface))
         .into()
 }
 
@@ -124,25 +121,17 @@ pub(super) fn page_view(a: &App, narrow: bool) -> El<'_> {
         col = col.push(s);
     }
     col = col.push(Space::new().height(24));
-    meridian_shell::style::scroll(look, 
+    let content: El<'_> = meridian_shell::style::scroll(
+        look,
         container(col.max_width(CONTENT_W))
             .center_x(Length::Fill)
             .padding(20),
     )
     .height(Length::Fill)
-    .into()
-}
-
-/// The line between the side list and the page, in the window outline's
-/// colour (your request, as in Nexus).
-pub(super) fn divider<'a>(a: &App) -> El<'a> {
-    let colour = meridian_shell::style::outline(a.look, a.focused);
-    container(Space::new())
-        .width(2)
+    .into();
+    container(content)
+        .width(Length::Fill)
         .height(Length::Fill)
-        .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(colour)),
-            ..container::Style::default()
-        })
+        .style(look.pane(look.dark))
         .into()
 }

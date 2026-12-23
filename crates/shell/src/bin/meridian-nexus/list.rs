@@ -120,6 +120,14 @@ pub(super) fn list_header(h: &Nexus) -> Element<'_, Message> {
     .width(Length::Fill)
     .style(move |_: &Theme| container::Style {
         background: Some(Background::Color(look.surface_2)),
+        border: Border {
+            radius: if look.islands {
+                island_top()
+            } else {
+                0.0.into()
+            },
+            ..Border::default()
+        },
         ..container::Style::default()
     })
     .into()

@@ -683,12 +683,12 @@ mod tests {
         let vars = vars()?;
         assert_eq!(vars.fill("Try @DISTRO_NAME@"), "Try Test OS");
         assert_eq!(vars.fill("@DISTRO_SLUG@.iso"), "test-os.iso");
-        // The default theme's colours (Grid Matte, D88).
-        assert_eq!(vars.fill("color=@C_ACCENT@"), "color=#22D3EE");
-        assert_eq!(vars.fill("(@C_TEXT_FLOAT@)"), "(0.945, 0.961, 0.976)");
-        assert_eq!(vars.fill("#ff@H_ACCENT@"), "#ff22d3ee");
+        // The default theme's colours (Executive Pro).
+        assert_eq!(vars.fill("color=@C_ACCENT@"), "color=#3B82F6");
+        assert_eq!(vars.fill("(@C_TEXT_FLOAT@)"), "(1.000, 1.000, 1.000)");
+        assert_eq!(vars.fill("#ff@H_ACCENT@"), "#ff3b82f6");
         // Dark title bars with white text.
-        assert_eq!(vars.fill("@C_TITLE@"), "#151820");
+        assert_eq!(vars.fill("@C_TITLE@"), "#1C222B");
         assert_eq!(vars.fill("@C_TITLE_TEXT@"), "#FFFFFF");
         Ok(())
     }
@@ -705,9 +705,9 @@ mod tests {
     fn similar_markers_do_not_clash() -> Result<()> {
         // @C_SURFACE@ must not eat the start of @C_SURFACE_2@.
         let vars = vars()?;
-        assert_eq!(vars.fill("@C_SURFACE_2@ @C_SURFACE@"), "#101217 #13161C");
-        assert_eq!(vars.fill("@C_TEXT_3@ @C_TEXT@"), "#94A3B8 #F1F5F9");
-        assert_eq!(vars.fill("@C_TITLE_TEXT@ @C_TITLE@"), "#FFFFFF #151820");
+        assert_eq!(vars.fill("@C_SURFACE_2@ @C_SURFACE@"), "#14171E #1B1F29");
+        assert_eq!(vars.fill("@C_TEXT_3@ @C_TEXT@"), "#94A3B8 #FFFFFF");
+        assert_eq!(vars.fill("@C_TITLE_TEXT@ @C_TITLE@"), "#FFFFFF #1C222B");
         Ok(())
     }
 

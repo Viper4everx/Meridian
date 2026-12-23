@@ -311,7 +311,16 @@ fn view(a: &App) -> Element<'_, Message> {
             )
             .height(Length::Fill)
             .into();
-            let mut parts = vec![side_list(a), divider(a), content];
+            let main_pane: Element<'_, Message> = container(content)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .style(look.pane(look.dark))
+                .into();
+            let mut parts = vec![
+                side_list(a),
+                meridian_shell::style::divider(look, a.focused),
+                main_pane,
+            ];
             if a.rtl {
                 parts.reverse();
             }
@@ -323,7 +332,7 @@ fn view(a: &App) -> Element<'_, Message> {
         .width(Length::Fill)
         .height(Length::Fill)
         .style(move |_: &Theme| container::Style {
-            background: Some(Background::Color(look.dark)),
+            background: (!look.islands).then_some(Background::Color(look.dark)),
             text_color: Some(look.text),
             ..container::Style::default()
         })

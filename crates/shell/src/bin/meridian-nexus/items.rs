@@ -6,9 +6,19 @@ use iced::widget::column;
 use meridian_config::words::{t, tf};
 
 /// How round floating islands are (Smoked Bento, D88).
-pub(super) const ISLAND_RADIUS: f32 = 12.0;
+pub(super) const ISLAND_RADIUS: f32 = meridian_shell::style::ISLAND_RADIUS;
 /// The gap between islands.
-pub(super) const ISLAND_GAP: f32 = 4.0;
+pub(super) const ISLAND_GAP: f32 = meridian_shell::style::ISLAND_GAP;
+
+/// Rounded top corners only (an island's upper part).
+pub(super) fn island_top() -> iced::border::Radius {
+    iced::border::Radius {
+        top_left: ISLAND_RADIUS,
+        top_right: ISLAND_RADIUS,
+        bottom_right: 0.0,
+        bottom_left: 0.0,
+    }
+}
 
 /// Rounded bottom corners only (an island's lower part).
 pub(super) fn island_bottom() -> iced::border::Radius {

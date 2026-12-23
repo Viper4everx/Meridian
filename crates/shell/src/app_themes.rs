@@ -351,12 +351,12 @@ mod tests {
     fn terminal_colours_follow_the_theme() {
         let tokens = meridian_config::Tokens::built_in();
         let look = meridian_config::appearance::resolve(&tokens, |k| {
-            (k == "theme").then(|| "cosmic".to_string())
+            (k == "theme").then(|| "executive_pro".to_string())
         });
         let ini = foot_ini(&look.colors, 1.0);
         assert!(ini.starts_with(FOOT_MARK));
-        assert!(ini.contains("background=0a071c"));
-        assert!(ini.contains("regular4=c084fc"));
+        assert!(ini.contains("background=1b1f29"));
+        assert!(ini.contains("regular4=3b82f6"));
         // The terminal keeps its own fixed-width font.
         assert!(!ini.contains("font="));
         assert_eq!(ini.lines().filter(|l| l.starts_with("regular")).count(), 8);
